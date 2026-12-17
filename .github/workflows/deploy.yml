@@ -3,7 +3,7 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, claude/sharp-feynman-l3vst8]
   workflow_dispatch:
 
 permissions:
