@@ -208,6 +208,19 @@ export class Goo {
     shape(1.5, 2.5);
     g.fillStyle = rgba(c.base, 0.95);
     shape(0, 0);
+    // lumps in the pus: the really gross bit
+    if (kind !== 'blood') {
+      const lumps = 1 + Math.floor(rng() * 3);
+      for (let i = 0; i < lumps; i++) {
+        const a = rng() * Math.PI * 2;
+        const d = r * rng() * 0.45;
+        const lr = r * (0.1 + rng() * 0.12);
+        g.fillStyle = rgba(c.dark, 0.75);
+        g.beginPath();
+        g.ellipse(x + Math.cos(a) * d, y + Math.sin(a) * d, lr * 1.3, lr, rng() * Math.PI, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
     // satellite droplets
     const sats = 5 + Math.floor(rng() * 7);
     for (let i = 0; i < sats; i++) {

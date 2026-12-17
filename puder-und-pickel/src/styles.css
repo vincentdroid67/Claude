@@ -251,7 +251,8 @@ button:disabled {
   display: flex;
   flex-direction: column;
   align-items: center;
-  font: 800 clamp(58px, 19vw, 92px) / 0.86 var(--hand);
+  /* the logo must fit both narrow phones and short windows */
+  font: 800 clamp(40px, min(19vw, 10.5dvh), 92px) / 0.86 var(--hand);
   letter-spacing: -0.01em;
   background:
     repeating-linear-gradient(100deg, rgba(255, 255, 255, 0.09) 0 1px, transparent 1px 6px),
@@ -271,7 +272,7 @@ button:disabled {
   transform: translateX(0.3em);
 }
 .logo-sub {
-  margin: 18px 0 0;
+  margin: min(18px, 2dvh) 0 0;
   font: 600 19px/1.2 var(--hand);
   color: var(--light);
   transform: rotate(3deg);

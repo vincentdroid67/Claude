@@ -105,7 +105,11 @@ export class PimpleSim {
     const events: PimpleEvent[] = [];
     // pressure follows the finger(s)
     if (this.pinchTarget !== null) this.pressure = lerp(this.pressure, this.pinchTarget, 1 - Math.exp(-dt * 14));
-    else if (this.holding) this.pressure = Math.min(1, this.pressure + dt * (0.42 + this.pressure * 0.5));
+    else if (this.holding) {
+      // rises fast to the good zone, slowly through it, then fast again: a calm finger can stay in the green
+      const p = this.pressure;
+      this.pressure = Math.min(1, p + dt * (p < ZONE_SOFT ? 0.65 : p < ZONE_HARD ? 0.22 : 0.5));
+    }
     else this.pressure = Math.max(0, this.pressure - dt * 1.6);
 
     const p = this.active;
