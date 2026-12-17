@@ -1,6 +1,6 @@
 # Design: Puder & Pickel
 
-Stand: erster Entwurf. Morgen feilen wir daran.
+Stand: erste spielbare Version. Morgen feilen wir am Design.
 
 ## Die Idee in einem Satz
 
@@ -65,8 +65,20 @@ Typische Merkmale von KI-Design:
 - Emojis als Icons
 - Überschriften in GROSSBUCHSTABEN mit Sperrschrift
 
+## Was schon fertig ist
+
+- Titel: Logo mit Lippenstift auf den Spiegel geschrieben.
+- Terminbuch: drei gelbe Zettel pro Tag. Erledigte bekommen einen Stempel.
+- Pickel: Zoom, Druck-Anzeige (zu sanft, gut, zu fest), Finger mit Nagellack,
+  Eiter spritzt auf den Spiegel und läuft herunter. Blut, wenn man zu fest drückt.
+- Schminken: 5 Fächer auf dem Tisch, Farben, Wattepad, Zurück, Zoom, Klingel.
+- Ergebnis: Polaroid mit Lippenstift-Küssen und eine Quittung.
+- Laden, Fotos, Einstellungen, Speicherstand, Töne, Vibration.
+
 ## Offene Fragen für morgen
 
 - Gefällt dir die Wandfarbe? Alternative: Mintgrün wie in alten Friseursalons.
-- Sollen die Kundinnen beim Ausdrücken noch mehr reagieren (z. B. Sprechblasen)?
+- Das Logo: Sieht es nach Lippenstift aus? Oder lieber glatter?
+- Ist der Eiter eklig genug? Oder zu viel?
 - Wie viel Text auf den Zetteln ist angenehm zu lesen?
+- Sollen die Produkte auf dem Tisch größer sein?

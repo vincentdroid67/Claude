@@ -1305,6 +1305,34 @@ button:disabled {
   }
 }
 
+/* small phones: a bit less text on the glass so the face stays visible */
+@media (max-width: 380px) {
+  .order {
+    padding: 12px 10px 8px;
+  }
+  .order-head {
+    font-size: 15px;
+  }
+  .req {
+    font-size: 13.5px;
+    gap: 5px;
+  }
+  .box {
+    width: 13px;
+    height: 13px;
+  }
+  .bubble {
+    font-size: 15px;
+    padding: 8px 11px 9px;
+  }
+  .tool.small .tool-label {
+    font-size: 11.5px;
+  }
+  .tab {
+    font-size: 13px;
+  }
+}
+
 @media (max-height: 680px) {
   :root {
     --table-h: 268px;

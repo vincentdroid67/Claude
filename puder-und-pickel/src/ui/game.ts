@@ -699,7 +699,7 @@ export class Game {
         h(
           'div',
           { class: 'tools' },
-          tool('eraser', ICONS.eraser, 'Abschminken'),
+          tool('eraser', ICONS.eraser, 'Wattepad'),
           button([h('span', { class: 'tool-art', html: ICONS.undo }), h('span', { class: 'tool-label' }, 'Zurück')], () => this.undo(), {
             class: 'tool small',
             'data-undo': '1',
