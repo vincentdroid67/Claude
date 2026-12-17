@@ -1,0 +1,64 @@
+@import "tailwindcss";
+@import "@fontsource/atkinson-hyperlegible/400.css";
+@import "@fontsource/atkinson-hyperlegible/700.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif;
+}
+
+html {
+  /* font size comes from the settings (set in App.tsx); all sizes use rem */
+  font-size: 22px;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  @apply bg-[#fffbf5] text-stone-900 dark:bg-stone-900 dark:text-stone-100;
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  text-align: left;
+  font-style: normal;
+  min-height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+em, i { font-style: normal; }
+
+/* LRS: calm UI – no animations */
+*, *::before, *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+:focus-visible {
+  outline: 3px solid #c2410c;
+  outline-offset: 2px;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border-2 border-stone-300 bg-white px-4 py-2 font-bold text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100;
+  }
+  .btn:disabled { @apply opacity-50; }
+  .btn-primary {
+    @apply inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl border-2 border-orange-700 bg-orange-700 px-6 py-3 text-[1.2rem] font-bold text-white dark:border-orange-400;
+  }
+  .btn-primary:disabled { @apply opacity-50; }
+  .btn-danger {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border-2 border-red-700 bg-white px-4 py-2 font-bold text-red-800 dark:border-red-400 dark:bg-stone-800 dark:text-red-300;
+  }
+  .field {
+    @apply w-full min-h-12 rounded-xl border-2 border-stone-400 bg-white px-3 py-2 text-stone-900 dark:border-stone-500 dark:bg-stone-800 dark:text-stone-100;
+  }
+  .panel {
+    @apply rounded-2xl border-2 border-stone-200 bg-white p-4 dark:border-stone-700 dark:bg-stone-800;
+  }
+  .label {
+    @apply mb-1 block font-bold;
+  }
+  .muted {
+    @apply text-stone-600 dark:text-stone-300;
+  }
+}

@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { applyAccentShortcut, insertAt } from "../src/lib/accents";
+import { parseCsv } from "../src/lib/csv";
+import { boxCounts, forecast, planDay, streak } from "../src/lib/stats";
+import { DEFAULT_SETTINGS, type Card, type ReviewLog } from "../src/lib/types";
+
+describe("accent shortcuts", () => {
+  it("a' -> á and n~ -> ñ", () => {
+    expect(applyAccentShortcut("caf'", 4)).toBeNull();
+    expect(applyAccentShortcut("cafe'", 5)).toEqual({ value: "café", cursor: 4 });
+    expect(applyAccentShortcut("man~ana", 4)).toEqual({ value: "mañana", cursor: 3 });
+    expect(applyAccentShortcut("cafe’", 5)).toEqual({ value: "café", cursor: 4 });
+  });
+  it("insertAt", () => {
+    expect(insertAt("maa", 2, 2, "ñ")).toEqual({ value: "maña", cursor: 3 });
+    expect(insertAt("mexa", 2, 3, "s")).toEqual({ value: "mesa", cursor: 3 });
+  });
+});
+
+describe("CSV import", () => {
+  const csv = [
+    "spanish;german;article;type;exampleEs;exampleDe;tags",
+    "mesa;Tisch;la;noun;La mesa es grande.;Der Tisch ist groß.;Lektion 3",
+    "tener;haben;;verb;Tengo un perro.;Ich habe einen Hund.;Lektion 3",
+    "casa;Haus;la;noun;;;",
+    ";ohne spanisch;;;;;",
+    "perro;Hund;xx;noun;;;",
+    "mesa;Tisch;la;noun;;;",
+  ].join("\r\n");
+
+  it("parses rows with status new / duplicate / error", () => {
+    const rows = parseCsv(csv, ["Casa"]);
+    expect(rows.map((r) => r.status)).toEqual(["new", "new", "duplicate", "error", "error", "duplicate"]);
+    expect(rows[0].word).toMatchObject({ spanish: "mesa", article: "la", wordType: "noun", tags: ["Lektion 3"] });
+    expect(rows[1].word).toMatchObject({ spanish: "tener", article: null, wordType: "verb" });
+    expect(rows[3].error).toBe("Spanisch fehlt");
+  });
+
+  it("quoted fields may contain ;", () => {
+    const rows = parseCsv('mesa;"Tisch; Schreibtisch";la;noun;"Hola, ¿qué tal?";;"Lektion 3, false friend"', []);
+    expect(rows[0].status).toBe("new");
+    expect(rows[0].word).toMatchObject({ german: "Tisch; Schreibtisch", exampleEs: "Hola, ¿qué tal?", tags: ["Lektion 3", "false friend"] });
+  });
+
+  it("moves a leading article into the article column", () => {
+    const rows = parseCsv("la mano;Hand", []);
+    expect(rows[0].word).toMatchObject({ spanish: "mano", article: "la", wordType: "noun" });
+  });
+});
+
+describe("stats", () => {
+  const now = new Date(2026, 11, 17, 15).getTime();
+  const day = (d: number, h = 12) => new Date(2026, 11, d, h).getTime();
+  const log = (cardId: string, ts: number): ReviewLog => ({ id: cardId + ts, cardId, timestamp: ts, result: "correct", userAnswer: "", responseTimeMs: 0 });
+  const card = (p: Partial<Card>): Card => ({ id: "c", wordId: "w", direction: "es-de", state: "review", box: 1, due: 0, lapses: 0, reps: 1, ...p });
+
+  it("streak counts consecutive days", () => {
+    expect(streak([log("a", day(17)), log("a", day(16)), log("a", day(15)), log("a", day(13))], now, 4)).toBe(3);
+    expect(streak([log("a", day(16)), log("a", day(15))], now, 4)).toBe(2);
+    expect(streak([log("a", day(14))], now, 4)).toBe(0);
+  });
+
+  it("boxCounts", () => {
+    expect(boxCounts([card({ box: 1 }), card({ box: 6 }), card({ box: 6 }), card({ state: "new", box: 0 })])).toEqual([1, 0, 0, 0, 0, 2]);
+  });
+
+  it("forecast puts overdue cards on today", () => {
+    const f = forecast([card({ due: day(10, 4) }), card({ due: day(19, 4) }), card({ due: day(30, 4) })], now, 4);
+    expect(f.map((x) => x.count)).toEqual([1, 0, 1, 0, 0, 0, 0]);
+  });
+
+  it("planDay respects the daily limit for new cards", () => {
+    const fresh = Array.from({ length: 30 }, (_, i) => card({ id: `n${i}`, wordId: `w${i}`, state: "new", box: 0, reps: 0 }));
+    const learnedToday = card({ id: "t", reps: 1, due: day(18, 4) });
+    const plan = planDay([...fresh, learnedToday], [log("t", day(17, 10))], [], DEFAULT_SETTINGS, now);
+    expect(plan.newCards.length).toBe(9);
+    expect(plan.doneToday).toBe(1);
+  });
+});
