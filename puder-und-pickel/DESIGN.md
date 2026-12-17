@@ -1,0 +1,72 @@
+# Design: Puder & Pickel
+
+Stand: erster Entwurf. Morgen feilen wir daran.
+
+## Die Idee in einem Satz
+
+Das ganze Spiel passiert an **einem Schminktisch in einer Theater-Garderobe**.
+Es gibt keine normalen App-Seiten. Alles ist ein Ding auf dem Tisch oder am Spiegel.
+
+## Was der Spieler sieht
+
+```
+┌────────────────────────────┐
+│ o  o  o  o  o  o  o  o     │  Wand (Garderobengrün), Glühbirnen
+│ ┌────────────────────────┐ │
+│o│  Zettel   Spiegelglas  │o│  Im Spiegel: die Kundin
+│ │  (Auftrag)  (Gesicht)  │ │  Am Rahmen: Zettel und Fotos
+│o│                        │o│
+│ └────────────────────────┘ │
+│ o  o  o  o  o  o  o  o     │
+╞════════════════════════════╡  Tischkante
+│  Haut  Augen  Wangen ...   │  Tisch (Terrazzo, puderrosa)
+│  [Produkte liegen hier]    │  Werkzeug, Produkte, Klingel
+│                   (Klingel)│
+└────────────────────────────┘
+```
+
+- **Oben (ca. 60 %)**: der Spiegel. Er ist der Star.
+- **Unten (ca. 40 %)**: der Tisch. Ruhig, damit die Farben der Produkte leuchten.
+- Alles ist mit dem **Daumen** erreichbar. Knöpfe liegen unten.
+
+## Farben
+
+| Name | Hex | Wofür |
+|---|---|---|
+| Garderobengrün | `#1F4743` | Wand hinter dem Spiegel |
+| Puderrosa | `#E8C4B6` | Tischplatte (Terrazzo) |
+| Messing | `#B8862B` | Spiegelrahmen, Fassungen |
+| Kirsche | `#B3123B` | Wichtigster Knopf, Stempel |
+| Kajal | `#2A1A24` | Text |
+| Zettelgelb | `#F6E27F` | Notizzettel |
+
+Spielfarben: Eiter `#E9D98C`, Blut `#8E1020`, Glühbirnen-Licht `#FFE7A8`.
+
+## Schrift
+
+- **Shantell Sans**: wie mit Filzstift geschrieben. Für Zettel, Logo und große Wörter.
+- **Atkinson Hyperlegible Next**: sehr gut lesbar. Für Knöpfe, Zahlen und kurze Hinweise.
+
+## Regeln für das Design
+
+1. **Alles ist ein echtes Ding.** Aufträge sind Zettel. Fotos sind Polaroids. Fertig ist eine Klingel.
+2. **Mut nur an einer Stelle:** Spiegel, Licht und Gesicht. Der Rest bleibt ruhig.
+3. **Licht kommt von oben**, von den Glühbirnen. Schatten fallen nach unten.
+4. **Eklig, aber gezeichnet:** Eiter glänzt, spritzt und tropft. Nie wie ein Foto.
+5. **Wenig Text.** Kurze Wörter. Handschrift nur dort, wo ein Mensch schreiben würde.
+
+## Was ich bewusst vermieden habe
+
+Typische Merkmale von KI-Design:
+
+- Creme-Hintergrund mit Serifenschrift und Terrakotta-Rot
+- Lila Verläufe, Glas-Effekte, Glitzer überall
+- Gleiche runde Karten mit grauem Schatten
+- Emojis als Icons
+- Überschriften in GROSSBUCHSTABEN mit Sperrschrift
+
+## Offene Fragen für morgen
+
+- Gefällt dir die Wandfarbe? Alternative: Mintgrün wie in alten Friseursalons.
+- Sollen die Kundinnen beim Ausdrücken noch mehr reagieren (z. B. Sprechblasen)?
+- Wie viel Text auf den Zetteln ist angenehm zu lesen?

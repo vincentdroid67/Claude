@@ -33,10 +33,14 @@ export default defineConfig({
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,woff,woff2}"],
         navigateFallback: "index.html",
+        // The make-up game in /puder-und-pickel/ is its own app with its own service worker.
+        navigateFallbackDenylist: [/\/puder-und-pickel\//],
       },
     }),
   ],
   test: {
     environment: "node",
+    // The game in puder-und-pickel/ has its own tests and its own packages.
+    exclude: ["**/node_modules/**", "**/dist/**", "puder-und-pickel/**"],
   },
 });

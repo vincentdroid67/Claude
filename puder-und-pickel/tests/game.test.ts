@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest';
+import { checkReq, evaluate, kissesFor, EMPTY_ANALYSIS, type Analysis } from '../src/game/evaluate';
+import { generateCustomer, generateDay } from '../src/game/customer';
+import { missingFor, reqLabel, productsFor, type Req } from '../src/game/orders';
+import { deltaEHex, mix, contrast } from '../src/game/color';
+import { buy, defaultSave, loadSave, normalize, writeSave, addPhoto, MAX_PHOTOS, type KeyValueStore } from '../src/game/save';
+import { STARTER_PRODUCTS, PRODUCTS } from '../src/data/catalog';
+import { OCCASIONS } from '../src/data/occasions';
+
+const a = (patch: Partial<Analysis>): Analysis => ({ ...EMPTY_ANALYSIS, ...patch });
+
+describe('requirements', () => {
+  it('clean needs all pimples gone and marks covered', () => {
+    expect(checkReq({ kind: 'clean' }, a({ pimplesTotal: 4, pimplesLeft: 2 })).done).toBe(false);
+    expect(checkReq({ kind: 'clean' }, a({ pimplesTotal: 4, pimplesLeft: 2 })).hint).toBe('Noch 2 Pickel');
+    expect(checkReq({ kind: 'clean' }, a({ pimplesTotal: 4, marksVisible: 1 })).hint).toBe('Rote Stellen abdecken');
+    expect(checkReq({ kind: 'clean' }, a({ pimplesTotal: 4 })).done).toBe(true);
+  });
+
+  it('lips need the right colour family and enough coverage', () => {
+    const req: Req = { kind: 'lips', family: 'rot' };
+    expect(checkReq(req, a({ lips: { coverage: 0.9, family: 'rot' } })).done).toBe(true);
+    expect(checkReq(req, a({ lips: { coverage: 0.9, family: 'rosa' } })).hint).toBe('Andere Farbe nehmen');
+    expect(checkReq(req, a({ lips: { coverage: 0.35, family: 'rot' } })).score).toBeCloseTo(0.5, 1);
+  });
+
+  it('eyes ask for both sides', () => {
+    const r = checkReq({ kind: 'eyes', family: 'gold' }, a({ eyes: { coverage: [0.8, 0.1], family: 'gold' } }));
+    expect(r.done).toBe(false);
+    expect(r.hint).toBe('Beide Augen gleich schminken');
+  });
+
+  it('winged liner needs band and wing', () => {
+    const req: Req = { kind: 'liner', wing: true };
+    expect(checkReq(req, a({ liner: { band: [0.8, 0.8], wing: [0, 0] } })).hint).toBe('Schwung nach außen ziehen');
+    expect(checkReq(req, a({ liner: { band: [0.8, 0.8], wing: [0.5, 0.5] } })).done).toBe(true);
+  });
+
+  it('subtle fails with loud colours', () => {
+    expect(checkReq({ kind: 'subtle' }, a({})).done).toBe(true);
+    expect(checkReq({ kind: 'subtle' }, a({ lips: { coverage: 0.8, family: 'schwarz' } })).done).toBe(false);
+    expect(checkReq({ kind: 'subtle' }, a({ glitter: 3 })).hint).toBe('Kein Glitzer');
+  });
+
+  it('every requirement has a German label', () => {
+    for (const o of OCCASIONS) for (const r of o.build(() => 0.3)) expect(reqLabel(r).length).toBeGreaterThan(3);
+  });
+});
+
+describe('verdict', () => {
+  it('maps score to kisses', () => {
+    expect(kissesFor(0.95)).toBe(3);
+    expect(kissesFor(0.75)).toBe(2);
+    expect(kissesFor(0.5)).toBe(1);
+    expect(kissesFor(0.2)).toBe(0);
+  });
+
+  it('pays more for better work', () => {
+    const reqs: Req[] = [{ kind: 'clean' }, { kind: 'gloss' }];
+    const skin = { total: 3, popped: 3, cleanPops: 3, messyPops: 0, mirrorGoo: 0 };
+    const good = evaluate(reqs, a({ pimplesTotal: 3, gloss: 0.6 }), skin, 40);
+    const bad = evaluate(reqs, a({ pimplesTotal: 3, pimplesLeft: 3 }), { ...skin, popped: 0, cleanPops: 0 }, 40);
+    expect(good.kisses).toBe(3);
+    expect(good.pay).toBe(40);
+    expect(bad.pay).toBeLessThan(good.pay);
+    expect(good.tip).toBeGreaterThan(bad.tip);
+  });
+});
+
+describe('customers', () => {
+  it('are reproducible from a seed', () => {
+    const x = generateCustomer(1234, 2, STARTER_PRODUCTS);
+    const y = generateCustomer(1234, 2, STARTER_PRODUCTS);
+    expect(x).toEqual(y);
+  });
+
+  it('have pimples that do not overlap', () => {
+    for (let seed = 1; seed < 60; seed++) {
+      const c = generateCustomer(seed, 3, STARTER_PRODUCTS);
+      expect(c.pimples.length).toBeGreaterThanOrEqual(2);
+      for (let i = 0; i < c.pimples.length; i++)
+        for (let j = i + 1; j < c.pimples.length; j++)
+          expect(Math.hypot(c.pimples[i].x - c.pimples[j].x, c.pimples[i].y - c.pimples[j].y)).toBeGreaterThanOrEqual(20);
+      expect(c.pimples.filter((p) => p.kind === 'beule').length).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('day one is doable with starter products', () => {
+    for (let base = 1; base < 30; base++) {
+      const day = generateDay(1, STARTER_PRODUCTS, base);
+      expect(day).toHaveLength(3);
+      for (const c of day) expect(missingFor(c.reqs, STARTER_PRODUCTS)).toEqual([]);
+      expect(new Set(day.map((c) => c.name)).size).toBe(3);
+    }
+  });
+
+  it('every requirement can be bought somewhere', () => {
+    for (const o of OCCASIONS) for (const r of o.build(() => 0.7)) if (r.kind !== 'subtle') expect(productsFor(r).length).toBeGreaterThan(0);
+  });
+});
+
+describe('colour', () => {
+  it('measures distance', () => {
+    expect(deltaEHex('#ff0000', '#ff0000')).toBe(0);
+    expect(deltaEHex('#ff0000', '#00ff00')).toBeGreaterThan(50);
+    expect(mix('#000000', '#ffffff', 0.5)).toBe('#808080');
+  });
+
+  it('keeps the main text colours readable', () => {
+    expect(contrast('#2A1A24', '#E8C4B6')).toBeGreaterThan(7);
+    expect(contrast('#FFFFFF', '#B3123B')).toBeGreaterThan(4.5);
+    expect(contrast('#2A1A24', '#F6E27F')).toBeGreaterThan(7);
+  });
+});
+
+describe('save', () => {
+  const memory = (): KeyValueStore & { data: Map<string, string> } => {
+    const data = new Map<string, string>();
+    return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v), removeItem: (k) => void data.delete(k) };
+  };
+
+  it('round-trips', () => {
+    const store = memory();
+    const s = { ...defaultSave(42), money: 77, day: 3 };
+    expect(writeSave(store, s)).toBe(true);
+    expect(loadSave(store)).toEqual(s);
+  });
+
+  it('repairs broken data', () => {
+    const s = normalize({ day: -3, money: 'viel', owned: ['quatsch', 'glitzer'] });
+    expect(s.day).toBe(1);
+    expect(s.money).toBe(20);
+    expect(s.owned).toContain('glitzer');
+    expect(s.owned).not.toContain('quatsch');
+    for (const id of STARTER_PRODUCTS) expect(s.owned).toContain(id);
+  });
+
+  it('buys only with enough money', () => {
+    const s = { ...defaultSave(1), money: 30 };
+    const glitter = PRODUCTS.find((p) => p.id === 'glitzer')!;
+    expect(buy(s, 'glitzer')).toEqual({ ok: false, reason: 'money' });
+    const rich = buy({ ...s, money: 100 }, 'glitzer');
+    expect(rich.ok && rich.save.money).toBe(100 - glitter.price);
+    expect(buy(s, 'foundation')).toEqual({ ok: false, reason: 'owned' });
+  });
+
+  it('keeps at most the newest photos', () => {
+    let s = defaultSave(1);
+    for (let i = 0; i < MAX_PHOTOS + 5; i++) s = addPhoto(s, { id: `p${i}`, name: 'A', title: 'B', kisses: 2, day: 1, img: 'data:' });
+    expect(s.photos).toHaveLength(MAX_PHOTOS);
+    expect(s.photos[0].id).toBe(`p${MAX_PHOTOS + 4}`);
+  });
+});

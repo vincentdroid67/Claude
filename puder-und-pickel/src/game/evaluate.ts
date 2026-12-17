@@ -1,0 +1,175 @@
+// Checks a finished look against the order. Pure functions: easy to test.
+
+import { reqLabel, type Req } from './orders';
+
+export interface Analysis {
+  lips: { coverage: number; family: string | null };
+  gloss: number;
+  eyes: { coverage: [number, number]; family: string | null };
+  liner: { band: [number, number]; wing: [number, number] };
+  mascara: [number, number];
+  cheeks: { coverage: [number, number]; family: string | null };
+  foundation: { coverage: number; deltaE: number | null };
+  contour: number;
+  highlight: number;
+  brows: [number, number];
+  glitter: number;
+  gems: number;
+  freckles: number;
+  pimplesLeft: number;
+  marksVisible: number;
+  pimplesTotal: number;
+}
+
+export interface SkinStats {
+  total: number;
+  popped: number;
+  cleanPops: number;
+  messyPops: number;
+  mirrorGoo: number; // 0 clean .. 1 covered
+}
+
+export interface ReqResult {
+  req: Req;
+  label: string;
+  done: boolean;
+  score: number; // 0..1
+  hint: string | null;
+}
+
+export const EMPTY_ANALYSIS: Analysis = {
+  lips: { coverage: 0, family: null },
+  gloss: 0,
+  eyes: { coverage: [0, 0], family: null },
+  liner: { band: [0, 0], wing: [0, 0] },
+  mascara: [0, 0],
+  cheeks: { coverage: [0, 0], family: null },
+  foundation: { coverage: 0, deltaE: null },
+  contour: 0,
+  highlight: 0,
+  brows: [0, 0],
+  glitter: 0,
+  gems: 0,
+  freckles: 0,
+  pimplesLeft: 0,
+  marksVisible: 0,
+  pimplesTotal: 0,
+};
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+const min2 = (p: [number, number]) => Math.min(p[0], p[1]);
+
+const LOUD_LIPS = ['rot', 'schwarz', 'beere', 'orange', 'pink'];
+const LOUD_EYES = ['dunkel', 'lila', 'blau', 'gruen', 'pink', 'silber'];
+
+export function checkReq(req: Req, a: Analysis): ReqResult {
+  const label = reqLabel(req);
+  const res = (score: number, hint: string | null): ReqResult => {
+    const s = clamp01(score);
+    return { req, label, done: s >= 0.999, score: s, hint: s >= 0.999 ? null : hint };
+  };
+  switch (req.kind) {
+    case 'clean': {
+      const total = Math.max(1, a.pimplesTotal);
+      if (a.pimplesLeft > 0) return res(1 - (a.pimplesLeft + a.marksVisible * 0.5) / total, a.pimplesLeft === 1 ? 'Noch 1 Pickel' : `Noch ${a.pimplesLeft} Pickel`);
+      if (a.marksVisible > 0) return res(1 - (a.marksVisible * 0.5) / total, 'Rote Stellen abdecken');
+      return res(1, null);
+    }
+    case 'even': {
+      const cov = clamp01(a.foundation.coverage / 0.55);
+      const dE = a.foundation.deltaE;
+      if (cov < 1) return res(cov * 0.8, 'Mehr Foundation auftragen');
+      if (dE !== null && dE > 14) return res(0.5, 'Falscher Farbton');
+      return res(1, null);
+    }
+    case 'lips': {
+      const cov = clamp01(a.lips.coverage / 0.7);
+      const right = a.lips.family === req.family;
+      if (a.lips.coverage < 0.05) return res(0, 'Lippen ausmalen');
+      if (!right) return res(cov * 0.4, 'Andere Farbe nehmen');
+      return res(cov, 'Lippen ganz ausmalen');
+    }
+    case 'gloss':
+      return res(a.gloss / 0.4, 'Lipgloss auftragen');
+    case 'eyes': {
+      const cov = clamp01(min2(a.eyes.coverage) / 0.45);
+      const right = a.eyes.family === req.family;
+      if (Math.max(...a.eyes.coverage) < 0.05) return res(0, 'Lidschatten auftragen');
+      if (!right) return res(cov * 0.4, 'Andere Farbe nehmen');
+      if (min2(a.eyes.coverage) < 0.45 && Math.max(...a.eyes.coverage) >= 0.45) return res(cov, 'Beide Augen gleich schminken');
+      return res(cov, 'Mehr Lidschatten');
+    }
+    case 'liner': {
+      const band = clamp01(min2(a.liner.band) / 0.5);
+      if (!req.wing) return res(band, Math.max(...a.liner.band) >= 0.5 ? 'Beide Augen' : 'Strich am Wimpernrand ziehen');
+      const wing = clamp01(min2(a.liner.wing) / 0.35);
+      if (band < 1) return res(band * 0.6 + wing * 0.4, 'Strich am Wimpernrand ziehen');
+      return res(0.6 + wing * 0.4, 'Schwung nach außen ziehen');
+    }
+    case 'mascara':
+      return res(min2(a.mascara) / 0.6, Math.max(...a.mascara) >= 0.6 ? 'Beide Augen tuschen' : 'Wimpern tuschen');
+    case 'cheeks': {
+      const cov = clamp01(min2(a.cheeks.coverage) / 0.35);
+      if (Math.max(...a.cheeks.coverage) < 0.05) return res(0, 'Rouge auftragen');
+      if (a.cheeks.family !== req.family) return res(cov * 0.4, 'Andere Farbe nehmen');
+      return res(cov, 'Beide Wangen');
+    }
+    case 'contour':
+      return res(a.contour / 0.05, 'Unter den Wangenknochen schattieren');
+    case 'highlight':
+      return res(a.highlight / 0.02, 'Wangenknochen betonen');
+    case 'glitter':
+      return res(a.glitter / 8, 'Mehr Glitzer');
+    case 'gems':
+      return res(a.gems / 3, a.gems === 0 ? 'Steinchen aufkleben' : 'Mehr Steinchen');
+    case 'freckles':
+      return res(a.freckles / 12, 'Mehr Sommersprossen');
+    case 'brows':
+      return res(min2(a.brows) / 0.4, 'Brauen nachziehen');
+    case 'subtle': {
+      const problems: string[] = [];
+      if (a.lips.coverage > 0.2 && a.lips.family && LOUD_LIPS.includes(a.lips.family)) problems.push('Lippen zu kräftig');
+      if (Math.max(...a.eyes.coverage) > 0.2 && a.eyes.family && LOUD_EYES.includes(a.eyes.family)) problems.push('Augen zu kräftig');
+      if (a.glitter > 0 || a.gems > 0) problems.push('Kein Glitzer');
+      if (Math.max(...a.cheeks.coverage) > 0.9) problems.push('Weniger Rouge');
+      if (Math.max(...a.liner.wing) > 0.35) problems.push('Kein Schwung');
+      return res(1 - problems.length * 0.5, problems[0] ?? null);
+    }
+  }
+}
+
+export interface Verdict {
+  results: ReqResult[];
+  score: number;
+  kisses: 0 | 1 | 2 | 3;
+  pay: number;
+  tip: number;
+  line: string;
+}
+
+export function kissesFor(score: number): 0 | 1 | 2 | 3 {
+  if (score >= 0.9) return 3;
+  if (score >= 0.7) return 2;
+  if (score >= 0.45) return 1;
+  return 0;
+}
+
+const LINES: Record<0 | 1 | 2 | 3, string[]> = {
+  3: ['Wow! Das bin ja ich, nur besser!', 'Perfekt! Ich komme wieder.', 'Genau so wollte ich das!'],
+  2: ['Schön! Fast genau so, wie ich wollte.', 'Gefällt mir. Danke!'],
+  1: ['Naja. Ein paar Sachen fehlen.', 'Hm. So hatte ich mir das nicht vorgestellt.'],
+  0: ['Das war nicht mein Auftrag!', 'So gehe ich nicht vor die Tür.'],
+};
+
+export function evaluate(reqs: Req[], a: Analysis, skin: SkinStats, basePay: number, pickLine = 0): Verdict {
+  const results = reqs.map((r) => checkReq(r, a));
+  const weights = results.map((r) => (r.req.kind === 'clean' ? 1.5 : 1));
+  const total = weights.reduce((s, w) => s + w, 0) || 1;
+  const score = results.reduce((s, r, i) => s + r.score * weights[i], 0) / total;
+  const kisses = kissesFor(score);
+  const pay = Math.round(basePay * (0.3 + 0.7 * score));
+  const popQuality = skin.total > 0 ? skin.cleanPops / skin.total : 1;
+  const tip = Math.max(0, Math.round(kisses * 3 + popQuality * 4 - skin.mirrorGoo * 4 - skin.messyPops));
+  const lines = LINES[kisses];
+  return { results, score, kisses, pay, tip, line: lines[pickLine % lines.length] };
+}
