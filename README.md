@@ -3,17 +3,11 @@
 Persönliche Vokabel-App für Spanisch. Läuft offline auf iPhone, iPad und PC.
 Die genaue Beschreibung steht in [spec.md](spec.md).
 
-## Auf iPhone und iPad installieren (kostenlos)
+## Installieren (iPhone und iPad)
 
-1. Öffne die App-Adresse in **Safari** (nicht Chrome).
-2. Tippe auf **Teilen** (Viereck mit Pfeil nach oben).
-3. Tippe auf **„Zum Home-Bildschirm“** → **Hinzufügen**.
-4. Starte die App ab jetzt immer über das Icon.
+In **Safari** öffnen → **Teilen** → **„Zum Home-Bildschirm“**. Danach immer übers Icon starten.
 
-**Wichtig:**
-- Jedes Gerät hat seinen **eigenen Speicher**. iPhone und iPad teilen keine Daten von selbst.
-- Abgleichen: **Backup speichern** → Datei per AirDrop schicken → dort **Backup einspielen** → **Zusammenführen**.
-- Mach regelmäßig ein Backup. Die App erinnert dich nach 14 Tagen.
+Jedes Gerät speichert für sich. Abgleichen: **Backup speichern** → AirDrop → **Backup einspielen** → **Zusammenführen**.
 
 ## Wo wird gespeichert?
 
