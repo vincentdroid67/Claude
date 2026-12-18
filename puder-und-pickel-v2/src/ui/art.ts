@@ -2,6 +2,7 @@
 
 import type { Drawing } from '../data/catalog';
 import type { Decor } from '../data/decor';
+import type { Glyph } from '../game/stickers';
 import { darken, lighten, mix, rgba } from '../game/color';
 
 const INK = '#2A1A24';
@@ -283,6 +284,37 @@ export function kissSvg(filled: boolean): string {
     <path d="M30 13c-4-7-11-10-17-7C7 9 3 15 2 20c6 2 18 1 28-1 10 2 22 3 28 1-1-5-5-11-11-14-6-3-13 0-17 7z" fill="${c}" stroke="${s}" stroke-width="2" stroke-dasharray="${filled ? '' : '3 3'}"/>
     <path d="M2 21c5 9 15 15 28 15s23-6 28-15c-6 3-18 4-28 2-10 2-22 1-28-2z" fill="${c}" stroke="${s}" stroke-width="2" stroke-dasharray="${filled ? '' : '3 3'}"/>
     ${filled ? '<path d="M8 20h44M14 26l3 4M22 28l1 5M30 29v5M38 28l-1 5M46 26l-3 4M18 12l2 4M27 10l1 5M34 10l-1 5M42 12l-2 4" stroke="rgba(255,255,255,.28)" stroke-width="1.4" stroke-linecap="round"/>' : ''}
+  </svg>`;
+}
+
+const GLYPHS: Record<Glyph, string> = {
+  pimple: `<ellipse cx="50" cy="60" rx="25" ry="12" fill="#E7A79A"/><circle cx="50" cy="52" r="14" fill="#D9506F"/><circle cx="50" cy="48" r="7" fill="#FFF6D6"/>`,
+  giant: `<ellipse cx="50" cy="64" rx="30" ry="12" fill="#E7A79A"/><circle cx="50" cy="50" r="21" fill="#D9506F"/><path d="M33 44c4 2 6 6 5 10M66 42c-4 3-5 7-3 11M44 66c2-3 6-4 10-3" stroke="#9E2A44" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="50" cy="44" r="10" fill="#FFF6D6"/>`,
+  drop: `<path d="M50 22c11 17 19 27 19 38a19 19 0 0 1-38 0c0-11 8-21 19-38z" fill="#F3E6A6" stroke="${INK}" stroke-width="3"/><ellipse cx="43" cy="58" rx="4" ry="7" fill="#fff" opacity=".7"/>`,
+  hair: `<path d="M28 72c10-4 14-12 10-20s4-14 12-12 12-4 10-12 8-10 14-8" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="28" cy="72" r="4" fill="#D9506F"/>`,
+  steam: `<path d="M34 72c-8-8 8-14 0-24s8-14 0-22M50 72c-8-8 8-14 0-24s8-14 0-22M66 72c-8-8 8-14 0-24s8-14 0-22" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+  kiss: `<path d="M50 43c-4-7-11-10-17-7-6 3-10 9-11 14 6 2 18 1 28-1 10 2 22 3 28 1-1-5-5-11-11-14-6-3-13 0-17 7z" fill="${CHERRY}"/><path d="M22 51c5 9 15 15 28 15s23-6 28-15c-6 3-18 4-28 2-10 2-22 1-28-2z" fill="${CHERRY}"/>`,
+  star: `<path d="M50 22l8 18 19 2-14 13 4 19-17-10-17 10 4-19-14-13 19-2z" fill="#FFF6D6" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`,
+  heart: `<path d="M50 74C34 62 24 54 24 42a13 13 0 0 1 26-3 13 13 0 0 1 26 3c0 12-10 20-26 32z" fill="${CHERRY}"/><ellipse cx="37" cy="42" rx="4" ry="6" fill="#fff" opacity=".45"/>`,
+  coin: `<circle cx="50" cy="50" r="23" fill="${BRASS_L}" stroke="${BRASS_D}" stroke-width="4"/><text x="50" y="60" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="28" fill="${BRASS_D}">€</text>`,
+  calendar: `<rect x="27" y="28" width="46" height="44" rx="5" fill="#FFF6D6" stroke="${INK}" stroke-width="3"/><rect x="27" y="28" width="46" height="12" rx="5" fill="${CHERRY}"/><text x="50" y="66" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="22" fill="${INK}">7</text>`,
+  sparkle: `<path d="M44 26l5 14 14 5-14 5-5 14-5-14-14-5 14-5zM66 52l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#FFF6D6" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`,
+  mirror: `<ellipse cx="50" cy="48" rx="17" ry="22" fill="#CFE3E2" stroke="${BRASS_D}" stroke-width="5"/><path d="M42 38c3-5 7-7 11-7" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M50 70v8M42 78h16" stroke="${BRASS_D}" stroke-width="5" stroke-linecap="round"/>`,
+  crown: `<path d="M26 66l-2-28 14 12 12-18 12 18 14-12-2 28z" fill="${BRASS_L}" stroke="${BRASS_D}" stroke-width="3" stroke-linejoin="round"/><circle cx="50" cy="54" r="4" fill="${CHERRY}"/>`,
+  clock: `<circle cx="50" cy="52" r="22" fill="#FFF6D6" stroke="${INK}" stroke-width="4"/><path d="M50 52V38M50 52l10 6" stroke="${INK}" stroke-width="4" stroke-linecap="round"/><path d="M44 24h12" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`,
+  house: `<path d="M26 50l24-22 24 22v24H26z" fill="#FFF6D6" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M50 66c-7-5-10-8-10-12a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 4-3 7-10 12z" fill="${CHERRY}"/>`,
+  list: `<rect x="30" y="24" width="40" height="52" rx="4" fill="#FFF6D6" stroke="${INK}" stroke-width="3"/><path d="M37 40l4 4 7-8M37 54l4 4 7-8M53 42h10M53 56h10" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  book: `<path d="M50 34c-8-6-18-7-26-5v40c8-2 18-1 26 5 8-6 18-7 26-5V29c-8-2-18-1-26 5z" fill="#FFF6D6" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M50 34v40" stroke="${INK}" stroke-width="3"/><path d="M50 62c-5-4-7-6-7-9a3.5 3.5 0 0 1 7-1 3.5 3.5 0 0 1 7 1c0 3-2 5-7 9z" fill="${CHERRY}" transform="translate(-13 -6)"/>`,
+};
+
+/** A round sticker for the album: in colour when you have it, grey when not. */
+export function stickerArt(glyph: Glyph, color: string, on: boolean): string {
+  return `<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+    <circle cx="50" cy="52" r="44" fill="rgba(42,26,36,.18)"/>
+    <circle cx="50" cy="49" r="44" fill="#fff"/>
+    <circle cx="50" cy="49" r="38" fill="${on ? color : '#E4DCD6'}"/>
+    <g opacity="${on ? 1 : 0.25}" ${on ? '' : 'style="filter:grayscale(1)"'}>${GLYPHS[glyph]}</g>
+    ${on ? '<path d="M24 30c6-8 14-12 22-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".55"/>' : ''}
   </svg>`;
 }
 

@@ -9,15 +9,19 @@ import { TOOLS } from '../data/tools';
 import { SENSITIVE_ZONE, traitById } from '../data/traits';
 import { regularById } from '../data/regulars';
 import { afterVisit, newRegularState, planDay, regularCustomer, MAX_HEARTS } from '../game/regulars';
+import { BONUS_MONEY, checkQuests, makeQuests, questDef } from '../game/quests';
+import { STICKERS, newStickers } from '../game/stickers';
+import { REGULARS } from '../data/regulars';
 import { DECOR, decorById, type DecorSlot } from '../data/decor';
 import { generateDay, type Customer } from '../game/customer';
 import { checkReq, evaluate, EMPTY_ANALYSIS, type Analysis, type SkinStats, type Verdict } from '../game/evaluate';
 import { reqLabel } from '../game/orders';
-import { addPhoto, buy, defaultSave, getStore, loadSave, normalize, placeDecor, writeSave, SAVE_KEY, type SaveData } from '../game/save';
+import { addPhoto, buy, defaultSave, getStore, loadSave, newCounters, normalize, placeDecor, writeSave, COUNTER_KEYS, SAVE_KEY, type Counters, type SaveData } from '../game/save';
 import { lighten, mix } from '../game/color';
+import { genitive } from '../game/words';
 import { clamp } from '../render/geom';
 import { button, clear, euro, h, reducedMotion, wait } from './dom';
-import { BELL, ICONS, bulbGlow, bulbSvg, decorArt, heartSvg, kissSvg, productArt, tableTop } from './art';
+import { BELL, ICONS, bulbGlow, bulbSvg, decorArt, heartSvg, kissSvg, productArt, stickerArt, tableTop } from './art';
 import * as sfx from '../audio';
 import { buzz, setVibrationEnabled } from '../haptics';
 
@@ -63,9 +67,6 @@ const HOW_TO: Record<Kind, string> = {
   freckles: 'Tupf über Nase und Wangen.',
   lashes: 'Tippe auf ein Auge.',
 };
-
-/** Lenas, but Doris' */
-const genitive = (name: string) => (/[sxzß]$/.test(name) ? `${name}'` : `${name}s`);
 
 /** What a customer pays at most, bonus included. */
 const maxPay = (c: Customer) => Math.round(c.pay * (traitById(c.trait)?.payFactor ?? 1));
@@ -160,6 +161,12 @@ export class Game {
   private shopTab: 'makeup' | 'tools' | 'decor' = 'makeup';
   /** hearts of a regular after her visit, for the receipt */
   private resultHearts: number | null = null;
+  /** clean pops in a row, across customers */
+  private streak = 0;
+  /** news after a customer: tasks done, presents, stickers */
+  private news: string[] = [];
+  private albumTab: 'sticker' | 'kundinnen' | 'fotos' = 'sticker';
+  private toastBox!: HTMLElement;
   // customers in a hurry
   private timeLeft = 0;
   private timerShown = -1;
@@ -176,6 +183,7 @@ export class Game {
     if (kept && (!this.store || this.store.getItem(SAVE_KEY) === null)) this.save = normalize(kept);
     sfx.setSoundEnabled(this.save.settings.sound);
     setVibrationEnabled(this.save.settings.vibration);
+    this.streak = this.save.totals.cleanStreak;
 
     const canvas = h('canvas', { class: 'stage', 'aria-label': 'Spiegel' });
     this.glassUi = h('div', { class: 'glass-ui' });
@@ -184,7 +192,8 @@ export class Game {
     this.hintBox = h('div', { class: 'hint-box', 'aria-live': 'polite' });
     this.gaugeBox = h('div', { class: 'gauge-box' });
     this.centerBox = h('div', { class: 'center-box' });
-    this.glassUi.append(this.centerBox, this.noteBox, this.bubbleBox, this.gaugeBox, this.hintBox);
+    this.toastBox = h('div', { class: 'toast-box', 'aria-live': 'polite' });
+    this.glassUi.append(this.centerBox, this.noteBox, this.bubbleBox, this.gaugeBox, this.hintBox, this.toastBox);
     this.top = h('div', { class: 'topbar' });
     this.tableUi = h('div', { class: 'table-ui' });
     this.sheet = h('div', { class: 'sheet', hidden: true });
@@ -278,6 +287,46 @@ export class Game {
     }
     this.day = day;
     this.portraits.clear();
+    // three new tasks when the day begins, made for today's customers
+    if (this.save.quests.day !== this.save.day) {
+      const list = makeQuests({ day: this.save.day, customers: day, owned: this.save.dayOwned }, this.save.seedBase);
+      this.save = { ...this.save, quests: { day: this.save.day, list, bonus: false }, dayStats: newCounters() };
+      this.persist();
+    }
+  }
+
+  /** Today's tasks, as a card on the table. */
+  private questCard(): HTMLElement {
+    const q = this.save.quests;
+    return h(
+      'div',
+      { class: 'quests' },
+      h('p', { class: 'quests-head' }, h('span', {}, 'Aufgaben für heute'), h('span', { class: 'quests-gift' }, q.bonus ? 'Geschenk abgeholt' : 'Alle 3: Geschenk')),
+      ...q.list.map((x) => {
+        const def = questDef(x.id);
+        if (!def) return null;
+        const have = Math.min(x.target, this.save.dayStats[def.key]);
+        return h(
+          'p',
+          { class: `quest${x.done ? ' done' : ''}` },
+          h('span', { class: 'box', 'aria-hidden': 'true' }),
+          h('span', { class: 'quest-text' }, def.text(x.target)),
+          h('span', { class: 'quest-count' }, x.done ? `+${euro(x.reward)}` : `${have}/${x.target}`),
+        );
+      }),
+    );
+  }
+
+  /** Small notes that slide in at the top of the mirror, one after another. */
+  private async showNews(): Promise<void> {
+    while (this.news.length) {
+      const text = this.news.shift()!;
+      clear(this.toastBox);
+      this.toastBox.append(h('p', { class: 'toast' }, text));
+      sfx.sfxPaper();
+      await wait(2300);
+    }
+    clear(this.toastBox);
   }
 
   private portraitOf(c: Customer): string {
@@ -391,7 +440,7 @@ export class Game {
           'div',
           { class: 'row' },
           button('Laden', () => this.openShop(), { class: 'btn' }),
-          button('Fotos', () => this.openGallery(), { class: 'btn' }),
+          button('Album', () => this.openAlbum(), { class: 'btn' }),
           button('Einstellungen', () => this.openSettings(), { class: 'btn' }),
         ),
       ),
@@ -448,12 +497,13 @@ export class Game {
         h(
           'div',
           { class: 'book-table' },
+          this.questCard(),
           button(`${open[0].name} hereinbitten`, () => this.startCustomer(open[0]), { class: 'btn primary big' }),
           h(
             'div',
             { class: 'row' },
             button('Laden', () => this.openShop(), { class: 'btn' }),
-            button('Fotos', () => this.openGallery(), { class: 'btn' }),
+            button('Album', () => this.openAlbum(), { class: 'btn' }),
             button('Menü', () => this.showTitle(), { class: 'btn' }),
           ),
         ),
@@ -472,6 +522,7 @@ export class Game {
             h('p', { class: 'receipt-head' }, `Feierabend! Tag ${this.save.day} geschafft.`),
             h('p', { class: 'line' }, h('span', {}, 'Heute verdient'), h('b', {}, euro(earned))),
             h('p', { class: 'line' }, h('span', {}, 'Küsse'), h('b', {}, `${kisses} von 9`)),
+            h('p', { class: 'line' }, h('span', {}, 'Aufgaben'), h('b', {}, `${this.save.quests.list.filter((q) => q.done).length} von ${this.save.quests.list.length}`)),
           ),
           h(
             'div',
@@ -744,6 +795,7 @@ export class Game {
 
   private countPop(p: Pimple, clean: boolean): void {
     const st = this.stats;
+    this.streak = clean ? this.streak + 1 : 0;
     st.popped++;
     if (clean) st.clean++;
     else st.messy++;
@@ -1057,26 +1109,77 @@ export class Game {
     this.stage.zoomHome(0.5);
     this.stage.expr = { eyes: v.kisses >= 2 ? 'happy' : 'open', browLift: v.kisses === 3 ? 0.6 : 0, look: [0, 0] };
     const photo = this.stage.portrait(240).toDataURL('image/jpeg', 0.8);
+    const counted: Partial<Counters> = {
+      customers: 1,
+      pimples: this.stats.popped,
+      cleanPops: this.stats.clean,
+      mitesser: this.stats.mitesser,
+      beulen: this.stats.beulen,
+      riesig: this.stats.riesig,
+      zysten: this.stats.zysten,
+      haare: this.stats.haare,
+      kisses: v.kisses,
+      threeKiss: v.kisses === 3 ? 1 : 0,
+      earned,
+      lipsRed: this.analysis.lips.family === 'rot' && this.analysis.lips.coverage >= 0.4 ? 1 : 0,
+      glitter: this.analysis.glitter > 0 ? 1 : 0,
+      cleanMirror: skin.mirrorGoo < 0.05 ? 1 : 0,
+      noOuch: sim.pimples.length > 0 && sim.ouches === 0 ? 1 : 0,
+      steamed: sim.steamed ? 1 : 0,
+      regulars: reg ? 1 : 0,
+      difficult: trait ? 1 : 0,
+      promi: c.trait === 'promi' ? 1 : 0,
+    };
+    const add = <T extends Counters>(base: T): T => ({ ...base, ...Object.fromEntries(COUNTER_KEYS.map((k) => [k, base[k] + (counted[k] ?? 0)])) });
     let save: SaveData = {
       ...this.save,
       money: this.save.money + earned,
       today: [...this.save.today, { id: c.id, name: c.name, kisses: v.kisses, earned }],
       regulars,
-      totals: {
-        ...this.save.totals,
-        customers: this.save.totals.customers + 1,
-        pimples: this.save.totals.pimples + this.stats.popped,
-        kisses: this.save.totals.kisses + v.kisses,
-        earned: this.save.totals.earned + earned,
-        difficult: this.save.totals.difficult + (trait ? 1 : 0),
-        promi: this.save.totals.promi + (c.trait === 'promi' ? 1 : 0),
-        regulars: this.save.totals.regulars + (reg ? 1 : 0),
-      },
+      dayStats: add(this.save.dayStats),
+      totals: { ...add(this.save.totals), cleanStreak: this.streak, bestCleanStreak: Math.max(this.save.totals.bestCleanStreak, this.streak) },
     };
+    save = this.rewards(save);
     save = addPhoto(save, { id: `${this.save.day}-${c.id}`, name: c.name, title: c.title, kisses: v.kisses, day: this.save.day, img: photo });
     this.save = save;
     this.persist();
     window.setTimeout(() => this.showResult(c, v, photo), 450);
+  }
+
+  /** Tasks that are done now, the present for all three, new stickers. */
+  private rewards(save: SaveData): SaveData {
+    const q = checkQuests(save.quests.list, save.dayStats);
+    let money = save.money;
+    let owned = save.owned;
+    let bonus = save.quests.bonus;
+    for (const f of q.fresh) {
+      money += f.reward;
+      this.news.push(`Aufgabe geschafft! +${euro(f.reward)}`);
+    }
+    if (!bonus && q.list.length > 0 && q.list.every((x) => x.done)) {
+      bonus = true;
+      const gift = RARE_PRODUCTS.find((p) => !owned.includes(p.id));
+      if (gift) {
+        owned = [...owned, gift.id];
+        this.news.push(`Alle 3 Aufgaben! Geschenk: ${gift.name}`);
+      } else {
+        money += BONUS_MONEY;
+        this.news.push(`Alle 3 Aufgaben! +${euro(BONUS_MONEY)}`);
+      }
+    }
+    let next: SaveData = {
+      ...save,
+      money,
+      owned,
+      quests: { ...save.quests, list: q.list, bonus },
+      totals: { ...save.totals, questsDone: save.totals.questsDone + q.fresh.length },
+    };
+    const fresh = newStickers(next);
+    if (fresh.length) {
+      next = { ...next, stickers: [...next.stickers, ...fresh] };
+      for (const id of fresh) this.news.push(`Neuer Sticker: ${STICKERS.find((x) => x.id === id)!.name}`);
+    }
+    return next;
   }
 
   private async showResult(c: Customer, v: Verdict, photo: string): Promise<void> {
@@ -1145,6 +1248,8 @@ export class Game {
       await wait(reducedMotion() ? 0 : 420);
     }
     sfx.sfxCoins(3);
+    this.renderTop();
+    void this.showNews();
   }
 
   private leaveCustomer(): void {
@@ -1576,23 +1681,110 @@ export class Game {
     this.openSheet('Laden', body);
   }
 
-  private openGallery(): void {
-    const photos = this.save.photos;
-    const body = h('div', { class: 'gallery' });
-    if (!photos.length) body.append(h('p', { class: 'empty' }, 'Noch keine Fotos. Nach jeder Kundin kommt hier ein Foto rein.'));
-    photos.forEach((p, i) =>
+  /** Stickers, regulars and photos. */
+  private openAlbum(tab = this.albumTab): void {
+    this.albumTab = tab;
+    const body = h('div', { class: 'album' });
+    const stickers = () => {
+      const have = STICKERS.filter((st) => this.save.stickers.includes(st.id)).length;
+      body.append(h('p', { class: 'album-count' }, `${have} von ${STICKERS.length} Stickern`));
+      const grid = h('div', { class: 'sticker-grid' });
+      for (const st of STICKERS) {
+        const on = this.save.stickers.includes(st.id);
+        grid.append(
+          h(
+            'figure',
+            { class: `sticker${on ? ' on' : ''}` },
+            h('span', { class: 'sticker-art', html: stickerArt(st.glyph, st.color, on) }),
+            h('figcaption', {}, h('b', {}, st.name), on ? null : h('small', {}, st.hint)),
+          ),
+        );
+      }
+      body.append(grid);
+    };
+    const regulars = () => {
+      body.append(h('p', { class: 'album-count' }, 'Stammkundinnen kommen wieder. Jede hat eine Geschichte.'));
+      for (const reg of REGULARS) {
+        const st = this.save.regulars[reg.id];
+        const met = !!st && st.visits > 0;
+        const done = met && st.visits >= reg.chapters.length;
+        let face: HTMLElement;
+        if (met) {
+          const c = regularCustomer(reg, st, Math.min(st.visits, reg.chapters.length - 1), this.save.day, this.save.owned);
+          const wall = decorById(this.save.decor.wall)!.colors;
+          face = h('img', { class: 'reg-face', src: quickPortrait({ ...c, pimples: [] }, 120, [wall[2], wall[3]]).toDataURL('image/jpeg', 0.85), alt: '' });
+        } else face = h('span', { class: 'reg-face unknown', 'aria-hidden': 'true' }, '?');
+        body.append(
+          h(
+            'div',
+            { class: `reg${met ? '' : ' locked'}` },
+            face,
+            h(
+              'div',
+              { class: 'reg-text' },
+              h('b', {}, met ? `${reg.name}, ${reg.age}` : 'Noch nicht da'),
+              h('span', {}, met ? reg.about : reg.unlockDay > this.save.day ? `Kommt ab Tag ${reg.unlockDay}.` : 'Kommt bald.'),
+              met
+                ? h(
+                    'span',
+                    { class: 'reg-progress' },
+                    done ? 'Geschichte fertig' : `${st.visits} von ${reg.chapters.length} Teilen erlebt`,
+                    h('span', { class: 'heart-row', 'aria-label': `${st.hearts} von ${MAX_HEARTS} Herzen`, html: Array.from({ length: MAX_HEARTS }, (_, i) => heartSvg(i < st.hearts)).join('') }),
+                  )
+                : null,
+            ),
+          ),
+        );
+      }
+    };
+    const photos = () => {
+      const list = this.save.photos;
+      const t = this.save.totals;
+      body.append(h('p', { class: 'album-count' }, `${t.customers} Kundinnen, ${t.pimples} Pickel, ${t.kisses} Küsse, ${euro(t.earned)} verdient.`));
+      const gallery = h('div', { class: 'gallery' });
+      if (!list.length) gallery.append(h('p', { class: 'empty' }, 'Noch keine Fotos. Nach jeder Kundin kommt hier ein Foto rein.'));
+      list.forEach((p, i) =>
+        gallery.append(
+          h(
+            'figure',
+            { class: 'polaroid', style: { '--tilt': `${((i * 37) % 7) - 3}deg` } as unknown as Partial<CSSStyleDeclaration> },
+            h('img', { src: p.img, alt: `Foto von ${p.name}`, loading: 'lazy' }),
+            h('figcaption', {}, h('span', { class: 'polaroid-name' }, `${p.name}: ${p.title}`), h('span', { class: 'polaroid-kisses', html: [0, 1, 2].map((k) => kissSvg(k < p.kisses)).join('') })),
+          ),
+        ),
+      );
+      body.append(gallery);
+    };
+    const render = () => {
+      clear(body);
+      const tabs: ['sticker' | 'kundinnen' | 'fotos', string][] = [
+        ['sticker', 'Sticker'],
+        ['kundinnen', 'Kundinnen'],
+        ['fotos', 'Fotos'],
+      ];
       body.append(
         h(
-          'figure',
-          { class: 'polaroid', style: { '--tilt': `${((i * 37) % 7) - 3}deg` } as unknown as Partial<CSSStyleDeclaration> },
-          h('img', { src: p.img, alt: `Foto von ${p.name}`, loading: 'lazy' }),
-          h('figcaption', {}, h('span', { class: 'polaroid-name' }, `${p.name}: ${p.title}`), h('span', { class: 'polaroid-kisses', html: [0, 1, 2].map((k) => kissSvg(k < p.kisses)).join('') })),
+          'div',
+          { class: 'shop-head' },
+          h(
+            'div',
+            { class: 'tabs', role: 'tablist' },
+            ...tabs.map(([id, label]) =>
+              button(label, () => {
+                this.albumTab = id;
+                sfx.sfxClick();
+                render();
+              }, { class: `tab${this.albumTab === id ? ' on' : ''}`, role: 'tab', 'aria-selected': String(this.albumTab === id) }),
+            ),
+          ),
         ),
-      ),
-    );
-    const t = this.save.totals;
-    const stats = h('p', { class: 'stats' }, `${t.customers} Kundinnen, ${t.pimples} Pickel, ${t.kisses} Küsse, ${euro(t.earned)} verdient.`);
-    this.openSheet('Fotos', h('div', {}, stats, body));
+      );
+      if (this.albumTab === 'sticker') stickers();
+      else if (this.albumTab === 'kundinnen') regulars();
+      else photos();
+    };
+    render();
+    this.openSheet('Album', body);
   }
 
   private openSettings(): void {

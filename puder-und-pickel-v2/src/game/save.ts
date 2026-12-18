@@ -41,6 +41,7 @@ export const COUNTER_KEYS = [
   'regulars',
   'difficult',
   'promi',
+  'questsDone',
 ] as const;
 export type CounterKey = (typeof COUNTER_KEYS)[number];
 export type Counters = Record<CounterKey, number>;

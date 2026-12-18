@@ -3,7 +3,7 @@ import { checkReq, evaluate, kissesFor, EMPTY_ANALYSIS, type Analysis } from '..
 import { generateCustomer, generateDay } from '../src/game/customer';
 import { cheapestFor, missingFor, reqLabel, type Req } from '../src/game/orders';
 import { deltaEHex, mix, contrast } from '../src/game/color';
-import { buy, defaultSave, loadSave, normalize, placeDecor, writeSave, addPhoto, MAX_PHOTOS, OLD_SAVE_KEY, SAVE_KEY, type KeyValueStore, type RegularState } from '../src/game/save';
+import { buy, defaultSave, loadSave, newCounters, normalize, placeDecor, writeSave, addPhoto, MAX_PHOTOS, OLD_SAVE_KEY, SAVE_KEY, type KeyValueStore, type RegularState } from '../src/game/save';
 import { DECOR } from '../src/data/decor';
 import { tableTop } from '../src/ui/art';
 import { STARTER_PRODUCTS, PRODUCTS } from '../src/data/catalog';
@@ -11,6 +11,8 @@ import { OCCASIONS } from '../src/data/occasions';
 import { PROMI_NAMES, PROMI_OCCASIONS, TRAITS, hurryTime } from '../src/data/traits';
 import { REGULARS } from '../src/data/regulars';
 import { GAP, afterVisit, newRegularState, planDay, regularCustomer } from '../src/game/regulars';
+import { checkQuests, makeQuests, questDef } from '../src/game/quests';
+import { STICKERS, newStickers } from '../src/game/stickers';
 
 const a = (patch: Partial<Analysis>): Analysis => ({ ...EMPTY_ANALYSIS, ...patch });
 
@@ -203,6 +205,56 @@ describe('regulars', () => {
     const zeynep = REGULARS.find((r) => r.id === 'zeynep')!;
     const c = regularCustomer(zeynep, newRegularState(zeynep), 0, 5, STARTER_PRODUCTS);
     expect(c.pimples.length).toBeGreaterThanOrEqual(9);
+  });
+});
+
+describe('daily tasks', () => {
+  const ALL = [...PRODUCTS.filter((p) => p.price >= 0).map((p) => p.id), 'pinzette', 'dampf'];
+
+  it('are three different ones a day, and today you can do all of them', () => {
+    for (let base = 1; base < 40; base++)
+      for (let day = 1; day <= 10; day++)
+        for (const owned of [STARTER_PRODUCTS, ALL]) {
+          const customers = generateDay(day, owned, base);
+          const list = makeQuests({ day, customers, owned }, base);
+          expect(list).toHaveLength(3);
+          expect(new Set(list.map((q) => q.id)).size).toBe(3);
+          const pimples = (kinds: string[]) => customers.reduce((n, c) => n + c.pimples.filter((p) => kinds.includes(p.kind)).length, 0);
+          for (const q of list) {
+            if (q.id === 'mitesser') expect(q.target).toBeLessThanOrEqual(pimples(['mitesser']));
+            if (q.id === 'haare') expect(q.target).toBeLessThanOrEqual(pimples(['haar']));
+            if (q.id === 'riesig') expect(pimples(['riesig'])).toBeGreaterThan(0);
+            if (q.id === 'zyste') expect(pimples(['zyste'])).toBeGreaterThan(0);
+            if (q.id === 'glitzer') expect(owned).toContain('glitzer');
+            if (q.id === 'dampf') expect(owned).toContain('dampf');
+            expect(questDef(q.id)!.text(q.target).length).toBeGreaterThan(8);
+          }
+        }
+  });
+
+  it('count up and pay out once', () => {
+    const list = [{ id: 'mitesser', target: 2, reward: 10, done: false }];
+    const day = { ...newCounters(), mitesser: 1 };
+    expect(checkQuests(list, day).fresh).toEqual([]);
+    const r = checkQuests(list, { ...day, mitesser: 2 });
+    expect(r.fresh).toHaveLength(1);
+    expect(checkQuests(r.list, { ...day, mitesser: 3 }).fresh).toEqual([]);
+  });
+});
+
+describe('stickers', () => {
+  it('have unique ids and German hints', () => {
+    expect(new Set(STICKERS.map((s) => s.id)).size).toBe(STICKERS.length);
+    for (const st of STICKERS) expect(st.hint).toMatch(/\.$/);
+    expect(STICKERS.find((s) => s.id === 'story-doris')!.hint).toBe("Erleb Doris' ganze Geschichte.");
+  });
+
+  it('come when you have earned them, and only once', () => {
+    const s = defaultSave(1);
+    expect(newStickers(s)).toEqual([]);
+    const t = { ...s, totals: { ...s.totals, pimples: 1, riesig: 1 }, regulars: { mai: { visits: 3, lastDay: 9, hearts: 2, skin: 0.5, scars: [], lastKisses: 2 } } };
+    expect(newStickers(t).sort()).toEqual(['erster-pickel', 'mega', 'story-mai']);
+    expect(newStickers({ ...t, stickers: ['erster-pickel', 'mega', 'story-mai'] })).toEqual([]);
   });
 });
 
