@@ -32,6 +32,7 @@ const ICONS = {
   verb: "M4 7h7M4 12h5M4 17h7M15 6l5 6-5 6",
   sync: "M5 9a7 7 0 0 1 12-2.5L19 8M19 4v4h-4M19 15a7 7 0 0 1-12 2.5L5 16M5 20v-4h4",
   copy: "M8 8h11v12H8zM5 16V4h11",
+  calendar: "M5 6h14v14H5zM5 10.5h14M9 3.5V8M15 3.5V8",
 } as const;
 
 export type IconName = keyof typeof ICONS;
@@ -65,7 +66,7 @@ export function PageHeader({ title, back, children }: { title: string; back?: st
 
 const TABS: { path: string; label: string; icon: IconName; also?: string[] }[] = [
   { path: "/", label: "Start", icon: "home" },
-  { path: "/practice", label: "Üben", icon: "practice", also: ["/mistakes", "/conj"] },
+  { path: "/practice", label: "Üben", icon: "practice", also: ["/mistakes", "/conj", "/exam", "/listen"] },
   { path: "/words", label: "Wörter", icon: "words", also: ["/add", "/edit/"] },
   { path: "/stats", label: "Statistik", icon: "chart" },
 ];

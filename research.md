@@ -61,7 +61,8 @@ Alle Quellen sind echt und wurden geprüft. Links stehen am Ende.
 | Spanisch → Deutsch: tippen | **Umdrehen + selbst bewerten** (nur 2 Knöpfe) | 13, 14 |
 | Deutsch → Spanisch: tippen | bleibt **tippen** (prüft Schreibweise und Artikel) | 8, 10 |
 | Statistik: nur Fächer | dazu: **geschätztes Behalten heute** in Prozent | 15 |
-| – | **Prüfung pro Unidad**: zusätzlich abfragen vor einem Test, der Lernplan bleibt gleich | 8, 9 (Abfragen hilft), 3 (die Pausen des Plans bleiben richtig) |
+| – | **Prüfung üben pro Unidad**: zusätzlich abfragen vor einem Test, der Lernplan bleibt gleich | 8, 9 (Abfragen hilft), 3 (die Pausen des Plans bleiben richtig) |
+| – | **Prüfungstermin**: bis zum Test Pause ≈ 20 % der Restzeit (einstellbar 10–30 %), letzte Wiederholung am Tag davor | 3 (Faustregel abgeleitet, keine exakte Zahl aus der Studie) |
 | – | **Hören**: Bedeutung aus 4 antippen, nur Übung | 10 (Wiedererkennen ist leichter, darum zählt es nicht) |
 | Merkhilfe nur im Formular | **Eselsbrücke** nach einer falschen Antwort, dort direkt eintragbar | Atkinson & Raugh 1975 (Ergebnisse gemischt, darum freiwillig) |
 

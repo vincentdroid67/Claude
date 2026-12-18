@@ -15,6 +15,7 @@ import Exam from "./pages/Exam";
 import Listen from "./pages/Listen";
 import Mistakes, { MistakesLearn } from "./pages/Mistakes";
 import Conjugate, { ConjLearn, VerbFormsEditor } from "./pages/Conjugate";
+import ExamDates from "./pages/ExamDates";
 import { TabBar } from "./components/ui";
 
 export default function App() {
@@ -39,6 +40,7 @@ export default function App() {
   else if (route === "/listen") page = <Listen />;
   else if (route === "/mistakes") page = <Mistakes />;
   else if (route === "/mistakes/learn") page = <MistakesLearn />;
+  else if (route === "/exam-date") page = <ExamDates />;
   else if (route === "/conj") page = <Conjugate />;
   else if (route === "/conj/learn") page = <ConjLearn />;
   else if (route.startsWith("/conj/edit/")) page = <VerbFormsEditor key={route} wordId={route.slice(11)} />;

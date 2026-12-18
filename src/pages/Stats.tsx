@@ -3,7 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db";
 import { useSettings } from "../hooks";
 import { formatDate, learningDayStart } from "../lib/dates";
-import { accuracy, boxCounts, estimatedRecall, forecast, hardestWords, planDay, streak } from "../lib/stats";
+import { accuracy, boxCounts, dueDates, estimatedRecall, forecast, hardestWords, planDay, streak } from "../lib/stats";
 import { PageHeader, ProgressBar, Section, SpanishWord } from "../components/ui";
 
 function Bars({ items }: { items: { label: string; value: number }[] }) {
@@ -37,18 +37,18 @@ const pct = (v: number | null) => (v === null ? "–" : `${Math.round(v * 100)} 
 export default function Stats() {
   const settings = useSettings();
   const data = useLiveQuery(async () => {
-    const [cards, words, logs] = await Promise.all([db.cards.toArray(), db.words.toArray(), db.logs.toArray()]);
-    return { cards, words, logs, now: Date.now() };
+    const [cards, words, logs, exams] = await Promise.all([db.cards.toArray(), db.words.toArray(), db.logs.toArray(), db.exams.toArray()]);
+    return { cards, words, logs, exams, now: Date.now() };
   }, []);
   if (!data) return null;
-  const { cards, words, logs, now } = data;
+  const { cards, words, logs, exams, now } = data;
   const h = settings.dayStartsAtHour;
   const todayLogs = logs.filter((l) => l.timestamp >= learningDayStart(now, h));
-  const plan = planDay(cards, todayLogs, words, settings, now);
+  const plan = planDay(cards, todayLogs, words, settings, now, exams);
   const open = plan.reviews.length + plan.newCards.length + plan.learning.length;
   const boxes = boxCounts(cards);
   const hard = hardestWords(cards, words);
-  const days = forecast(cards, now, h);
+  const days = forecast(cards, now, h, 7, dueDates(words, exams, settings, now));
   const recall = estimatedRecall(cards, now, h);
 
   return (

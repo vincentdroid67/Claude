@@ -23,6 +23,7 @@ function unite<T extends { id: string }>(local: T[], incoming: T[], pick: (a: T,
  * - cards and verb-form cards: the one answered last wins (it has the newest learning state).
  * - review logs: all of them.
  * - verb forms: local wins; the same verb + tense + person from the other device is kept once.
+ * - test dates: from both devices.
  * - settings: stay as they are on this device.
  * Limit: something deleted on one device comes back if the other device still has it.
  */
@@ -52,5 +53,6 @@ export function mergeBackups(local: Backup, incoming: Backup): Backup {
     logs: unite(local.logs, incoming.logs.filter((l) => knownCards.has(l.cardId))),
     verbForms: unite(local.verbForms, keep(incoming.verbForms).filter((f) => !skippedForms.has(f.id))),
     conjCards: unite(local.conjCards, incomingConj, (a, b) => (reviewed(b) > reviewed(a) ? b : a)),
+    exams: unite(local.exams, incoming.exams),
   };
 }

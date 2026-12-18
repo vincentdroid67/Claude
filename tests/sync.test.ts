@@ -20,6 +20,7 @@ const backup = (p: Partial<Backup>): Backup => ({
   settings: DEFAULT_SETTINGS,
   verbForms: [],
   conjCards: [],
+  exams: [],
   ...p,
 });
 const ids = (xs: { id: string }[]) => xs.map((x) => x.id).sort();
@@ -73,6 +74,12 @@ describe("mergeBackups (iPhone + iPad)", () => {
     expect(ids(m.verbForms)).toEqual(["f1", "f3"]);
     expect(ids(m.conjCards)).toEqual(["f1", "f3"]);
     expect(m.settings.fontSize).toBe(26);
+  });
+
+  it("test dates from both devices", () => {
+    const e = (id: string) => ({ id, date: "2027-01-20", tags: ["Unidad 1"] });
+    const m = mergeBackups(backup({ exams: [e("x")] }), backup({ exams: [e("x"), e("y")] }));
+    expect(ids(m.exams)).toEqual(["x", "y"]);
   });
 
   it("merging a backup with itself changes nothing", () => {

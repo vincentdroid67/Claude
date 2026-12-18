@@ -122,6 +122,7 @@ interface Settings {
   studyMode: "type" | "flip"; // nur Deutsch → Spanisch, Standard "type"
   accentShortcuts: boolean;   // a' → á, n~ → ñ; Standard true
   genderColors: boolean;      // el blau, la rot; Standard true
+  examSpacing: number;        // vor einem Test: Abstand = Anteil der Restzeit, Standard 0.2
 }
 ```
 
@@ -149,6 +150,16 @@ type ConjCard = Omit<Card, "direction">; // id = id der VerbForm
 
 VerbForms bekommen eigene Cards (`conjCards`) mit demselben Scheduler. Antworten landen im selben `ReviewLog`.
 
+**Prüfungstermine (seit Datenbank-Version 4):**
+
+```ts
+interface ExamDate {
+  id: string;
+  date: string;           // "YYYY-MM-DD"
+  tags: string[];         // z. B. ["Unidad 3"]
+}
+```
+
 ### Datenbank-Versionen
 
 Updates dürfen **nie** Lerndaten löschen. Jede Änderung am Speicher ist eine neue Dexie-Version mit Migration. Jede Migration hat einen Test.
@@ -158,6 +169,7 @@ Updates dürfen **nie** Lerndaten löschen. Jede Änderung am Speicher ist eine 
 | 1 | Start (Leitner) | – |
 | 2 | FSRS | Gelernte Karten bekommen `stability` und `difficulty`. Dafür spielt die App die ReviewLogs der Karte durch FSRS ab. Ohne Logs: `stability` = letztes geplantes Intervall. `due`, `box`, `reps`, `lapses` bleiben gleich. Alte Backups werden beim Einspielen genauso umgerechnet. |
 | 3 | Konjugation | Zwei neue, leere Tabellen `verbForms` und `conjCards`. Nichts anderes ändert sich. |
+| 4 | Prüfungstermine | Eine neue, leere Tabelle `exams`. Nichts anderes ändert sich. |
 
 ## Lernablauf einer Sitzung
 
@@ -251,9 +263,19 @@ Wort-Karten und Konjugations-Karten nutzen denselben Scheduler.
 
 - „Weißt du jetzt (geschätzt)“: mittlere Erinnerungs-Chance aller gelernten Karten.
 
-### Später (offen): Planung bis zum Prüfungsdatum
+### Prüfungstermin
 
-Nutzer gibt ein Prüfungsdatum ein. Die App plant so, dass jede Karte vor der Prüfung mehrmals drankommt (Faustregel aus Cepeda et al. 2008: Abstand etwa 10–30 % der Restzeit). Noch nicht gebaut. Der Prüfungsmodus auf der Üben-Seite ist einfacher (siehe „Üben“).
+Ich trage ein Datum und die Unidades ein (Üben → Prüfungstermin). Bis dahin plant die App so, dass jedes Wort davon mehrmals drankommt. Mehrere Termine gleichzeitig gehen.
+
+- **Faustregel aus Cepeda et al. 2008:** Abstand ≈ 10–30 % der Zeit bis zum Test. Das ist eine Ableitung, keine exakte Zahl aus der Studie. Darum einstellbar: „Öfter“ 10 %, „Normal“ 20 % (Standard), „Seltener“ 30 % (`examSpacing`).
+- **Rechnung** (`effectiveDue` in `src/lib/examPlan.ts`): Abstand = `examSpacing` × Tage von der letzten Abfrage bis zum Test, mindestens 1 Tag. Spätestens am **Tag vor dem Test**. Nie später als der normale FSRS-Termin.
+- **Letzte Wiederholung am Tag vor dem Test.** Danach (und ab dem Testtag) gilt wieder der normale Plan.
+- **Neue Wörter** des nächsten Tests kommen vor anderen neuen Wörtern dran.
+- Reichen die Tage für die neuen Wörter nicht (`newCardsPerDay` × Tage bis zum Test), zeigt die Seite einen Hinweis mit Link zu den Einstellungen.
+- **Nichts Gespeichertes ändert sich.** Der Termin verschiebt nur, wann eine Karte als fällig gilt (beim Planen des Tages). Termin löschen → alles wie vorher.
+- Vorbei gegangene Termine löscht die App beim Öffnen der Seite.
+- Gilt für Wort-Karten. Verbformen (Konjugieren) behalten ihren eigenen Plan.
+- Pro Wort zählt nur der **nächste** Test mit einem seiner Tags.
 
 ## Antwortprüfung
 
@@ -401,7 +423,7 @@ Die App liest keine Fotos. Ich schicke Fotos der Buchseiten an einen Chatbot und
 
 ### Backup
 
-- Export: alle Words, Cards, ReviewLogs, Settings, VerbForms, ConjCards als eine JSON-Datei mit Datum im Namen. Auf iPhone/iPad öffnet sich das Teilen-Menü (AirDrop, „In Dateien sichern“).
+- Export: alle Words, Cards, ReviewLogs, Settings, VerbForms, ConjCards, Prüfungstermine als eine JSON-Datei mit Datum im Namen. Auf iPhone/iPad öffnet sich das Teilen-Menü (AirDrop, „In Dateien sichern“).
 - Import: Datei wählen, dann **„Zusammenführen“** oder **„Alles ersetzen“** (mit Warnung).
 - Alte Backups (ohne FSRS-Daten, ohne Konjugation) lassen sich weiter einspielen.
 - Erinnerung, wenn das letzte Backup älter als 14 Tage ist.
@@ -429,6 +451,7 @@ Regeln beim Zusammenführen (`mergeBackups` in `src/lib/merge.ts`):
 - Gleiches Wort auf beiden Geräten neu angelegt (gleiches Spanisch, andere id) → nur einmal, das lokale.
 - Karten: die zuletzt abgefragte gewinnt (`lastReviewed`). Logs: alle.
 - Verbformen: gleiche Verb + Zeit + Person nur einmal.
+- Prüfungstermine: von beiden Geräten.
 - Einstellungen bleiben, wie sie auf dem Gerät sind.
 - Grenze: Ein Wort, das nur auf einem Gerät gelöscht wurde, kommt zurück.
 
@@ -440,6 +463,7 @@ Die Startseite beantwortet nur eine Frage: Was lerne ich heute?
 
 - Große Zahl: fällige Karten, darunter „und N neue Wörter“.
 - Ein großer Button **"Lernen"**. Darunter „Heute geschafft“ mit Fortschrittsbalken.
+- Steht ein Test an: Hinweis „Test in N Tagen“ mit den Unidades.
 - Sind Verbformen fällig: kleiner Hinweis „Konjugieren – N Verbformen fällig“.
 - Leiste unten: Start, Üben, Wörter, Statistik. Einstellungen über das Symbol oben rechts.
 - Nichts fällig → "Alles erledigt" + Datum der nächsten fälligen Karte.
@@ -459,7 +483,8 @@ Eigener Tab neben dem normalen Lernplan. Vier Modi:
 
 | Modus | Was | Zählt für den Lernplan? |
 |---|---|---|
-| **Prüfung** | Eine oder mehrere Unidades (Tag „Unidad N“) wählen, Richtung wählen (es→de, de→es, beide). Alle Wörter dieser Tags, egal ob fällig. Am Ende: Prozent und Liste der falschen Wörter, „Falsche nochmal üben“. | **Nein.** Karten und Logs bleiben unverändert. |
+| **Prüfungstermin** | Datum und Unidades eintragen. Siehe „Prüfungstermin“. | **Ja**, die Wörter kommen öfter dran. |
+| **Prüfung üben** | Eine oder mehrere Unidades (Tag „Unidad N“) wählen, Richtung wählen (es→de, de→es, beide). Alle Wörter dieser Tags, egal ob fällig. Am Ende: Prozent und Liste der falschen Wörter, „Falsche nochmal üben“. | **Nein.** Karten und Logs bleiben unverändert. |
 | **Hören** | Die App spricht das spanische Wort (es-ES). Bedeutung aus 4 antippen. Kein Lesen, kein Schreiben. Höchstens 20 pro Runde. Ohne spanische Stimme steht das Wort zusätzlich da. | **Nein.** Wiedererkennen ist leichter als Abrufen, der Plan würde zu optimistisch. |
 | **Fehler-Liste** | Wörter mit mindestens 2 falschen Antworten (beide Richtungen zusammen). Nach 3× richtig hintereinander fliegen sie raus. „Alle üben“. | **Ja.** Wie normales Lernen. |
 | **Konjugieren** | Siehe „Konjugationsmodus“. | **Ja**, mit eigenen Karten. |
@@ -480,7 +505,7 @@ Diese Features wirken nützlich, schaden aber dem Lernen oder kosten zu viel Zei
 
 ## Meilensteine
 
-Sieben Meilensteine, jeder ergibt eine benutzbare App. Stand Dec 18, 2026: **alle erledigt**, offen ist nur die Planung bis zum Prüfungsdatum.
+Sieben Meilensteine, jeder ergibt eine benutzbare App. Stand Dec 18, 2026: **alle erledigt**, auch die Planung bis zum Prüfungsdatum.
 
 1. ✓ **Grundgerüst:** Projekt-Setup, Datenmodell, IndexedDB, Formular "Wort hinzufügen", Wortliste.
 2. ✓ **Lernen:** Lernsitzung, Antwortprüfung, Scheduler. Unit-Tests für beides.
@@ -488,7 +513,7 @@ Sieben Meilensteine, jeder ergibt eine benutzbare App. Stand Dec 18, 2026: **all
 4. ✓ **Daten:** CSV-Import, JSON-Export/-Import, Backup-Erinnerung.
 5. ✓ **Überblick:** Startseite mit Zahlen, Statistik, Tagesziel, PWA (offline, installierbar).
 6. ✓ **Konjugation:** VerbForms, regelmäßige Formen im Presente auf Knopfdruck, eigener Abfragemodus.
-7. ✓ **Profi:** Prüfungsmodus pro Unidad, FSRS (`ts-fsrs`) als Standard statt Option, Hören, Fehler-Liste, Sync per Zusammenführen.
+7. ✓ **Profi:** Prüfungstermin mit Planung, Prüfung üben pro Unidad, FSRS (`ts-fsrs`) als Standard statt Option, Hören, Fehler-Liste, Sync per Zusammenführen.
 
 ## Akzeptanzkriterien und Testfälle
 
@@ -517,7 +542,13 @@ Diese Fälle müssen als automatische Tests laufen. Ein Meilenstein ist erst fer
 | Spanisch → Deutsch | immer Umdrehen; Deutsch → Spanisch nach Einstellung |
 | Lernen um 1:30 Uhr nachts | zählt zum Vortag (`dayStartsAtHour = 4`) |
 | Datenbank Version 1 → 3 | alle Wörter, Karten, Logs, Einstellungen bleiben; gelernte Karten bekommen FSRS-Daten; `due` und Fach unverändert |
-| Datenbank Version 2 → 3 | alles bleibt, zwei leere Tabellen für Konjugation |
+| Datenbank Version 2 → 4 | alles bleibt, leere Tabellen für Konjugation und Prüfungstermine |
+| Datenbank Version 3 → 4 | Verbformen und ihre Karten bleiben |
+| Prüfungstermin in 30 Tagen, letzte Abfrage heute | nächste Abfrage in 6 Tagen (20 %), bei „Öfter“ in 3 |
+| Prüfungstermin, normaler Termin wäre früher | normaler Termin bleibt |
+| Tag vor dem Test | jede Karte des Tests ist fällig; nach dieser Abfrage wieder normaler Plan |
+| Neue Wörter, ein Test steht an | Wörter des Tests zuerst |
+| Ohne Prüfungstermin | Plan genau wie vorher |
 | Altes Backup einspielen | wird wie die Datenbank umgerechnet |
 | Prüfung | jedes Wort einmal (bei „beide“: zweimal, ≥ 5 Karten Abstand); Karten unverändert |
 | Hören | 4 verschiedene Bedeutungen, die richtige dabei, gleiche Wortart bevorzugt |

@@ -47,10 +47,11 @@ export default function Learn({ onlyWordIds }: { onlyWordIds?: string[] }) {
     (async () => {
       const now = Date.now();
       const since = learningDayStart(now, settings.dayStartsAtHour);
-      const [allCards, allWords, todayLogs] = await Promise.all([
+      const [allCards, allWords, todayLogs, exams] = await Promise.all([
         db.cards.toArray(),
         db.words.toArray(),
         db.logs.where("timestamp").aboveOrEqual(since).toArray(),
+        db.exams.toArray(),
       ]);
       if (cancelled) return;
       setWords(new Map(allWords.map((w) => [w.id, w])));
@@ -62,7 +63,7 @@ export default function Learn({ onlyWordIds }: { onlyWordIds?: string[] }) {
         reviews = chosen.filter((c) => c.state === "review");
         fresh = chosen.filter((c) => c.state !== "review");
       } else {
-        const plan = planDay(allCards, todayLogs, allWords, settings, now);
+        const plan = planDay(allCards, todayLogs, allWords, settings, now, exams);
         reviews = plan.reviews;
         fresh = [...plan.learning, ...plan.newCards];
       }

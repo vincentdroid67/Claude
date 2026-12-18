@@ -1,8 +1,9 @@
 // Daily plan and statistics. Pure functions over plain arrays.
 
-import type { Card, ReviewLog, Settings, Word } from "./types";
+import type { Card, ExamDate, ReviewLog, Settings, Word } from "./types";
 import { addDays, learningDayKey, learningDayStart } from "./dates";
 import { retrievability } from "./scheduler";
+import { effectiveDue, examDays } from "./examPlan";
 
 export interface DayPlan {
   reviews: Card[]; // due review cards, within today's limit
@@ -12,12 +13,20 @@ export interface DayPlan {
   nextDue: number | null; // next due time if nothing is due now
 }
 
+/** Due date of each card, with test preparation (see examPlan.ts). */
+export function dueDates(words: Word[], exams: ExamDate[], settings: Settings, now: number): (c: Card) => number {
+  if (exams.length === 0) return (c) => c.due;
+  const examDayOf = examDays(words, exams, now, settings.dayStartsAtHour);
+  return (c) => effectiveDue(c, examDayOf.get(c.wordId), settings);
+}
+
 export function planDay(
   cards: Card[],
   logs: ReviewLog[],
   words: Word[],
   settings: Settings,
   now: number,
+  exams: ExamDate[] = [],
 ): DayPlan {
   const todayStart = learningDayStart(now, settings.dayStartsAtHour);
   const todayCounts = new Map<string, number>();
@@ -37,17 +46,26 @@ export function planDay(
   }
 
   const created = new Map(words.map((w) => [w.id, w.createdAt]));
+  const dueOf = dueDates(words, exams, settings, now);
+  const examDayOf = exams.length ? examDays(words, exams, now, settings.dayStartsAtHour) : new Map<string, number>();
   const reviewsDue = cards
-    .filter((c) => c.state === "review" && c.due <= now)
-    .sort((a, b) => a.due - b.due);
+    .filter((c) => c.state === "review" && dueOf(c) <= now)
+    .sort((a, b) => dueOf(a) - dueOf(b));
   const reviews = reviewsDue.slice(0, Math.max(0, settings.maxReviewsPerDay - reviewedToday));
+  // New words for the next test first, then in the order they were added.
+  const examOrder = (c: Card) => examDayOf.get(c.wordId) ?? Number.MAX_SAFE_INTEGER;
   const newCards = cards
     .filter((c) => c.state === "new")
-    .sort((a, b) => (created.get(a.wordId) ?? 0) - (created.get(b.wordId) ?? 0) || a.direction.localeCompare(b.direction))
+    .sort(
+      (a, b) =>
+        examOrder(a) - examOrder(b) ||
+        (created.get(a.wordId) ?? 0) - (created.get(b.wordId) ?? 0) ||
+        a.direction.localeCompare(b.direction),
+    )
     .slice(0, Math.max(0, settings.newCardsPerDay - introducedToday));
   const learning = cards.filter((c) => c.state === "learning");
 
-  const future = cards.filter((c) => c.state === "review" && c.due > now).map((c) => c.due);
+  const future = cards.filter((c) => c.state === "review" && dueOf(c) > now).map(dueOf);
   const nextDue = future.length ? Math.min(...future) : null;
 
   return { reviews, newCards, learning, doneToday: todayCounts.size, nextDue };
@@ -99,14 +117,21 @@ export function hardestWords(cards: Card[], words: Word[], limit = 10): { word: 
 }
 
 /** Due review cards per learning day, today (incl. overdue) + the next days. */
-export function forecast(cards: Card[], now: number, dayStartsAtHour: number, days = 7): { day: number; count: number }[] {
+export function forecast(
+  cards: Card[],
+  now: number,
+  dayStartsAtHour: number,
+  days = 7,
+  dueOf: (c: Card) => number = (c) => c.due,
+): { day: number; count: number }[] {
   const start = learningDayStart(now, dayStartsAtHour);
   const result = Array.from({ length: days }, (_, i) => ({ day: addDays(start, i), count: 0 }));
   for (const c of cards) {
     if (c.state !== "review") continue;
     for (let i = days - 1; i >= 0; i--) {
-      if (i === 0 || c.due >= result[i].day) {
-        if (i === days - 1 && c.due >= addDays(start, days)) break;
+      const due = dueOf(c);
+      if (i === 0 || due >= result[i].day) {
+        if (i === days - 1 && due >= addDays(start, days)) break;
         result[i].count++;
         break;
       }

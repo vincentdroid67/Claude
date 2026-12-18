@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
-import { VocabDB, useDatabase, addWord, recordAnswer, saveSettings, exportAll, clearAll, importAll, parseBackup, db, getSettings, saveVerbForms } from "../src/db";
+import { VocabDB, useDatabase, addWord, recordAnswer, saveSettings, exportAll, clearAll, importAll, parseBackup, db, getSettings, saveVerbForms, saveExam } from "../src/db";
 import { DEFAULT_SETTINGS } from "../src/lib/types";
 
 describe("backup", () => {
@@ -11,7 +11,8 @@ describe("backup", () => {
     await saveVerbForms(tener, "presente", { yo: "tengo", tu: "tienes" });
     const card = (await db.cards.toArray())[0];
     await recordAnswer(card, "correct", "la mesa", 1200, DEFAULT_SETTINGS);
-    await saveSettings({ fontSize: 26, studyMode: "flip" });
+    await saveSettings({ fontSize: 26, studyMode: "flip", examSpacing: 0.1 });
+    await saveExam("2027-01-20", ["Lektion 3"]);
 
     const before = await exportAll(1);
     const json = JSON.stringify(before);
@@ -30,6 +31,8 @@ describe("backup", () => {
     expect(sort(after.verbForms)).toEqual(sort(before.verbForms));
     expect(sort(after.conjCards)).toEqual(sort(before.conjCards));
     expect(after.verbForms.length).toBe(2);
+    expect(after.exams).toEqual(before.exams);
+    expect(after.exams.length).toBe(1);
     expect(after.words.length).toBe(2);
     expect(after.cards.length).toBe(4);
   });

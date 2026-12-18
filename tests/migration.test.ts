@@ -38,7 +38,7 @@ describe("database upgrade 1 -> 2 (Leitner -> FSRS)", () => {
     await createV1("test-migration");
     const db = new VocabDB("test-migration");
     await db.open();
-    expect(db.verno).toBe(3);
+    expect(db.verno).toBe(4);
 
     expect(await db.words.toArray()).toEqual([word]);
     expect(await db.logs.count()).toBe(2);
@@ -61,11 +61,12 @@ describe("database upgrade 1 -> 2 (Leitner -> FSRS)", () => {
     expect(backup.cards[1]).toEqual(fresh);
     expect(backup.verbForms).toEqual([]);
     expect(backup.conjCards).toEqual([]);
+    expect(backup.exams).toEqual([]);
   });
 });
 
-describe("database upgrade 2 -> 3 (conjugation)", () => {
-  it("keeps all data and adds empty tables for verb forms", async () => {
+describe("database upgrade 2 -> 4 (conjugation, test dates)", () => {
+  it("keeps all data and adds empty tables for verb forms and test dates", async () => {
     // A database exactly like version 2 (FSRS, no conjugation yet).
     const stores = { words: "id, spanish, createdAt, *tags", cards: "id, wordId, state, due, box", logs: "id, cardId, timestamp", settings: "id", meta: "key" };
     const old = new Dexie("test-migration-3");
@@ -79,7 +80,7 @@ describe("database upgrade 2 -> 3 (conjugation)", () => {
 
     const db = new VocabDB("test-migration-3");
     await db.open();
-    expect(db.verno).toBe(3);
+    expect(db.verno).toBe(4);
     expect(await db.words.toArray()).toEqual([word]);
     expect(await db.cards.get("a")).toEqual(migrated); // not replayed again
     expect(await db.cards.get("b")).toEqual(fresh);
@@ -87,6 +88,36 @@ describe("database upgrade 2 -> 3 (conjugation)", () => {
     expect((await db.settings.get("main"))?.fontSize).toBe(26);
     expect(await db.verbForms.count()).toBe(0);
     expect(await db.conjCards.count()).toBe(0);
+    expect(await db.exams.count()).toBe(0);
+    db.close();
+  });
+
+  it("3 -> 4 keeps the verb forms and their cards", async () => {
+    const stores = {
+      words: "id, spanish, createdAt, *tags",
+      cards: "id, wordId, state, due, box",
+      logs: "id, cardId, timestamp",
+      settings: "id",
+      meta: "key",
+      verbForms: "id, wordId",
+      conjCards: "id, wordId, state, due",
+    };
+    const old = new Dexie("test-migration-4");
+    old.version(3).stores(stores);
+    const form = { id: "f", wordId: "w", tense: "presente", person: "yo", form: "tengo", irregular: true };
+    const conj = { id: "f", wordId: "w", state: "review", box: 2, due: t0, lapses: 0, reps: 2, stability: 3, difficulty: 5 };
+    await old.table("words").add(word);
+    await old.table("verbForms").add(form);
+    await old.table("conjCards").add(conj);
+    old.close();
+
+    const db = new VocabDB("test-migration-4");
+    await db.open();
+    expect(db.verno).toBe(4);
+    expect(await db.words.toArray()).toEqual([word]);
+    expect(await db.verbForms.toArray()).toEqual([form]);
+    expect(await db.conjCards.toArray()).toEqual([conj]);
+    expect(await db.exams.count()).toBe(0);
     db.close();
   });
 });

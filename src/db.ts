@@ -2,7 +2,7 @@
 // so closing the app never loses progress.
 
 import Dexie, { type Table } from "dexie";
-import type { Card, ConjCard, Person, ReviewLog, Settings, Tense, VerbForm, Word } from "./lib/types";
+import type { Card, ConjCard, ExamDate, Person, ReviewLog, Settings, Tense, VerbForm, Word } from "./lib/types";
 import { DEFAULT_SETTINGS, newId } from "./lib/types";
 import type { Scheduler } from "./lib/scheduler";
 import { fsrsScheduler, migrateCards } from "./lib/scheduler";
@@ -27,6 +27,7 @@ export class VocabDB extends Dexie {
   meta!: Table<MetaRow, string>;
   verbForms!: Table<VerbForm, string>;
   conjCards!: Table<ConjCard, string>;
+  exams!: Table<ExamDate, string>;
 
   constructor(name = "vokabeltrainer") {
     super(name);
@@ -50,7 +51,10 @@ export class VocabDB extends Dexie {
         await tx.table("cards").bulkPut(migrateCards(cards, logs, hour));
       });
     // Version 3: conjugation. Two new, empty tables; existing data is not touched.
-    this.version(3).stores({ ...stores, verbForms: "id, wordId", conjCards: "id, wordId, state, due" });
+    const conj = { verbForms: "id, wordId", conjCards: "id, wordId, state, due" };
+    this.version(3).stores({ ...stores, ...conj });
+    // Version 4: test dates. One new, empty table; existing data is not touched.
+    this.version(4).stores({ ...stores, ...conj, exams: "id" });
   }
 }
 
@@ -227,6 +231,18 @@ export async function saveVerbForms(word: Word, tense: Tense, values: Partial<Re
   });
 }
 
+// ---------- test dates ----------
+
+export async function saveExam(date: string, tags: string[]): Promise<ExamDate> {
+  const exam: ExamDate = { id: newId(), date, tags };
+  await db.exams.add(exam);
+  return exam;
+}
+
+export async function deleteExam(id: string): Promise<void> {
+  await db.exams.delete(id);
+}
+
 // ---------- backup ----------
 
 export interface Backup {
@@ -239,18 +255,20 @@ export interface Backup {
   settings: Settings;
   verbForms: VerbForm[]; // since DB version 3; older backups have none
   conjCards: ConjCard[];
+  exams: ExamDate[]; // since DB version 4
 }
 
 export async function exportAll(now = Date.now()): Promise<Backup> {
-  const [words, cards, logs, settings, verbForms, conjCards] = await Promise.all([
+  const [words, cards, logs, settings, verbForms, conjCards, exams] = await Promise.all([
     db.words.toArray(),
     db.cards.toArray(),
     db.logs.toArray(),
     getSettings(),
     db.verbForms.toArray(),
     db.conjCards.toArray(),
+    db.exams.toArray(),
   ]);
-  return { app: "vokabeltrainer", version: 1, exportedAt: now, words, cards, logs, settings, verbForms, conjCards };
+  return { app: "vokabeltrainer", version: 1, exportedAt: now, words, cards, logs, settings, verbForms, conjCards, exams };
 }
 
 export function parseBackup(text: string): Backup {
@@ -276,24 +294,27 @@ export function parseBackup(text: string): Backup {
     settings,
     verbForms: Array.isArray(b.verbForms) ? b.verbForms : [],
     conjCards: Array.isArray(b.conjCards) ? b.conjCards : [],
+    exams: Array.isArray(b.exams) ? b.exams : [],
   };
 }
 
 /** Replace all data with the backup. */
 export async function importAll(backup: Backup): Promise<void> {
-  await db.transaction("rw", [db.words, db.cards, db.logs, db.settings, db.verbForms, db.conjCards], async () => {
-    await Promise.all([db.words.clear(), db.cards.clear(), db.logs.clear(), db.settings.clear(), db.verbForms.clear(), db.conjCards.clear()]);
+  const tables = [db.words, db.cards, db.logs, db.settings, db.verbForms, db.conjCards, db.exams];
+  await db.transaction("rw", tables, async () => {
+    await Promise.all(tables.map((t) => t.clear()));
     await db.words.bulkAdd(backup.words);
     await db.cards.bulkAdd(backup.cards);
     await db.logs.bulkAdd(backup.logs);
     await db.settings.put({ ...backup.settings, id: "main" });
     await db.verbForms.bulkAdd(backup.verbForms);
     await db.conjCards.bulkAdd(backup.conjCards);
+    await db.exams.bulkAdd(backup.exams);
   });
 }
 
 export async function clearAll(): Promise<void> {
-  const tables = [db.words, db.cards, db.logs, db.settings, db.meta, db.verbForms, db.conjCards];
+  const tables = [db.words, db.cards, db.logs, db.settings, db.meta, db.verbForms, db.conjCards, db.exams];
   await db.transaction("rw", tables, async () => {
     await Promise.all(tables.map((t) => t.clear()));
   });

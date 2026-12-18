@@ -63,6 +63,15 @@ export interface ReviewLog {
   responseTimeMs: number;
 }
 
+// ---------- test dates (since DB version 4) ----------
+
+/** A test date. Until then the plan prepares the words with these tags. */
+export interface ExamDate {
+  id: string;
+  date: string; // "YYYY-MM-DD"
+  tags: string[]; // e.g. ["Unidad 3"]
+}
+
 export type StudyMode = "type" | "flip";
 
 export interface Settings {
@@ -78,6 +87,7 @@ export interface Settings {
   studyMode: StudyMode; // only for German → Spanish. Spanish → German is always "flip" (LRS).
   accentShortcuts: boolean; // a' -> á, n~ -> ñ
   genderColors: boolean; // el = blue, la = red
+  examSpacing: number; // before a test: gap = this share of the time left (0.1–0.3)
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -92,6 +102,7 @@ export const DEFAULT_SETTINGS: Settings = {
   studyMode: "type",
   accentShortcuts: true,
   genderColors: true,
+  examSpacing: 0.2,
 };
 
 export const WORD_TYPE_LABELS: Record<WordType, string> = {
