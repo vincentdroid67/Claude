@@ -26,6 +26,12 @@ const ICONS = {
   search: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20",
   bulb: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.9V16h5v-.2c0-.8.4-1.5 1-1.9A6 6 0 0 0 12 3z",
   warn: "M12 4 3 20h18zM12 10v4.5M12 17.2v.3",
+  practice: "M7 4h10v16H7zM10 9l1.5 1.5L14.5 7.5M10 15h4",
+  ear: "M8 10a4 4 0 1 1 8 0c0 2.5-2 3.2-2.6 5-.5 1.6-1.2 3-3.4 3a2.5 2.5 0 0 1-2.5-2.5M10.5 10a1.5 1.5 0 0 1 3 0",
+  mistake: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM9.5 9.5l5 5M14.5 9.5l-5 5",
+  verb: "M4 7h7M4 12h5M4 17h7M15 6l5 6-5 6",
+  sync: "M5 9a7 7 0 0 1 12-2.5L19 8M19 4v4h-4M19 15a7 7 0 0 1-12 2.5L5 16M5 20v-4h4",
+  copy: "M8 8h11v12H8zM5 16V4h11",
 } as const;
 
 export type IconName = keyof typeof ICONS;
@@ -57,23 +63,23 @@ export function PageHeader({ title, back, children }: { title: string; back?: st
 
 // ---------- bottom tab bar ----------
 
-const TABS: { path: string; label: string; icon: IconName }[] = [
+const TABS: { path: string; label: string; icon: IconName; also?: string[] }[] = [
   { path: "/", label: "Start", icon: "home" },
-  { path: "/words", label: "Wörter", icon: "words" },
-  { path: "/add", label: "Neu", icon: "plus" },
+  { path: "/practice", label: "Üben", icon: "practice", also: ["/mistakes", "/conj"] },
+  { path: "/words", label: "Wörter", icon: "words", also: ["/add", "/edit/"] },
   { path: "/stats", label: "Statistik", icon: "chart" },
 ];
 
 export function TabBar({ route }: { route: string }) {
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-night/95 backdrop-blur"
+      className="tabbar fixed inset-x-0 bottom-0 z-10 border-t border-line bg-night/95 backdrop-blur"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       aria-label="Hauptmenü"
     >
       <div className="mx-auto grid max-w-[34rem] grid-cols-4">
         {TABS.map((t) => {
-          const active = route === t.path;
+          const active = route === t.path || (t.also ?? []).some((p) => route.startsWith(p));
           return (
             <button
               key={t.path}
@@ -322,5 +328,52 @@ export function Section({ title, children }: { title: string; children: ReactNod
       <h2 className="mb-3 text-[1.1rem] font-bold text-mute">{title}</h2>
       <div className="panel space-y-4">{children}</div>
     </section>
+  );
+}
+
+/** Pick one or more tags (e.g. "Unidad 3"). */
+export function TagPicker({ tags, selected, onChange }: { tags: string[]; selected: string[]; onChange: (tags: string[]) => void }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {tags.map((t) => {
+        const on = selected.includes(t);
+        return (
+          <button
+            key={t}
+            className={on ? "btn bg-jacaranda text-jacaranda-ink" : "btn"}
+            aria-pressed={on}
+            onClick={() => onChange(on ? selected.filter((x) => x !== t) : [...selected, t])}
+          >
+            {on && <span aria-hidden>✓</span>}
+            {t}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** One choice out of a few, shown as buttons. */
+export function Choice({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button className={active ? "btn bg-jacaranda text-jacaranda-ink" : "btn"} onClick={onClick} aria-pressed={active}>
+      {children}
+    </button>
+  );
+}
+
+/** A row that leads to another page: icon, title, one short line. */
+export function LinkRow({ icon, title, text, onClick, badge }: { icon: IconName; title: string; text: string; onClick: () => void; badge?: ReactNode }) {
+  return (
+    <button className="flex w-full items-center gap-4 px-4 py-4 text-left active:bg-raised" onClick={onClick}>
+      <span className="flex h-[2.1rem] w-[2.1rem] shrink-0 items-center justify-center rounded-full bg-raised text-jacaranda">
+        <Icon name={icon} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{title}</span>
+        <span className="block text-mute">{text}</span>
+      </span>
+      {badge}
+    </button>
   );
 }

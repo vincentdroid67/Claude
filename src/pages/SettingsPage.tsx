@@ -1,9 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { saveSettings } from "../db";
 import { navigate, useSettings } from "../hooks";
 import { speak, useSpanishVoice } from "../speech";
 import type { Settings, StudyMode } from "../lib/types";
-import { Icon, PageHeader, Section, Toggle } from "../components/ui";
+import { Choice, Icon, PageHeader, Section, Toggle } from "../components/ui";
 
 function NumberField({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
   return (
@@ -15,14 +15,6 @@ function NumberField({ label, value, min, max, onChange }: { label: string; valu
         <button className="btn px-0" onClick={() => onChange(Math.min(max, value + 1))} aria-label={`${label}: mehr`}>+</button>
       </div>
     </div>
-  );
-}
-
-function Choice({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button className={active ? "btn bg-jacaranda text-jacaranda-ink" : "btn"} onClick={onClick} aria-pressed={active}>
-      {children}
-    </button>
   );
 }
 

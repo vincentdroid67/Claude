@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+import { buildExam, listenChoices, mistakeList, score, sortTags, wordsWithTags } from "../src/lib/practice";
+import type { Card, ReviewLog, Result, Word } from "../src/lib/types";
+
+const word = (id: string, p: Partial<Word> = {}): Word => ({ id, spanish: id, german: `de-${id}`, article: null, wordType: "noun", tags: [], createdAt: 0, ...p });
+const cardsOf = (w: Word, state: Card["state"] = "review"): Card[] =>
+  (["es-de", "de-es"] as const).map((direction) => ({ id: `${w.id}-${direction}`, wordId: w.id, direction, state, box: 1, due: 0, lapses: 0, reps: 1 }));
+
+let seed = 7;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+describe("tags", () => {
+  it("sorts Unidades by number, first", () => {
+    expect(sortTags(["Lektion 3", "Unidad 10", "Unidad 2", "false friend", "Unidad 2"])).toEqual(["Unidad 2", "Unidad 10", "false friend", "Lektion 3"]);
+  });
+
+  it("wordsWithTags: any of the tags, paused words left out", () => {
+    const a = word("a", { tags: ["Unidad 1"] });
+    const b = word("b", { tags: ["Unidad 2"] });
+    const c = word("c", { tags: ["Unidad 1"] });
+    const cards = [...cardsOf(a), ...cardsOf(b), ...cardsOf(c, "suspended")];
+    expect(wordsWithTags([a, b, c], cards, ["Unidad 1"]).map((w) => w.id)).toEqual(["a"]);
+    expect(wordsWithTags([a, b, c], cards, ["Unidad 1", "Unidad 2"]).map((w) => w.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("exam", () => {
+  const words = Array.from({ length: 8 }, (_, i) => word(`w${i}`, { tags: ["Unidad 1"] }));
+  const cards = words.flatMap((w) => cardsOf(w, "new")); // also words that are not learned yet
+
+  it("one direction: every word exactly once", () => {
+    const exam = buildExam(words, cards, "de-es", rnd);
+    expect(exam.length).toBe(8);
+    expect(new Set(exam.map((c) => c.wordId)).size).toBe(8);
+    expect(exam.every((c) => c.direction === "de-es")).toBe(true);
+  });
+
+  it("both directions: each word twice, at least 5 cards apart", () => {
+    const exam = buildExam(words, cards, "both", rnd);
+    expect(exam.length).toBe(16);
+    for (const w of words) {
+      const pos = exam.map((c, i) => (c.wordId === w.id ? i : -1)).filter((i) => i >= 0);
+      expect(pos[1] - pos[0] - 1).toBeGreaterThanOrEqual(5);
+    }
+  });
+
+  it("does not change the cards (learning plan stays the same)", () => {
+    const before = JSON.stringify(cards);
+    buildExam(words, cards, "both", rnd);
+    expect(JSON.stringify(cards)).toBe(before);
+  });
+
+  it("score: almost counts as right, wrong words listed once", () => {
+    const answers: { wordId: string; result: Result }[] = [
+      { wordId: "a", result: "correct" },
+      { wordId: "b", result: "almost" },
+      { wordId: "c", result: "wrong" },
+      { wordId: "c", result: "wrong" },
+    ];
+    expect(score(answers)).toEqual({ answers: 4, good: 2, percent: 50, wrongWordIds: ["c"] });
+    expect(score([]).percent).toBe(0);
+  });
+});
+
+describe("listening choices", () => {
+  const target = word("mesa", { german: "Tisch" });
+  const pool = [target, word("silla", { german: "Stuhl" }), word("casa", { german: "Haus" }), word("perro", { german: "Hund" }), word("comer", { german: "essen", wordType: "verb" }), word("mesa2", { german: "tisch" })];
+
+  it("4 different meanings, the right one included", () => {
+    const choices = listenChoices(target, pool, rnd);
+    expect(choices.length).toBe(4);
+    expect(choices).toContain("Tisch");
+    expect(new Set(choices.map((c) => c.toLowerCase())).size).toBe(4); // "tisch" is not offered twice
+  });
+
+  it("prefers the same word type", () => {
+    for (let i = 0; i < 10; i++) expect(listenChoices(target, pool, rnd)).not.toContain("essen");
+  });
+
+  it("works with a small word list", () => {
+    expect(listenChoices(target, [target, pool[1]], rnd).sort()).toEqual(["Stuhl", "Tisch"]);
+  });
+});
+
+describe("mistakes list", () => {
+  const a = word("a");
+  const b = word("b");
+  const cards = [...cardsOf(a), ...cardsOf(b)];
+  let t = 0;
+  const log = (cardId: string, result: Result): ReviewLog => ({ id: String(++t), cardId, timestamp: t * 1000, result, userAnswer: "", responseTimeMs: 0 });
+
+  it("needs 2 wrong answers, both directions count", () => {
+    expect(mistakeList([a], cards, [log("a-es-de", "wrong")])).toEqual([]);
+    const list = mistakeList([a], cards, [log("a-es-de", "wrong"), log("a-de-es", "wrong")]);
+    expect(list.map((m) => [m.word.id, m.wrong])).toEqual([["a", 2]]);
+  });
+
+  it("3 right answers in a row clear a word", () => {
+    const logs = [log("a-es-de", "wrong"), log("a-es-de", "wrong"), log("a-es-de", "correct"), log("a-de-es", "almost")];
+    expect(mistakeList([a], cards, logs).length).toBe(1);
+    expect(mistakeList([a], cards, [...logs, log("a-es-de", "correct")]).length).toBe(0);
+  });
+
+  it("most wrong answers first", () => {
+    const logs = [log("a-es-de", "wrong"), log("a-es-de", "wrong"), log("b-es-de", "wrong"), log("b-es-de", "wrong"), log("b-de-es", "wrong")];
+    expect(mistakeList([a, b], cards, logs).map((m) => m.word.id)).toEqual(["b", "a"]);
+  });
+});

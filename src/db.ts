@@ -106,8 +106,13 @@ export async function addWords(inputs: WordInput[], now = Date.now()): Promise<n
   return words.length;
 }
 
-export async function updateWord(id: string, input: WordInput): Promise<void> {
-  await db.words.update(id, { ...input });
+export async function updateWord(id: string, input: WordInput, now = Date.now()): Promise<void> {
+  await db.words.update(id, { ...input, updatedAt: now });
+}
+
+/** Save the mnemonic ("Eselsbrücke") of a word, e.g. right after a wrong answer. */
+export async function saveMnemonic(id: string, mnemonic: string, now = Date.now()): Promise<void> {
+  await db.words.update(id, { mnemonic: mnemonic || undefined, updatedAt: now });
 }
 
 export async function deleteWord(id: string): Promise<void> {

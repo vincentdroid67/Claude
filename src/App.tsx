@@ -10,6 +10,10 @@ import WordForm from "./pages/WordForm";
 import Stats from "./pages/Stats";
 import SettingsPage from "./pages/SettingsPage";
 import DataPage from "./pages/DataPage";
+import Practice from "./pages/Practice";
+import Exam from "./pages/Exam";
+import Listen from "./pages/Listen";
+import Mistakes, { MistakesLearn } from "./pages/Mistakes";
 import { TabBar } from "./components/ui";
 
 export default function App() {
@@ -29,19 +33,17 @@ export default function App() {
   else if (route === "/stats") page = <Stats />;
   else if (route === "/settings") page = <SettingsPage />;
   else if (route === "/data") page = <DataPage />;
+  else if (route === "/practice") page = <Practice />;
+  else if (route === "/exam") page = <Exam />;
+  else if (route === "/listen") page = <Listen />;
+  else if (route === "/mistakes") page = <Mistakes />;
+  else if (route === "/mistakes/learn") page = <MistakesLearn />;
   else page = <Home />;
 
-  // Learning is one task per screen: no tab bar.
-  const learning = route === "/learn";
   return (
     <SettingsContext.Provider value={settings}>
-      <main
-        className="mx-auto w-full max-w-[34rem] px-4 pt-3"
-        style={{ paddingBottom: learning ? "env(safe-area-inset-bottom)" : "calc(5rem + env(safe-area-inset-bottom))" }}
-      >
-        {page}
-      </main>
-      {!learning && <TabBar route={route} />}
+      <main className="page mx-auto w-full max-w-[34rem] px-4 pt-3">{page}</main>
+      <TabBar route={route} />
     </SettingsContext.Provider>
   );
 }

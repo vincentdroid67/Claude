@@ -14,6 +14,7 @@ export interface Word {
   mnemonic?: string;
   tags: string[];
   createdAt: number;
+  updatedAt?: number; // last edit, used when two devices merge their backups
 }
 
 export type Direction = "es-de" | "de-es";

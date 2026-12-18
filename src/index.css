@@ -100,3 +100,8 @@ em, i { font-style: normal; }
     @apply text-mute;
   }
 }
+
+/* Room for the tab bar. Quiz screens ([data-screen]) use the whole screen: no tab bar. */
+.page { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+.page:has([data-screen]) { padding-bottom: env(safe-area-inset-bottom); }
+body:has([data-screen]) .tabbar { display: none; }

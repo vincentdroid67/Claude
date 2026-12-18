@@ -166,7 +166,7 @@ export default function WordForm({ editId }: { editId?: string }) {
           <input id="exDe" className="field" value={form.exampleDe} onChange={(e) => set("exampleDe", e.target.value)} lang="de" />
         </div>
         <div>
-          <label className="label" htmlFor="mnemonic">Merkhilfe</label>
+          <label className="label" htmlFor="mnemonic">Eselsbrücke</label>
           <input id="mnemonic" className="field" value={form.mnemonic} onChange={(e) => set("mnemonic", e.target.value)} placeholder="z. B. caballo → Kabel" />
         </div>
         <div>
