@@ -221,6 +221,22 @@ export const ICONS = {
     <circle cx="42" cy="42" r="23" fill="#CFE3E2" stroke="${INK}" stroke-width="8"/>
     <path d="M33 34c3-4 8-6 13-5" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>
     <path d="M59 59l20 20" stroke="${BRASS}" stroke-width="12" stroke-linecap="round"/>`),
+  /** steel tweezers, tips together */
+  tweezers: wrap(`${shadow(50, 26)}
+    <path d="M22 84L71 16l5 4-45 66z" fill="#7C828C"/>
+    <path d="M22 84L71 16l3 2-46 64z" fill="#D9DCE2"/>
+    <path d="M30 88L80 23l4 4-48 63z" fill="#6F7580"/>
+    <path d="M30 88L80 23l2 2-49 62z" fill="#C3C7CF"/>
+    <path d="M70 17l12 9" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>
+    <rect x="40" y="52" width="16" height="7" rx="2" transform="rotate(-53 48 55)" fill="${CHERRY}"/>`),
+  /** a hot rolled towel, steaming */
+  steam: wrap(`${shadow(50, 32)}
+    <path d="M34 34c-4-6 4-10 0-16M50 30c-4-6 4-10 0-16M66 34c-4-6 4-10 0-16" stroke="#9FB8B4" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <rect x="16" y="52" width="68" height="34" rx="17" fill="#C9B9AE"/>
+    <rect x="16" y="50" width="68" height="32" rx="16" fill="#F4ECE4"/>
+    <ellipse cx="68" cy="66" rx="12" ry="16" fill="#E2D4C8"/>
+    <path d="M68 54c-6 0-8 6-8 12s3 11 8 11" stroke="#C9B9AE" stroke-width="3" fill="none"/>
+    <path d="M26 60h30M26 70h30" stroke="#8CC7A1" stroke-width="3" stroke-linecap="round"/>`),
   zoomOut: wrap(`
     <circle cx="42" cy="42" r="23" fill="#CFE3E2" stroke="${INK}" stroke-width="8"/>
     <path d="M31 42h22" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>

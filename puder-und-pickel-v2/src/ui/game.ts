@@ -1,7 +1,8 @@
 // The game itself: one vanity table, many states.
 
 import { Stage, quickPortrait } from '../render/stage';
-import { ZONE_HARD, ZONE_SOFT, type PimpleEvent } from '../render/pimples';
+import { STEAM_NEEDED, type Pimple, type PimpleEvent } from '../render/pimples';
+import type { PimpleKind } from '../game/customer';
 import { CATEGORIES, PRODUCTS, productById, type Category, type Kind, type Product } from '../data/catalog';
 import { generateDay, type Customer } from '../game/customer';
 import { checkReq, evaluate, EMPTY_ANALYSIS, type Analysis, type SkinStats, type Verdict } from '../game/evaluate';
@@ -15,7 +16,7 @@ import * as sfx from '../audio';
 import { buzz, setVibrationEnabled } from '../haptics';
 
 type Phase = 'title' | 'book' | 'intro' | 'skin' | 'makeup' | 'result';
-type SkinTool = 'finger' | 'tissue' | 'cloth';
+type SkinTool = 'finger' | 'pinzette' | 'dampf' | 'tissue' | 'cloth';
 type MakeupTool = 'paint' | 'eraser' | 'cloth';
 type Focus = 'home' | 'face' | 'eyes' | 'lips';
 
@@ -57,6 +58,38 @@ const HOW_TO: Record<Kind, string> = {
 
 const pick = <T>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
+const SKIN_HINT: Record<SkinTool, string> = {
+  finger: 'Tippe auf einen Pickel.',
+  pinzette: 'Tippe auf ein Haar.',
+  dampf: 'Halt das Dampftuch aufs Gesicht.',
+  tissue: 'Wisch über das Gesicht.',
+  cloth: 'Wisch über den Spiegel.',
+};
+
+/** What one customer's skin gave you. */
+function newStats() {
+  return { popped: 0, clean: 0, messy: 0, mitesser: 0, beulen: 0, riesig: 0, zysten: 0, haare: 0 };
+}
+
+function popLine(p: Pimple, clean: boolean): string {
+  if (!clean) return p.kind === 'haar' ? pick(['Aua! Es ist abgerissen.', 'Autsch! Zu schnell!']) : pick(['Aua! Das blutet ja!', 'Autsch. Das gibt eine Narbe.']);
+  switch (p.kind) {
+    case 'mitesser':
+      return pick(['Ihh, so lang?', 'Was war DAS denn?']);
+    case 'riesig':
+      return pick(['Was zum …? Die war ja riesig!', 'Ihh! Das ist ja überall!']);
+    case 'zyste':
+      return pick(['Ist das … Käse?', 'Wie Zahnpasta! Ihh!']);
+    case 'haar':
+      return pick(['So lang war das Haar?', 'Autsch! Aber danke.']);
+    default:
+      return pick(['Uff. Danke.', 'Oh, das tat gut.', 'Ihh! Ist das von mir?']);
+  }
+}
+
+/** Rough outline of the head in face space: steam only works on the face. */
+const onFace = (fx: number, fy: number) => Math.hypot((fx - 200) / 115, (fy - 265) / 155) < 1;
+
 export class Game {
   private save: SaveData;
   private store = getStore();
@@ -87,7 +120,10 @@ export class Game {
 
   // skin phase
   private skinTool: SkinTool = 'finger';
-  private stats = { popped: 0, clean: 0, messy: 0 };
+  private stats = newStats();
+  private steaming: { x: number; y: number } | null = null;
+  private puffIn = 0;
+  private steamShown = -1;
   private unfocusAt = 0;
   private gaugeShown = -1;
   private warnedResidue = false;
@@ -363,7 +399,8 @@ export class Game {
   private startCustomer(c: Customer): void {
     sfx.sfxClick();
     this.cur = c;
-    this.stats = { popped: 0, clean: 0, messy: 0 };
+    this.stats = newStats();
+    this.steamShown = -1;
     this.analysis = EMPTY_ANALYSIS;
     this.productId = null;
     this.doneReqs.clear();
@@ -453,12 +490,22 @@ export class Game {
       });
     const left = sim.left;
     const focused = sim.active !== null;
+    const has = (id: string) => this.save.owned.includes(id);
+    const many = has('pinzette') || has('dampf');
     this.tableUi.append(
       h(
         'div',
         { class: 'skin-table' },
         h('p', { class: 'table-text' }, left === 0 ? 'Alle Pickel sind weg.' : left === 1 ? 'Noch 1 Pickel.' : `Noch ${left} Pickel.`),
-        h('div', { class: 'tools' }, tool('finger', ICONS.finger, 'Ausdrücken'), tool('tissue', ICONS.tissue, 'Haut abwischen'), tool('cloth', ICONS.cloth, 'Spiegel putzen')),
+        h(
+          'div',
+          { class: `tools${many ? ' many' : ''}` },
+          tool('finger', ICONS.finger, many ? 'Drücken' : 'Ausdrücken'),
+          has('pinzette') ? tool('pinzette', ICONS.tweezers, 'Pinzette') : null,
+          has('dampf') ? tool('dampf', ICONS.steam, 'Dampf') : null,
+          tool('tissue', ICONS.tissue, many ? 'Abwischen' : 'Haut abwischen'),
+          tool('cloth', ICONS.cloth, many ? 'Spiegel' : 'Spiegel putzen'),
+        ),
         h(
           'div',
           { class: 'row' },
@@ -472,8 +519,9 @@ export class Game {
   private setSkinTool(t: SkinTool): void {
     sfx.sfxClick();
     this.skinTool = t;
-    if (t !== 'finger' && this.stage.pimples?.active) this.unfocus();
-    this.hint(t === 'finger' ? 'Tippe auf einen Pickel.' : t === 'tissue' ? 'Wisch über das Gesicht.' : 'Wisch über den Spiegel.');
+    const active = this.stage.pimples?.active;
+    if (active && !(t === 'finger' && active.kind !== 'haar') && !(t === 'pinzette' && active.kind === 'haar')) this.unfocus();
+    this.hint(SKIN_HINT[t]);
     this.renderSkinTable();
   }
 
@@ -486,9 +534,18 @@ export class Game {
     sim.holding = false;
     sim.pinchTarget = null;
     this.unfocusAt = 0;
-    this.stage.zoomTo(p.x, p.y + 8, p.kind === 'beule' ? 3.3 : 4, 0.5);
-    this.hint('Gedrückt halten. Bleib im grünen Bereich.');
-    this.gauge(0);
+    const zoom: Record<PimpleKind, number> = { pustel: 4, mitesser: 4, beule: 3.3, riesig: 2.7, zyste: 3.5, haar: 3.6 };
+    // the hair points downwards: look a bit lower so the pulled hair stays in view
+    this.stage.zoomTo(p.x, p.y + (p.kind === 'haar' ? 22 : 8), zoom[p.kind], 0.5);
+    if (p.kind === 'haar') {
+      this.skinTool = 'pinzette';
+      this.hint('Halt das Haar mit der Pinzette. Zieh langsam.');
+      this.gauge(null);
+    } else {
+      this.skinTool = 'finger';
+      this.hint(p.kind === 'zyste' && sim.steam < STEAM_NEEDED ? 'Die sitzt tief. Erst Dampf, dann drücken.' : 'Gedrückt halten. Bleib im grünen Bereich.');
+      this.gauge(0);
+    }
     buzz(12);
     sfx.sfxClick();
     this.renderSkinTable();
@@ -497,6 +554,7 @@ export class Game {
   private unfocus(): void {
     const sim = this.stage.pimples;
     if (sim) {
+      sim.release();
       sim.active = null;
       sim.holding = false;
       sim.pinchTarget = null;
@@ -520,14 +578,16 @@ export class Game {
       this.gaugeShown = -1;
       return;
     }
+    const soft = this.stage.pimples?.zoneSoft ?? 0.35;
+    const hard = this.stage.pimples?.zoneHard ?? 0.76;
     if (!this.gaugeBox.firstChild) {
       this.gaugeBox.append(
         h(
           'div',
           { class: 'gauge', role: 'meter', 'aria-label': 'Druck', 'aria-valuemin': '0', 'aria-valuemax': '100' },
-          h('span', { class: 'zone soft', style: { width: `${ZONE_SOFT * 100}%` } }, 'zu sanft'),
-          h('span', { class: 'zone good', style: { width: `${(ZONE_HARD - ZONE_SOFT) * 100}%` } }, 'gut'),
-          h('span', { class: 'zone hard', style: { width: `${(1 - ZONE_HARD) * 100}%` } }, 'zu fest'),
+          h('span', { class: 'zone soft', style: { width: `${soft * 100}%` } }, 'zu sanft'),
+          h('span', { class: 'zone good', style: { width: `${(hard - soft) * 100}%` } }, 'gut'),
+          h('span', { class: 'zone hard', style: { width: `${(1 - hard) * 100}%` } }, 'zu fest'),
           h('span', { class: 'needle' }),
         ),
       );
@@ -537,7 +597,7 @@ export class Game {
     const g = this.gaugeBox.firstChild as HTMLElement;
     g.setAttribute('aria-valuenow', String(Math.round(pressure * 100)));
     g.style.setProperty('--p', String(pressure));
-    g.dataset.zone = pressure > ZONE_HARD ? 'hard' : pressure >= ZONE_SOFT ? 'good' : 'soft';
+    g.dataset.zone = pressure > hard ? 'hard' : pressure >= soft ? 'good' : 'soft';
   }
 
   private onPimpleEvent(ev: PimpleEvent): void {
@@ -549,6 +609,10 @@ export class Game {
       case 'ooze':
         sfx.sfxDrip();
         break;
+      case 'deep':
+        this.say(pick(['Die sitzt zu tief!', 'Aua, die geht so nicht raus.']), 1.8);
+        this.hint('Erst Dampf: Nimm das Dampftuch und halt es aufs Gesicht.');
+        break;
       case 'ouch':
         sfx.sfxOuch();
         buzz([70, 40, 70], 300);
@@ -557,19 +621,11 @@ export class Game {
         break;
       case 'pop': {
         const p = ev.pimple;
-        sfx.sfxPop(p.kind === 'beule');
+        if (p.kind === 'haar') sfx.sfxPluck(!ev.clean);
+        else sfx.sfxPop(p.kind === 'beule' || p.kind === 'riesig');
         buzz(ev.clean ? [25, 30, 50] : [90, 40, 140]);
-        this.stats.popped++;
-        if (ev.clean) this.stats.clean++;
-        else this.stats.messy++;
-        this.say(
-          ev.clean
-            ? p.kind === 'mitesser'
-              ? pick(['Ihh, so lang?', 'Was war DAS denn?'])
-              : pick(['Uff. Danke.', 'Oh, das tat gut.', 'Ihh! Ist das von mir?'])
-            : pick(['Aua! Das blutet ja!', 'Autsch. Das gibt eine Narbe.']),
-          2.4,
-        );
+        this.countPop(p, ev.clean);
+        this.say(popLine(p, ev.clean), 2.4);
         this.gauge(null);
         this.unfocusAt = performance.now() + 1500;
         this.hint(this.stage.pimples?.left === 0 ? 'Alle Pickel sind weg!' : null);
@@ -577,6 +633,18 @@ export class Game {
         break;
       }
     }
+  }
+
+  private countPop(p: Pimple, clean: boolean): void {
+    const st = this.stats;
+    st.popped++;
+    if (clean) st.clean++;
+    else st.messy++;
+    if (p.kind === 'mitesser') st.mitesser++;
+    if (p.kind === 'beule' || p.kind === 'riesig') st.beulen++;
+    if (p.kind === 'riesig') st.riesig++;
+    if (p.kind === 'zyste') st.zysten++;
+    if (p.kind === 'haar') st.haare++;
   }
 
   private onSplat(kind: string, size: number): void {
@@ -959,8 +1027,15 @@ export class Game {
     if (this.phase === 'skin') {
       const sim = this.stage.pimples;
       if (!sim) return;
-      if (this.skinTool === 'finger') {
-        if (sim.active) {
+      if (this.skinTool === 'finger' || this.skinTool === 'pinzette') {
+        const act = sim.active;
+        if (act?.kind === 'haar') {
+          if (this.pointers.size > 1) return;
+          if (sim.grab(fx, fy, performance.now())) {
+            this.stage.react({ eyes: 'squeeze', browLift: 0 }, 0.5);
+            buzz(15);
+          } else this.hint('Setz die Pinzette am Ende vom Haar an.');
+        } else if (act) {
           if (this.pointers.size >= 2) {
             const [a, b] = [...this.pointers.values()];
             this.pinch0 = Math.max(30, Math.hypot(a.x - b.x, a.y - b.y));
@@ -970,8 +1045,11 @@ export class Game {
         } else {
           const hit = sim.hit(fx, fy, 18);
           if (hit) this.focusPimple(hit.id);
-          else if (!this.stage.zoomed) this.hint('Tippe genau auf einen Pickel.');
+          else if (!this.stage.zoomed) this.hint(this.skinTool === 'pinzette' ? 'Tippe genau auf ein Haar.' : 'Tippe genau auf einen Pickel.');
         }
+      } else if (this.skinTool === 'dampf') {
+        this.steaming = pt;
+        this.cursor = { x: pt.x, y: pt.y, r: 30, kind: 'soft' };
       } else this.wipeAt(pt, fx, fy, true);
     } else if (this.phase === 'makeup') {
       const paint = this.stage.paint;
@@ -1002,12 +1080,19 @@ export class Game {
     if (this.phase === 'skin') {
       const sim = this.stage.pimples;
       if (!sim) return;
-      if (this.skinTool === 'finger') {
-        if (sim.active && this.pointers.size >= 2 && sim.pinchTarget !== null) {
+      if (this.skinTool === 'finger' || this.skinTool === 'pinzette') {
+        if (sim.active?.kind === 'haar' && sim.active.grip) {
+          for (const ev of sim.pull(fx, fy, performance.now())) this.onPimpleEvent(ev);
+          this.stage.invalidate();
+        } else if (sim.active && this.pointers.size >= 2 && sim.pinchTarget !== null) {
           const [a, b] = [...this.pointers.values()];
           const d = Math.hypot(a.x - b.x, a.y - b.y);
           sim.pinchTarget = clamp((this.pinch0 - d) / (this.pinch0 * 0.55), 0, 1);
         }
+      } else if (this.skinTool === 'dampf') {
+        this.steaming = pt;
+        this.cursor = { x: pt.x, y: pt.y, r: 30, kind: 'soft' };
+        this.stage.invalidate();
       } else this.wipeAt(pt, fx, fy, false);
     } else if (this.phase === 'makeup') {
       if (this.mkTool === 'cloth') return this.wipeAt(pt, fx, fy, false);
@@ -1032,6 +1117,9 @@ export class Game {
       if (this.pointers.size === 0) {
         sim.holding = false;
         sim.pinchTarget = null;
+        sim.release();
+        this.steaming = null;
+        this.stage.invalidate();
       } else if (this.pointers.size === 1 && sim.pinchTarget !== null) {
         sim.pinchTarget = null;
         sim.holding = true;
@@ -1057,6 +1145,7 @@ export class Game {
     } else if (tool === 'cloth') {
       const from = first || !this.lastWipe ? [pt.x, pt.y] : this.lastWipe;
       this.stage.goo.wipe(from[0], from[1], pt.x, pt.y, 28);
+      this.stage.steam.wipe(from[0], from[1], pt.x, pt.y, 28);
       this.lastWipe = [pt.x, pt.y];
       if (!first) sfx.sfxWipe();
       this.cursor = { x: pt.x, y: pt.y, r: 28, kind: 'soft' };
@@ -1119,10 +1208,12 @@ export class Game {
       if (this.phase === 'skin') {
         const events = sim.update(_dt);
         for (const ev of events) this.onPimpleEvent(ev);
-        const pr = sim.active ? sim.pressure : 0;
-        if (sim.active) this.gauge(pr);
-        sfx.sfxSquish(sim.active && (sim.holding || sim.pinchTarget !== null) ? pr : 0);
-        const eyes = pr > ZONE_HARD ? 'squeeze' : pr > 0.5 ? 'closed' : 'open';
+        const squeezing = sim.active !== null && sim.active.kind !== 'haar';
+        const pr = squeezing ? sim.pressure : 0;
+        if (squeezing) this.gauge(pr);
+        sfx.sfxSquish(squeezing && (sim.holding || sim.pinchTarget !== null) ? pr : 0);
+        if (this.steaming) this.steamTick(_dt);
+        const eyes = pr > sim.zoneHard ? 'squeeze' : pr > 0.5 || this.steaming ? 'closed' : 'open';
         if (eyes !== this.stage.expr.eyes) {
           this.stage.expr = { ...this.stage.expr, eyes };
           this.stage.invalidate();
@@ -1130,6 +1221,31 @@ export class Game {
         if (this.unfocusAt && performance.now() > this.unfocusAt && this.pointers.size === 0) this.unfocus();
         if (sim.holding && sim.active && sim.pressure > 0.02) buzz(Math.round(6 + sim.pressure * 14), 140 - sim.pressure * 60);
       }
+    }
+  }
+
+  /** The hot towel: softens the skin, puffs steam and fogs the mirror. */
+  private steamTick(dt: number): void {
+    const sim = this.stage.pimples;
+    const at = this.steaming;
+    if (!sim || !at) return;
+    const [fx, fy] = this.stage.toFace(at.x, at.y);
+    if (!onFace(fx, fy)) return;
+    const soft = sim.steamFor(dt);
+    this.puffIn -= dt;
+    if (this.puffIn <= 0) {
+      this.puffIn = 0.07;
+      this.stage.steam.puff(at.x, at.y);
+      sfx.sfxSteam();
+    }
+    const pct = Math.min(100, Math.round(soft * 10) * 10);
+    if (pct === this.steamShown) return;
+    const first = this.steamShown < 100 && pct === 100;
+    this.steamShown = pct;
+    if (pct < 100) this.hint(`Die Haut wird weich: ${pct} %`);
+    else if (first) {
+      this.hint('Die Haut ist weich. Jetzt drücken!');
+      this.say('Ahh, schön warm.', 2);
     }
   }
 

@@ -16,6 +16,7 @@ import {
 import { PaintLayers } from './paint';
 import { PimpleSim } from './pimples';
 import { Goo, type Projector } from './goo';
+import { Steam } from './steam';
 import type { Customer } from '../game/customer';
 import { clamp, lerp } from './geom';
 
@@ -51,6 +52,7 @@ export class Stage implements Projector {
   paint: PaintLayers | null = null;
   pimples: PimpleSim | null = null;
   readonly goo = new Goo();
+  readonly steam = new Steam();
   markers = false;
   private cacheBack: HTMLCanvasElement | null = null;
   private cacheFront: HTMLCanvasElement | null = null;
@@ -97,6 +99,7 @@ export class Stage implements Projector {
     this.canvas.height = Math.round(h * dpr);
     this.base = Math.min(w / 400, h / 470);
     this.goo.resize(w, h, dpr);
+    this.steam.resize(w, h, dpr);
     this.buildBackground();
     this.buildCaches();
     if (this.camT >= 1 && this.cam.z === 1) {
@@ -154,6 +157,7 @@ export class Stage implements Projector {
     this.pimples = null;
     this.expr = { ...NEUTRAL };
     this.goo.clearAll();
+    this.steam.clear();
     this.buildCaches();
     const home = this.homeCam();
     this.cam = { ...home };
@@ -164,7 +168,7 @@ export class Stage implements Projector {
 
   startSkin(): void {
     if (!this.customer) return;
-    this.pimples = new PimpleSim(this.customer.pimples, this.goo);
+    this.pimples = new PimpleSim(this.customer.pimples, this.goo, this.customer.scars);
   }
 
   startMakeup(): void {
@@ -295,6 +299,10 @@ export class Stage implements Projector {
       this.goo.update(dt, this);
       animating = true;
     }
+    if (this.steam.busy) {
+      this.steam.update(dt);
+      animating = true;
+    }
     if (animating || this.dirty) {
       this.draw();
       this.dirty = false;
@@ -330,6 +338,7 @@ export class Stage implements Projector {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (this.glare) ctx.drawImage(this.glare, 0, 0, w, h);
     this.goo.drawGlass(ctx, this);
+    this.steam.draw(ctx);
     this.overlay?.(ctx);
   }
 
@@ -377,8 +386,9 @@ export function quickPortrait(c: Customer, size: number): HTMLCanvasElement {
   drawSkin(ctx, g);
   // pimples as small red dots so you can see the skin is bad
   for (const p of c.pimples) {
+    if (p.kind === 'haar' && !p.bump) continue;
     const gr = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 2.2);
-    gr.addColorStop(0, p.kind === 'mitesser' ? 'rgba(60,40,28,0.9)' : 'rgba(200,60,58,0.85)');
+    gr.addColorStop(0, p.kind === 'mitesser' ? 'rgba(60,40,28,0.9)' : p.kind === 'zyste' ? 'rgba(140,45,75,0.85)' : 'rgba(200,60,58,0.85)');
     gr.addColorStop(1, 'rgba(200,60,58,0)');
     ctx.fillStyle = gr;
     ctx.beginPath();

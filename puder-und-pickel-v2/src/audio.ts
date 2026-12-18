@@ -218,3 +218,24 @@ export function sfxPaper(): void {
   if (!c) return;
   noiseBurst(c, c.currentTime, { type: 'bandpass', freq: 3000, q: 0.8, peak: 0.1, attack: 0.01, decay: 0.16, sweepTo: 1800 });
 }
+
+let lastSteam = 0;
+
+/** Soft hiss while the hot towel steams the skin. */
+export function sfxSteam(): void {
+  const c = ready();
+  if (!c) return;
+  const now = performance.now();
+  if (now - lastSteam < 260) return;
+  lastSteam = now;
+  noiseBurst(c, c.currentTime, { type: 'bandpass', freq: 5200, q: 0.6, peak: 0.05, attack: 0.08, decay: 0.3, sweepTo: 3800 });
+}
+
+/** A hair comes out (or snaps). */
+export function sfxPluck(snapped = false): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  noiseBurst(c, t, { type: 'highpass', freq: 3000, q: 1, peak: 0.08, attack: 0.002, decay: 0.05 });
+  tone(c, t, snapped ? 300 : 700, { peak: 0.08, attack: 0.002, decay: 0.12, to: snapped ? 140 : 1500 });
+}

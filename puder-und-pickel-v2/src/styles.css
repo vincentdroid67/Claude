@@ -812,6 +812,17 @@ button:disabled {
 .tool.small .tool-label {
   font-size: 12px;
 }
+/* with tweezers and steam there are five tools on the table */
+.tools.many {
+  gap: 3px;
+}
+.tools.many .tool-art svg {
+  width: 46px;
+  height: 46px;
+}
+.tools.many .tool-label {
+  font-size: 12px;
+}
 
 /* ------------------------------------------------------------------ make-up table */
 
