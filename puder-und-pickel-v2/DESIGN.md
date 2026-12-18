@@ -1,6 +1,6 @@
 # Design: Puder & Pickel
 
-Stand: erste spielbare Version. Morgen feilen wir am Design.
+Stand: Version 2. Die Grundlage stammt aus Version 1. Neu ist der Abschnitt am Ende.
 
 ## Die Idee in einem Satz
 
@@ -73,12 +73,24 @@ Typische Merkmale von KI-Design:
   Eiter spritzt auf den Spiegel und läuft herunter. Blut, wenn man zu fest drückt.
 - Schminken: 5 Fächer auf dem Tisch, Farben, Wattepad, Zurück, Zoom, Klingel.
 - Ergebnis: Polaroid mit Lippenstift-Küssen und eine Quittung.
-- Laden, Fotos, Einstellungen, Speicherstand, Töne, Vibration.
+- Laden, Album, Einstellungen, Speicherstand, Töne, Vibration.
 
-## Offene Fragen für morgen
+## Neu in Version 2
 
-- Gefällt dir die Wandfarbe? Alternative: Mintgrün wie in alten Friseursalons.
-- Das Logo: Sieht es nach Lippenstift aus? Oder lieber glatter?
-- Ist der Eiter eklig genug? Oder zu viel?
-- Wie viel Text auf den Zetteln ist angenehm zu lesen?
-- Sollen die Produkte auf dem Tisch größer sein?
+Alles Neue folgt denselben Regeln: **ein echtes Ding statt einer App-Seite.**
+
+| Neu | Wie es aussieht | Warum so |
+|---|---|---|
+| Schwierige Kundin | Rotes Klebeband auf dem Zettel, z. B. „Eilig“ | Man sieht es schon im Terminbuch |
+| Stammkundin | Grünes Klebeband „Stammkundin 1/4“ | Zeigt, wo die Geschichte gerade steht |
+| Zeitdruck | Messingschild oben mit der Restzeit, am Ende rot | Passt zu den Schildern „Tag“ und „€“ |
+| Herzen | Kleine Herzen auf der Quittung und im Album | Zeigen, wie sehr sie dich mag |
+| Narben | Kleine rotbraune Dellen beim nächsten Besuch | Grobes Drücken hat Folgen |
+| Tagesaufgaben | Karte mit Kästchen auf dem Tisch | Wie ein Merkzettel neben dem Terminbuch |
+| Laden | Drei Fächer: Make-up, Werkzeug, Deko | Mehr Dinge, trotzdem übersichtlich |
+| Deko | Wand, Tisch und Licht ändern den ganzen Raum | Der Salon wird deiner |
+| Album | Sticker, Kundinnen, Fotos | Sammeln gibt einen Grund weiterzuspielen |
+| Fertig-Stempel | Liegt auf dem Foto der Kundin | Lange Titel bleiben lesbar |
+
+Die neuen Pickel bleiben **eklig, aber gezeichnet**: Der Riesen-Pickel spritzt viel,
+die Zyste braucht erst Dampf, das Haar zieht man mit der Pinzette.

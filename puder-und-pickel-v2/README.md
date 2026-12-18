@@ -1,18 +1,46 @@
-# Puder & Pickel
+# Puder & Pickel – Version 2
 
 Ein Handy-Spiel. Kundinnen setzen sich an deinen Schminktisch.
 Erst drückst du ihre Pickel aus. Dann schminkst du sie nach ihrem Auftrag.
+
+Version 2 baut auf Version 1 auf. **Version 1 bleibt unverändert** im Ordner `puder-und-pickel/`.
+
+| Version | Adresse |
+| --- | --- |
+| 1 | `vincentdroid67.github.io/Claude/puder-und-pickel/` |
+| 2 | `vincentdroid67.github.io/Claude/v2/puder-und-pickel/` |
 
 ## So spielst du
 
 1. **Termin wählen:** Tippe auf einen gelben Zettel am Spiegel.
 2. **Pickel ausdrücken:** Tippe auf einen Pickel. Halte dann den Finger auf dem Glas.
    Bleib im grünen Bereich. Zu fest tut weh und blutet. Mit zwei Fingern kneifen geht auch.
-3. **Sauber machen:** Das Taschentuch wischt die Haut ab. Der Lappen putzt den Spiegel.
+3. **Sauber machen:** „Haut abwischen“ putzt das Gesicht. „Spiegel putzen“ putzt das Glas.
 4. **Schminken:** Produkt wählen, Farbe wählen, mit dem Finger malen.
    Der Zettel hakt erledigte Wünsche ab.
 5. **Klingel drücken:** Die Kundin gibt dir bis zu drei Küsse. Du bekommst Lohn und Trinkgeld.
-6. **Laden:** Kauf neue Produkte. Dann kommen auch Kundinnen mit größeren Wünschen.
+6. **Laden:** Kauf Make-up, Werkzeug und Deko.
+
+## Neu in Version 2
+
+| Was | Wie es funktioniert |
+| --- | --- |
+| **Seltene Pickel** | Riesen-Pickel ab Tag 3. Zysten und eingewachsene Haare, sobald du das Werkzeug hast. |
+| **Pinzette** | Zieht Haare raus. Langsam ziehen, sonst reißt das Haar ab. |
+| **Dampftuch** | Macht die Haut weich. Eine Zyste geht nur nach dem Dampf auf. |
+| **Laden mit 3 Fächern** | Make-up (auch Luxus), Werkzeug, Deko. |
+| **Deko** | Wandfarbe, Tisch, Glühbirnen, Pflanze, Poster, Lichterkette, Neon, Diskokugel. |
+| **Schwierige Kundinnen** | Ab Tag 3: eilig, Notfall, wählerisch. Ab Tag 4: empfindlich. Ab Tag 6: Promi. Mehr Lohn, aber strenger. |
+| **Stammkundinnen** | Ab Tag 2. Sechs Frauen mit eigener Geschichte. Sie kommen wieder. |
+| **Herzen und Narben** | Gute Arbeit gibt Herzen. Grob gedrückte Pickel werden zu Narben. Saubere Besuche heilen sie. |
+| **Tagesaufgaben** | Drei pro Tag. Schaffst du alle drei, gibt es ein Geschenk. |
+| **Album** | 35 Sticker, die Geschichten der Stammkundinnen und deine Fotos. |
+
+## Spielstand
+
+- Version 2 hat einen **eigenen Spielstand** im Browser.
+- Beim ersten Start übernimmt sie den Stand aus Version 1. Geld, Produkte und Fotos bleiben.
+- Version 1 wird dabei nur gelesen, nie verändert.
 
 ## Auf dem Samsung-Handy
 
@@ -32,10 +60,11 @@ Kein Framework, nur TypeScript, Canvas und SVG.
 
 | Ordner | Inhalt |
 | --- | --- |
-| `src/render/` | Gesichter, Haare, Make-up-Ebenen, Pickel, Eiter auf dem Spiegel |
-| `src/game/` | Kundinnen, Aufträge, Bewertung, Speicherstand |
-| `src/data/` | Produkte und Anlässe |
+| `src/render/` | Gesichter, Haare, Make-up-Ebenen, Pickel, Dampf, Deko im Spiegel |
+| `src/game/` | Kundinnen, Aufträge, Bewertung, Stammkundinnen, Aufgaben, Sticker, Speicherstand |
+| `src/data/` | Produkte, Werkzeug, Deko, Anlässe, Stammkundinnen, schwierige Kundinnen |
 | `src/ui/` | Alle Bildschirme und die Zeichnungen der Produkte |
+| `tests/` | Tests (`*.unit.ts`) |
 | `DESIGN.md` | Warum das Spiel so aussieht |
 
 Der Spielstand liegt im Browser (localStorage). Alle Töne entstehen im Code (Web Audio).
