@@ -12,8 +12,23 @@ export function faceMetrics(look: Look) {
   return { T, chinY, tipY, lipY, cx: 200 };
 }
 
-/** Places on the face where pimples may sit, with a zone name. */
+/** Tells whether the front hair (a fringe) hides a point. Needs a canvas, so the game sets it; tests run without. */
+type HairTest = (look: Look, x: number, y: number) => boolean;
+let hairHides: HairTest | null = null;
+
+export function setHairTest(test: HairTest | null): void {
+  hairHides = test;
+}
+
+/** Places on the face where pimples may sit, with a zone name. Never under a fringe. */
 export function pimpleSpots(look: Look): { at: Spot; zone: 'stirn' | 'wange' | 'nase' | 'kinn' }[] {
+  const all = allSpots(look);
+  const test = hairHides;
+  // keep a little room under the hair edge, so a big pimple is not half hidden
+  return test ? all.filter((s) => !test(look, s.at[0], s.at[1]) && !test(look, s.at[0], s.at[1] - 9)) : all;
+}
+
+function allSpots(look: Look): { at: Spot; zone: 'stirn' | 'wange' | 'nase' | 'kinn' }[] {
   const { T, chinY, tipY, lipY, cx } = faceMetrics(look);
   const out: { at: Spot; zone: 'stirn' | 'wange' | 'nase' | 'kinn' }[] = [];
   for (let x = -66; x <= 66; x += 12) for (let y = T + 44; y <= 192; y += 12) out.push({ at: [cx + x, y], zone: 'stirn' });

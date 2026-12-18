@@ -1,18 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#1F4743"/>
-  <circle cx="256" cy="262" r="186" fill="#8C6420"/>
-  <circle cx="256" cy="256" r="186" fill="#B8862B"/>
-  <circle cx="256" cy="256" r="150" fill="#2F5F59"/>
-  <path d="M150 196c40-62 120-82 178-58" stroke="#ffffff" stroke-opacity=".14" stroke-width="22" fill="none" stroke-linecap="round"/>
-  <g fill="#FFF4D6">
-    <circle cx="256" cy="88" r="15"/><circle cx="148" cy="128" r="15"/><circle cx="364" cy="128" r="15"/>
-    <circle cx="96" cy="226" r="15"/><circle cx="416" cy="226" r="15"/>
+  <defs><radialGradient id="sk" cx=".45" cy=".4" r=".75"><stop offset="0" stop-color="#EDBB9C"/><stop offset="1" stop-color="#C98B6B"/></radialGradient></defs>
+  <rect width="512" height="512" rx="112" fill="url(#sk)"/>
+  <g transform="translate(256 256) scale(.84) translate(-246 -240)">
+  <circle cx="150" cy="372" r="62" fill="#D9534F" opacity=".28"/>
+  <circle cx="150" cy="372" r="34" fill="#E07060"/>
+  <circle cx="150" cy="372" r="11" fill="#2A1A24"/>
+  <path d="M150 372c30-70 10-120 70-150s70-60 110-80" stroke="#2A1A24" stroke-width="17" fill="none" stroke-linecap="round"/>
+  <g transform="rotate(-38 330 142) translate(318 142) scale(1.25 1.6) translate(-318 -142)" stroke="#2A1A24" stroke-width="3" stroke-linejoin="round">
+    <path d="M318 128l166-22c8-1 10 12 2 14l-166 28z" fill="#8D979C"/>
+    <path d="M318 156l166 22c8 1 10-12 2-14l-166-28z" fill="#C9D0D4"/>
+    <path d="M330 150l140 10" stroke="#ffffff" stroke-opacity=".7" stroke-width="5" stroke-linecap="round"/>
+    <rect x="300" y="126" width="30" height="32" rx="6" fill="#6E777C"/>
   </g>
-  <g transform="translate(256 270) scale(4.4) translate(-30 -21)">
-    <path d="M30 13c-4-7-11-10-17-7C7 9 3 15 2 20c6 2 18 1 28-1 10 2 22 3 28 1-1-5-5-11-11-14-6-3-13 0-17 7z" fill="#B3123B"/>
-    <path d="M2 21c5 9 15 15 28 15s23-6 28-15c-6 3-18 4-28 2-10 2-22 1-28-2z" fill="#B3123B"/>
-    <path d="M14 26l3 4M22 28l1 5M30 29v5M38 28l-1 5M46 26l-3 4M18 12l2 4M27 10l1 5M34 10l-1 5M42 12l-2 4" stroke="#ffffff" stroke-opacity=".3" stroke-width="1.4" stroke-linecap="round"/>
   </g>
-  <circle cx="348" cy="190" r="17" fill="#E9D98C"/>
-  <circle cx="343" cy="185" r="6" fill="#FFF6D6"/>
 </svg>
