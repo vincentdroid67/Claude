@@ -1,0 +1,73 @@
+// Daily tasks: three a day, always doable with today's customers and what you own.
+
+import { makeRng, shuffle } from './rng';
+import type { Customer } from './customer';
+import type { CounterKey, Counters, Quest } from './save';
+
+export interface QuestDef {
+  id: string;
+  /** which counter of the day it watches */
+  key: CounterKey;
+  text: (target: number) => string;
+  reward: number;
+  /** target for today, or null when today it cannot be done */
+  target: (ctx: QuestContext) => number | null;
+}
+
+export interface QuestContext {
+  day: number;
+  customers: Customer[];
+  owned: readonly string[];
+}
+
+const countKind = (ctx: QuestContext, kinds: string[]) => ctx.customers.reduce((n, c) => n + c.pimples.filter((p) => kinds.includes(p.kind)).length, 0);
+const ownsAny = (ctx: QuestContext, ids: string[]) => ids.some((id) => ctx.owned.includes(id));
+
+export const QUESTS: QuestDef[] = [
+  { id: 'sauber', key: 'cleanPops', reward: 15, text: (t) => `Drück ${t} Pickel sauber aus.`, target: (c) => Math.min(8, Math.floor(c.customers.reduce((n, x) => n + x.pimples.length, 0) * 0.6)) || null },
+  { id: 'mitesser', key: 'mitesser', reward: 10, text: (t) => (t === 1 ? 'Zieh 1 Mitesser raus.' : `Zieh ${t} Mitesser raus.`), target: (c) => Math.min(3, countKind(c, ['mitesser'])) || null },
+  { id: 'beule', key: 'beulen', reward: 10, text: () => 'Knack eine dicke Beule.', target: (c) => (countKind(c, ['beule', 'riesig']) > 0 ? 1 : null) },
+  { id: 'riesig', key: 'riesig', reward: 15, text: () => 'Knack einen Riesen-Pickel.', target: (c) => (countKind(c, ['riesig']) > 0 ? 1 : null) },
+  { id: 'zyste', key: 'zysten', reward: 15, text: () => 'Hol eine Zyste raus.', target: (c) => (countKind(c, ['zyste']) > 0 ? 1 : null) },
+  { id: 'haare', key: 'haare', reward: 10, text: (t) => (t === 1 ? 'Zieh 1 Haar mit der Pinzette.' : `Zieh ${t} Haare mit der Pinzette.`), target: (c) => Math.min(2, countKind(c, ['haar'])) || null },
+  { id: 'kuesse', key: 'kisses', reward: 15, text: (t) => `Sammle ${t} Küsse.`, target: (c) => (c.day >= 2 ? 6 : 4) },
+  { id: 'perfekt', key: 'threeKiss', reward: 15, text: () => 'Hol einmal 3 Küsse.', target: () => 1 },
+  { id: 'rot', key: 'lipsRed', reward: 10, text: (t) => `Schmink ${t} Kundinnen rote Lippen.`, target: (c) => (c.day >= 2 ? 2 : null) },
+  { id: 'glitzer', key: 'glitter', reward: 10, text: (t) => `Benutz Glitzer bei ${t} Kundinnen.`, target: (c) => (ownsAny(c, ['glitzer', 'einhorn-glitzer']) ? 2 : null) },
+  { id: 'spiegel', key: 'cleanMirror', reward: 10, text: (t) => `Lass den Spiegel ${t}-mal ganz sauber.`, target: () => 2 },
+  { id: 'sanft', key: 'noOuch', reward: 15, text: (t) => `Kein Aua bei ${t} Kundinnen.`, target: (c) => (c.day >= 2 ? 2 : null) },
+  { id: 'dampf', key: 'steamed', reward: 10, text: (t) => `Benutz das Dampftuch bei ${t} Kundinnen.`, target: (c) => (ownsAny(c, ['dampf']) ? 2 : null) },
+  { id: 'geld', key: 'earned', reward: 15, text: (t) => `Verdien heute ${t} €.`, target: (c) => Math.round(Math.min(120, 50 + c.day * 7) / 10) * 10 },
+  { id: 'stamm', key: 'regulars', reward: 10, text: () => 'Schmink deine Stammkundin.', target: (c) => (c.customers.some((x) => x.regular) ? 1 : null) },
+  { id: 'schwierig', key: 'difficult', reward: 15, text: () => 'Schaff die schwierige Kundin.', target: (c) => (c.customers.some((x) => x.trait) ? 1 : null) },
+];
+
+export const questDef = (id: string): QuestDef | undefined => QUESTS.find((q) => q.id === id);
+
+/** Money for all three when there is no rare present left. */
+export const BONUS_MONEY = 30;
+
+export function makeQuests(ctx: QuestContext, seedBase: number): Quest[] {
+  const r = makeRng((seedBase * 53 + ctx.day * 7717) >>> 0);
+  const out: Quest[] = [];
+  for (const def of shuffle(r, QUESTS)) {
+    const target = def.target(ctx);
+    if (target === null || target <= 0) continue;
+    out.push({ id: def.id, target, reward: def.reward, done: false });
+    if (out.length === 3) break;
+  }
+  return out;
+}
+
+/** Marks tasks as done once the day's counters reach them. Returns the ones that are new. */
+export function checkQuests(list: Quest[], day: Counters): { list: Quest[]; fresh: Quest[] } {
+  const fresh: Quest[] = [];
+  const next = list.map((q) => {
+    const def = questDef(q.id);
+    if (q.done || !def || day[def.key] < q.target) return q;
+    const done = { ...q, done: true };
+    fresh.push(done);
+    return done;
+  });
+  return { list: next, fresh };
+}

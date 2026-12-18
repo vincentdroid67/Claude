@@ -1,0 +1,102 @@
+// Regulars: who comes today, how she looks, and what she remembers afterwards.
+
+import { REGULARS, type Regular } from '../data/regulars';
+import { SKIN_TONES, type Look } from '../render/face';
+import { randomLook } from './look';
+import { generateCustomer, type Customer, type PimpleSpec, type SkinType } from './customer';
+import { makeRng, chance, shuffle } from './rng';
+import type { RegularState, Scar } from './save';
+
+/** Days between two visits of the same regular. */
+export const GAP = 2;
+export const MAX_SCARS = 6;
+export const MAX_HEARTS = 5;
+
+export interface Visit {
+  id: string;
+  chapter: number;
+  /** 0, 1 or 2: the time of day on the appointment book */
+  slot: number;
+}
+
+export function newRegularState(reg: Regular): RegularState {
+  return { visits: 0, lastDay: -1, hearts: 1, skin: reg.skin, scars: [], lastKisses: 2 };
+}
+
+/** Which regulars come on a day. Newcomers first, then whoever waited longest. */
+export function planDay(day: number, regulars: Record<string, RegularState>, seedBase: number): Visit[] {
+  const ready = REGULARS.filter((reg) => day >= reg.unlockDay)
+    .map((reg) => ({ reg, st: regulars[reg.id] }))
+    .filter(({ reg, st }) => (st?.visits ?? 0) < reg.chapters.length && (!st || st.lastDay < 0 || day - st.lastDay >= GAP))
+    .sort((a, b) => (a.st?.lastDay ?? -1) - (b.st?.lastDay ?? -1) || a.reg.unlockDay - b.reg.unlockDay);
+  const r = makeRng((seedBase * 17 + day * 389) >>> 0);
+  const n = Math.min(ready.length, day >= 6 && chance(r, 0.5) ? 2 : 1);
+  const slots = shuffle(r, [0, 1, 2]);
+  return ready.slice(0, n).map(({ reg, st }, i) => ({ id: reg.id, chapter: st?.visits ?? 0, slot: slots[i] }));
+}
+
+/** A regular always looks the same. */
+export function regularLook(reg: Regular): Look {
+  const base = randomLook(makeRng(reg.seed), reg.seed, reg.age);
+  const l = reg.look;
+  return {
+    ...base,
+    skin: SKIN_TONES[l.tone],
+    hair: l.hair,
+    hairColor: l.hairColor,
+    browColor: l.browColor,
+    top: l.top,
+    neckline: l.neckline,
+    earrings: l.earrings,
+    eyeColor: l.eyeColor,
+    freckles: l.freckles ?? 0,
+    age: reg.age,
+  };
+}
+
+export function skinTypeOf(skin: number): SkinType {
+  return skin < 0.35 ? 'unrein' : skin < 0.7 ? 'normal' : 'rein';
+}
+
+export function regularCustomer(reg: Regular, st: RegularState, chapter: number, day: number, owned: readonly string[]): Customer {
+  const ch = reg.chapters[chapter];
+  const seed = (reg.seed * 31 + chapter * 7919 + day * 13) >>> 0;
+  const more = reg.problemSkin && st.skin < 0.5 ? 2 : 0;
+  const c = generateCustomer(seed, day, owned, ch.occasion, { look: regularLook(reg), skinType: skinTypeOf(st.skin), more });
+  const wentBadly = chapter > 0 && st.lastKisses <= 1;
+  return {
+    ...c,
+    id: `r-${reg.id}-${chapter}`,
+    name: reg.name,
+    age: reg.age,
+    title: ch.title,
+    wish: wentBadly && ch.wishBad ? ch.wishBad : ch.wish,
+    scars: st.scars.map((s) => ({ ...s })),
+    regular: { id: reg.id, chapter, of: reg.chapters.length },
+  };
+}
+
+/** What a visit leaves behind: hearts, better or worse skin, scars. */
+export function afterVisit(
+  st: RegularState,
+  visit: { day: number; kisses: number; messy: Pick<PimpleSpec, 'x' | 'y' | 'size' | 'kind'>[] },
+): RegularState {
+  const hearts = Math.max(0, Math.min(MAX_HEARTS, st.hearts + (visit.kisses === 3 ? 1 : visit.kisses <= 1 ? -1 : 0)));
+  const clean = visit.messy.length === 0;
+  const skin = Math.max(0, Math.min(1, st.skin + (clean ? 0.2 : -0.1 * visit.messy.length)));
+  let scars: Scar[];
+  if (clean) {
+    // a gentle visit lets old scars fade
+    scars = st.scars.map((s) => ({ ...s, depth: s.depth - 1 })).filter((s) => s.depth > 0);
+  } else {
+    // a torn hair hurts, but leaves no scar
+    const fresh = visit.messy.filter((p) => p.kind !== 'haar').map((p) => ({
+      x: Math.round(p.x),
+      y: Math.round(p.y),
+      size: Math.round(p.size * 9) / 10,
+      depth: p.kind === 'riesig' || p.kind === 'zyste' || p.kind === 'beule' ? 3 : 2,
+    }));
+    scars = [...st.scars, ...fresh].slice(-MAX_SCARS);
+  }
+  return { visits: st.visits + 1, lastDay: visit.day, hearts, skin: Math.round(skin * 100) / 100, scars, lastKisses: visit.kisses };
+}

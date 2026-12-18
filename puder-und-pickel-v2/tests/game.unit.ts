@@ -1,0 +1,381 @@
+import { describe, expect, it } from 'vitest';
+import { checkReq, evaluate, kissesFor, EMPTY_ANALYSIS, type Analysis } from '../src/game/evaluate';
+import { generateCustomer, generateDay } from '../src/game/customer';
+import { cheapestFor, missingFor, reqLabel, type Req } from '../src/game/orders';
+import { deltaEHex, mix, contrast } from '../src/game/color';
+import { buy, defaultSave, loadSave, newCounters, normalize, placeDecor, writeSave, addPhoto, MAX_PHOTOS, OLD_SAVE_KEY, SAVE_KEY, type KeyValueStore, type RegularState } from '../src/game/save';
+import { DECOR } from '../src/data/decor';
+import { tableTop } from '../src/ui/art';
+import { STARTER_PRODUCTS, PRODUCTS } from '../src/data/catalog';
+import { OCCASIONS } from '../src/data/occasions';
+import { PROMI_NAMES, PROMI_OCCASIONS, TRAITS, hurryTime } from '../src/data/traits';
+import { REGULARS } from '../src/data/regulars';
+import { GAP, afterVisit, newRegularState, planDay, regularCustomer } from '../src/game/regulars';
+import { checkQuests, makeQuests, questDef } from '../src/game/quests';
+import { STICKERS, newStickers } from '../src/game/stickers';
+
+const a = (patch: Partial<Analysis>): Analysis => ({ ...EMPTY_ANALYSIS, ...patch });
+
+describe('requirements', () => {
+  it('clean needs all pimples gone and marks covered', () => {
+    expect(checkReq({ kind: 'clean' }, a({ pimplesTotal: 4, pimplesLeft: 2 })).done).toBe(false);
+    expect(checkReq({ kind: 'clean' }, a({ pimplesTotal: 4, pimplesLeft: 2 })).hint).toBe('Noch 2 Pickel');
+    expect(checkReq({ kind: 'clean' }, a({ pimplesTotal: 4, marksVisible: 1 })).hint).toBe('Rote Stellen abdecken');
+    expect(checkReq({ kind: 'clean' }, a({ pimplesTotal: 4 })).done).toBe(true);
+  });
+
+  it('lips need the right colour family and enough coverage', () => {
+    const req: Req = { kind: 'lips', family: 'rot' };
+    expect(checkReq(req, a({ lips: { coverage: 0.9, family: 'rot' } })).done).toBe(true);
+    expect(checkReq(req, a({ lips: { coverage: 0.9, family: 'rosa' } })).hint).toBe('Andere Farbe nehmen');
+    expect(checkReq(req, a({ lips: { coverage: 0.35, family: 'rot' } })).score).toBeCloseTo(0.5, 1);
+  });
+
+  it('eyes ask for both sides', () => {
+    const r = checkReq({ kind: 'eyes', family: 'gold' }, a({ eyes: { coverage: [0.8, 0.1], family: 'gold' } }));
+    expect(r.done).toBe(false);
+    expect(r.hint).toBe('Beide Augen gleich schminken');
+  });
+
+  it('winged liner needs band and wing', () => {
+    const req: Req = { kind: 'liner', wing: true };
+    expect(checkReq(req, a({ liner: { band: [0.8, 0.8], wing: [0, 0] } })).hint).toBe('Schwung nach außen ziehen');
+    expect(checkReq(req, a({ liner: { band: [0.8, 0.8], wing: [0.5, 0.5] } })).done).toBe(true);
+  });
+
+  it('subtle fails with loud colours', () => {
+    expect(checkReq({ kind: 'subtle' }, a({})).done).toBe(true);
+    expect(checkReq({ kind: 'subtle' }, a({ lips: { coverage: 0.8, family: 'schwarz' } })).done).toBe(false);
+    expect(checkReq({ kind: 'subtle' }, a({ glitter: 3 })).hint).toBe('Kein Glitzer');
+  });
+
+  it('every requirement has a German label', () => {
+    for (const o of OCCASIONS) for (const r of o.build(() => 0.3)) expect(reqLabel(r).length).toBeGreaterThan(3);
+  });
+});
+
+describe('verdict', () => {
+  it('maps score to kisses', () => {
+    expect(kissesFor(0.95)).toBe(3);
+    expect(kissesFor(0.75)).toBe(2);
+    expect(kissesFor(0.5)).toBe(1);
+    expect(kissesFor(0.2)).toBe(0);
+  });
+
+  it('pays more for better work', () => {
+    const reqs: Req[] = [{ kind: 'clean' }, { kind: 'gloss' }];
+    const skin = { total: 3, popped: 3, cleanPops: 3, messyPops: 0, mirrorGoo: 0 };
+    const good = evaluate(reqs, a({ pimplesTotal: 3, gloss: 0.6 }), skin, 40);
+    const bad = evaluate(reqs, a({ pimplesTotal: 3, pimplesLeft: 3 }), { ...skin, popped: 0, cleanPops: 0 }, 40);
+    expect(good.kisses).toBe(3);
+    expect(good.pay).toBe(40);
+    expect(bad.pay).toBeLessThan(good.pay);
+    expect(good.tip).toBeGreaterThan(bad.tip);
+  });
+});
+
+describe('customers', () => {
+  it('are reproducible from a seed', () => {
+    const x = generateCustomer(1234, 2, STARTER_PRODUCTS);
+    const y = generateCustomer(1234, 2, STARTER_PRODUCTS);
+    expect(x).toEqual(y);
+  });
+
+  it('have pimples that do not overlap', () => {
+    for (let seed = 1; seed < 60; seed++) {
+      const c = generateCustomer(seed, 3, STARTER_PRODUCTS);
+      expect(c.pimples.length).toBeGreaterThanOrEqual(2);
+      for (let i = 0; i < c.pimples.length; i++)
+        for (let j = i + 1; j < c.pimples.length; j++)
+          expect(Math.hypot(c.pimples[i].x - c.pimples[j].x, c.pimples[i].y - c.pimples[j].y)).toBeGreaterThanOrEqual(20);
+      expect(c.pimples.filter((p) => p.kind === 'beule').length).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('day one is doable with starter products', () => {
+    for (let base = 1; base < 30; base++) {
+      const day = generateDay(1, STARTER_PRODUCTS, base);
+      expect(day).toHaveLength(3);
+      for (const c of day) expect(missingFor(c.reqs, STARTER_PRODUCTS)).toEqual([]);
+      expect(new Set(day.map((c) => c.name)).size).toBe(3);
+    }
+  });
+
+  it('every requirement can be bought somewhere', () => {
+    for (const o of OCCASIONS)
+      for (const v of [0, 0.3, 0.5, 0.7, 0.99])
+        for (const r of o.build(() => v)) if (r.kind !== 'subtle') expect(cheapestFor(r), `${o.id}: ${reqLabel(r)}`).not.toBeNull();
+  });
+});
+
+describe('difficult customers', () => {
+  const ALL = [...PRODUCTS.filter((p) => p.price >= 0).map((p) => p.id), 'pinzette', 'dampf'];
+
+  it('come from day 3, at most one a day, and every kind shows up', () => {
+    const seen = new Set<string>();
+    for (let base = 1; base < 80; base++) {
+      for (const day of [1, 2]) expect(generateDay(day, ALL, base).some((c) => c.trait)).toBe(false);
+      for (let day = 3; day <= 9; day++) {
+        const hard = generateDay(day, ALL, base).filter((c) => c.trait);
+        expect(hard.length).toBeLessThanOrEqual(1);
+        for (const c of hard) seen.add(c.trait!);
+      }
+    }
+    expect([...seen].sort()).toEqual(TRAITS.map((t) => t.id).sort());
+  });
+
+  it('are fair: each one fits its kind and can be done with what you own', () => {
+    for (let base = 1; base < 80; base++)
+      for (let day = 3; day <= 9; day++)
+        for (const owned of [STARTER_PRODUCTS, ALL])
+          for (const c of generateDay(day, owned, base)) {
+            if (c.trait) expect(missingFor(c.reqs, owned)).toEqual([]);
+            if (c.trait === 'eilig') expect(c.timeLimit).toBe(hurryTime(c.reqs.length, c.pimples.length));
+            if (c.trait === 'notfall') {
+              expect(c.pimples.length).toBeGreaterThanOrEqual(10);
+              expect(c.pimples.some((p) => p.kind === 'riesig')).toBe(true);
+              expect(c.reqs.some((q) => q.kind === 'clean')).toBe(true);
+            }
+            if (c.trait === 'waehlerisch') expect(missingFor(c.reqs.slice(-2), owned)).toEqual([]);
+            if (c.trait === 'promi') {
+              expect(PROMI_NAMES).toContain(c.name);
+              expect(PROMI_OCCASIONS).toContain(c.occasion);
+              expect(missingFor(c.reqs, owned)).toEqual([]);
+            }
+          }
+  });
+
+  it('picky ones give fewer kisses for the same work', () => {
+    expect(kissesFor(0.92)).toBe(3);
+    expect(kissesFor(0.92, true)).toBe(2);
+    expect(kissesFor(0.5, true)).toBe(0);
+  });
+});
+
+describe('regulars', () => {
+  it('only order things that exist', () => {
+    for (const reg of REGULARS) for (const ch of reg.chapters) expect(OCCASIONS.some((o) => o.id === ch.occasion), `${reg.id}: ${ch.occasion}`).toBe(true);
+  });
+
+  it('come back one part after another, with a break in between', () => {
+    const states: Record<string, RegularState> = {};
+    const seen: Record<string, { day: number; chapter: number }[]> = {};
+    for (let day = 1; day <= 45; day++) {
+      const visits = planDay(day, states, 5);
+      expect(new Set(visits.map((v) => v.slot)).size).toBe(visits.length);
+      for (const v of visits) {
+        const reg = REGULARS.find((r) => r.id === v.id)!;
+        expect(day).toBeGreaterThanOrEqual(reg.unlockDay);
+        (seen[v.id] ??= []).push({ day, chapter: v.chapter });
+        states[v.id] = afterVisit(states[v.id] ?? newRegularState(reg), { day, kisses: 2, messy: [] });
+      }
+    }
+    for (const reg of REGULARS) {
+      const list = seen[reg.id];
+      expect(list.map((x) => x.chapter), reg.id).toEqual(reg.chapters.map((_, i) => i));
+      for (let i = 1; i < list.length; i++) expect(list[i].day - list[i - 1].day).toBeGreaterThanOrEqual(GAP);
+    }
+  });
+
+  it('look the same on every visit, and remember how the last one went', () => {
+    const lena = REGULARS.find((r) => r.id === 'lena')!;
+    const st = newRegularState(lena);
+    const a = regularCustomer(lena, st, 0, 2, STARTER_PRODUCTS);
+    const good = regularCustomer(lena, { ...st, visits: 1, lastKisses: 3 }, 1, 5, STARTER_PRODUCTS);
+    const bad = regularCustomer(lena, { ...st, visits: 1, lastKisses: 0 }, 1, 5, STARTER_PRODUCTS);
+    expect(good.look).toEqual(a.look);
+    expect(good.name).toBe('Lena');
+    expect(good.regular).toEqual({ id: 'lena', chapter: 1, of: 4 });
+    expect(good.wish).toBe(lena.chapters[1].wish);
+    expect(bad.wish).toBe(lena.chapters[1].wishBad);
+  });
+
+  it('get scars from messy pops, and the scars fade after gentle visits', () => {
+    const helga = REGULARS.find((r) => r.id === 'helga')!;
+    let st = afterVisit(newRegularState(helga), { day: 7, kisses: 3, messy: [{ x: 150, y: 300, size: 11, kind: 'beule' }, { x: 220, y: 380, size: 3, kind: 'haar' }] });
+    expect(st.scars).toEqual([{ x: 150, y: 300, size: 9.9, depth: 3 }]);
+    expect(st.hearts).toBe(2);
+    expect(st.skin).toBeLessThan(helga.skin);
+    for (let i = 0; i < 3; i++) st = afterVisit(st, { day: 9 + i * 2, kisses: 1, messy: [] });
+    expect(st.scars).toEqual([]);
+    expect(st.hearts).toBe(0);
+  });
+
+  it('with problem skin bring more pimples', () => {
+    const zeynep = REGULARS.find((r) => r.id === 'zeynep')!;
+    const c = regularCustomer(zeynep, newRegularState(zeynep), 0, 5, STARTER_PRODUCTS);
+    expect(c.pimples.length).toBeGreaterThanOrEqual(9);
+  });
+});
+
+describe('daily tasks', () => {
+  const ALL = [...PRODUCTS.filter((p) => p.price >= 0).map((p) => p.id), 'pinzette', 'dampf'];
+
+  it('are three different ones a day, and today you can do all of them', () => {
+    for (let base = 1; base < 40; base++)
+      for (let day = 1; day <= 10; day++)
+        for (const owned of [STARTER_PRODUCTS, ALL]) {
+          const customers = generateDay(day, owned, base);
+          const list = makeQuests({ day, customers, owned }, base);
+          expect(list).toHaveLength(3);
+          expect(new Set(list.map((q) => q.id)).size).toBe(3);
+          const pimples = (kinds: string[]) => customers.reduce((n, c) => n + c.pimples.filter((p) => kinds.includes(p.kind)).length, 0);
+          for (const q of list) {
+            if (q.id === 'mitesser') expect(q.target).toBeLessThanOrEqual(pimples(['mitesser']));
+            if (q.id === 'haare') expect(q.target).toBeLessThanOrEqual(pimples(['haar']));
+            if (q.id === 'riesig') expect(pimples(['riesig'])).toBeGreaterThan(0);
+            if (q.id === 'zyste') expect(pimples(['zyste'])).toBeGreaterThan(0);
+            if (q.id === 'glitzer') expect(owned).toContain('glitzer');
+            if (q.id === 'dampf') expect(owned).toContain('dampf');
+            expect(questDef(q.id)!.text(q.target).length).toBeGreaterThan(8);
+          }
+        }
+  });
+
+  it('count up and pay out once', () => {
+    const list = [{ id: 'mitesser', target: 2, reward: 10, done: false }];
+    const day = { ...newCounters(), mitesser: 1 };
+    expect(checkQuests(list, day).fresh).toEqual([]);
+    const r = checkQuests(list, { ...day, mitesser: 2 });
+    expect(r.fresh).toHaveLength(1);
+    expect(checkQuests(r.list, { ...day, mitesser: 3 }).fresh).toEqual([]);
+  });
+});
+
+describe('stickers', () => {
+  it('have unique ids and German hints', () => {
+    expect(new Set(STICKERS.map((s) => s.id)).size).toBe(STICKERS.length);
+    for (const st of STICKERS) expect(st.hint).toMatch(/\.$/);
+    expect(STICKERS.find((s) => s.id === 'story-doris')!.hint).toBe("Erleb Doris' ganze Geschichte.");
+  });
+
+  it('come when you have earned them, and only once', () => {
+    const s = defaultSave(1);
+    expect(newStickers(s)).toEqual([]);
+    const t = { ...s, totals: { ...s.totals, pimples: 1, riesig: 1 }, regulars: { mai: { visits: 3, lastDay: 9, hearts: 2, skin: 0.5, scars: [], lastKisses: 2 } } };
+    expect(newStickers(t).sort()).toEqual(['erster-pickel', 'mega', 'story-mai']);
+    expect(newStickers({ ...t, stickers: ['erster-pickel', 'mega', 'story-mai'] })).toEqual([]);
+  });
+});
+
+describe('colour', () => {
+  it('measures distance', () => {
+    expect(deltaEHex('#ff0000', '#ff0000')).toBe(0);
+    expect(deltaEHex('#ff0000', '#00ff00')).toBeGreaterThan(50);
+    expect(mix('#000000', '#ffffff', 0.5)).toBe('#808080');
+  });
+
+  it('keeps the main text colours readable', () => {
+    expect(contrast('#2A1A24', '#E8C4B6')).toBeGreaterThan(7);
+    expect(contrast('#FFFFFF', '#B3123B')).toBeGreaterThan(4.5);
+    expect(contrast('#2A1A24', '#F6E27F')).toBeGreaterThan(7);
+  });
+});
+
+describe('save', () => {
+  const memory = (): KeyValueStore & { data: Map<string, string> } => {
+    const data = new Map<string, string>();
+    return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v), removeItem: (k) => void data.delete(k) };
+  };
+
+  it('round-trips', () => {
+    const store = memory();
+    const s = { ...defaultSave(42), money: 77, day: 3 };
+    expect(writeSave(store, s)).toBe(true);
+    expect(loadSave(store)).toEqual(s);
+  });
+
+  it('repairs broken data', () => {
+    const s = normalize({ day: -3, money: 'viel', owned: ['quatsch', 'glitzer'] });
+    expect(s.day).toBe(1);
+    expect(s.money).toBe(20);
+    expect(s.owned).toContain('glitzer');
+    expect(s.owned).not.toContain('quatsch');
+    for (const id of STARTER_PRODUCTS) expect(s.owned).toContain(id);
+  });
+
+  it('buys only with enough money', () => {
+    const s = { ...defaultSave(1), money: 30 };
+    const glitter = PRODUCTS.find((p) => p.id === 'glitzer')!;
+    expect(buy(s, 'glitzer')).toEqual({ ok: false, reason: 'money' });
+    const rich = buy({ ...s, money: 100 }, 'glitzer');
+    expect(rich.ok && rich.save.money).toBe(100 - glitter.price);
+    expect(buy(s, 'foundation')).toEqual({ ok: false, reason: 'owned' });
+  });
+
+  it('takes over the progress of version 1 once, without touching it', () => {
+    const store = memory();
+    const v1 = {
+      v: 1,
+      day: 4,
+      money: 55,
+      owned: [...STARTER_PRODUCTS, 'glitzer'],
+      dayOwned: [...STARTER_PRODUCTS],
+      seedBase: 99,
+      today: [{ id: 'c1', name: 'Lena', kisses: 2, earned: 40 }],
+      photos: [],
+      totals: { customers: 9, pimples: 41, kisses: 20, earned: 380 },
+      settings: { sound: false, vibration: true },
+    };
+    store.setItem(OLD_SAVE_KEY, JSON.stringify(v1));
+    const s = loadSave(store);
+    expect(s.v).toBe(2);
+    expect([s.day, s.money, s.seedBase]).toEqual([4, 55, 99]);
+    expect(s.owned).toContain('glitzer');
+    expect(s.today).toHaveLength(1);
+    expect(s.totals.pimples).toBe(41);
+    expect(s.totals.zysten).toBe(0);
+    expect(s.settings.sound).toBe(false);
+    expect(s.decor.wall).toBe('wand-gruen');
+    writeSave(store, { ...s, money: 1 });
+    expect(JSON.parse(store.data.get(OLD_SAVE_KEY)!).money).toBe(55);
+    expect(loadSave(store).money).toBe(1);
+    expect(store.data.has(SAVE_KEY)).toBe(true);
+  });
+
+  it('buys tools and decor, but not what comes with the salon', () => {
+    const s = { ...defaultSave(1), money: 200 };
+    const t = buy(s, 'pinzette');
+    expect(t.ok && t.save.owned).toContain('pinzette');
+    const d = buy(s, 'pflanze');
+    expect(d.ok && d.save.decor.owned).toContain('pflanze');
+    expect(d.ok && d.save.owned).not.toContain('pflanze');
+    expect(buy(s, 'wand-gruen')).toEqual({ ok: false, reason: 'owned' });
+    expect(buy(s, 'gibtsnicht')).toEqual({ ok: false, reason: 'unknown' });
+    // rare products are rewards only
+    expect(buy(s, 'einhorn-glitzer')).toEqual({ ok: false, reason: 'unknown' });
+  });
+
+  it('puts bought decor into the salon', () => {
+    let s = { ...defaultSave(1), money: 200 };
+    expect(placeDecor(s, 'wand-mint')).toBe(s); // not bought yet
+    const r = buy(s, 'wand-mint');
+    if (!r.ok) throw new Error(r.reason);
+    s = placeDecor(r.save, 'wand-mint');
+    expect(s.decor.wall).toBe('wand-mint');
+    s = placeDecor(s, 'wand-gruen');
+    expect(s.decor.wall).toBe('wand-gruen');
+    const q = buy(s, 'neon');
+    if (!q.ok) throw new Error(q.reason);
+    s = placeDecor(q.save, 'neon');
+    expect(s.decor.items).toEqual(['neon']);
+    expect(placeDecor(s, 'neon').decor.items).toEqual([]);
+  });
+
+  it('keeps text on every table top readable', () => {
+    for (const d of DECOR.filter((x) => x.slot === 'table')) expect(contrast('#2A1A24', tableTop(d.id).color), d.id).toBeGreaterThan(7);
+  });
+
+  it('drops decor you do not own', () => {
+    const s = normalize({ decor: { owned: ['pflanze'], wall: 'wand-nacht', items: ['pflanze', 'neon'] } });
+    expect(s.decor.wall).toBe('wand-gruen');
+    expect(s.decor.items).toEqual(['pflanze']);
+  });
+
+  it('keeps at most the newest photos', () => {
+    let s = defaultSave(1);
+    for (let i = 0; i < MAX_PHOTOS + 5; i++) s = addPhoto(s, { id: `p${i}`, name: 'A', title: 'B', kisses: 2, day: 1, img: 'data:' });
+    expect(s.photos).toHaveLength(MAX_PHOTOS);
+    expect(s.photos[0].id).toBe(`p${MAX_PHOTOS + 4}`);
+  });
+});

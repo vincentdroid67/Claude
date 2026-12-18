@@ -1,0 +1,221 @@
+// Why customers come in, and what they want for it.
+
+import { type Rng, pick, chance } from '../game/rng';
+import type { Req } from '../game/orders';
+
+export interface Occasion {
+  id: string;
+  title: string;
+  wishes: string[];
+  pay: number;
+  ages: [number, number];
+  minDay: number;
+  build: (r: Rng) => Req[];
+}
+
+export const OCCASIONS: Occasion[] = [
+  {
+    id: 'abiball',
+    title: 'Abiball',
+    wishes: ['Heute ist mein Abiball! Ich will auf jedem Foto gut aussehen.', 'Abiball! Mach was Edles. Und bitte weg mit den Pickeln.'],
+    pay: 40,
+    ages: [18, 20],
+    minDay: 1,
+    build: (r) => [
+      { kind: 'clean' },
+      { kind: 'lips', family: pick(r, ['rot', 'rot', 'beere']) },
+      { kind: 'eyes', family: pick(r, ['dunkel', 'gold', 'gold']) },
+      { kind: 'mascara' },
+      ...(chance(r, 0.5) ? [{ kind: 'liner', wing: true } as Req] : []),
+    ],
+  },
+  {
+    id: 'date',
+    title: 'Erstes Date',
+    wishes: ['Erstes Date heute Abend. Natürlich, aber hübsch.', 'Ich treffe heute jemanden aus dem Internet. Bloß nicht zu viel!'],
+    pay: 30,
+    ages: [19, 40],
+    minDay: 1,
+    build: (r) => [{ kind: 'clean' }, { kind: 'subtle' }, { kind: 'gloss' }, { kind: 'cheeks', family: pick(r, ['rosa', 'pfirsich']) }, { kind: 'mascara' }],
+  },
+  {
+    id: 'bewerbung',
+    title: 'Vorstellungsgespräch',
+    wishes: ['Morgen ist mein Vorstellungsgespräch. Bitte seriös!', 'Ich will den Job. Sauber und ruhig, bitte.'],
+    pay: 30,
+    ages: [18, 58],
+    minDay: 1,
+    build: (r) => [{ kind: 'clean' }, { kind: 'even' }, { kind: 'subtle' }, { kind: 'lips', family: pick(r, ['nude', 'rosa']) }, { kind: 'eyes', family: 'braun' }],
+  },
+  {
+    id: 'hochzeit',
+    title: 'Hochzeit',
+    wishes: ['Meine beste Freundin heiratet. Ich bin Trauzeugin!', 'Heute heiratet meine Tochter. Ich will strahlen.'],
+    pay: 45,
+    ages: [22, 68],
+    minDay: 1,
+    build: (r) => [{ kind: 'clean' }, { kind: 'even' }, { kind: 'lips', family: pick(r, ['rosa', 'rot']) }, { kind: 'cheeks', family: 'rosa' }, { kind: 'mascara' }],
+  },
+  {
+    id: 'geburtstag',
+    title: 'Runder Geburtstag',
+    wishes: ['Ich werde heute 70! Mach mich frisch.', 'Mein Geburtstag. Die ganze Familie kommt. Bitte hübsch machen.'],
+    pay: 35,
+    ages: [55, 72],
+    minDay: 1,
+    build: (r) => [{ kind: 'clean' }, { kind: 'cheeks', family: pick(r, ['pfirsich', 'rosa']) }, { kind: 'lips', family: pick(r, ['rosa', 'nude']) }, { kind: 'mascara' }],
+  },
+  {
+    id: 'halloween',
+    title: 'Halloween-Party',
+    wishes: ['Halloween! Ich will gruselig aussehen. Die Pickel dürfen bleiben.', 'Ich gehe als Vampirin. Ganz dunkel, bitte!'],
+    pay: 35,
+    ages: [18, 40],
+    minDay: 2,
+    build: (r) => [{ kind: 'lips', family: pick(r, ['schwarz', 'beere']) }, { kind: 'eyes', family: pick(r, ['dunkel', 'lila']) }, { kind: 'liner', wing: true }],
+  },
+  {
+    id: 'festival',
+    title: 'Festival',
+    wishes: ['Ab aufs Festival! Bunt und glitzernd, bitte.', 'Drei Tage Musik. Ich will leuchten!'],
+    pay: 35,
+    ages: [18, 32],
+    minDay: 2,
+    build: (r) => [{ kind: 'eyes', family: pick(r, ['blau', 'gruen', 'pink']) }, { kind: 'glitter' }, { kind: 'highlight' }],
+  },
+  {
+    id: 'shooting',
+    title: 'Fotoshooting',
+    wishes: ['Ich habe ein Fotoshooting. Die Kamera sieht alles!', 'Bewerbungsfotos heute. Jede Pore zählt.'],
+    pay: 50,
+    ages: [18, 45],
+    minDay: 2,
+    build: (r) => [{ kind: 'clean' }, { kind: 'even' }, { kind: 'contour' }, { kind: 'highlight' }, { kind: 'liner', wing: false }, { kind: 'lips', family: pick(r, ['beere', 'rot']) }],
+  },
+  {
+    id: 'karaoke',
+    title: 'Karaoke-Abend',
+    wishes: ['Karaoke mit meinen Freundinnen! Hauptsache pink.', 'Heute singe ich vor allen. Ich brauche Mut im Gesicht!'],
+    pay: 30,
+    ages: [18, 45],
+    minDay: 2,
+    build: (r) => [{ kind: 'lips', family: 'pink' }, { kind: 'eyes', family: pick(r, ['pink', 'lila']) }, { kind: 'glitter' }],
+  },
+  {
+    id: 'theater',
+    title: 'Theaterpremiere',
+    wishes: ['Premiere! Ich stehe heute auf der Bühne.', 'Ich spiele die Hauptrolle. Man muss mich bis in die letzte Reihe sehen.'],
+    pay: 45,
+    ages: [20, 60],
+    minDay: 2,
+    build: () => [{ kind: 'clean' }, { kind: 'eyes', family: 'gold' }, { kind: 'liner', wing: true }, { kind: 'lips', family: 'rot' }, { kind: 'brows' }],
+  },
+  {
+    id: 'fasching',
+    title: 'Fasching',
+    wishes: ['Fasching! Ich will Sommersprossen und rote Bäckchen.', 'Ich verkleide mich als Bauernmädchen. Mit Sommersprossen!'],
+    pay: 30,
+    ages: [18, 50],
+    minDay: 3,
+    build: (r) => [{ kind: 'freckles' }, { kind: 'cheeks', family: pick(r, ['koralle', 'rosa']) }, { kind: 'lips', family: 'orange' }],
+  },
+  {
+    id: 'klassentreffen',
+    title: 'Klassentreffen',
+    wishes: ['Klassentreffen nach 20 Jahren. Alle sollen staunen!', 'Ich sehe heute meine Ex-Klasse wieder. Hilfe!'],
+    pay: 40,
+    ages: [35, 58],
+    minDay: 2,
+    build: (r) => [{ kind: 'clean' }, { kind: 'even' }, { kind: 'eyes', family: pick(r, ['braun', 'gold']) }, { kind: 'lips', family: pick(r, ['beere', 'rot']) }, { kind: 'mascara' }],
+  },
+  {
+    id: 'gala',
+    title: 'Gala',
+    wishes: ['Eine Gala mit rotem Teppich. Ich will funkeln.', 'Heute Abend ist ein Ball. Mit allem, bitte!'],
+    pay: 55,
+    ages: [24, 65],
+    minDay: 3,
+    build: (r) => [{ kind: 'clean' }, { kind: 'even' }, { kind: 'eyes', family: pick(r, ['silber', 'dunkel']) }, { kind: 'gems' }, { kind: 'lips', family: 'rot' }, { kind: 'highlight' }],
+  },
+  {
+    id: 'klassenfoto',
+    title: 'Klassenfoto',
+    wishes: ['Morgen ist Klassenfoto. Das hängt dann ewig im Flur!', 'Klassenfoto! Bitte keine Pickel auf dem Bild.'],
+    pay: 30,
+    ages: [18, 20],
+    minDay: 1,
+    build: (r) => [{ kind: 'clean' }, { kind: 'even' }, { kind: 'mascara' }, { kind: 'lips', family: pick(r, ['nude', 'rosa']) }, { kind: 'brows' }],
+  },
+  {
+    id: 'weihnachten',
+    title: 'Weihnachtsfeier',
+    wishes: ['Weihnachtsfeier im Büro! Rot und Gold, bitte.', 'Heute ist unsere Weihnachtsfeier. Ich will funkeln wie der Baum.'],
+    pay: 40,
+    ages: [20, 65],
+    minDay: 2,
+    build: () => [{ kind: 'lips', family: 'rot' }, { kind: 'eyes', family: 'gold' }, { kind: 'glitter' }],
+  },
+  {
+    id: 'rock',
+    title: 'Rockkonzert',
+    wishes: ['Heute Rockkonzert! Dunkel und wild, bitte.', 'Meine Lieblingsband spielt! Ich will hart aussehen.'],
+    pay: 40,
+    ages: [18, 50],
+    minDay: 3,
+    build: (r) => [{ kind: 'eyes', family: 'dunkel' }, { kind: 'liner', wing: true }, { kind: 'lips', family: pick(r, ['schwarz', 'beere']) }],
+  },
+  {
+    id: 'tanz',
+    title: 'Tanzturnier',
+    wishes: ['Tanzturnier! Unter dem Licht muss alles glänzen.', 'Ich tanze heute Walzer. Mit ganz langen Wimpern!'],
+    pay: 45,
+    ages: [18, 45],
+    minDay: 3,
+    build: (r) => [{ kind: 'lashes' }, { kind: 'glitter' }, { kind: 'lips', family: 'rot' }, { kind: 'eyes', family: pick(r, ['gold', 'silber']) }],
+  },
+  {
+    id: 'tv',
+    title: 'Fernsehauftritt',
+    wishes: ['Ich komme heute ins Fernsehen! Die Kamera ist gemein.', 'Ich bin Gast in einer Talkshow. Bitte perfekt!'],
+    pay: 60,
+    ages: [22, 65],
+    minDay: 4,
+    build: () => [{ kind: 'clean' }, { kind: 'even' }, { kind: 'contour' }, { kind: 'highlight' }, { kind: 'lips', family: 'nude' }, { kind: 'mascara' }],
+  },
+  {
+    id: 'sterne',
+    title: 'Sternen-Party',
+    wishes: ['Eine Party unter dem Sternenhimmel! Mach mich zur Galaxie.', 'Motto heute: Weltall. Ich will glitzern wie die Sterne.'],
+    pay: 55,
+    ages: [18, 35],
+    minDay: 4,
+    build: (r) => [{ kind: 'eyes', family: pick(r, ['blau', 'lila']) }, { kind: 'glitter' }, { kind: 'gems' }, { kind: 'lips', family: 'lila' }],
+  },
+  {
+    id: 'oper',
+    title: 'Opernabend',
+    wishes: ['Heute geht es in die Oper. Ganz elegant, bitte.', 'Opernabend mit meinem Mann. Ich will glänzen.'],
+    pay: 55,
+    ages: [30, 72],
+    minDay: 4,
+    build: (r) => [{ kind: 'lips', family: 'beere' }, { kind: 'eyes', family: pick(r, ['gold', 'kupfer']) }, { kind: 'gems' }, { kind: 'lashes' }],
+  },
+  {
+    id: 'braut',
+    title: 'Eigene Hochzeit',
+    wishes: ['Ich heirate heute! Es muss der schönste Tag werden.', 'Heute ist meine Hochzeit. Ich bin so nervös!'],
+    pay: 70,
+    ages: [22, 45],
+    minDay: 5,
+    build: (r) => [{ kind: 'clean' }, { kind: 'even' }, { kind: 'lips', family: pick(r, ['rosa', 'rot']) }, { kind: 'lashes' }, { kind: 'highlight' }, { kind: 'cheeks', family: 'rosa' }],
+  },
+];
+
+// The regulars (Lena, Mai, Doris, Zeynep, Amara, Helga) are not in here: there is only one of each.
+export const NAMES = [
+  'Aylin', 'Sofia', 'Jana', 'Fatma', 'Olga', 'Ines', 'Chiara', 'Hannah', 'Leonie', 'Mia',
+  'Emilia', 'Nour', 'Jasmin', 'Kim', 'Svenja', 'Marta', 'Ada', 'Ebru', 'Brigitte', 'Renate', 'Yasmin', 'Thuy',
+  'Priya', 'Ana', 'Lucía', 'Ewa', 'Gül', 'Selin', 'Nia', 'Ama', 'Ikram', 'Paula', 'Greta', 'Frieda', 'Lotte', 'Ronja',
+  'Rosa', 'Vera', 'Ingrid', 'Malika', 'Dilara', 'Esra', 'Linh', 'Hiba', 'Zoe', 'Elif', 'Mira', 'Tanja', 'Bianca',
+  'Rahel', 'Adaeze', 'Wanjiru', 'Maja', 'Carla',
+];

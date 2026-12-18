@@ -1,0 +1,526 @@
+// Flat paper-cut drawings for everything on the table. All SVG, all made here.
+
+import type { Drawing } from '../data/catalog';
+import type { Decor } from '../data/decor';
+import type { Glyph } from '../game/stickers';
+import { darken, lighten, mix, rgba } from '../game/color';
+
+const INK = '#2A1A24';
+const BRASS = '#B8862B';
+const BRASS_D = '#8C6420';
+const BRASS_L = '#E2B85A';
+const CHERRY = '#B3123B';
+
+const shadow = (cx = 50, w = 30) => `<ellipse cx="${cx}" cy="93" rx="${w}" ry="4.2" fill="rgba(42,26,36,.2)"/>`;
+
+function wrap(body: string, label = ''): string {
+  return `<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">${body}</svg>${label}`;
+}
+
+function bottle(c: string[]): string {
+  const liquid = c[0];
+  return wrap(`${shadow(50, 26)}
+    <rect x="27" y="33" width="46" height="59" rx="10" fill="${darken(liquid, 0.25)}"/>
+    <rect x="29" y="35" width="42" height="55" rx="9" fill="${liquid}"/>
+    <rect x="29" y="35" width="42" height="12" rx="6" fill="rgba(255,255,255,.35)"/>
+    <rect x="34" y="50" width="5" height="33" rx="2.5" fill="rgba(255,255,255,.45)"/>
+    <rect x="41" y="23" width="18" height="12" rx="2" fill="${INK}"/>
+    <rect x="47" y="12" width="6" height="12" fill="${INK}"/>
+    <path d="M38 7h22a3 3 0 0 1 3 3v2a3 3 0 0 1-3 3H38z" fill="${INK}"/>
+    <rect x="43" y="25" width="3" height="8" rx="1.5" fill="rgba(255,255,255,.25)"/>`);
+}
+
+function stick(c: string[]): string {
+  return wrap(`${shadow(50, 16)}
+    <path d="M40 30h20v58a4 4 0 0 1-4 4H44a4 4 0 0 1-4-4z" fill="${BRASS_D}"/>
+    <path d="M41 30h18v57a3 3 0 0 1-3 3H44a3 3 0 0 1-3-3z" fill="${BRASS}"/>
+    <rect x="44" y="34" width="3" height="50" rx="1.5" fill="${BRASS_L}"/>
+    <path d="M43 30V16c0-4 3-7 7-7s7 3 7 7v14z" fill="${darken(c[0], 0.15)}"/>
+    <path d="M44 30V16c0-3 2.5-6 6-6s6 3 6 6v14z" fill="${c[0]}"/>
+    <rect x="46" y="13" width="2.5" height="14" rx="1.2" fill="rgba(255,255,255,.4)"/>
+    <rect x="39" y="28" width="22" height="5" rx="1" fill="${INK}"/>`);
+}
+
+function compact(c: string[]): string {
+  const n = c.length;
+  let pan = '';
+  if (n === 1) pan = `<circle cx="50" cy="66" r="21" fill="${c[0]}"/>`;
+  else {
+    // one stripe per shade, like a blush trio
+    const w = 42 / n;
+    pan = `<clipPath id="pan${n}"><circle cx="50" cy="66" r="21"/></clipPath><g clip-path="url(#pan${n})">${c
+      .map((col, i) => `<rect x="${29 + i * w}" y="45" width="${w + 0.5}" height="42" fill="${col}"/>`)
+      .join('')}</g>`;
+  }
+  return wrap(`${shadow(50, 30)}
+    <ellipse cx="50" cy="34" rx="27" ry="22" fill="${INK}"/>
+    <ellipse cx="50" cy="34" rx="21" ry="16.5" fill="#CFE3E2"/>
+    <path d="M33 30c5-8 16-11 26-7" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/>
+    <circle cx="50" cy="66" r="28" fill="${darken(INK, 0.2)}"/>
+    <circle cx="50" cy="65" r="27" fill="${INK}"/>
+    <circle cx="50" cy="66" r="22.5" fill="${BRASS}"/>
+    ${pan}
+    <path d="M36 58c4-5 10-7 16-7" stroke="rgba(255,255,255,.5)" stroke-width="3" fill="none" stroke-linecap="round"/>`);
+}
+
+function palette(c: string[]): string {
+  const pans = c.slice(0, 4);
+  const pos: [number, number][] = [
+    [22, 36],
+    [52, 36],
+    [22, 62],
+    [52, 62],
+  ];
+  return wrap(`${shadow(50, 38)}
+    <rect x="11" y="25" width="78" height="66" rx="8" fill="${darken(INK, 0.2)}"/>
+    <rect x="11" y="23" width="78" height="66" rx="8" fill="${INK}"/>
+    ${pans
+      .map(([col], i) => {
+        const [x, y] = pos[i];
+        return `<rect x="${x}" y="${y}" width="26" height="22" rx="4" fill="${darken(c[i], 0.25)}"/>
+          <rect x="${x + 1.5}" y="${y + 1.5}" width="23" height="19" rx="3" fill="${col}"/>
+          <path d="M${x + 5} ${y + 7}q5-4 11-2" stroke="rgba(255,255,255,.45)" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+      })
+      .join('')}
+    <rect x="44" y="27" width="12" height="3" rx="1.5" fill="${BRASS}"/>`);
+}
+
+function pencil(c: string[]): string {
+  const body = c[0] === '#141012' || c[0] === '#33211A' ? '#3A2733' : darken(c[0], 0.05);
+  return wrap(`${shadow(52, 36)}
+    <g transform="rotate(-38 50 55)">
+      <rect x="18" y="48" width="56" height="13" rx="2" fill="${darken(body, 0.25)}"/>
+      <rect x="18" y="48" width="56" height="10" rx="2" fill="${body}"/>
+      <rect x="22" y="50" width="48" height="2.4" rx="1.2" fill="rgba(255,255,255,.3)"/>
+      <rect x="12" y="48" width="8" height="13" rx="2" fill="${BRASS}"/>
+      <path d="M74 48l14 6.5L74 61z" fill="#E8C9A0"/>
+      <path d="M83 51.6l6 2.9-6 2.9z" fill="${c[0]}"/>
+    </g>`);
+}
+
+function wand(c: string[]): string {
+  return wrap(`${shadow(50, 34)}
+    <g transform="rotate(-30 50 55)">
+      <rect x="14" y="44" width="46" height="16" rx="7" fill="${darken(CHERRY, 0.3)}"/>
+      <rect x="14" y="43" width="46" height="14" rx="7" fill="${CHERRY}"/>
+      <rect x="20" y="46" width="30" height="3" rx="1.5" fill="rgba(255,255,255,.35)"/>
+      <rect x="58" y="44" width="10" height="14" rx="2" fill="${INK}"/>
+    </g>
+    <g transform="rotate(-30 50 55) translate(0 22)">
+      <rect x="40" y="48" width="32" height="3" rx="1.5" fill="${INK}"/>
+      <rect x="70" y="44.5" width="16" height="10" rx="5" fill="${c[0]}"/>
+      ${Array.from({ length: 7 }, (_, i) => `<rect x="${71 + i * 2.2}" y="42.5" width="1.1" height="14" fill="${c[0]}"/>`).join('')}
+    </g>`);
+}
+
+function tube(c: string[]): string {
+  return wrap(`${shadow(50, 17)}
+    <rect x="37" y="50" width="26" height="42" rx="3" fill="${BRASS_D}"/>
+    <rect x="37" y="50" width="26" height="40" rx="3" fill="${BRASS}"/>
+    <rect x="41" y="53" width="4" height="34" rx="2" fill="${BRASS_L}"/>
+    <rect x="40" y="40" width="20" height="12" rx="1.5" fill="${INK}"/>
+    <path d="M42 41V22c0-6 4-11 9-14 4 2 7 6 7 11v22z" fill="${darken(c[0], 0.22)}"/>
+    <path d="M43 41V22c0-5 3.5-9.5 8-12.5 3 1.8 6 5 6 9.5v22z" fill="${c[0]}"/>
+    <path d="M46 38V22c0-3 1.5-6 3.5-8" stroke="rgba(255,255,255,.45)" stroke-width="2.4" fill="none" stroke-linecap="round"/>`);
+}
+
+function gloss(c: string[]): string {
+  const liquid = c[0] === '#F7E7EC' ? '#F3BCCB' : c[0];
+  return wrap(`${shadow(50, 16)}
+    <rect x="38" y="38" width="24" height="54" rx="8" fill="${mix(liquid, '#ffffff', 0.15)}" opacity=".95"/>
+    <rect x="41" y="44" width="18" height="44" rx="6" fill="${liquid}"/>
+    <rect x="43" y="46" width="4" height="38" rx="2" fill="rgba(255,255,255,.6)"/>
+    <rect x="40" y="8" width="20" height="32" rx="4" fill="${INK}"/>
+    <rect x="43" y="11" width="3" height="25" rx="1.5" fill="rgba(255,255,255,.25)"/>`);
+}
+
+function jar(c: string[]): string {
+  const dots = Array.from({ length: 16 }, (_, i) => {
+    const x = 33 + ((i * 37) % 34);
+    const y = 56 + ((i * 23) % 28);
+    return `<circle cx="${x}" cy="${y}" r="${1 + (i % 3) * 0.7}" fill="${i % 4 === 0 ? '#ffffff' : c[i % c.length]}"/>`;
+  }).join('');
+  return wrap(`${shadow(50, 25)}
+    <rect x="26" y="46" width="48" height="46" rx="10" fill="${mix(c[0], INK, 0.35)}"/>
+    <rect x="28" y="48" width="44" height="42" rx="9" fill="${c[0]}"/>
+    ${dots}
+    <rect x="32" y="52" width="4" height="30" rx="2" fill="rgba(255,255,255,.4)"/>
+    <rect x="24" y="34" width="52" height="15" rx="4" fill="${INK}"/>
+    <rect x="28" y="37" width="44" height="3" rx="1.5" fill="rgba(255,255,255,.2)"/>`);
+}
+
+function pot(c: string[]): string {
+  const gem = (x: number, y: number, s: number, col: string) =>
+    `<path d="M${x} ${y - s}l${s * 0.9} ${s * 0.6}v${s * 0.9}L${x} ${y + s}l${-s * 0.9} ${-s * 0.5}v${-s * 0.9}z" fill="${col}"/>
+     <path d="M${x} ${y - s}l${s * 0.9} ${s * 0.6}L${x} ${y}z" fill="rgba(255,255,255,.6)"/>`;
+  return wrap(`${shadow(50, 32)}
+    <ellipse cx="50" cy="72" rx="32" ry="18" fill="${BRASS_D}"/>
+    <ellipse cx="50" cy="68" rx="32" ry="17" fill="${BRASS}"/>
+    <ellipse cx="50" cy="66" rx="27" ry="13" fill="${INK}"/>
+    ${gem(40, 64, 6, c[0])}${gem(55, 62, 7, c[c.length - 1])}${gem(48, 70, 5, c[0])}${gem(62, 69, 4.5, c[0])}${gem(34, 70, 4, c[c.length - 1])}`);
+}
+
+/** A pair of false lashes on their paper card. */
+function lashes(c: string[]): string {
+  const fringe = (cx: number, flip: number) =>
+    Array.from({ length: 9 }, (_, i) => {
+      const t = i / 8;
+      const x = cx + (t - 0.5) * 26 * flip;
+      const y = 60 - Math.sin(t * Math.PI) * 5;
+      const len = 9 + Math.sin(t * Math.PI) * 9;
+      return `<path d="M${x.toFixed(1)} ${y.toFixed(1)}q${(2 * flip).toFixed(1)} ${(-len * 0.6).toFixed(1)} ${(5 * flip * (t - 0.2)).toFixed(1)} ${(-len).toFixed(1)}" stroke="${c[0]}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`;
+    }).join('');
+  return wrap(`${shadow(50, 34)}
+    <rect x="14" y="40" width="72" height="46" rx="6" fill="#E9DED3"/>
+    <rect x="14" y="38" width="72" height="46" rx="6" fill="#FBF6EE"/>
+    <rect x="14" y="74" width="72" height="10" rx="0" fill="${CHERRY}"/>
+    <path d="M18 61q14-8 28 0M54 61q14-8 28 0" stroke="${c[0]}" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+    ${fringe(32, -1)}${fringe(68, 1)}`);
+}
+
+const DRAW: Record<Drawing, (c: string[]) => string> = {
+  bottle,
+  stick,
+  compact,
+  palette,
+  pencil,
+  wand,
+  tube,
+  gloss,
+  jar,
+  pot,
+  lashes,
+};
+
+export function productArt(d: Drawing, colors: string[]): string {
+  return DRAW[d](colors.length ? colors : ['#cccccc']);
+}
+
+// ------------------------------------------------------------------ tools
+
+export const ICONS = {
+  /** two fingertips with cherry nails, squeezing */
+  finger: wrap(`
+    <g transform="translate(50 52)">
+      <g transform="rotate(-18) translate(-34 0)">
+        <path d="M-14-12h22c8 0 13 5 13 12s-5 12-13 12h-22z" fill="#C98E72"/>
+        <path d="M-14-11h21c7 0 12 4.5 12 11S14 11 7 11h-21z" fill="#E7B496"/>
+        <path d="M2-7h6c4 0 7 3 7 7s-3 7-7 7H2z" fill="${CHERRY}"/>
+        <ellipse cx="9" cy="-3.5" rx="3.5" ry="1.2" fill="rgba(255,255,255,.6)"/>
+      </g>
+      <g transform="rotate(18) scale(-1 1) translate(-34 0)">
+        <path d="M-14-12h22c8 0 13 5 13 12s-5 12-13 12h-22z" fill="#C98E72"/>
+        <path d="M-14-11h21c7 0 12 4.5 12 11S14 11 7 11h-21z" fill="#E7B496"/>
+        <path d="M2-7h6c4 0 7 3 7 7s-3 7-7 7H2z" fill="${CHERRY}"/>
+        <ellipse cx="9" cy="-3.5" rx="3.5" ry="1.2" fill="rgba(255,255,255,.6)"/>
+      </g>
+      <circle cx="0" cy="0" r="6" fill="#E9D98C"/>
+      <circle cx="-1.5" cy="-1.8" r="2" fill="#FFF6D6"/>
+    </g>`),
+  tissue: wrap(`${shadow(50, 32)}
+    <rect x="18" y="50" width="64" height="40" rx="5" fill="#2F6B64"/>
+    <rect x="18" y="48" width="64" height="38" rx="5" fill="#3F857C"/>
+    <path d="M18 62h64" stroke="#E8C4B6" stroke-width="3"/>
+    <ellipse cx="50" cy="50" rx="16" ry="4" fill="#24504B"/>
+    <path d="M36 50c-2-12 4-26 13-30 2 6 8 8 13 5-1 10-4 19-10 25z" fill="#E9E4DE"/>
+    <path d="M38 50c-1-10 4-22 11-26 2 5 7 7 11 5-1 8-4 15-9 21z" fill="#FBF8F4"/>`),
+  cloth: wrap(`${shadow(50, 34)}
+    <path d="M16 70l30-30 38 12-26 34z" fill="#88A9C9"/>
+    <path d="M16 70l30-30 38 12-26 34z" fill="none" stroke="#6A8DB0" stroke-width="2" stroke-dasharray="3 3"/>
+    <path d="M46 40l38 12-6 7-38-12z" fill="#A9C4DE"/>
+    <path d="M24 72l26-26M32 78l26-26M40 84l26-26" stroke="#6A8DB0" stroke-width="1.6" opacity=".6"/>`),
+  eraser: wrap(`${shadow(50, 30)}
+    <ellipse cx="50" cy="66" rx="31" ry="21" fill="#E7E1DA"/>
+    <ellipse cx="50" cy="63" rx="31" ry="21" fill="#FFFDFA"/>
+    <ellipse cx="50" cy="63" rx="24" ry="15" fill="none" stroke="#EDE6DF" stroke-width="2"/>
+    <path d="M40 60c5 4 14 5 20 2" stroke="#D36C84" stroke-width="4" fill="none" stroke-linecap="round" opacity=".55"/>
+    <path d="M36 52c4-2 10-3 15-2" stroke="#7A5644" stroke-width="3" fill="none" stroke-linecap="round" opacity=".4"/>`),
+  undo: wrap(`
+    <path d="M30 40h30c12 0 20 8 20 19s-8 19-20 19H40" stroke="${INK}" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M38 24L20 40l18 16z" fill="${INK}"/>`),
+  zoom: wrap(`
+    <circle cx="42" cy="42" r="23" fill="#CFE3E2" stroke="${INK}" stroke-width="8"/>
+    <path d="M33 34c3-4 8-6 13-5" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M59 59l20 20" stroke="${BRASS}" stroke-width="12" stroke-linecap="round"/>`),
+  /** steel tweezers, tips together */
+  tweezers: wrap(`${shadow(50, 26)}
+    <path d="M22 84L71 16l5 4-45 66z" fill="#7C828C"/>
+    <path d="M22 84L71 16l3 2-46 64z" fill="#D9DCE2"/>
+    <path d="M30 88L80 23l4 4-48 63z" fill="#6F7580"/>
+    <path d="M30 88L80 23l2 2-49 62z" fill="#C3C7CF"/>
+    <path d="M70 17l12 9" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>
+    <rect x="40" y="52" width="16" height="7" rx="2" transform="rotate(-53 48 55)" fill="${CHERRY}"/>`),
+  /** a hot rolled towel, steaming */
+  steam: wrap(`${shadow(50, 32)}
+    <path d="M34 34c-4-6 4-10 0-16M50 30c-4-6 4-10 0-16M66 34c-4-6 4-10 0-16" stroke="#9FB8B4" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <rect x="16" y="52" width="68" height="34" rx="17" fill="#C9B9AE"/>
+    <rect x="16" y="50" width="68" height="32" rx="16" fill="#F4ECE4"/>
+    <ellipse cx="68" cy="66" rx="12" ry="16" fill="#E2D4C8"/>
+    <path d="M68 54c-6 0-8 6-8 12s3 11 8 11" stroke="#C9B9AE" stroke-width="3" fill="none"/>
+    <path d="M26 60h30M26 70h30" stroke="#8CC7A1" stroke-width="3" stroke-linecap="round"/>`),
+  zoomOut: wrap(`
+    <circle cx="42" cy="42" r="23" fill="#CFE3E2" stroke="${INK}" stroke-width="8"/>
+    <path d="M31 42h22" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>
+    <path d="M59 59l20 20" stroke="${BRASS}" stroke-width="12" stroke-linecap="round"/>`),
+};
+
+/** The brass desk bell: ring it when you are done. */
+export const BELL = `<svg viewBox="0 0 120 100" aria-hidden="true" focusable="false">
+  <ellipse cx="60" cy="92" rx="50" ry="6" fill="rgba(42,26,36,.22)"/>
+  <rect x="12" y="74" width="96" height="16" rx="5" fill="${INK}"/>
+  <rect x="12" y="72" width="96" height="12" rx="5" fill="#3C2834"/>
+  <path d="M20 74a40 40 0 0 1 80 0z" fill="${BRASS_D}"/>
+  <path d="M22 72a38 37 0 0 1 76 0z" fill="${BRASS}"/>
+  <path d="M34 60c4-12 14-20 26-21" stroke="${BRASS_L}" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <rect x="56" y="22" width="8" height="14" rx="2" fill="${INK}"/>
+  <ellipse class="bell-knob" cx="60" cy="21" rx="12" ry="5" fill="${INK}"/>
+</svg>`;
+
+/** A lipstick kiss: the "stars" of this game. */
+export function kissSvg(filled: boolean): string {
+  const c = filled ? CHERRY : 'none';
+  const s = filled ? 'none' : 'rgba(42,26,36,.35)';
+  return `<svg viewBox="0 0 60 40" aria-hidden="true" focusable="false" class="kiss${filled ? ' on' : ''}">
+    <path d="M30 13c-4-7-11-10-17-7C7 9 3 15 2 20c6 2 18 1 28-1 10 2 22 3 28 1-1-5-5-11-11-14-6-3-13 0-17 7z" fill="${c}" stroke="${s}" stroke-width="2" stroke-dasharray="${filled ? '' : '3 3'}"/>
+    <path d="M2 21c5 9 15 15 28 15s23-6 28-15c-6 3-18 4-28 2-10 2-22 1-28-2z" fill="${c}" stroke="${s}" stroke-width="2" stroke-dasharray="${filled ? '' : '3 3'}"/>
+    ${filled ? '<path d="M8 20h44M14 26l3 4M22 28l1 5M30 29v5M38 28l-1 5M46 26l-3 4M18 12l2 4M27 10l1 5M34 10l-1 5M42 12l-2 4" stroke="rgba(255,255,255,.28)" stroke-width="1.4" stroke-linecap="round"/>' : ''}
+  </svg>`;
+}
+
+const GLYPHS: Record<Glyph, string> = {
+  pimple: `<ellipse cx="50" cy="60" rx="25" ry="12" fill="#E7A79A"/><circle cx="50" cy="52" r="14" fill="#D9506F"/><circle cx="50" cy="48" r="7" fill="#FFF6D6"/>`,
+  giant: `<ellipse cx="50" cy="64" rx="30" ry="12" fill="#E7A79A"/><circle cx="50" cy="50" r="21" fill="#D9506F"/><path d="M33 44c4 2 6 6 5 10M66 42c-4 3-5 7-3 11M44 66c2-3 6-4 10-3" stroke="#9E2A44" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="50" cy="44" r="10" fill="#FFF6D6"/>`,
+  drop: `<path d="M50 22c11 17 19 27 19 38a19 19 0 0 1-38 0c0-11 8-21 19-38z" fill="#F3E6A6" stroke="${INK}" stroke-width="3"/><ellipse cx="43" cy="58" rx="4" ry="7" fill="#fff" opacity=".7"/>`,
+  hair: `<path d="M28 72c10-4 14-12 10-20s4-14 12-12 12-4 10-12 8-10 14-8" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="28" cy="72" r="4" fill="#D9506F"/>`,
+  steam: `<path d="M34 72c-8-8 8-14 0-24s8-14 0-22M50 72c-8-8 8-14 0-24s8-14 0-22M66 72c-8-8 8-14 0-24s8-14 0-22" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+  kiss: `<path d="M50 43c-4-7-11-10-17-7-6 3-10 9-11 14 6 2 18 1 28-1 10 2 22 3 28 1-1-5-5-11-11-14-6-3-13 0-17 7z" fill="${CHERRY}"/><path d="M22 51c5 9 15 15 28 15s23-6 28-15c-6 3-18 4-28 2-10 2-22 1-28-2z" fill="${CHERRY}"/>`,
+  star: `<path d="M50 22l8 18 19 2-14 13 4 19-17-10-17 10 4-19-14-13 19-2z" fill="#FFF6D6" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`,
+  heart: `<path d="M50 74C34 62 24 54 24 42a13 13 0 0 1 26-3 13 13 0 0 1 26 3c0 12-10 20-26 32z" fill="${CHERRY}"/><ellipse cx="37" cy="42" rx="4" ry="6" fill="#fff" opacity=".45"/>`,
+  coin: `<circle cx="50" cy="50" r="23" fill="${BRASS_L}" stroke="${BRASS_D}" stroke-width="4"/><text x="50" y="60" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="28" fill="${BRASS_D}">€</text>`,
+  calendar: `<rect x="27" y="28" width="46" height="44" rx="5" fill="#FFF6D6" stroke="${INK}" stroke-width="3"/><rect x="27" y="28" width="46" height="12" rx="5" fill="${CHERRY}"/><text x="50" y="66" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="22" fill="${INK}">7</text>`,
+  sparkle: `<path d="M44 26l5 14 14 5-14 5-5 14-5-14-14-5 14-5zM66 52l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#FFF6D6" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`,
+  mirror: `<ellipse cx="50" cy="48" rx="17" ry="22" fill="#CFE3E2" stroke="${BRASS_D}" stroke-width="5"/><path d="M42 38c3-5 7-7 11-7" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M50 70v8M42 78h16" stroke="${BRASS_D}" stroke-width="5" stroke-linecap="round"/>`,
+  crown: `<path d="M26 66l-2-28 14 12 12-18 12 18 14-12-2 28z" fill="${BRASS_L}" stroke="${BRASS_D}" stroke-width="3" stroke-linejoin="round"/><circle cx="50" cy="54" r="4" fill="${CHERRY}"/>`,
+  clock: `<circle cx="50" cy="52" r="22" fill="#FFF6D6" stroke="${INK}" stroke-width="4"/><path d="M50 52V38M50 52l10 6" stroke="${INK}" stroke-width="4" stroke-linecap="round"/><path d="M44 24h12" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`,
+  house: `<path d="M26 50l24-22 24 22v24H26z" fill="#FFF6D6" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M50 66c-7-5-10-8-10-12a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 4-3 7-10 12z" fill="${CHERRY}"/>`,
+  list: `<rect x="30" y="24" width="40" height="52" rx="4" fill="#FFF6D6" stroke="${INK}" stroke-width="3"/><path d="M37 40l4 4 7-8M37 54l4 4 7-8M53 42h10M53 56h10" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  book: `<path d="M50 34c-8-6-18-7-26-5v40c8-2 18-1 26 5 8-6 18-7 26-5V29c-8-2-18-1-26 5z" fill="#FFF6D6" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M50 34v40" stroke="${INK}" stroke-width="3"/><path d="M50 62c-5-4-7-6-7-9a3.5 3.5 0 0 1 7-1 3.5 3.5 0 0 1 7 1c0 3-2 5-7 9z" fill="${CHERRY}" transform="translate(-13 -6)"/>`,
+};
+
+/** A round sticker for the album: in colour when you have it, grey when not. */
+export function stickerArt(glyph: Glyph, color: string, on: boolean): string {
+  return `<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+    <circle cx="50" cy="52" r="44" fill="rgba(42,26,36,.18)"/>
+    <circle cx="50" cy="49" r="44" fill="#fff"/>
+    <circle cx="50" cy="49" r="38" fill="${on ? color : '#E4DCD6'}"/>
+    <g opacity="${on ? 1 : 0.25}" ${on ? '' : 'style="filter:grayscale(1)"'}>${GLYPHS[glyph]}</g>
+    ${on ? '<path d="M24 30c6-8 14-12 22-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".55"/>' : ''}
+  </svg>`;
+}
+
+/** A heart: how much a regular likes you. */
+export function heartSvg(filled: boolean): string {
+  return `<svg viewBox="0 0 24 22" aria-hidden="true" focusable="false" class="heart${filled ? ' on' : ''}"><path d="M12 21C5 15.5 1 12 1 7a5.5 5.5 0 0 1 11-1 5.5 5.5 0 0 1 11 1c0 5-4 8.5-11 14z" fill="${filled ? CHERRY : 'none'}" stroke="${filled ? CHERRY : 'rgba(42,26,36,.4)'}" stroke-width="2"/></svg>`;
+}
+
+/** Bulb for the mirror frame. */
+export function bulbSvg(color = '#FFF4D6'): string {
+  return `<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="8" fill="${color}"/><circle cx="7.5" cy="7.5" r="2.6" fill="#fff"/></svg>`;
+}
+
+/** The glow around a mirror bulb. */
+export const bulbGlow = (color: string): string => `0 0 6px 2px ${rgba(color, 0.9)}, 0 0 18px 6px ${rgba(color, 0.35)}`;
+
+type Chips = readonly (readonly [string, number])[];
+
+const ROSA_CHIPS: Chips = [
+  [CHERRY, 7],
+  [BRASS, 6],
+  ['#1F4743', 6],
+  ['#FBF1EA', 14],
+  ['#C98E7E', 14],
+  ['#F2D7CB', 12],
+  [INK, 2],
+];
+
+const MINT_CHIPS: Chips = [
+  ['#1F4743', 7],
+  [BRASS, 5],
+  ['#FBF1EA', 14],
+  ['#6FB08C', 14],
+  ['#E8C4B6', 10],
+  [CHERRY, 3],
+  [INK, 2],
+];
+
+/** The table top as CSS: base colour plus a tiling picture. All bases stay light, so dark text is easy to read. */
+export function tableTop(id: string): { color: string; image: string; size: string } {
+  switch (id) {
+    case 'tisch-mint':
+      return { color: '#CBE5D6', image: terrazzo(11, '#CBE5D6', MINT_CHIPS), size: '260px 260px' };
+    case 'tisch-holz':
+      return { color: '#E8C99A', image: wood(), size: '260px 260px' };
+    case 'tisch-marmor':
+      return { color: '#F2EEE9', image: marble(), size: '520px 420px' };
+    default:
+      return { color: '#E8C4B6', image: terrazzo(5), size: '260px 260px' };
+  }
+}
+
+const svgUrl = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+
+/** Light maple boards with soft grain. */
+function wood(): string {
+  const size = 260;
+  let lines = '';
+  for (let b = 0; b < 4; b++) {
+    const y0 = b * 65;
+    lines += `<rect y="${y0}" width="${size}" height="65" fill="${['#E8C99A', '#E3C08C', '#ECCFA3', '#E0BD8A'][b]}"/>`;
+    lines += `<path d="M0 ${y0 + 0.5}H${size}" stroke="#B98E5A" stroke-width="1.5" opacity=".55"/>`;
+    for (let i = 0; i < 6; i++) {
+      const y = y0 + 8 + i * 9.5;
+      const a = 2 + ((b * 7 + i * 3) % 5);
+      lines += `<path d="M0 ${y}C60 ${y - a} 120 ${y + a} 180 ${y}S240 ${y - a} 260 ${y}" stroke="#C99D66" stroke-width="${i % 2 ? 0.8 : 1.3}" fill="none" opacity=".45"/>`;
+    }
+    const kx = 40 + ((b * 97) % 180);
+    lines += `<ellipse cx="${kx}" cy="${y0 + 33}" rx="9" ry="4" fill="none" stroke="#B98E5A" stroke-width="1.2" opacity=".5"/>`;
+  }
+  return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${lines}</svg>`);
+}
+
+/** White marble with thin grey veins and one gold one. Big enough that a phone never sees it repeat. */
+function marble(): string {
+  const W = 520;
+  const H = 420;
+  let seed = 23;
+  const r = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  const walk = (x: number, y: number, ang: number, steps: number, bend = 0.45) => {
+    let d = `M${x.toFixed(1)} ${y.toFixed(1)}`;
+    for (let i = 0; i < steps; i++) {
+      ang += (r() - 0.5) * bend;
+      x += Math.cos(ang) * 7;
+      y += Math.sin(ang) * 7;
+      d += `L${x.toFixed(1)} ${y.toFixed(1)}`;
+    }
+    return d;
+  };
+  const vein = (d: string, c: string, w: number, o: number) => `<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none" opacity="${o}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  let body = `<rect width="${W}" height="${H}" fill="#F2EEE9"/>`;
+  const main = [walk(-10, 60, 0.35, 90), walk(-10, 300, -0.25, 85), walk(120, 430, -1.2, 60)];
+  for (const d of main) body += vein(d, '#D6CEC7', 6, 0.35) + vein(d, '#ABA39C', 1.2, 0.6);
+  for (let i = 0; i < 9; i++) body += vein(walk(r() * W, r() * H, r() * Math.PI * 2, 8 + Math.floor(r() * 14), 0.7), '#BDB5AE', 0.7, 0.5);
+  body += vein(walk(-10, 190, 0.1, 85, 0.35), '#D9B56A', 0.9, 0.5);
+  return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${body}</svg>`);
+}
+
+/** Small pictures of the salon decor for the shop. */
+export function decorArt(d: Decor): string {
+  switch (d.slot) {
+    case 'wall': {
+      const [c, dark, light] = d.colors;
+      return wrap(`${shadow(50, 30)}
+        <rect x="18" y="14" width="64" height="76" rx="4" fill="${dark}"/>
+        <rect x="18" y="12" width="64" height="74" rx="4" fill="${c}"/>
+        <path d="M26 12v74M42 12v74M58 12v74M74 12v74" stroke="${light}" stroke-width="7" opacity=".35"/>
+        <rect x="18" y="12" width="64" height="74" rx="4" fill="none" stroke="${INK}" stroke-width="2.5"/>`);
+    }
+    case 'bulbs': {
+      const cols = [0, 1, 2].map((i) => d.colors[i % d.colors.length]);
+      return wrap(
+        `${shadow(50, 34)}<rect x="10" y="44" width="80" height="14" rx="7" fill="${BRASS}"/><rect x="10" y="44" width="80" height="5" rx="2.5" fill="${BRASS_L}"/>` +
+          cols.map((c, i) => `<circle cx="${25 + i * 25}" cy="51" r="15" fill="${rgba(c, 0.55)}"/><circle cx="${25 + i * 25}" cy="51" r="9.5" fill="${lighten(c, 0.5)}"/><circle cx="${22 + i * 25}" cy="48" r="3" fill="#fff"/>`).join(''),
+      );
+    }
+    case 'table':
+      return '';
+    case 'item':
+      return ITEM_ART[d.id] ?? '';
+  }
+}
+
+const ITEM_ART: Record<string, string> = {
+  pflanze: wrap(`${shadow(50, 22)}
+    <path d="M50 64C44 50 30 44 18 46c2 12 14 20 32 18z" fill="#4E9A58"/>
+    <path d="M50 64c6-14 20-20 32-18-2 12-14 20-32 18z" fill="#5DAA5F"/>
+    <path d="M50 62C46 42 50 22 62 10c8 14 4 36-12 52z" fill="#6DBB66"/>
+    <path d="M28 50l8 4M24 54l10 3M70 50l-8 4M74 54l-10 3M58 22l-4 8M62 30l-6 7" stroke="#F4ECE4" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M34 64h32l-4 28H38z" fill="#C46A3E"/>
+    <rect x="31" y="61" width="38" height="8" rx="2" fill="#D9824F"/>`),
+  poster: wrap(`${shadow(50, 28)}
+    <rect x="20" y="10" width="60" height="80" rx="2" fill="${BRASS}"/>
+    <rect x="25" y="15" width="50" height="70" fill="#FBE3E3"/>
+    <path d="M50 44c-3-5-8-7-12-5-4 2-7 6-8 10 5 2 13 1 20-1 7 2 15 3 20 1-1-4-4-8-8-10-4-2-9 0-12 5z" fill="${CHERRY}"/>
+    <path d="M30 50c4 7 11 11 20 11s16-4 20-11c-5 2-13 3-20 1-7 2-15 1-20-1z" fill="${CHERRY}"/>
+    <path d="M32 72h36M36 77h28" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" opacity=".5"/>`),
+  lichterkette: wrap(`
+    <path d="M6 24C28 52 72 52 94 24" stroke="${INK}" stroke-width="2" fill="none"/>
+    ${[
+      [14, 33, '#FF9DBB'],
+      [30, 43, '#FFE28A'],
+      [50, 46, '#A6E8C6'],
+      [70, 43, '#A9CBFF'],
+      [86, 33, '#FF9DBB'],
+    ]
+      .map(([x, y, c]) => `<circle cx="${x}" cy="${(y as number) + 8}" r="9" fill="${rgba(c as string, 0.35)}"/><rect x="${(x as number) - 2}" y="${(y as number) - 2}" width="4" height="5" fill="${INK}"/><ellipse cx="${x}" cy="${(y as number) + 7}" rx="4.5" ry="6" fill="${c}"/>`)
+      .join('')}`),
+  neon: wrap(`
+    <rect x="8" y="20" width="84" height="60" rx="10" fill="#2A1A24"/>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M50 44c-3-6-9-8-14-6-5 2-9 7-10 12 6 2 16 1 24-1 8 2 18 3 24 1-1-5-5-10-10-12-5-2-11 0-14 6zM26 51c5 8 13 13 24 13s19-5 24-13" stroke="#FF5FA2" stroke-width="9" opacity=".35"/>
+      <path d="M50 44c-3-6-9-8-14-6-5 2-9 7-10 12 6 2 16 1 24-1 8 2 18 3 24 1-1-5-5-10-10-12-5-2-11 0-14 6zM26 51c5 8 13 13 24 13s19-5 24-13" stroke="#FFC3DD" stroke-width="3"/>
+    </g>`),
+  diskokugel: wrap(`${shadow(50, 20)}
+    <path d="M50 4v18" stroke="${INK}" stroke-width="2.5"/>
+    <circle cx="50" cy="52" r="30" fill="#AEB6C2"/>
+    <clipPath id="disco-clip"><circle cx="50" cy="52" r="30"/></clipPath>
+    <g clip-path="url(#disco-clip)">
+      ${Array.from({ length: 36 }, (_, i) => {
+        const col = i % 6;
+        const row = Math.floor(i / 6);
+        const light = ['#F4F6FA', '#D5DBE4', '#8E97A6', '#C9D0DA', '#E9EDF3', '#A3ACBA'][(col * 2 + row * 5) % 6];
+        return `<rect x="${20 + col * 10.5}" y="${22 + row * 10.5}" width="9.5" height="9.5" fill="${light}"/>`;
+      }).join('')}
+    </g>
+    <circle cx="50" cy="52" r="30" fill="none" stroke="${INK}" stroke-width="2.5"/>
+    <path d="M80 18l3 7 7 3-7 3-3 7-3-7-7-3 7-3zM18 80l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#FFE7A8"/>`),
+};
+
+/** Random terrazzo chips as a tiling SVG background. */
+export function terrazzo(seed = 3, base = '#E8C4B6', chipColors: Chips = ROSA_CHIPS): string {
+  let s = seed;
+  const r = () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+  const colors = chipColors;
+  const pickColor = () => {
+    const total = colors.reduce((a, c) => a + c[1], 0);
+    let x = r() * total;
+    for (const [c, w] of colors) {
+      x -= w;
+      if (x <= 0) return c;
+    }
+    return colors[0][0];
+  };
+  const size = 260;
+  let chips = '';
+  for (let i = 0; i < 150; i++) {
+    const cx = r() * size;
+    const cy = r() * size;
+    const rad = 1.2 + r() ** 2.2 * 7;
+    const n = 5 + Math.floor(r() * 3);
+    const pts: string[] = [];
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + r() * 0.6;
+      const d = rad * (0.6 + r() * 0.5);
+      pts.push(`${(cx + Math.cos(a) * d).toFixed(1)},${(cy + Math.sin(a) * d).toFixed(1)}`);
+    }
+    chips += `<polygon points="${pts.join(' ')}" fill="${pickColor()}"/>`;
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><rect width="${size}" height="${size}" fill="${base}"/>${chips}</svg>`;
+  return svgUrl(svg);
+}
+

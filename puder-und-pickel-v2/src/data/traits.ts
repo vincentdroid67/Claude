@@ -1,0 +1,44 @@
+// Difficult customers: they pay more, but they want something special.
+
+export type Trait = 'eilig' | 'notfall' | 'waehlerisch' | 'empfindlich' | 'promi';
+
+export interface TraitInfo {
+  id: Trait;
+  /** on the red tape */
+  label: string;
+  /** what it means, short and plain */
+  text: string;
+  payFactor: number;
+  /** stricter with the kisses */
+  strict: boolean;
+  minDay: number;
+  weight: number;
+}
+
+export const TRAITS: TraitInfo[] = [
+  { id: 'eilig', label: 'Eilig!', text: 'Sie hat wenig Zeit. Bist du schnell, zahlt sie 50 % mehr.', payFactor: 1.5, strict: false, minDay: 3, weight: 3 },
+  { id: 'notfall', label: 'Notfall!', text: 'Ganz viele Pickel. Dafür zahlt sie 60 % mehr.', payFactor: 1.6, strict: false, minDay: 3, weight: 3 },
+  { id: 'waehlerisch', label: 'Wählerisch', text: 'Sie will mehr und schaut genau hin. Dafür zahlt sie 50 % mehr.', payFactor: 1.5, strict: true, minDay: 3, weight: 3 },
+  { id: 'empfindlich', label: 'Empfindlich', text: 'Zarte Haut: Drück ganz sanft. Dafür zahlt sie 40 % mehr.', payFactor: 1.4, strict: false, minDay: 4, weight: 2 },
+  { id: 'promi', label: 'Promi!', text: 'Ein Star! Sie zahlt das Zweieinhalbfache. Aber nur perfekt ist gut genug.', payFactor: 2.5, strict: true, minDay: 6, weight: 1.2 },
+];
+
+export const traitById = (id: string | undefined): TraitInfo | undefined => TRAITS.find((t) => t.id === id);
+
+/** Made-up stars. */
+export const PROMI_NAMES = ['Mona Mond', 'Vivi Glanz', 'Lola Lux', 'Kiki Krone', 'Stella Stern'];
+
+export const PROMI_WISHES = [
+  'Psst! Niemand darf wissen, dass ich Pickel habe.',
+  'Gleich kommen die Fotografen. Ich muss perfekt aussehen!',
+  'Mein Manager sagt, du bist die Beste. Zeig es mir!',
+];
+
+/** Big events a star would come in for. */
+export const PROMI_OCCASIONS = ['gala', 'tv', 'shooting', 'oper', 'braut'];
+
+/** Seconds a customer in a hurry gives you. */
+export const hurryTime = (reqs: number, pimples: number): number => Math.round(60 + 22 * reqs + 7 * pimples);
+
+/** Sensitive skin: the safe zone on the pressure gauge is smaller. */
+export const SENSITIVE_ZONE = { soft: 0.3, hard: 0.6 };

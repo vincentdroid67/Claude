@@ -1,0 +1,69 @@
+// The sticker album: things you did at least once, or often.
+
+import { REGULARS } from '../data/regulars';
+import type { SaveData } from './save';
+import { genitive } from './words';
+
+export type Glyph = 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book';
+
+export interface Sticker {
+  id: string;
+  name: string;
+  /** how to get it, short */
+  hint: string;
+  glyph: Glyph;
+  color: string;
+  has: (s: SaveData) => boolean;
+}
+
+const story = (id: string, name: string, color: string): Sticker => {
+  const reg = REGULARS.find((r) => r.id === id)!;
+  return { id: `story-${id}`, name, hint: `Erleb ${genitive(reg.name)} ganze Geschichte.`, glyph: 'book', color, has: (s) => (s.regulars[id]?.visits ?? 0) >= reg.chapters.length };
+};
+
+export const STICKERS: Sticker[] = [
+  // the skin
+  { id: 'erster-pickel', name: 'Erster Pickel', hint: 'Drück deinen ersten Pickel aus.', glyph: 'pimple', color: '#F4B6C2', has: (s) => s.totals.pimples >= 1 },
+  { id: 'pickel-50', name: '50 Pickel', hint: 'Drück 50 Pickel aus.', glyph: 'pimple', color: '#F08AA0', has: (s) => s.totals.pimples >= 50 },
+  { id: 'pickel-200', name: '200 Pickel', hint: 'Drück 200 Pickel aus.', glyph: 'pimple', color: '#D9506F', has: (s) => s.totals.pimples >= 200 },
+  { id: 'mitesser', name: 'Mitesser-Jägerin', hint: 'Zieh 20 Mitesser raus.', glyph: 'drop', color: '#E6D29A', has: (s) => s.totals.mitesser >= 20 },
+  { id: 'beule', name: 'Erste dicke Beule', hint: 'Knack eine dicke Beule.', glyph: 'pimple', color: '#F2C57C', has: (s) => s.totals.beulen >= 1 },
+  { id: 'mega', name: 'Erster Mega-Pickel', hint: 'Knack einen Riesen-Pickel.', glyph: 'giant', color: '#F7A072', has: (s) => s.totals.riesig >= 1 },
+  { id: 'zyste', name: 'Zyste besiegt', hint: 'Hol eine Zyste raus. Dafür brauchst du Dampf.', glyph: 'steam', color: '#C9A2E0', has: (s) => s.totals.zysten >= 1 },
+  { id: 'haar', name: 'Haarige Sache', hint: 'Zieh ein Haar mit der Pinzette.', glyph: 'hair', color: '#D7C4B0', has: (s) => s.totals.haare >= 1 },
+  { id: 'haare-10', name: 'Pinzetten-Profi', hint: 'Zieh 10 Haare.', glyph: 'hair', color: '#B9A089', has: (s) => s.totals.haare >= 10 },
+  { id: 'sauber-10', name: 'Saubere Finger', hint: 'Drück 10 Pickel nacheinander sauber aus.', glyph: 'star', color: '#9FD8B5', has: (s) => s.totals.bestCleanStreak >= 10 },
+  { id: 'sauber-30', name: 'Chirurgin', hint: 'Drück 30 Pickel nacheinander sauber aus.', glyph: 'star', color: '#5FB98A', has: (s) => s.totals.bestCleanStreak >= 30 },
+  { id: 'dampf', name: 'Dampfbad', hint: 'Benutz das Dampftuch bei 5 Kundinnen.', glyph: 'steam', color: '#A8D5E2', has: (s) => s.totals.steamed >= 5 },
+  { id: 'sanft', name: 'Sanfte Hände', hint: 'Kein Aua bei 5 Kundinnen.', glyph: 'heart', color: '#F6C1D0', has: (s) => s.totals.noOuch >= 5 },
+  // the make-up
+  { id: 'erster-kuss', name: 'Erster Kuss', hint: 'Bekomm deinen ersten Kuss.', glyph: 'kiss', color: '#F7D2D9', has: (s) => s.totals.kisses >= 1 },
+  { id: 'kuesse-100', name: '100 Küsse', hint: 'Sammle 100 Küsse.', glyph: 'kiss', color: '#E87A93', has: (s) => s.totals.kisses >= 100 },
+  { id: 'perfekt-10', name: 'Zehnmal perfekt', hint: 'Hol 10-mal 3 Küsse.', glyph: 'star', color: '#F6E27F', has: (s) => s.totals.threeKiss >= 10 },
+  { id: 'rot', name: 'Rote Lippen', hint: 'Schmink 10 Kundinnen rote Lippen.', glyph: 'kiss', color: '#E2687A', has: (s) => s.totals.lipsRed >= 10 },
+  { id: 'glitzer', name: 'Glitzerfee', hint: 'Benutz Glitzer bei 10 Kundinnen.', glyph: 'sparkle', color: '#F3D58A', has: (s) => s.totals.glitter >= 10 },
+  { id: 'spiegel', name: 'Blitzblank', hint: 'Lass den Spiegel 10-mal ganz sauber.', glyph: 'mirror', color: '#BFE0E8', has: (s) => s.totals.cleanMirror >= 10 },
+  // the salon
+  { id: 'kundinnen-25', name: '25 Kundinnen', hint: 'Schmink 25 Kundinnen.', glyph: 'heart', color: '#F4B6C2', has: (s) => s.totals.customers >= 25 },
+  { id: 'kundinnen-100', name: '100 Kundinnen', hint: 'Schmink 100 Kundinnen.', glyph: 'heart', color: '#D9506F', has: (s) => s.totals.customers >= 100 },
+  { id: 'geld-500', name: 'Erste 500 €', hint: 'Verdien insgesamt 500 €.', glyph: 'coin', color: '#F2D27A', has: (s) => s.totals.earned >= 500 },
+  { id: 'geld-2000', name: 'Reich und schön', hint: 'Verdien insgesamt 2000 €.', glyph: 'coin', color: '#E2B85A', has: (s) => s.totals.earned >= 2000 },
+  { id: 'woche', name: 'Eine Woche Salon', hint: 'Halte deinen Salon 7 Tage offen.', glyph: 'calendar', color: '#A9CBFF', has: (s) => s.day >= 8 },
+  { id: 'deko', name: 'Schöner wohnen', hint: 'Stell 3 Extras in deinen Salon.', glyph: 'house', color: '#A6E8C6', has: (s) => s.decor.items.length >= 3 },
+  { id: 'schwierig', name: 'Keine Angst', hint: 'Schaff 5 schwierige Kundinnen.', glyph: 'clock', color: '#F59E8B', has: (s) => s.totals.difficult >= 5 },
+  { id: 'promi', name: 'Promi-Glanz', hint: 'Schmink einen Promi.', glyph: 'crown', color: '#F3D58A', has: (s) => s.totals.promi >= 1 },
+  { id: 'aufgaben', name: 'Fleißig', hint: 'Schaff 15 Tagesaufgaben.', glyph: 'list', color: '#C7E3A5', has: (s) => s.totals.questsDone >= 15 },
+  { id: 'herzen', name: 'Lieblings-Salon', hint: 'Hol 5 Herzen bei einer Stammkundin.', glyph: 'heart', color: '#E05A7A', has: (s) => Object.values(s.regulars).some((r) => r.hearts >= 5) },
+  // the stories
+  story('lena', 'Lenas Hochzeit', '#F6C1D0'),
+  story('mai', 'Mais Abschluss', '#A9CBFF'),
+  story('doris', 'Doris wird berühmt', '#F3B7D3'),
+  story('zeynep', 'Zeynep strahlt', '#C9E4D6'),
+  story('amara', 'Amara ist ein Star', '#F2D27A'),
+  story('helga', 'Helgas Gruselfilm', '#B9AFC9'),
+];
+
+/** Stickers you have earned but not yet stuck in. */
+export function newStickers(s: SaveData): string[] {
+  return STICKERS.filter((st) => !s.stickers.includes(st.id) && st.has(s)).map((st) => st.id);
+}

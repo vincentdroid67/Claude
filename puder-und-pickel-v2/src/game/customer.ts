@@ -1,0 +1,238 @@
+// Builds customers: who they are, what they want, how bad their skin is today.
+
+import { makeRng, pick, int, range, chance, shuffle, pickWeighted, type Rng } from './rng';
+import { randomLook } from './look';
+import { pimpleSpots } from './spots';
+import { OCCASIONS, NAMES, type Occasion } from '../data/occasions';
+import { TRAITS, PROMI_NAMES, PROMI_OCCASIONS, PROMI_WISHES, hurryTime, type Trait } from '../data/traits';
+import { missingFor, type Req } from './orders';
+import type { Look } from '../render/face';
+import type { Scar } from './save';
+
+export type PimpleKind = 'pustel' | 'mitesser' | 'beule' | 'riesig' | 'zyste' | 'haar';
+
+export interface PimpleSpec {
+  kind: PimpleKind;
+  x: number;
+  y: number;
+  size: number;
+  /** hairs only: length, and false for a plain chin hair without a bump */
+  len?: number;
+  bump?: boolean;
+}
+
+/** The rare ones, added on top of the normal pimples. */
+export interface Extras {
+  riesig: boolean;
+  zyste: boolean;
+  haare: number;
+  chinHairs: number;
+  /** more normal pimples than the skin type gives */
+  more?: number;
+}
+
+const NO_EXTRAS: Extras = { riesig: false, zyste: false, haare: 0, chinHairs: 0 };
+
+export type SkinType = 'rein' | 'normal' | 'unrein';
+
+export interface Customer {
+  id: string;
+  seed: number;
+  name: string;
+  age: number;
+  look: Look;
+  occasion: string;
+  title: string;
+  wish: string;
+  reqs: Req[];
+  pay: number;
+  skinType: SkinType;
+  pimples: PimpleSpec[];
+  scars: Scar[];
+  /** difficult customers */
+  trait?: Trait;
+  /** in a hurry: seconds you have */
+  timeLimit?: number;
+  /** a regular customer: which part of her story this is */
+  regular?: { id: string; chapter: number; of: number };
+}
+
+/** Parts of a customer that stay the same, for regulars. */
+export interface Fixed {
+  look: Look;
+  skinType: SkinType;
+  /** more pimples than the skin type gives */
+  more: number;
+}
+
+function ageFor(r: Rng, o: Occasion): number {
+  const [a, b] = o.ages;
+  // younger customers are a bit more common inside the range
+  return Math.round(a + (b - a) * r() ** 1.4);
+}
+
+export function placePimples(r: Rng, look: Look, skin: SkinType, wantBeule: boolean, extras: Extras = NO_EXTRAS): PimpleSpec[] {
+  const count = (skin === 'rein' ? int(r, 2, 3) : skin === 'normal' ? int(r, 4, 6) : int(r, 7, 9)) + (extras.more ?? 0);
+  const spots = shuffle(r, pimpleSpots(look));
+  const out: PimpleSpec[] = [];
+  let beules = 0;
+  for (const s of spots) {
+    if (out.length >= count) break;
+    const [x, y] = s.at;
+    const jx = x + range(r, -4, 4);
+    const jy = y + range(r, -4, 4);
+    if (out.some((p) => Math.hypot(p.x - jx, p.y - jy) < 20)) continue;
+    let kind: PimpleSpec['kind'] = 'pustel';
+    if ((s.zone === 'nase' || s.zone === 'kinn') && chance(r, 0.55)) kind = 'mitesser';
+    else if (s.zone === 'stirn' && chance(r, 0.18)) kind = 'mitesser';
+    if (wantBeule && !extras.riesig && beules === 0 && s.zone !== 'nase' && out.length >= 1) {
+      kind = 'beule';
+      beules++;
+    }
+    const size = kind === 'beule' ? range(r, 10, 12.5) : kind === 'mitesser' ? range(r, 2.6, 3.4) : range(r, 4.6, 7);
+    out.push({ kind, x: jx, y: jy, size });
+  }
+  // rare ones need more room around them
+  const add = (kind: PimpleKind, zones: string[], room: number, spec: Partial<PimpleSpec>) => {
+    for (const s of spots) {
+      if (!zones.includes(s.zone)) continue;
+      const x = s.at[0] + range(r, -3, 3);
+      const y = s.at[1] + range(r, -3, 3);
+      if (out.some((p) => Math.hypot(p.x - x, p.y - y) < Math.max(20, room))) continue;
+      out.push({ kind, x, y, size: 4, ...spec });
+      return;
+    }
+  };
+  if (extras.riesig) add('riesig', ['wange', 'stirn', 'kinn'], 32, { size: range(r, 14, 16.5) });
+  if (extras.zyste) add('zyste', ['wange', 'kinn', 'stirn'], 26, { size: range(r, 7.5, 9) });
+  for (let i = 0; i < extras.haare; i++) add('haar', ['kinn', 'wange'], 22, { size: range(r, 3.2, 4), len: range(r, 26, 38), bump: true });
+  for (let i = 0; i < extras.chinHairs; i++) add('haar', ['kinn'], 20, { size: 1.6, len: range(r, 13, 18), bump: false });
+  return out;
+}
+
+export function generateCustomer(seed: number, day: number, owned: readonly string[], forceOccasion?: string, fixed?: Fixed): Customer {
+  const r = makeRng(seed);
+  const candidates = OCCASIONS.filter((o) => o.minDay <= day);
+  const occasion = forceOccasion
+    ? OCCASIONS.find((o) => o.id === forceOccasion)!
+    : pickWeighted(r, candidates, (o) => {
+        const missing = missingFor(o.build(makeRng(seed + 7)), owned).length;
+        return missing === 0 ? 3 : day >= 3 ? 0.6 : 0.15;
+      });
+  const reqs = occasion.build(makeRng(seed + 7));
+  const age = fixed ? fixed.look.age : ageFor(r, occasion);
+  const look = fixed ? fixed.look : randomLook(r, seed, age);
+  const skinType: SkinType = fixed
+    ? fixed.skinType
+    : pickWeighted<SkinType>(r, ['rein', 'normal', 'unrein'], (t) => (t === 'rein' ? 1 : t === 'normal' ? 2 : day >= 2 ? 1.4 : 0.6));
+  const wantBeule = skinType === 'unrein' ? chance(r, 0.7) : chance(r, day >= 2 ? 0.25 : 0.1);
+  // rare pimples: the giant one from day 3, cysts and hairs only once you have the tool for them
+  const extras: Extras = {
+    riesig: wantBeule && day >= 3 && chance(r, 0.3),
+    zyste: owned.includes('dampf') && chance(r, skinType === 'unrein' ? 0.5 : skinType === 'normal' ? 0.3 : 0.12),
+    haare: owned.includes('pinzette') && chance(r, 0.4) ? 1 : 0,
+    chinHairs: owned.includes('pinzette') && age >= 50 && chance(r, 0.6) ? int(r, 1, 2) : 0,
+    more: fixed?.more ?? 0,
+  };
+  const pimples = placePimples(r, look, skinType, wantBeule, extras);
+  return {
+    id: `c${seed}`,
+    seed,
+    name: pick(r, NAMES),
+    age,
+    look,
+    occasion: occasion.id,
+    title: occasion.title,
+    wish: pick(r, occasion.wishes),
+    reqs,
+    pay: occasion.pay + int(r, 0, 5),
+    skinType,
+    pimples,
+    scars: [],
+  };
+}
+
+/** Extra wishes for a picky customer. All of them go with "Nicht zu viel". */
+const PICKY_EXTRAS: Req[] = [
+  { kind: 'mascara' },
+  { kind: 'gloss' },
+  { kind: 'brows' },
+  { kind: 'highlight' },
+  { kind: 'contour' },
+  { kind: 'cheeks', family: 'rosa' },
+  { kind: 'liner', wing: false },
+  { kind: 'lashes' },
+];
+
+/** Turns a customer into a difficult one. Null when that would not be fair with what you own. */
+export function makeDifficult(c: Customer, trait: Trait, r: Rng, owned: readonly string[], day: number): Customer | null {
+  switch (trait) {
+    case 'eilig':
+      return { ...c, trait, timeLimit: hurryTime(c.reqs.length, c.pimples.length) };
+    case 'notfall': {
+      // only when the order says the skin must be clean, else the pimples would not matter
+      if (!c.reqs.some((q) => q.kind === 'clean')) return null;
+      const pimples = placePimples(r, c.look, 'unrein', true, { riesig: true, zyste: owned.includes('dampf') && chance(r, 0.5), haare: 0, chinHairs: 0, more: 3 });
+      return { ...c, trait, skinType: 'unrein', pimples };
+    }
+    case 'waehlerisch': {
+      const subtle = c.reqs.some((q) => q.kind === 'subtle');
+      const extra = shuffle(r, PICKY_EXTRAS)
+        .filter((q) => !c.reqs.some((x) => x.kind === q.kind) && !(subtle && q.kind === 'lashes') && missingFor([q], owned).length === 0)
+        .slice(0, 2);
+      if (extra.length < 2) return null;
+      return { ...c, trait, reqs: [...c.reqs, ...extra] };
+    }
+    case 'empfindlich':
+      return { ...c, trait };
+    case 'promi': {
+      const options = PROMI_OCCASIONS.filter((id) => {
+        const o = OCCASIONS.find((x) => x.id === id)!;
+        return o.minDay <= day && missingFor(o.build(makeRng(c.seed + 7)), owned).length === 0;
+      });
+      if (!options.length) return null;
+      const star = generateCustomer(c.seed, day, owned, pick(r, options));
+      return { ...star, trait, name: pick(r, PROMI_NAMES), wish: pick(r, PROMI_WISHES) };
+    }
+  }
+}
+
+/** The appointment book for one day. Day 1 starts gentle. `taken`: occasions the regulars bring today. */
+export function generateDay(day: number, owned: readonly string[], seedBase: number, taken: readonly string[] = []): Customer[] {
+  const out: Customer[] = [];
+  const used = new Set<string>(taken);
+  for (let i = 0; i < 3; i++) {
+    let seed = (seedBase * 7919 + day * 101 + i * 17) >>> 0;
+    let c: Customer;
+    let tries = 0;
+    do {
+      const force = day === 1 && i === 0 ? 'date' : undefined;
+      c = generateCustomer(seed, day, owned, force);
+      seed = (seed + 1013) >>> 0;
+      tries++;
+    } while ((used.has(c.name) || used.has(c.occasion)) && tries < 12);
+    if (day === 1 && i === 0) {
+      c.skinType = 'rein';
+      c.pimples = c.pimples.filter((p) => p.kind === 'pustel' || p.kind === 'mitesser').slice(0, 3);
+    }
+    used.add(c.name);
+    used.add(c.occasion);
+    out.push(c);
+  }
+  // from day 3 one customer a day can be difficult
+  const tr = makeRng((seedBase * 131 + day * 977) >>> 0);
+  if (day >= 3 && chance(tr, day >= 5 ? 0.85 : 0.6)) {
+    const slot = int(tr, day === 3 ? 1 : 0, 2);
+    const options = TRAITS.filter((t) => t.minDay <= day);
+    for (let tries = 0; tries < 4; tries++) {
+      const trait = pickWeighted(tr, options, (t) => t.weight).id;
+      const hard = makeDifficult(out[slot], trait, tr, owned, day);
+      // a challenge, never a trap: you can always do the whole order
+      if (hard && missingFor(hard.reqs, owned).length === 0 && !out.some((o, i) => i !== slot && o.occasion === hard.occasion)) {
+        out[slot] = hard;
+        break;
+      }
+    }
+  }
+  return out;
+}
