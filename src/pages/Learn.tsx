@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { db, recordAnswer } from "../db";
 import { navigate, useSettings } from "../hooks";
 import { speak } from "../speech";
 import { checkAnswer, spanishWithArticle, type CheckResult } from "../lib/checkAnswer";
 import { learningDayStart } from "../lib/dates";
 import { GERMAN_KEYS, SPANISH_KEYS } from "../lib/accents";
-import { afterAnswer, afterPreview, createSession, isRetry, nextItem, type SessionItem, type SessionState } from "../lib/session";
+import { afterAnswer, afterPreview, answerMode, createSession, nextItem, type SessionItem, type SessionState } from "../lib/session";
 import { planDay } from "../lib/stats";
 import type { Card, Result, Word } from "../lib/types";
 import { WORD_TYPE_LABELS } from "../lib/types";
-import { AccentInput, DiffView, FalseFriendBadge, ResultBanner, SpanishWord, SpeakButton } from "../components/ui";
+import { AccentInput, DiffView, FalseFriendBadge, Icon, ProgressBar, RESULT_STYLE, ResultBanner, SpanishWord, SpeakButton } from "../components/ui";
 
 type Phase = "loading" | "empty" | "preview" | "question" | "answer" | "done";
 
@@ -28,13 +28,13 @@ export default function Learn() {
   const [words, setWords] = useState<Map<string, Word>>(new Map());
   const [input, setInput] = useState("");
   const [check, setCheck] = useState<CheckResult | null>(null);
-  const [flipResult, setFlipResult] = useState<Result | null>(null);
   const [summary, setSummary] = useState<Summary>({ answers: 0, good: 0, mistakes: [] });
   const shownAt = useRef(Date.now());
   const inputRef = useRef<HTMLInputElement>(null);
 
   const card = item ? cards.get(item.cardId) : undefined;
   const word = item ? words.get(item.wordId) : undefined;
+  const mode = card ? answerMode(card.direction, settings) : "flip";
 
   const show = useCallback(
     (state: SessionState, wordMap: Map<string, Word>, cardMap: Map<string, Card>) => {
@@ -43,7 +43,6 @@ export default function Learn() {
       setItem(r.item);
       setInput("");
       setCheck(null);
-      setFlipResult(null);
       shownAt.current = Date.now();
       if (!r.item) {
         setPhase("done");
@@ -90,22 +89,36 @@ export default function Learn() {
   }, []);
 
   useEffect(() => {
-    if (phase === "question") inputRef.current?.focus();
-  }, [phase, item]);
+    if (phase === "question" && mode === "type") inputRef.current?.focus();
+  }, [phase, item, mode]);
 
   /** Update the session right away, then save to the database. */
-  function answer(result: Result, userAnswer: string) {
-    if (!session || !item || !card || !word) return;
-    const retry = isRetry(session, card.id);
-    setSession(afterAnswer(session, item, result));
+  function answer(result: Result, userAnswer: string): SessionState | null {
+    if (!session || !item || !card || !word) return null;
+    const next = afterAnswer(session, item, result);
+    setSession(next);
     setSummary((s) => ({
       answers: s.answers + 1,
       good: s.good + (result === "wrong" ? 0 : 1),
       mistakes: result === "wrong" && !s.mistakes.includes(word.id) ? [...s.mistakes, word.id] : s.mistakes,
     }));
-    recordAnswer(card, result, retry, userAnswer, Date.now() - shownAt.current, settings)
+    recordAnswer(card, result, userAnswer, Date.now() - shownAt.current, settings)
       .then((updated) => setCards((m) => new Map(m).set(updated.id, updated)))
       .catch(() => alert("Speichern hat nicht geklappt. Bitte App neu laden."));
+    return next;
+  }
+
+  function reveal() {
+    if (phase !== "question" || !card || !word) return;
+    setPhase("answer");
+    if (card.direction === "de-es" && settings.autoPlayAudio) speak(spanishWithArticle(word), settings.speechRate);
+  }
+
+  /** Flip mode: the rating is the last step, the next card follows right away. */
+  function rate(result: Result) {
+    if (phase !== "answer") return;
+    const next = answer(result, "");
+    if (next) show(next, words, cards);
   }
 
   function onSubmit(e: FormEvent) {
@@ -117,247 +130,298 @@ export default function Learn() {
       setPhase("answer");
       answer(r.result, input);
       if (card.direction === "de-es" && settings.autoPlayAudio) speak(spanishWithArticle(word), settings.speechRate);
-    } else if (phase === "answer" && session) {
-      show(session, words, cards);
     }
   }
 
-  function onFlipRate(result: Result) {
-    if (flipResult) return;
-    setFlipResult(result);
-    answer(result, "");
-  }
-
-  // Enter = continue, also when the focus is not in the input field.
+  // Keyboard: Enter / Space = continue or flip; 1 = not known, 2 = known.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Enter" || e.defaultPrevented) return;
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement;
-      if (target.tagName === "INPUT" || target.tagName === "BUTTON") return;
-      if (phase === "preview" && session && item) {
+      if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "BUTTON") return;
+      const go = e.key === "Enter" || e.key === " ";
+      if (phase === "preview" && go && session && item) {
         e.preventDefault();
         show(afterPreview(session, item), words, cards);
-      } else if (phase === "answer" && (settings.studyMode !== "flip" || flipResult) && session) {
+      } else if (mode === "flip" && phase === "question" && go) {
+        e.preventDefault();
+        reveal();
+      } else if (mode === "flip" && phase === "answer" && (e.key === "1" || e.key === "2")) {
+        e.preventDefault();
+        rate(e.key === "1" ? "wrong" : "correct");
+      } else if (mode === "type" && phase === "answer" && e.key === "Enter" && session) {
         e.preventDefault();
         show(session, words, cards);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [phase, session, item, words, cards, flipResult, show, settings.studyMode]);
+  });
 
+  const done = session ? Math.max(0, session.step - 1) : 0;
   const remaining = session ? session.queue.length + (item ? 1 : 0) : 0;
 
   const topBar = (
-    <div className="mb-4 flex items-center justify-between gap-3">
-      <button className="btn" onClick={() => navigate("/")} aria-label="Sitzung beenden">
-        ✕ <span>Ende</span>
+    <div className="flex items-center gap-3 pt-1">
+      <button className="btn-quiet -ml-3 px-2" onClick={() => navigate("/")} aria-label="Sitzung beenden">
+        <Icon name="close" />
       </button>
       {phase !== "done" && phase !== "empty" && phase !== "loading" && (
-        <span className="muted font-bold">Noch {remaining}</span>
+        <>
+          <div className="flex-1">
+            <ProgressBar value={done} max={done + remaining} />
+          </div>
+          <span className="min-w-[3.5rem] text-right text-mute tabular-nums">noch {remaining}</span>
+        </>
       )}
     </div>
   );
 
-  if (phase === "loading") return <div>{topBar}</div>;
+  if (phase === "loading") return <Screen top={topBar} />;
 
   if (phase === "empty") {
     return (
-      <div>
-        {topBar}
-        <div className="panel text-center">
-          <p className="text-[1.3rem] font-bold">Nichts zu lernen ✓</p>
-          <p className="muted mt-2">Füge neue Wörter hinzu oder komm morgen wieder.</p>
-          <button className="btn-primary mt-4" onClick={() => navigate("/add")}>
-            + Wort hinzufügen
+      <Screen top={topBar}>
+        <h1 className="mt-10 text-[2rem] leading-tight font-bold">Nichts zu lernen.</h1>
+        <p className="mt-2 text-mute">Füge neue Wörter hinzu oder komm morgen wieder.</p>
+        <Actions>
+          <button className="btn-primary w-full" onClick={() => navigate("/add")}>
+            Wort hinzufügen
           </button>
-        </div>
-      </div>
+        </Actions>
+      </Screen>
     );
   }
 
   if (phase === "done") {
     const pct = summary.answers ? Math.round((summary.good / summary.answers) * 100) : 0;
     return (
-      <div>
-        <h1 className="mb-4 text-[1.6rem] font-bold">Fertig! 🎉</h1>
-        <div className="panel mb-4 grid grid-cols-2 gap-4 text-center">
-          <div>
-            <div className="text-[2rem] font-bold">{summary.answers}</div>
-            <div className="muted">Abfragen</div>
-          </div>
-          <div>
-            <div className="text-[2rem] font-bold">{pct} %</div>
-            <div className="muted">Treffer</div>
-          </div>
+      <Screen top={topBar}>
+        <h1 className="mt-8 text-[2.4rem] leading-tight font-bold">Geschafft.</h1>
+        <div className="mt-6 grid grid-cols-2 gap-3">
+          <Stat value={summary.answers} label="Abfragen" />
+          <Stat value={`${pct} %`} label="gewusst" />
         </div>
         {summary.mistakes.length > 0 && (
-          <div className="panel mb-4">
-            <h2 className="mb-2 font-bold">Nochmal anschauen</h2>
-            <ul className="space-y-2">
+          <section className="mt-8">
+            <h2 className="mb-3 text-[1.1rem] font-bold text-mute">Nochmal anschauen</h2>
+            <ul className="divide-y divide-line rounded-[1.25rem] bg-surface">
               {summary.mistakes.map((id) => {
                 const w = words.get(id);
                 if (!w) return null;
                 return (
-                  <li key={id} className="flex items-center gap-3">
+                  <li key={id} className="flex items-center gap-3 px-4 py-3">
                     <SpeakButton text={spanishWithArticle(w)} />
-                    <span>
-                      <SpanishWord word={w} className="font-bold" /> = {w.german}
-                    </span>
+                    <div className="min-w-0">
+                      <SpanishWord word={w} className="font-semibold" />
+                      <div className="text-mute">{w.german}</div>
+                    </div>
                   </li>
                 );
               })}
             </ul>
-          </div>
+          </section>
         )}
-        <button className="btn-primary w-full" onClick={() => navigate("/")} autoFocus>
-          Zur Startseite
-        </button>
-      </div>
+        <Actions>
+          <button className="btn-primary w-full" onClick={() => navigate("/")} autoFocus>
+            Zur Startseite
+          </button>
+        </Actions>
+      </Screen>
     );
   }
 
-  if (!card || !word || !item || !session) return <div>{topBar}</div>;
+  if (!card || !word || !item || !session) return <Screen top={topBar} />;
 
   // ---------- preview of a new word ----------
   if (phase === "preview") {
     return (
-      <div>
-        {topBar}
-        <div className="panel mb-4">
-          <p className="muted mb-2 font-bold">Neues Wort</p>
-          <div className="flex items-center gap-3">
-            <SpanishWord word={word} className="text-[2rem] font-bold" />
-            <SpeakButton text={spanishWithArticle(word)} />
-          </div>
-          <p className="mt-2 text-[1.4rem]">{word.german}</p>
-          <div className="mt-2">
+      <Screen top={topBar}>
+        <Prompt label="Neues Wort">
+          <BigWord>
+            <SpanishWord word={word} />
+          </BigWord>
+          <div className="mt-4 flex items-center gap-3">
+            <SpeakButton text={spanishWithArticle(word)} large />
             <FalseFriendBadge word={word} />
           </div>
-          <Extras word={word} />
-        </div>
-        <button className="btn-primary w-full" autoFocus onClick={() => show(afterPreview(session, item), words, cards)}>
-          Weiter →
-        </button>
-      </div>
+        </Prompt>
+        <Meaning word={word} />
+        <Actions>
+          <button className="btn-primary w-full" autoFocus onClick={() => show(afterPreview(session, item), words, cards)}>
+            Weiter
+          </button>
+        </Actions>
+      </Screen>
     );
   }
 
   // ---------- question / answer ----------
   const esDe = card.direction === "es-de";
-  const flip = settings.studyMode === "flip";
   const answered = phase === "answer";
   const needsArticle = !esDe && word.wordType === "noun" && word.article && settings.requireArticle;
 
-  return (
-    <div>
-      {topBar}
-      <div className="panel mb-4">
-        <p className="muted mb-1 font-bold">{esDe ? "Spanisch → Deutsch" : "Deutsch → Spanisch"}</p>
-        <div className="flex flex-wrap items-center gap-3">
-          {esDe ? (
-            <>
-              <SpanishWord word={word} className="text-[2rem] font-bold" />
-              <SpeakButton text={spanishWithArticle(word)} />
-            </>
-          ) : (
-            <span className="text-[2rem] font-bold">{word.german}</span>
-          )}
-        </div>
-        <div className="mt-1 flex flex-wrap items-center gap-2">
-          {!esDe && (
-            <span className="muted">
-              {WORD_TYPE_LABELS[word.wordType]}
-              {needsArticle ? " · mit Artikel" : ""}
-            </span>
-          )}
-          <FalseFriendBadge word={word} />
-        </div>
+  const prompt = (
+    <Prompt label={esDe ? "Spanisch → Deutsch" : "Deutsch → Spanisch"}>
+      <BigWord>{esDe ? <SpanishWord word={word} /> : <span lang="de">{word.german}</span>}</BigWord>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        {esDe && <SpeakButton text={spanishWithArticle(word)} large />}
+        {!esDe && (
+          <span className="text-mute">
+            {WORD_TYPE_LABELS[word.wordType]}
+            {needsArticle ? ", mit Artikel" : ""}
+          </span>
+        )}
+        <FalseFriendBadge word={word} />
       </div>
+    </Prompt>
+  );
 
-      {flip ? (
-        <FlipPart
-          answered={answered}
-          rated={flipResult}
-          onShow={() => setPhase("answer")}
-          onRate={onFlipRate}
-          onNext={() => show(session, words, cards)}
-        />
-      ) : (
-        <form onSubmit={onSubmit} className="space-y-4">
+  if (mode === "flip") {
+    return (
+      <Screen top={topBar}>
+        {prompt}
+        {answered ? (
+          <Solution word={word} showSpanish={!esDe} />
+        ) : (
+          <p className="mt-8 text-mute">Antwort im Kopf suchen. Laut sagen hilft.</p>
+        )}
+        <Actions>
+          {answered ? (
+            <div className="grid grid-cols-2 gap-3">
+              <RateButton result="wrong" label="Nicht gewusst" onClick={() => rate("wrong")} />
+              <RateButton result="correct" label="Gewusst" onClick={() => rate("correct")} />
+            </div>
+          ) : (
+            <button className="btn-primary w-full" autoFocus onClick={reveal}>
+              <Icon name="flip" />
+              Umdrehen
+            </button>
+          )}
+        </Actions>
+      </Screen>
+    );
+  }
+
+  if (!answered) {
+    return (
+      <Screen top={topBar}>
+        {prompt}
+        <form onSubmit={onSubmit} className="mt-8 space-y-4">
           <AccentInput
             ref={inputRef}
             value={input}
             onChange={setInput}
-            readOnly={answered}
             keys={esDe ? GERMAN_KEYS : SPANISH_KEYS}
             lang={esDe ? "de" : "es"}
-            enterKeyHint={answered ? "next" : "done"}
+            enterKeyHint="done"
             aria-label="Deine Antwort"
-            placeholder={answered ? "" : "Antwort"}
+            placeholder="Antwort tippen"
             className="text-[1.3rem]"
           />
-          {answered && check && (
-            <>
-              <ResultBanner result={check.result} hints={check.hints} />
-              {check.result !== "correct" && <DiffView check={check} />}
-            </>
-          )}
-          <button type="submit" className="btn-primary w-full" disabled={!answered && !input.trim()}>
-            {answered ? "Weiter →" : "Prüfen"}
+          <button type="submit" className="btn-primary w-full" disabled={!input.trim()}>
+            Prüfen
           </button>
         </form>
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen top={topBar}>
+      {prompt}
+      {check && (
+        <div className="mt-8 space-y-3">
+          <ResultBanner result={check.result} hints={check.hints} />
+          {check.result !== "correct" && <DiffView check={check} />}
+        </div>
       )}
+      <Solution word={word} showSpanish />
+      <Actions>
+        <button className="btn-primary w-full" autoFocus onClick={() => show(session, words, cards)}>
+          Weiter
+        </button>
+      </Actions>
+    </Screen>
+  );
+}
 
-      {answered && <Solution word={word} />}
+// ---------- layout pieces ----------
+
+/** Full-height screen: top bar, content, actions at the bottom (thumb zone). */
+function Screen({ top, children }: { top: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="flex min-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-0.75rem)] flex-col">
+      {top}
+      {children}
     </div>
   );
 }
 
-function FlipPart(props: {
-  answered: boolean;
-  rated: Result | null;
-  onShow: () => void;
-  onRate: (r: Result) => void;
-  onNext: () => void;
-}) {
-  if (!props.answered) {
-    return (
-      <button className="btn-primary w-full" autoFocus onClick={props.onShow}>
-        Zeigen
-      </button>
-    );
-  }
-  if (!props.rated) {
-    return (
-      <div className="grid grid-cols-2 gap-3">
-        <button className="btn-primary bg-red-700 border-red-700" onClick={() => props.onRate("wrong")}>
-          ✗ Nicht gewusst
-        </button>
-        <button className="btn-primary bg-green-700 border-green-700" onClick={() => props.onRate("correct")}>
-          ✓ Gewusst
-        </button>
-      </div>
-    );
-  }
+function Actions({ children }: { children: ReactNode }) {
+  return <div className="sticky bottom-0 mt-auto bg-night pt-6 pb-4">{children}</div>;
+}
+
+function Prompt({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="space-y-4">
-      <ResultBanner result={props.rated} />
-      <button className="btn-primary w-full" autoFocus onClick={props.onNext}>
-        Weiter →
-      </button>
+    <section className="mt-[min(12vh,4rem)]">
+      <p className="mb-2 text-mute">{label}</p>
+      {children}
+    </section>
+  );
+}
+
+/** The one big thing on the screen: the word you are asked about. */
+function BigWord({ children }: { children: ReactNode }) {
+  return <h1 className="text-[clamp(2.3rem,11vw,3.4rem)] leading-[1.1] font-[650] tracking-tight break-words">{children}</h1>;
+}
+
+function RateButton({ result, label, onClick }: { result: Result; label: string; onClick: () => void }) {
+  const s = RESULT_STYLE[result];
+  return (
+    <button className={`flex min-h-[3.4rem] flex-col items-center justify-center rounded-[1.1rem] border-2 px-2 py-2 leading-tight font-bold ${s.tint}`} onClick={onClick}>
+      <span aria-hidden className={`text-[1.5rem] ${s.color}`}>
+        {s.symbol}
+      </span>
+      {label}
+    </button>
+  );
+}
+
+function Stat({ value, label }: { value: ReactNode; label: string }) {
+  return (
+    <div className="panel">
+      <div className="text-[2.2rem] leading-tight font-[300] tabular-nums">{value}</div>
+      <div className="text-mute">{label}</div>
     </div>
   );
 }
 
-function Solution({ word }: { word: Word }) {
+/** German meaning + example + mnemonic (preview of a new word). */
+function Meaning({ word }: { word: Word }) {
   return (
-    <div className="panel mt-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <SpanishWord word={word} className="text-[1.5rem] font-bold" />
-        <SpeakButton text={spanishWithArticle(word)} />
-      </div>
-      <p className="text-[1.2rem]">{word.german}</p>
+    <div className="mt-8 border-t border-line pt-6">
+      <p className="text-[1.6rem] leading-snug font-semibold" lang="de">
+        {word.german}
+      </p>
+      <Extras word={word} />
+    </div>
+  );
+}
+
+/** The solution after answering. */
+function Solution({ word, showSpanish }: { word: Word; showSpanish: boolean }) {
+  return (
+    <div className="mt-8 border-t border-line pt-6">
+      {showSpanish && (
+        <div className="mb-2 flex items-center gap-3">
+          <SpanishWord word={word} className="text-[1.6rem] leading-snug font-semibold" />
+          <SpeakButton text={spanishWithArticle(word)} />
+        </div>
+      )}
+      <p className={showSpanish ? "text-[1.15rem] text-mute" : "text-[1.6rem] leading-snug font-semibold"} lang="de">
+        {word.german}
+      </p>
       <Extras word={word} />
     </div>
   );
@@ -367,18 +431,22 @@ function Extras({ word }: { word: Word }) {
   return (
     <>
       {word.exampleEs && (
-        <div className="mt-3 flex items-start gap-3">
+        <div className="mt-5 flex items-start gap-3">
           <SpeakButton text={word.exampleEs} label="Beispiel anhören" />
-          <div>
-            <p>{word.exampleEs}</p>
-            {word.exampleDe && <p className="muted">{word.exampleDe}</p>}
+          <div className="pt-1">
+            <p lang="es">{word.exampleEs}</p>
+            {word.exampleDe && (
+              <p className="text-mute" lang="de">
+                {word.exampleDe}
+              </p>
+            )}
           </div>
         </div>
       )}
       {word.mnemonic && (
-        <p className="mt-3">
-          <span aria-hidden>💡 </span>
-          {word.mnemonic}
+        <p className="mt-5 flex items-start gap-3">
+          <Icon name="bulb" className="mt-1 h-[1.1rem] w-[1.1rem] shrink-0 text-almost" />
+          <span>{word.mnemonic}</span>
         </p>
       )}
     </>

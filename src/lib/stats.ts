@@ -2,6 +2,7 @@
 
 import type { Card, ReviewLog, Settings, Word } from "./types";
 import { addDays, learningDayKey, learningDayStart } from "./dates";
+import { retrievability } from "./scheduler";
 
 export interface DayPlan {
   reviews: Card[]; // due review cards, within today's limit
@@ -112,4 +113,14 @@ export function forecast(cards: Card[], now: number, dayStartsAtHour: number, da
     }
   }
   return result;
+}
+
+/** Average chance (0–1) to remember the learned cards right now. null = nothing learned yet. */
+export function estimatedRecall(cards: Card[], now: number, dayStartsAtHour: number): number | null {
+  const values = cards
+    .filter((c) => c.state === "review")
+    .map((c) => retrievability(c, now, dayStartsAtHour))
+    .filter((r): r is number => r !== null);
+  if (values.length === 0) return null;
+  return values.reduce((a, b) => a + b, 0) / values.length;
 }

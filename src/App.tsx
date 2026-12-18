@@ -10,6 +10,7 @@ import WordForm from "./pages/WordForm";
 import Stats from "./pages/Stats";
 import SettingsPage from "./pages/SettingsPage";
 import DataPage from "./pages/DataPage";
+import { TabBar } from "./components/ui";
 
 export default function App() {
   const route = useRoute();
@@ -18,8 +19,7 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.style.fontSize = `${settings.fontSize}px`;
-    document.documentElement.classList.toggle("dark", settings.darkMode);
-  }, [settings.fontSize, settings.darkMode]);
+  }, [settings.fontSize]);
 
   let page;
   if (route === "/learn") page = <Learn />;
@@ -31,9 +31,17 @@ export default function App() {
   else if (route === "/data") page = <DataPage />;
   else page = <Home />;
 
+  // Learning is one task per screen: no tab bar.
+  const learning = route === "/learn";
   return (
     <SettingsContext.Provider value={settings}>
-      <main className="mx-auto w-full max-w-2xl px-4 pt-4 pb-16">{page}</main>
+      <main
+        className="mx-auto w-full max-w-[34rem] px-4 pt-3"
+        style={{ paddingBottom: learning ? "env(safe-area-inset-bottom)" : "calc(5rem + env(safe-area-inset-bottom))" }}
+      >
+        {page}
+      </main>
+      {!learning && <TabBar route={route} />}
     </SettingsContext.Provider>
   );
 }

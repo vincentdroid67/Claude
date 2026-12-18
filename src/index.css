@@ -1,64 +1,102 @@
 @import "tailwindcss";
-@import "@fontsource/atkinson-hyperlegible/400.css";
-@import "@fontsource/atkinson-hyperlegible/700.css";
+@import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 
-@custom-variant dark (&:where(.dark, .dark *));
-
+/*
+  Design: "Jacaranda at night".
+  Deep violet night, warm whitewash text, one soft lilac accent.
+  Atkinson Hyperlegible Next was made for low-vision and dyslexic readers (LRS).
+  All text colours reach at least WCAG AA on every surface (most reach AAA).
+*/
 @theme {
-  --font-sans: "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif;
+  --font-sans: "Atkinson Hyperlegible Next Variable", system-ui, -apple-system, sans-serif;
+
+  --color-night: #15131f; /* page */
+  --color-surface: #1f1c2b; /* panels */
+  --color-raised: #2a2639; /* buttons, chips */
+  --color-line: #3a3550; /* quiet dividers */
+  --color-edge: #726b8e; /* input borders, 3.7:1 */
+  --color-ink: #f2ede4; /* text */
+  --color-mute: #aba4bd; /* secondary text */
+  --color-jacaranda: #b8a4ff; /* accent */
+  --color-jacaranda-ink: #1b1530; /* text on accent */
+  --color-good: #74d69e;
+  --color-almost: #f3c561;
+  --color-bad: #ff8a8a;
+  --color-masc: #8db8ff; /* el, los */
+  --color-fem: #ff9db0; /* la, las */
 }
 
 html {
   /* font size comes from the settings (set in App.tsx); all sizes use rem */
   font-size: 22px;
   -webkit-text-size-adjust: 100%;
+  color-scheme: dark;
+  background: var(--color-night);
 }
 
 body {
-  @apply bg-[#fffbf5] text-stone-900 dark:bg-stone-900 dark:text-stone-100;
+  margin: 0;
+  background: var(--color-night);
+  color: var(--color-ink);
   font-family: var(--font-sans);
+  font-weight: 420;
   line-height: 1.5;
   text-align: left;
-  font-style: normal;
   min-height: 100dvh;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  accent-color: var(--color-jacaranda);
+  -webkit-tap-highlight-color: transparent;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
+/* LRS: no italics, no moving parts */
 em, i { font-style: normal; }
-
-/* LRS: calm UI – no animations */
 *, *::before, *::after {
   animation: none !important;
   transition: none !important;
 }
 
 :focus-visible {
-  outline: 3px solid #c2410c;
-  outline-offset: 2px;
+  outline: 3px solid var(--color-jacaranda);
+  outline-offset: 3px;
+  border-radius: 0.5rem;
 }
+
+::selection { background: var(--color-jacaranda); color: var(--color-jacaranda-ink); }
 
 @layer components {
   .btn {
-    @apply inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border-2 border-stone-300 bg-white px-4 py-2 font-bold text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100;
+    @apply inline-flex min-h-[2.1rem] min-w-[2.1rem] cursor-pointer items-center justify-center gap-2 rounded-[0.9rem] bg-raised px-4 py-2 font-semibold text-ink select-none;
   }
-  .btn:disabled { @apply opacity-50; }
+  .btn:active { background: var(--color-line); }
+  .btn:disabled { @apply cursor-default opacity-40; }
+
   .btn-primary {
-    @apply inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl border-2 border-orange-700 bg-orange-700 px-6 py-3 text-[1.2rem] font-bold text-white dark:border-orange-400;
+    @apply inline-flex min-h-[2.6rem] cursor-pointer items-center justify-center gap-2 rounded-[1.1rem] bg-jacaranda px-6 py-3 text-[1.15rem] font-bold text-jacaranda-ink select-none;
   }
-  .btn-primary:disabled { @apply opacity-50; }
+  .btn-primary:active { filter: brightness(1.12); }
+  .btn-primary:disabled { @apply cursor-default opacity-40; }
+
+  .btn-quiet {
+    @apply inline-flex min-h-[2.1rem] min-w-[2.1rem] cursor-pointer items-center justify-center gap-2 rounded-[0.9rem] px-3 py-2 font-semibold text-mute select-none;
+  }
+  .btn-quiet:active { background: var(--color-raised); }
+
   .btn-danger {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border-2 border-red-700 bg-white px-4 py-2 font-bold text-red-800 dark:border-red-400 dark:bg-stone-800 dark:text-red-300;
+    @apply inline-flex min-h-[2.1rem] cursor-pointer items-center justify-center gap-2 rounded-[0.9rem] border-2 border-bad/50 px-4 py-2 font-semibold text-bad select-none;
   }
+
   .field {
-    @apply w-full min-h-12 rounded-xl border-2 border-stone-400 bg-white px-3 py-2 text-stone-900 dark:border-stone-500 dark:bg-stone-800 dark:text-stone-100;
+    @apply min-h-[2.3rem] w-full rounded-[0.8rem] border-2 border-edge bg-[#110f19] px-3 py-2 text-ink placeholder:text-mute/70;
   }
+  .field:focus { @apply border-jacaranda outline-none; }
+
   .panel {
-    @apply rounded-2xl border-2 border-stone-200 bg-white p-4 dark:border-stone-700 dark:bg-stone-800;
+    @apply rounded-[1.25rem] bg-surface p-4;
   }
   .label {
-    @apply mb-1 block font-bold;
+    @apply mb-1 block font-semibold;
   }
   .muted {
-    @apply text-stone-600 dark:text-stone-300;
+    @apply text-mute;
   }
 }

@@ -9,8 +9,8 @@ describe("backup", () => {
     await addWord({ spanish: "mesa", german: "Tisch", article: "la", wordType: "noun", tags: ["Lektion 3"], exampleEs: "La mesa es grande." });
     await addWord({ spanish: "tener", german: "haben", article: null, wordType: "verb", tags: [] });
     const card = (await db.cards.toArray())[0];
-    await recordAnswer(card, "correct", false, "la mesa", 1200, DEFAULT_SETTINGS);
-    await saveSettings({ fontSize: 26, darkMode: true });
+    await recordAnswer(card, "correct", "la mesa", 1200, DEFAULT_SETTINGS);
+    await saveSettings({ fontSize: 26, studyMode: "flip" });
 
     const before = await exportAll(1);
     const json = JSON.stringify(before);

@@ -1,8 +1,9 @@
+import type { ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db";
 import { useSettings } from "../hooks";
 import { formatDate, learningDayStart } from "../lib/dates";
-import { accuracy, boxCounts, forecast, hardestWords, planDay, streak } from "../lib/stats";
+import { accuracy, boxCounts, estimatedRecall, forecast, hardestWords, planDay, streak } from "../lib/stats";
 import { PageHeader, ProgressBar, Section, SpanishWord } from "../components/ui";
 
 function Bars({ items }: { items: { label: string; value: number }[] }) {
@@ -10,14 +11,23 @@ function Bars({ items }: { items: { label: string; value: number }[] }) {
   return (
     <div className="space-y-2">
       {items.map((i) => (
-        <div key={i.label} className="grid grid-cols-[5.5rem_1fr_2.5rem] items-center gap-2">
-          <span>{i.label}</span>
-          <div className="h-6 rounded-md bg-stone-100 dark:bg-stone-700">
-            <div className="h-full rounded-md bg-orange-700 dark:bg-orange-500" style={{ width: `${(i.value / max) * 100}%` }} />
+        <div key={i.label} className="grid grid-cols-[4.6rem_1fr_2.2rem] items-center gap-3">
+          <span className="text-mute">{i.label}</span>
+          <div className="h-[0.9rem] overflow-hidden rounded-full bg-raised">
+            <div className="h-full rounded-full bg-jacaranda" style={{ width: `${(i.value / max) * 100}%` }} />
           </div>
-          <span className="text-right font-bold">{i.value}</span>
+          <span className="text-right font-semibold tabular-nums">{i.value}</span>
         </div>
       ))}
+    </div>
+  );
+}
+
+function Figure({ value, label }: { value: ReactNode; label: string }) {
+  return (
+    <div>
+      <div className="text-[2.4rem] leading-none font-[300] tabular-nums">{value}</div>
+      <div className="mt-1 text-mute">{label}</div>
     </div>
   );
 }
@@ -39,42 +49,27 @@ export default function Stats() {
   const boxes = boxCounts(cards);
   const hard = hardestWords(cards, words);
   const days = forecast(cards, now, h);
+  const recall = estimatedRecall(cards, now, h);
 
   return (
     <div>
       <PageHeader title="Statistik" />
 
-      <div className="mb-4 grid grid-cols-2 gap-3">
-        <div className="panel text-center">
-          <div className="text-[2.2rem] font-bold">🔥 {streak(logs, now, h)}</div>
-          <div className="muted">Tage in Folge</div>
-        </div>
-        <div className="panel text-center">
-          <div className="text-[2.2rem] font-bold">{words.length}</div>
-          <div className="muted">Wörter</div>
-        </div>
+      <div className="mb-8 grid grid-cols-2 gap-x-4 gap-y-6">
+        <Figure value={streak(logs, now, h)} label="Tage in Folge" />
+        <Figure value={words.length} label="Wörter" />
+        <Figure value={pct(recall)} label="weißt du jetzt (geschätzt)" />
+        <Figure value={pct(accuracy(logs, 7, now, h))} label="gewusst, 7 Tage" />
       </div>
 
-      <Section title="Tagesziel">
-        <ProgressBar label="Heute geübt" value={plan.doneToday} max={plan.doneToday + open} />
-      </Section>
-
-      <Section title="Trefferquote">
-        <div className="grid grid-cols-2 gap-3 text-center">
-          <div>
-            <div className="text-[1.8rem] font-bold">{pct(accuracy(logs, 7, now, h))}</div>
-            <div className="muted">7 Tage</div>
-          </div>
-          <div>
-            <div className="text-[1.8rem] font-bold">{pct(accuracy(logs, 30, now, h))}</div>
-            <div className="muted">30 Tage</div>
-          </div>
-        </div>
+      <Section title="Heute">
+        <ProgressBar label="Geschafft" value={plan.doneToday} max={plan.doneToday + open} />
+        <p className="text-mute">Gewusst in 30 Tagen: {pct(accuracy(logs, 30, now, h))}</p>
       </Section>
 
       <Section title="Karten pro Fach">
         <Bars items={boxes.map((v, i) => ({ label: `Fach ${i + 1}`, value: v }))} />
-        <p className="muted">Fach 6 = sicher gelernt.</p>
+        <p className="text-mute">Fach 6: Pause von 32 Tagen oder mehr.</p>
       </Section>
 
       <Section title="Fällig in den nächsten 7 Tagen">
@@ -83,15 +78,16 @@ export default function Stats() {
 
       <Section title="Schwerste Wörter">
         {hard.length === 0 ? (
-          <p className="muted">Noch keine Fehler. 👍</p>
+          <p className="text-mute">Noch keine vergessenen Wörter.</p>
         ) : (
-          <ol className="space-y-1">
+          <ol className="divide-y divide-line">
             {hard.map(({ word, lapses }) => (
-              <li key={word.id} className="flex justify-between gap-3">
-                <span>
-                  <SpanishWord word={word} className="font-bold" /> = {word.german}
+              <li key={word.id} className="flex items-baseline justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                <span className="min-w-0">
+                  <SpanishWord word={word} className="font-semibold" />
+                  <span className="block text-mute">{word.german}</span>
                 </span>
-                <span className="muted shrink-0">{lapses}× vergessen</span>
+                <span className="shrink-0 text-mute tabular-nums">{lapses}× vergessen</span>
               </li>
             ))}
           </ol>

@@ -4,7 +4,7 @@ import { db, getLastBackupAt } from "../db";
 import { navigate, useSettings } from "../hooks";
 import { formatDate, learningDayStart } from "../lib/dates";
 import { planDay } from "../lib/stats";
-import { ProgressBar } from "../components/ui";
+import { Icon, ProgressBar } from "../components/ui";
 
 const BACKUP_REMINDER_DAYS = 14;
 
@@ -13,6 +13,10 @@ function isIosBrowser(): boolean {
   const ios = /iPad|iPhone|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
   const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
   return ios && !standalone;
+}
+
+function today(): string {
+  return new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
 }
 
 export default function Home() {
@@ -41,97 +45,78 @@ export default function Home() {
 
   return (
     <div>
-      <h1 className="mb-4 text-[1.6rem] font-bold">¡Hola! 👋</h1>
-
-      {isIosBrowser() && !hideInstall && (
-        <div className="panel mb-4 border-orange-600">
-          <p className="font-bold">Als App installieren</p>
-          <p>
-            Tippe auf <span aria-label="Teilen">Teilen ⬆️</span> → „Zum Home-Bildschirm“.
-          </p>
-          <p className="muted">Dann bleiben deine Daten sicher gespeichert.</p>
-          <button
-            className="btn mt-2"
-            onClick={() => {
-              localStorage.setItem("hideInstallHint", "1");
-              setHideInstall(true);
-            }}
-          >
-            OK
-          </button>
-        </div>
-      )}
-
-      {needsBackup && (
-        <button className="panel mb-4 block w-full border-amber-600 text-left" onClick={() => navigate("/data")}>
-          <span className="font-bold">💾 Backup machen</span>
-          <span className="muted block">
-            {lastBackup ? `Letztes Backup: ${formatDate(lastBackup)}` : "Noch kein Backup."}
-          </span>
+      <header className="flex min-h-[2.1rem] items-center justify-between pt-2">
+        <p className="text-mute">{today()}</p>
+        <button className="btn-quiet -mr-3" onClick={() => navigate("/settings")} aria-label="Einstellungen">
+          <Icon name="settings" />
         </button>
-      )}
+      </header>
 
       {wordCount === 0 ? (
-        <div className="panel mb-4">
-          <p className="text-[1.3rem] font-bold">Noch keine Wörter</p>
-          <div className="mt-3 flex flex-col gap-3">
+        <section className="mt-10">
+          <h1 className="text-[2.4rem] leading-tight font-bold">¡Hola!</h1>
+          <p className="mt-2 text-mute">Noch keine Wörter. Fang mit einem an.</p>
+          <div className="mt-8 flex flex-col gap-3">
             <button className="btn-primary" onClick={() => navigate("/add")}>
-              + Wort hinzufügen
+              Wort hinzufügen
             </button>
             <button className="btn" onClick={() => navigate("/data")}>
-              📄 CSV importieren
+              Liste importieren (CSV)
             </button>
           </div>
-        </div>
+        </section>
+      ) : nothing ? (
+        <section className="mt-10">
+          <h1 className="text-[2.4rem] leading-tight font-bold">Alles erledigt.</h1>
+          {plan.nextDue && <p className="mt-2 text-mute">Nächste Wiederholung: {formatDate(plan.nextDue)}</p>}
+          <button className="btn mt-8 w-full" onClick={() => navigate("/add")}>
+            Neues Wort hinzufügen
+          </button>
+        </section>
       ) : (
-        <div className="panel mb-4">
-          {nothing ? (
-            <div>
-              <p className="text-[1.5rem] font-bold">✓ Alles erledigt für heute</p>
-              {plan.nextDue && <p className="muted mt-1">Nächste Karte: {formatDate(plan.nextDue)}</p>}
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <div className="text-[3rem] font-bold leading-tight">{due}</div>
-                <div className="font-bold">Heute fällig</div>
-              </div>
-              <div>
-                <div className="text-[3rem] font-bold leading-tight">{fresh}</div>
-                <div className="font-bold">Neu</div>
-              </div>
-            </div>
-          )}
-          <div className="mt-4">
-            <ProgressBar label="Tagesziel" value={plan.doneToday} max={plan.doneToday + due + fresh} />
-          </div>
-        </div>
+        <section className="mt-8">
+          <p className="text-[clamp(5rem,30vw,7.5rem)] leading-[0.95] font-[250] tracking-tight tabular-nums">{due}</p>
+          <p className="mt-2 text-[1.25rem] font-semibold">{due === 1 ? "Karte fällig" : "Karten fällig"}</p>
+          {fresh > 0 && <p className="text-mute">und {fresh} {fresh === 1 ? "neues Wort" : "neue Wörter"}</p>}
+          <button className="btn-primary mt-8 w-full text-[1.3rem]" onClick={() => navigate("/learn")}>
+            Lernen
+          </button>
+        </section>
       )}
 
       {wordCount > 0 && (
-        <button className="btn-primary mb-6 w-full text-[1.4rem]" disabled={nothing} onClick={() => navigate("/learn")}>
-          Lernen
-        </button>
+        <div className="mt-10">
+          <ProgressBar label="Heute geschafft" value={plan.doneToday} max={plan.doneToday + due + fresh} />
+        </div>
       )}
 
-      <nav className="grid grid-cols-2 gap-3">
-        <button className="btn flex-col gap-0 py-3" onClick={() => navigate("/words")}>
-          <span aria-hidden className="text-[1.4rem]">📚</span>
-          <span>Wörter</span>
-        </button>
-        <button className="btn flex-col gap-0 py-3" onClick={() => navigate("/add")}>
-          <span aria-hidden className="text-[1.4rem]">➕</span>
-          <span>Hinzufügen</span>
-        </button>
-        <button className="btn flex-col gap-0 py-3" onClick={() => navigate("/stats")}>
-          <span aria-hidden className="text-[1.4rem]">📊</span>
-          <span>Statistik</span>
-        </button>
-        <button className="btn flex-col gap-0 py-3" onClick={() => navigate("/settings")}>
-          <span aria-hidden className="text-[1.4rem]">⚙️</span>
-          <span>Einstellungen</span>
-        </button>
-      </nav>
+      <div className="mt-10 space-y-3">
+        {needsBackup && (
+          <button className="panel flex w-full items-center gap-3 text-left" onClick={() => navigate("/data")}>
+            <Icon name="save" className="h-[1.3rem] w-[1.3rem] shrink-0 text-almost" />
+            <span>
+              <span className="block font-semibold">Backup machen</span>
+              <span className="block text-mute">{lastBackup ? `Letztes: ${formatDate(lastBackup)}` : "Noch kein Backup."}</span>
+            </span>
+          </button>
+        )}
+
+        {isIosBrowser() && !hideInstall && (
+          <div className="panel">
+            <p className="font-semibold">Als App installieren</p>
+            <p className="text-mute">Teilen antippen, dann „Zum Home-Bildschirm“. So bleiben deine Daten sicher.</p>
+            <button
+              className="btn mt-3"
+              onClick={() => {
+                localStorage.setItem("hideInstallHint", "1");
+                setHideInstall(true);
+              }}
+            >
+              OK
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

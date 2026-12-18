@@ -24,11 +24,14 @@ export interface Card {
   wordId: string;
   direction: Direction;
   state: CardState;
-  box: number; // Leitner box 0–6 (0 = new)
+  box: number; // 0 = not learned yet, 1–6 = memory strength bucket (see boxForInterval)
   due: number; // timestamp when due
   lastReviewed?: number;
   lapses: number;
   reps: number;
+  // FSRS memory state (since DB version 2). Missing on cards that were never answered.
+  stability?: number; // days until recall chance drops to 90 %
+  difficulty?: number; // 1 (easy) … 10 (hard)
 }
 
 export type Result = "correct" | "almost" | "wrong";
@@ -53,9 +56,8 @@ export interface Settings {
   speechRate: number;
   typoTolerance: number;
   requireArticle: boolean;
-  darkMode: boolean;
   // Small additions the spec asks for ("einstellbar"):
-  studyMode: StudyMode; // "Umdrehen" mode is optional, typing is default
+  studyMode: StudyMode; // only for German → Spanish. Spanish → German is always "flip" (LRS).
   accentShortcuts: boolean; // a' -> á, n~ -> ñ
   genderColors: boolean; // el = blue, la = red
 }
@@ -69,7 +71,6 @@ export const DEFAULT_SETTINGS: Settings = {
   speechRate: 0.85,
   typoTolerance: 1,
   requireArticle: true,
-  darkMode: false,
   studyMode: "type",
   accentShortcuts: true,
   genderColors: true,

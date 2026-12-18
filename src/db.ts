@@ -5,8 +5,7 @@ import Dexie, { type Table } from "dexie";
 import type { Card, ReviewLog, Settings, Word } from "./lib/types";
 import { DEFAULT_SETTINGS, newId } from "./lib/types";
 import type { Scheduler } from "./lib/scheduler";
-import { leitner } from "./lib/scheduler";
-import { applyAnswer } from "./lib/session";
+import { fsrsScheduler, migrateCards } from "./lib/scheduler";
 import type { Result } from "./lib/types";
 import { duplicateKey } from "./lib/csv";
 
@@ -28,13 +27,25 @@ export class VocabDB extends Dexie {
 
   constructor(name = "vokabeltrainer") {
     super(name);
-    this.version(1).stores({
+    const stores = {
       words: "id, spanish, createdAt, *tags",
       cards: "id, wordId, state, due, box",
       logs: "id, cardId, timestamp",
       settings: "id",
       meta: "key",
-    });
+    };
+    this.version(1).stores(stores);
+    // Version 2: Leitner -> FSRS. Same tables; every learned card gets
+    // stability + difficulty from its review history. Nothing is deleted.
+    this.version(2)
+      .stores(stores)
+      .upgrade(async (tx) => {
+        const settings = (await tx.table("settings").get("main")) as Partial<Settings> | undefined;
+        const hour = settings?.dayStartsAtHour ?? DEFAULT_SETTINGS.dayStartsAtHour;
+        const cards = (await tx.table("cards").toArray()) as Card[];
+        const logs = (await tx.table("logs").toArray()) as ReviewLog[];
+        await tx.table("cards").bulkPut(migrateCards(cards, logs, hour));
+      });
   }
 }
 
@@ -133,14 +144,13 @@ export async function findDuplicate(spanish: string, exceptId?: string): Promise
 export async function recordAnswer(
   card: Card,
   result: Result,
-  retry: boolean,
   userAnswer: string,
   responseTimeMs: number,
   settings: Settings,
   now = Date.now(),
-  scheduler: Scheduler = leitner,
+  scheduler: Scheduler = fsrsScheduler,
 ): Promise<Card> {
-  const updated = applyAnswer(card, result, retry, now, settings, scheduler);
+  const updated = scheduler.schedule(card, result, now, settings);
   const log: ReviewLog = {
     id: newId(),
     cardId: card.id,
@@ -189,14 +199,16 @@ export function parseBackup(text: string): Backup {
   if (b?.app !== "vokabeltrainer" || !Array.isArray(b.words) || !Array.isArray(b.cards) || !Array.isArray(b.logs)) {
     throw new Error("Das ist kein Backup dieser App.");
   }
+  const settings = { ...DEFAULT_SETTINGS, ...(b.settings ?? {}) };
   return {
     app: "vokabeltrainer",
     version: 1,
     exportedAt: b.exportedAt ?? 0,
     words: b.words,
-    cards: b.cards,
+    // Old backups (Leitner) get FSRS memory data, like the database upgrade.
+    cards: migrateCards(b.cards, b.logs, settings.dayStartsAtHour),
     logs: b.logs,
-    settings: { ...DEFAULT_SETTINGS, ...(b.settings ?? {}) },
+    settings,
   };
 }
 

@@ -1,8 +1,7 @@
 // Order of cards inside one learning session (spec.md "Lernablauf einer Sitzung").
 // Pure functions: the state is a plain object, every function returns a new one.
 
-import type { Card, Result, Settings } from "./types";
-import type { Scheduler } from "./scheduler";
+import type { Card, Direction, Result, Settings } from "./types";
 
 export type ItemKind = "preview" | "quiz";
 
@@ -23,11 +22,28 @@ export interface SessionState {
   queue: QueuedItem[];
   lastShown: Record<string, { cardId: string; step: number }>; // by wordId
   previewedWords: string[];
-  failedCards: string[]; // cards answered wrong in this session
+  newCards: string[]; // cards that were not learned yet when the session started
+  correct: Record<string, number>; // right answers per card in this session
 }
 
 /** At least 5 other cards between the two directions of a word. */
 export const MIN_GAP_OTHER_DIRECTION = 6;
+
+/**
+ * A new card must be answered right twice in its first session,
+ * the second time after a longer gap (Pyc & Rawson 2009, Rawson & Dunlosky 2011).
+ */
+export const NEW_CARD_TARGET = 2;
+
+export type AnswerMode = "flip" | "type";
+
+/**
+ * Spanish → German: always flip and rate yourself, no typing (LRS; Smith et al. 2013).
+ * German → Spanish: typing by default, it also checks spelling and article.
+ */
+export function answerMode(direction: Direction, settings: Settings): AnswerMode {
+  return direction === "es-de" ? "flip" : settings.studyMode;
+}
 
 export type SessionCard = Pick<Card, "id" | "wordId" | "state">;
 
@@ -43,6 +59,11 @@ export function shuffle<T>(items: T[], random: () => number): T[] {
 /** 3–5 other cards in between. */
 function retryDelay(random: () => number): number {
   return 3 + Math.floor(random() * 3);
+}
+
+/** 6–9 other cards in between: a harder, more useful second recall. */
+function consolidateDelay(random: () => number): number {
+  return 6 + Math.floor(random() * 4);
 }
 
 /**
@@ -66,7 +87,8 @@ export function createSession(
     queue: [...shuffle(reviewCards, random), ...shuffle(newCards, random)].map(toItem),
     lastShown: {},
     previewedWords: [],
-    failedCards: [],
+    newCards: newCards.map((c) => c.id),
+    correct: {},
   };
 }
 
@@ -122,47 +144,25 @@ export function afterPreview(
   };
 }
 
-/** After an answer: wrong cards come back in this session after 3–5 cards. */
+/**
+ * After an answer:
+ * - wrong: the card comes back in this session after 3–5 cards
+ * - right, but a new card is not at its target yet: back after 6–9 cards
+ */
 export function afterAnswer(
   state: SessionState,
   item: SessionItem,
   result: Result,
   random: () => number = Math.random,
 ): SessionState {
-  if (result !== "wrong") return state;
-  return {
-    ...state,
-    failedCards: state.failedCards.includes(item.cardId)
-      ? state.failedCards
-      : [...state.failedCards, item.cardId],
-    queue: [
-      ...state.queue,
-      { ...item, kind: "quiz", notBefore: state.step + retryDelay(random), requeued: true },
-    ],
-  };
-}
-
-export function isRetry(state: SessionState, cardId: string): boolean {
-  return state.failedCards.includes(cardId);
-}
-
-/**
- * New learning state of a card after an answer.
- * - First answer in this session: the scheduler decides.
- * - Repeat after a mistake: a review card stays in box 1, due tomorrow.
- *   A new card moves to box 1 once it is answered right (spec: "1× richtig").
- */
-export function applyAnswer(
-  card: Card,
-  result: Result,
-  retry: boolean,
-  now: number,
-  settings: Settings,
-  scheduler: Scheduler,
-): Card {
-  if (!retry) return scheduler.schedule(card, result, now, settings);
-  if (result !== "wrong" && (card.state === "learning" || card.state === "new")) {
-    return scheduler.schedule(card, result, now, settings);
+  const requeue = (delay: number): QueuedItem => ({ ...item, kind: "quiz", notBefore: state.step + delay, requeued: true });
+  if (result === "wrong") {
+    return { ...state, queue: [...state.queue, requeue(retryDelay(random))] };
   }
-  return { ...card, reps: card.reps + 1, lastReviewed: now };
+  const count = (state.correct[item.cardId] ?? 0) + 1;
+  const next = { ...state, correct: { ...state.correct, [item.cardId]: count } };
+  if (state.newCards.includes(item.cardId) && count < NEW_CARD_TARGET) {
+    return { ...next, queue: [...state.queue, requeue(consolidateDelay(random))] };
+  }
+  return next;
 }

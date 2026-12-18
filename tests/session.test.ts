@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterAnswer, afterPreview, applyAnswer, createSession, isRetry, nextItem, type SessionItem, type SessionState } from "../src/lib/session";
-import { createLeitnerScheduler } from "../src/lib/scheduler";
+import { afterAnswer, afterPreview, answerMode, createSession, nextItem, NEW_CARD_TARGET, type SessionItem, type SessionState } from "../src/lib/session";
 import type { Card, Result } from "../src/lib/types";
 import { DEFAULT_SETTINGS } from "../src/lib/types";
 
@@ -84,35 +83,63 @@ describe("session order", () => {
     }));
     const shown = run(createSession(cards(12, "review"), both, fixed), () => "correct");
     expect(shown.filter((i) => i.kind === "preview").length).toBe(1);
-    expect(shown.filter((i) => i.wordId === "n" && i.kind === "quiz").length).toBe(2);
+    // each direction: 2 right answers
+    expect(shown.filter((i) => i.wordId === "n" && i.kind === "quiz").length).toBe(2 * NEW_CARD_TARGET);
   });
 });
 
-describe("applyAnswer", () => {
-  const settings = DEFAULT_SETTINGS;
-  const scheduler = createLeitnerScheduler(fixed);
-  const now = new Date(2026, 11, 17, 15).getTime();
+describe("new cards need 2 right answers", () => {
+  const quizzes = (shown: SessionItem[], cardId: string) =>
+    shown.map((i, n) => (i.cardId === cardId && i.kind === "quiz" ? n : -1)).filter((n) => n >= 0);
 
-  it("box 5 + wrong -> box 1, lapses + 1, and the card comes again in this session", () => {
-    const c: Card = { id: "c", wordId: "w", direction: "es-de", state: "review", box: 5, due: 0, lapses: 0, reps: 3 };
-    const updated = applyAnswer(c, "wrong", false, now, settings, scheduler);
-    expect(updated).toMatchObject({ box: 1, lapses: 1 });
-    let s = createSession([c, ...cards(6, "review")], [], fixed);
+  it("a new card comes back once more after 6–9 other cards", () => {
+    const item: SessionItem = { cardId: "n0-c", wordId: "n0", kind: "quiz" };
+    for (const [rnd, gap] of [[0, 6], [0.999, 9]] as const) {
+      const s = afterAnswer(createSession([], cards(1, "new", "n")), item, "correct", () => rnd);
+      expect(s.queue.find((i) => i.requeued)!.notBefore - s.step).toBe(gap);
+    }
+    // a second right answer finishes the card
+    const once = afterAnswer(createSession([], cards(1, "new", "n")), item, "correct", fixed);
+    const twice = afterAnswer(once, item, "correct", fixed);
+    expect(twice.queue.filter((i) => i.requeued).length).toBe(1);
+  });
+
+  it("wrong first: retry, then one more right answer", () => {
+    const s = createSession(cards(20, "review", "r"), cards(1, "new", "n"), fixed);
+    let first = true;
+    const shown = run(s, (item) => {
+      if (item.cardId === "n0-c" && first) {
+        first = false;
+        return "wrong";
+      }
+      return "correct";
+    });
+    expect(quizzes(shown, "n0-c").length).toBe(3); // wrong, right, right
+  });
+
+  it("learning cards from an earlier day count as new", () => {
+    const s = createSession([], cards(1, "learning", "x"), fixed);
+    expect(s.newCards).toEqual(["x0-c"]);
+    expect(quizzes(run(s, () => "correct"), "x0-c").length).toBe(2);
+  });
+
+  it("review cards need only 1 right answer", () => {
+    const shown = run(createSession(cards(3, "review", "r"), [], fixed), () => "correct");
+    expect(shown.length).toBe(3);
+  });
+
+  it("a wrong review card comes back in this session", () => {
+    let s = createSession(cards(6, "review"), [], fixed);
     const r = nextItem(s);
-    s = afterAnswer(r.state, { cardId: "c", wordId: "w", kind: "quiz" }, "wrong", fixed);
-    expect(isRetry(s, "c")).toBe(true);
-    expect(s.queue.some((i) => i.cardId === "c")).toBe(true);
+    s = afterAnswer(r.state, r.item!, "wrong", fixed);
+    expect(s.queue.some((i) => i.cardId === r.item!.cardId)).toBe(true);
   });
+});
 
-  it("retry of a review card does not move it up again", () => {
-    const c: Card = { id: "c", wordId: "w", direction: "es-de", state: "review", box: 1, due: 0, lapses: 1, reps: 4 };
-    const updated = applyAnswer(c, "correct", true, now, settings, scheduler);
-    expect(updated.box).toBe(1);
-    expect(updated.reps).toBe(5);
-  });
-
-  it("retry of a new card: 1× right -> review, box 1", () => {
-    const c: Card = { id: "c", wordId: "w", direction: "es-de", state: "learning", box: 0, due: 0, lapses: 0, reps: 1 };
-    expect(applyAnswer(c, "correct", true, now, settings, scheduler)).toMatchObject({ state: "review", box: 1 });
+describe("answer mode (LRS)", () => {
+  it("Spanish → German is always flip, German → Spanish follows the setting", () => {
+    expect(answerMode("es-de", { ...DEFAULT_SETTINGS, studyMode: "type" })).toBe("flip");
+    expect(answerMode("de-es", DEFAULT_SETTINGS)).toBe("type");
+    expect(answerMode("de-es", { ...DEFAULT_SETTINGS, studyMode: "flip" })).toBe("flip");
   });
 });

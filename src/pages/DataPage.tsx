@@ -43,9 +43,9 @@ async function saveFile(name: string, text: string) {
 }
 
 const STATUS = {
-  new: { text: "✓ neu", cls: "text-green-800 dark:text-green-300" },
-  duplicate: { text: "= doppelt", cls: "text-amber-800 dark:text-amber-300" },
-  error: { text: "✗ Fehler", cls: "text-red-700 dark:text-red-300" },
+  new: { text: "✓ neu", cls: "text-good" },
+  duplicate: { text: "= doppelt", cls: "text-almost" },
+  error: { text: "✗ Fehler", cls: "text-bad" },
 };
 
 export default function DataPage() {
@@ -110,43 +110,43 @@ export default function DataPage() {
 
   return (
     <div>
-      <PageHeader title="Backup & Import" />
+      <PageHeader title="Backup und Import" back="/settings" />
       {msg && (
-        <div className="panel mb-4 font-bold" role="status">
+        <div className="panel mb-6 font-semibold" role="status">
           {msg}
         </div>
       )}
 
-      <Section title="💾 Backup">
+      <Section title="Backup">
         <p className="muted">Letztes Backup: {lastBackup ? formatDate(lastBackup) : "noch nie"}</p>
         <button className="btn-primary w-full" onClick={onExport}>Backup speichern</button>
         <button className="btn w-full" onClick={onImportBackup}>Backup einspielen</button>
       </Section>
 
-      <Section title="📄 CSV importieren">
+      <Section title="Liste importieren (CSV)">
         <p className="muted">Eine Zeile pro Wort, getrennt mit ;</p>
         <p className="muted">Mehrere Bedeutungen in "Anführungszeichen".</p>
-        <pre className="overflow-x-auto rounded-lg bg-stone-100 p-2 text-[0.9rem] dark:bg-stone-900">
+        <pre className="overflow-x-auto rounded-[0.8rem] bg-night p-3 text-[0.85rem] text-mute">
 {`spanish;german;article;type;exampleEs;exampleDe;tags
 mesa;"Tisch; Schreibtisch";la;noun;La mesa es grande.;Der Tisch ist groß.;Lektion 3`}
         </pre>
         <button className="btn w-full" onClick={onCsvFile}>Datei wählen</button>
         <label className="label" htmlFor="csv">oder hier einfügen:</label>
-        <textarea id="csv" className="field min-h-32 font-mono" value={csvText} onChange={(e) => setCsvText(e.target.value)} autoCorrect="off" autoCapitalize="off" spellCheck={false} />
+        <textarea id="csv" className="field min-h-[6rem] font-mono text-[0.9rem]" value={csvText} onChange={(e) => setCsvText(e.target.value)} autoCorrect="off" autoCapitalize="off" spellCheck={false} />
         <button className="btn w-full" disabled={!csvText.trim()} onClick={() => preview(csvText)}>Vorschau</button>
 
         {rows && (
           <div className="space-y-3">
-            <p className="font-bold">
-              {count("new")} neu · {count("duplicate")} doppelt · {count("error")} fehlerhaft
+            <p className="font-semibold">
+              {count("new")} neu, {count("duplicate")} doppelt, {count("error")} fehlerhaft
             </p>
             <ul className="max-h-96 space-y-1 overflow-y-auto">
               {rows.map((r) => (
-                <li key={r.line} className={r.status === "error" ? "rounded-md bg-red-50 p-1 dark:bg-red-950" : "p-1"}>
-                  <span className={`font-bold ${STATUS[r.status].cls}`}>{STATUS[r.status].text}</span>{" "}
+                <li key={r.line} className={r.status === "error" ? "rounded-[0.6rem] bg-bad/12 p-1" : "p-1"}>
+                  <span className={`font-semibold ${STATUS[r.status].cls}`}>{STATUS[r.status].text}</span>{" "}
                   <span className="muted">Z. {r.line}:</span>{" "}
                   {r.word ? `${r.word.article ? r.word.article + " " : ""}${r.word.spanish} = ${r.word.german}` : r.raw}
-                  {r.error && <span className="block text-red-700 dark:text-red-300">{r.error}</span>}
+                  {r.error && <span className="block text-bad">{r.error}</span>}
                 </li>
               ))}
             </ul>
@@ -157,7 +157,7 @@ mesa;"Tisch; Schreibtisch";la;noun;La mesa es grande.;Der Tisch ist groß.;Lekti
         )}
       </Section>
 
-      <Section title="⚠️ Gefahr">
+      <Section title="Gefahr">
         <button className="btn-danger w-full" onClick={onClear}>Alle Daten löschen</button>
       </Section>
     </div>

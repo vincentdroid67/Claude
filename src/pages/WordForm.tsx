@@ -109,21 +109,21 @@ export default function WordForm({ editId }: { editId?: string }) {
 
   return (
     <div>
-      <PageHeader title={editId ? "Wort bearbeiten" : "Wort hinzufügen"} back={editId ? "/words" : "/"} />
+      <PageHeader title={editId ? "Wort bearbeiten" : "Neues Wort"} back={editId ? "/words" : undefined} />
 
       {saved && (
-        <div className="mb-4 rounded-2xl border-2 border-green-700 bg-green-50 p-3 font-bold text-green-900 dark:bg-green-950 dark:text-green-200" role="status">
+        <div className="mb-6 rounded-[1rem] border-2 border-good/60 bg-good/12 px-4 py-3 font-semibold text-good" role="status">
           ✓ Gespeichert: {saved}
         </div>
       )}
 
-      <form onSubmit={onSubmit} className="space-y-4">
+      <form onSubmit={onSubmit} className="space-y-5">
         <div>
           <label className="label" htmlFor="spanish">Spanisch *</label>
           <AccentInput id="spanish" ref={spanishRef} value={form.spanish} onChange={(v) => set("spanish", v)} lang="es" autoFocus={!editId} />
           {duplicate && (
-            <p className="mt-1 font-bold text-amber-800 dark:text-amber-300">
-              ⚠️ Gibt es schon: {spanishWithArticle(duplicate)} = {duplicate.german}
+            <p className="mt-2 font-semibold text-almost">
+              Gibt es schon: {spanishWithArticle(duplicate)} = {duplicate.german}
             </p>
           )}
         </div>
@@ -166,7 +166,7 @@ export default function WordForm({ editId }: { editId?: string }) {
           <input id="exDe" className="field" value={form.exampleDe} onChange={(e) => set("exampleDe", e.target.value)} lang="de" />
         </div>
         <div>
-          <label className="label" htmlFor="mnemonic">💡 Merkhilfe</label>
+          <label className="label" htmlFor="mnemonic">Merkhilfe</label>
           <input id="mnemonic" className="field" value={form.mnemonic} onChange={(e) => set("mnemonic", e.target.value)} placeholder="z. B. caballo → Kabel" />
         </div>
         <div>
@@ -181,14 +181,14 @@ export default function WordForm({ editId }: { editId?: string }) {
           <p className="muted mt-1">Mit Komma trennen.{lastTags && !editId ? " Tags bleiben fürs nächste Wort." : ""}</p>
         </div>
 
-        {error && <p className="font-bold text-red-700 dark:text-red-300">✗ {error}</p>}
+        {error && <p className="font-semibold text-bad">✗ {error}</p>}
 
         <button type="submit" className="btn-primary w-full">
           {editId ? "Speichern" : confirmDuplicate ? "Trotzdem speichern" : "Speichern"}
         </button>
         {!editId && (
-          <button type="button" className="btn w-full" onClick={() => navigate("/data")}>
-            📄 Viele Wörter: CSV importieren
+          <button type="button" className="btn-quiet w-full" onClick={() => navigate("/data")}>
+            Viele Wörter? Liste importieren (CSV)
           </button>
         )}
       </form>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyAccentShortcut, insertAt } from "../src/lib/accents";
 import { parseCsv } from "../src/lib/csv";
-import { boxCounts, forecast, planDay, streak } from "../src/lib/stats";
+import { boxCounts, estimatedRecall, forecast, planDay, streak } from "../src/lib/stats";
 import { DEFAULT_SETTINGS, type Card, type ReviewLog } from "../src/lib/types";
 
 describe("accent shortcuts", () => {
@@ -75,5 +75,13 @@ describe("stats", () => {
     const plan = planDay([...fresh, learnedToday], [log("t", day(17, 10))], [], DEFAULT_SETTINGS, now);
     expect(plan.newCards.length).toBe(9);
     expect(plan.doneToday).toBe(1);
+  });
+
+  it("estimatedRecall: fresh memories are near 100 %, old ones lower", () => {
+    const fresh = card({ stability: 10, difficulty: 5, lastReviewed: now });
+    const old = card({ stability: 2, difficulty: 5, lastReviewed: day(1) });
+    expect(estimatedRecall([fresh], now, 4)).toBeCloseTo(1, 2);
+    expect(estimatedRecall([old], now, 4)!).toBeLessThan(0.8);
+    expect(estimatedRecall([card({ state: "new", box: 0 })], now, 4)).toBeNull();
   });
 });

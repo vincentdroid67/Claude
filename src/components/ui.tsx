@@ -6,52 +6,126 @@ import type { CheckResult } from "../lib/checkAnswer";
 import { spanishWithArticle } from "../lib/checkAnswer";
 import { FALSE_FRIEND_TAG, type Result, type Word } from "../lib/types";
 
+// ---------- icons (simple line icons, 24 × 24) ----------
+
+const ICONS = {
+  home: "M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z",
+  words: "M5 5h14M5 10h14M5 15h9M5 20h6",
+  plus: "M12 5v14M5 12h14",
+  chart: "M5 20V11M12 20V5M19 20v-6",
+  settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5",
+  speaker: "M4 9.5h3.5L12 6v12l-4.5-3.5H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11",
+  close: "M6 6l12 12M18 6 6 18",
+  back: "M14.5 5.5 8 12l6.5 6.5",
+  edit: "M5 19h4L19 9l-4-4L5 15zM13.5 6.5l4 4",
+  pause: "M9 6v12M15 6v12",
+  play: "M8 5.5v13l10.5-6.5z",
+  trash: "M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12",
+  flip: "M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4",
+  save: "M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14",
+  search: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20",
+  bulb: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.9V16h5v-.2c0-.8.4-1.5 1-1.9A6 6 0 0 0 12 3z",
+  warn: "M12 4 3 20h18zM12 10v4.5M12 17.2v.3",
+} as const;
+
+export type IconName = keyof typeof ICONS;
+
+export function Icon({ name, className = "h-[1.1rem] w-[1.1rem]" }: { name: IconName; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={ICONS[name]} />
+    </svg>
+  );
+}
+
 // ---------- page header ----------
 
-export function PageHeader({ title, back = "/" }: { title: string; back?: string }) {
+/** Title of a page. `back` adds a back button (for pages that are not in the tab bar). */
+export function PageHeader({ title, back, children }: { title: string; back?: string; children?: ReactNode }) {
   return (
-    <header className="mb-4 flex items-center gap-3">
-      <button className="btn" onClick={() => navigate(back)} aria-label="Zurück">
-        ← <span>Zurück</span>
-      </button>
-      <h1 className="text-[1.4rem] font-bold">{title}</h1>
+    <header className="mb-6 flex min-h-[2.1rem] items-center gap-2 pt-2">
+      {back && (
+        <button className="btn-quiet -ml-3 px-2" onClick={() => navigate(back)} aria-label="Zurück">
+          <Icon name="back" />
+        </button>
+      )}
+      <h1 className="flex-1 text-[1.6rem] leading-tight font-bold">{title}</h1>
+      {children}
     </header>
+  );
+}
+
+// ---------- bottom tab bar ----------
+
+const TABS: { path: string; label: string; icon: IconName }[] = [
+  { path: "/", label: "Start", icon: "home" },
+  { path: "/words", label: "Wörter", icon: "words" },
+  { path: "/add", label: "Neu", icon: "plus" },
+  { path: "/stats", label: "Statistik", icon: "chart" },
+];
+
+export function TabBar({ route }: { route: string }) {
+  return (
+    <nav
+      className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-night/95 backdrop-blur"
+      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      aria-label="Hauptmenü"
+    >
+      <div className="mx-auto grid max-w-[34rem] grid-cols-4">
+        {TABS.map((t) => {
+          const active = route === t.path;
+          return (
+            <button
+              key={t.path}
+              onClick={() => navigate(t.path)}
+              aria-current={active ? "page" : undefined}
+              className={`flex min-h-[2.9rem] flex-col items-center justify-center gap-0.5 text-[0.82rem] font-semibold ${active ? "text-jacaranda" : "text-mute"}`}
+            >
+              <Icon name={t.icon} />
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+    </nav>
   );
 }
 
 // ---------- audio ----------
 
-export function SpeakButton({ text, label = "Anhören" }: { text: string; label?: string }) {
+export function SpeakButton({ text, label = "Anhören", large = false }: { text: string; label?: string; large?: boolean }) {
   const settings = useSettings();
   return (
     <button
       type="button"
-      className="btn shrink-0 px-3"
+      className={`btn shrink-0 rounded-full p-0 text-jacaranda ${large ? "h-[2.6rem] w-[2.6rem]" : "h-[2.1rem] w-[2.1rem]"}`}
       onClick={() => speak(text, settings.speechRate)}
       aria-label={`${label}: ${text}`}
       title={label}
     >
-      <span aria-hidden>🔊</span>
+      <Icon name="speaker" className={large ? "h-[1.3rem] w-[1.3rem]" : undefined} />
     </button>
   );
 }
 
 // ---------- Spanish word with article and gender ----------
 
+export function genderOf(word: Word): "m" | "f" | null {
+  if (word.article === "el" || word.article === "los") return "m";
+  if (word.article === "la" || word.article === "las") return "f";
+  return null;
+}
+
+/** "la mesa" with gender colour (el = blue, la = red) and a small m / f. Never colour alone. */
 export function SpanishWord({ word, className = "" }: { word: Word; className?: string }) {
   const settings = useSettings();
-  const g = word.article === "el" || word.article === "los" ? "m" : word.article ? "f" : null;
-  const color =
-    settings.genderColors && g === "m"
-      ? "text-blue-700 dark:text-blue-300"
-      : settings.genderColors && g === "f"
-        ? "text-red-700 dark:text-red-300"
-        : "";
+  const g = genderOf(word);
+  const color = settings.genderColors && g ? (g === "m" ? "text-masc" : "text-fem") : "";
   return (
-    <span className={className}>
+    <span className={className} lang="es">
       <span className={color}>{spanishWithArticle(word)}</span>
       {g && (
-        <span className="ml-2 align-middle text-[1rem] font-bold text-stone-600 dark:text-stone-300" title={g === "m" ? "maskulin" : "feminin"}>
+        <span className="ml-[0.3em] align-super text-[max(0.8rem,0.35em)] font-semibold text-mute" title={g === "m" ? "maskulin" : "feminin"}>
           {g}
         </span>
       )}
@@ -62,8 +136,9 @@ export function SpanishWord({ word, className = "" }: { word: Word; className?: 
 export function FalseFriendBadge({ word }: { word: Word }) {
   if (!word.tags.includes(FALSE_FRIEND_TAG)) return null;
   return (
-    <span className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-600 px-2 text-[1rem] font-bold text-amber-800 dark:text-amber-300">
-      ⚠️ Falscher Freund
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-almost/15 px-3 py-0.5 text-[0.9rem] font-semibold text-almost">
+      <Icon name="warn" className="h-[0.95rem] w-[0.95rem]" />
+      Falscher Freund
     </span>
   );
 }
@@ -106,23 +181,6 @@ export const AccentInput = forwardRef<HTMLInputElement, AccentInputProps>(functi
 
   return (
     <div>
-      {showKeys && !rest.readOnly && (
-        <div className="mb-2 flex flex-wrap gap-2" aria-label="Sonderzeichen">
-          {keys.map((k) => (
-            <button
-              key={k}
-              type="button"
-              tabIndex={-1}
-              className="btn min-w-12 px-2 text-[1.15rem]"
-              onPointerDown={(e) => e.preventDefault()} // keep focus in the field
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => insertKey(k)}
-            >
-              {k}
-            </button>
-          ))}
-        </div>
-      )}
       <input
         ref={inputRef}
         className={`field ${className}`}
@@ -146,35 +204,41 @@ export const AccentInput = forwardRef<HTMLInputElement, AccentInputProps>(functi
         }}
         {...rest}
       />
+      {showKeys && !rest.readOnly && (
+        <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Sonderzeichen">
+          {keys.map((k) => (
+            <button
+              key={k}
+              type="button"
+              tabIndex={-1}
+              className="btn min-w-[2.1rem] rounded-[0.7rem] px-2 text-[1.1rem] font-semibold"
+              onPointerDown={(e) => e.preventDefault()} // keep focus in the field
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => insertKey(k)}
+            >
+              {k}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 });
 
 // ---------- feedback ----------
 
-const RESULT_STYLE: Record<Result, { symbol: string; text: string; cls: string }> = {
-  correct: {
-    symbol: "✓",
-    text: "Richtig",
-    cls: "border-green-700 bg-green-50 text-green-900 dark:border-green-400 dark:bg-green-950 dark:text-green-200",
-  },
-  almost: {
-    symbol: "≈",
-    text: "Fast richtig",
-    cls: "border-amber-600 bg-amber-50 text-amber-900 dark:border-amber-400 dark:bg-amber-950 dark:text-amber-200",
-  },
-  wrong: {
-    symbol: "✗",
-    text: "Falsch",
-    cls: "border-red-700 bg-red-50 text-red-900 dark:border-red-400 dark:bg-red-950 dark:text-red-200",
-  },
+export const RESULT_STYLE: Record<Result, { symbol: string; text: string; color: string; tint: string }> = {
+  correct: { symbol: "✓", text: "Richtig", color: "text-good", tint: "bg-good/12 border-good/60" },
+  almost: { symbol: "≈", text: "Fast richtig", color: "text-almost", tint: "bg-almost/12 border-almost/60" },
+  wrong: { symbol: "✗", text: "Falsch", color: "text-bad", tint: "bg-bad/12 border-bad/60" },
 };
 
+/** Symbol + colour + word, never colour alone. */
 export function ResultBanner({ result, hints = [] }: { result: Result; hints?: string[] }) {
   const s = RESULT_STYLE[result];
   return (
-    <div className={`rounded-2xl border-2 p-3 ${s.cls}`} role="status">
-      <div className="text-[1.4rem] font-bold">
+    <div className={`rounded-[1rem] border-2 px-4 py-3 ${s.tint}`} role="status">
+      <div className={`text-[1.3rem] font-bold ${s.color}`}>
         <span aria-hidden className="mr-2">{s.symbol}</span>
         {s.text}
       </div>
@@ -191,21 +255,21 @@ export function ResultBanner({ result, hints = [] }: { result: Result; hints?: s
 
 /** Input and solution letter by letter. Mistakes: red + underlined. */
 export function DiffView({ check }: { check: CheckResult }) {
-  const bad = "text-red-700 underline decoration-2 underline-offset-4 dark:text-red-300";
-  const ok = "text-green-800 dark:text-green-300";
+  const bad = "text-bad underline decoration-2 underline-offset-4";
+  const ok = "text-good";
   const cell = (ch: string, cls: string) => (
-    <span className={`inline-block min-w-[0.7em] text-center ${cls}`}>{ch === " " ? "\u00a0" : ch || "_"}</span>
+    <span className={`inline-block min-w-[0.65em] text-center ${cls}`}>{ch === " " ? "\u00a0" : ch || "_"}</span>
   );
   return (
-    <div className="panel overflow-x-auto" aria-label="Vergleich">
-      <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-mono text-[1.2rem]">
-        <span className="muted font-sans text-[1rem]">Du:</span>
+    <div className="overflow-x-auto rounded-[1rem] bg-surface px-4 py-3" aria-label="Vergleich">
+      <div className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1 text-[1.25rem] tracking-wide">
+        <span className="text-[0.9rem] text-mute">Du</span>
         <div className="whitespace-nowrap">
           {check.diff.map((d, i) => (
             <span key={i}>{cell(d.input, d.op === "same" ? ok : bad)}</span>
           ))}
         </div>
-        <span className="muted font-sans text-[1rem]">Lösung:</span>
+        <span className="text-[0.9rem] text-mute">Lösung</span>
         <div className="whitespace-nowrap">
           {check.diff.map((d, i) => (
             <span key={i}>{cell(d.expected, d.op === "same" ? ok : bad)}</span>
@@ -218,23 +282,20 @@ export function DiffView({ check }: { check: CheckResult }) {
 
 // ---------- misc ----------
 
-export function ProgressBar({ value, max, label }: { value: number; max: number; label: string }) {
+export function ProgressBar({ value, max, label }: { value: number; max: number; label?: string }) {
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 100;
   return (
     <div>
-      <div className="mb-1 flex justify-between">
-        <span>{label}</span>
-        <span className="font-bold">
-          {value} / {max}
-        </span>
-      </div>
-      <div
-        className="h-4 w-full overflow-hidden rounded-full border-2 border-stone-300 dark:border-stone-600"
-        role="progressbar"
-        aria-valuenow={value}
-        aria-valuemax={max}
-      >
-        <div className="h-full bg-green-700 dark:bg-green-500" style={{ width: `${pct}%` }} />
+      {label && (
+        <div className="mb-2 flex justify-between gap-3">
+          <span className="text-mute">{label}</span>
+          <span className="font-semibold tabular-nums">
+            {value} von {max}
+          </span>
+        </div>
+      )}
+      <div className="h-2 w-full overflow-hidden rounded-full bg-raised" role="progressbar" aria-valuenow={value} aria-valuemax={max} aria-label={label}>
+        <div className="h-full rounded-full bg-jacaranda" style={{ width: `${pct}%` }} />
       </div>
     </div>
   );
@@ -242,18 +303,24 @@ export function ProgressBar({ value, max, label }: { value: number; max: number;
 
 export function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+    <label className="flex min-h-[2.1rem] cursor-pointer items-center justify-between gap-4">
       <span>{label}</span>
-      <input type="checkbox" className="h-7 w-7 accent-orange-700" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" role="switch" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span
+        aria-hidden
+        className={`relative inline-block h-[1.45rem] w-[2.5rem] shrink-0 rounded-full peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-jacaranda ${checked ? "bg-jacaranda" : "bg-raised"}`}
+      >
+        <span className={`absolute top-[0.2rem] h-[1.05rem] w-[1.05rem] rounded-full ${checked ? "left-[1.25rem] bg-jacaranda-ink" : "left-[0.2rem] bg-mute"}`} />
+      </span>
     </label>
   );
 }
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="panel mb-4">
-      <h2 className="mb-3 text-[1.15rem] font-bold">{title}</h2>
-      <div className="space-y-3">{children}</div>
+    <section className="mb-8">
+      <h2 className="mb-3 text-[1.1rem] font-bold text-mute">{title}</h2>
+      <div className="panel space-y-4">{children}</div>
     </section>
   );
 }
