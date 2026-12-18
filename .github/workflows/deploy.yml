@@ -24,9 +24,20 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            puder-und-pickel/package-lock.json
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # The make-up game "Puder & Pickel" is a separate app, served at /puder-und-pickel/
+      - run: npm ci
+        working-directory: puder-und-pickel
+      - run: npm test
+        working-directory: puder-und-pickel
+      - run: npm run build
+        working-directory: puder-und-pickel
+      - run: cp -r puder-und-pickel/dist dist/puder-und-pickel
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
