@@ -1,6 +1,6 @@
 # Spanisch-Vokabeltrainer – Spezifikation für Claude Code
 
-Dec 17, 2026
+Dec 17, 2026 · überarbeitet Dec 18, 2026 (FSRS, LRS-Abfrage, dunkles Design, Üben-Seite, Konjugation, Sync)
 
 ## Kontext und Ziel
 
@@ -22,15 +22,17 @@ Baue eine persönliche Vokabel-App, mit der ich Spanisch lerne. Muttersprache: D
 
 ## Wissenschaftliche Grundlage
 
-Zwei Prinzipien tragen die App: **Abrufen üben** und **verteilt wiederholen**. Jede Zeile unten verbindet eine Studie mit einer Regel für den Code.
+Zwei Prinzipien tragen die App: **Abrufen üben** und **verteilt wiederholen**. Jede Zeile unten verbindet eine Studie mit einer Regel für den Code. Alle 15 Studien mit Quellen stehen in [research.md](research.md).
 
 | Studie | Ergebnis | Regel für die App |
 |---|---|---|
 | Dunlosky et al. 2013 | Von 10 Lernmethoden sind Selbst-Abfragen und verteiltes Lernen am besten. Nochmal Lesen und Markieren bringen wenig. | Die App fragt immer ab. Es gibt keinen Modus „Liste nur anschauen". |
-| Karpicke & Roediger 2008 | 40 Studierende lernten Suaheli-Vokabeln. Wiederholtes Abrufen verbesserte das Behalten nach 1 Woche, wiederholtes Anschauen nicht. | Die Lösung erscheint erst **nach** der Antwort. Standard ist Eintippen. |
+| Karpicke & Roediger 2008 | 40 Studierende lernten Suaheli-Vokabeln. Wiederholtes Abrufen verbesserte das Behalten nach 1 Woche, wiederholtes Anschauen nicht. | Die Lösung erscheint erst **nach** der Antwort. Deutsch → Spanisch: Eintippen. Spanisch → Deutsch: im Kopf abrufen, dann umdrehen (LRS, siehe „Lernablauf“). |
 | Cepeda et al. 2008 | Über 1.350 Personen. Der beste Abstand zwischen Wiederholungen wächst mit der Zeit bis zur Prüfung. | Abstände werden länger, je sicherer ein Wort sitzt. Später: Prüfungsmodus. |
-| Nakata, Suzuki & He 2022 | Lange Abstände lohnen sich bei Vokabeln trotz anfänglicher Nachteile. Verteiltes Abfragen wirkt aber erst, wenn ein Wort schon einmal abrufbar ist. | Neue Wörter bleiben in der Sitzung, bis sie 1× richtig beantwortet wurden. Erst dann starten die Abstände. |
-| Atkinson & Raugh 1975 | Schlüsselwort-Methode: Fremdwort über ein ähnlich klingendes Wort und ein Bild im Kopf merken. Spätere Ergebnisse sind gemischt. | Optionales Feld „Merkhilfe" pro Wort. Kein Pflichtfeld. |
+| Nakata, Suzuki & He 2023 | Lange Abstände lohnen sich bei Vokabeln trotz anfänglicher Nachteile. Verteiltes Abfragen wirkt aber erst, wenn ein Wort schon einmal abrufbar ist. | Neue Wörter bleiben in der Sitzung, bis sie **2× richtig** beantwortet wurden. Erst dann starten die Abstände. |
+| Pyc & Rawson 2009; Rawson & Dunlosky 2011 | Mehrmals richtig abrufen in der ersten Sitzung hilft dem Behalten. | Siehe Zeile darüber: 2× richtig statt 1×. |
+| Ye, Su & Cao 2022; Su et al. 2023 | FSRS sagt Vergessen genauer voraus als feste Fächer. | Scheduler ist FSRS (`ts-fsrs`), nicht mehr Leitner. |
+| Atkinson & Raugh 1975 | Schlüsselwort-Methode: Fremdwort über ein ähnlich klingendes Wort und ein Bild im Kopf merken. Spätere Ergebnisse sind gemischt. | Optionales Feld „Eselsbrücke“ pro Wort. Erscheint nach einer falschen Antwort. |
 
 **Begriffe kurz erklärt:**
 
@@ -49,8 +51,10 @@ Vorschlag: eine **Web-App als PWA**, die auf allen Geräten läuft. Eine **PWA**
 | Speicher | IndexedDB über Dexie.js | Lokal im Browser, hält tausende Karten, offline |
 | Audio | Web Speech API, Stimme `es-ES` | Kostenlos im Browser eingebaut |
 | Offline | vite-plugin-pwa | Installierbar auf Handy und Tablet |
-| Tests | Vitest | Für Scheduler und Antwortprüfung |
-| Backup | Export/Import als JSON-Datei | Keine Daten verlieren, ohne Server |
+| Scheduler | `ts-fsrs` 5.4.2 (fest gepinnt) | FSRS-Rechnung aus einer geprüften Bibliothek |
+| Schrift | Atkinson Hyperlegible Next (variabel, lokal gebündelt) | Für Leseschwäche entworfen, offline verfügbar |
+| Tests | Vitest + fake-indexeddb, Playwright für iPhone/iPad | Logik, Datenbank-Upgrades und Bildschirme |
+| Backup und Sync | JSON-Datei, per AirDrop zwischen Geräten, Zusammenführen | Keine Daten verlieren, ohne Konto und Server |
 
 Wenn Claude Code einen besseren Weg sieht: erst vorschlagen und begründen, dann umsetzen.
 
@@ -72,9 +76,10 @@ interface Word {
   wordType: WordType;
   exampleEs?: string;     // "La mesa es grande."
   exampleDe?: string;
-  mnemonic?: string;      // Merkhilfe, z. B. "caballo → Kabel"
-  tags: string[];         // z. B. "Lektion 3", "false friend"
+  mnemonic?: string;      // Eselsbrücke, z. B. "caballo → Kabel"
+  tags: string[];         // z. B. "Unidad 3", "false friend"
   createdAt: number;
+  updatedAt?: number;     // letzte Änderung, fürs Zusammenführen von Backups
 }
 
 type Direction = "es-de" | "de-es";
@@ -85,11 +90,13 @@ interface Card {
   wordId: string;
   direction: Direction;
   state: CardState;
-  box: number;            // Leitner-Fach 0–6 (0 = neu)
+  box: number;            // Fach 0–6 nur zur Anzeige (0 = neu), aus dem Intervall berechnet
   due: number;            // Zeitstempel, wann fällig
   lastReviewed?: number;
   lapses: number;         // wie oft vergessen
   reps: number;           // Anzahl Abfragen gesamt
+  stability?: number;     // FSRS: Tage, bis die Erinnerung auf 90 % fällt
+  difficulty?: number;    // FSRS: 1 (leicht) bis 10 (schwer)
 }
 
 type Result = "correct" | "almost" | "wrong";
@@ -112,11 +119,15 @@ interface Settings {
   speechRate: number;         // Standard 0.85
   typoTolerance: number;      // Standard 1 (Levenshtein)
   requireArticle: boolean;    // Standard true
-  darkMode: boolean;
+  studyMode: "type" | "flip"; // nur Deutsch → Spanisch, Standard "type"
+  accentShortcuts: boolean;   // a' → á, n~ → ñ; Standard true
+  genderColors: boolean;      // el blau, la rot; Standard true
 }
 ```
 
-**Später (Meilenstein Konjugation):**
+`darkMode` ist weg: Die App ist nur noch dunkel (siehe „LRS und Barrierefreiheit“).
+
+**Konjugation (seit Datenbank-Version 3):**
 
 ```ts
 type Person = "yo" | "tu" | "el" | "nosotros" | "vosotros" | "ellos";
@@ -132,7 +143,21 @@ interface VerbForm {
 }
 ```
 
-VerbForms bekommen eigene Cards mit demselben Scheduler.
+```ts
+type ConjCard = Omit<Card, "direction">; // id = id der VerbForm
+```
+
+VerbForms bekommen eigene Cards (`conjCards`) mit demselben Scheduler. Antworten landen im selben `ReviewLog`.
+
+### Datenbank-Versionen
+
+Updates dürfen **nie** Lerndaten löschen. Jede Änderung am Speicher ist eine neue Dexie-Version mit Migration. Jede Migration hat einen Test.
+
+| Version | Änderung | Migration |
+|---|---|---|
+| 1 | Start (Leitner) | – |
+| 2 | FSRS | Gelernte Karten bekommen `stability` und `difficulty`. Dafür spielt die App die ReviewLogs der Karte durch FSRS ab. Ohne Logs: `stability` = letztes geplantes Intervall. `due`, `box`, `reps`, `lapses` bleiben gleich. Alte Backups werden beim Einspielen genauso umgerechnet. |
+| 3 | Konjugation | Zwei neue, leere Tabellen `verbForms` und `conjCards`. Nichts anderes ändert sich. |
 
 ## Lernablauf einer Sitzung
 
@@ -147,75 +172,88 @@ Eine Sitzung arbeitet erst die fälligen Wiederholungen ab, dann neue Wörter. D
 
 ### Ablauf einer neuen Karte
 
-1. **Vorschau (einmalig):** Spanisch mit Artikel, Deutsch, Beispielsatz, Audio. Button „Weiter".
-2. Danach sofort **Abfrage**, nach 3–5 anderen Karten.
+1. **Vorschau (einmalig):** Spanisch mit Artikel, Deutsch, Beispielsatz, Eselsbrücke, Audio. Button „Weiter“.
+2. Danach **Abfrage**, nach 3–5 anderen Karten.
 3. Falsch → Lösung zeigen, Karte kommt in derselben Sitzung nach 3–5 Karten wieder.
-4. Erst nach **1× richtig** wechselt sie zu `state = "review"`, `box = 1`.
+4. Richtig → Karte kommt noch einmal nach 6–9 Karten. Erst nach **2× richtig** in der Sitzung ist sie fertig.
+5. Jede Antwort, auch eine Wiederholung in derselben Sitzung, geht durch den Scheduler.
 
 ### Ablauf einer Abfrage
 
-1. Bildschirm zeigt nur: Wort (groß), Lautsprecher-Button, Eingabefeld, Akzent-Leiste.
-2. Bei Richtung `es-de` spielt das Audio automatisch (wenn eingeschaltet).
-3. Nutzer tippt, `Enter` = prüfen.
-4. Ergebnis: ✓ richtig, ≈ fast richtig, ✗ falsch. Immer Symbol **und** Farbe.
-5. Lösung mit farbiger Unterschied-Anzeige, Beispielsatz, Merkhilfe, Audio.
-6. `Enter` oder Button „Weiter" → nächste Karte.
+Die Richtung bestimmt, wie man antwortet (LRS):
 
-### Zweiter Modus: Umdrehen (optional)
+| Richtung | Antwort | Grund |
+|---|---|---|
+| Spanisch → Deutsch | **Umdrehen**, kein Tippen | Deutsch schreiben ist mit LRS der anstrengende Teil, nicht das Erinnern. |
+| Deutsch → Spanisch | **Eintippen** (einstellbar: Umdrehen) | Spanisch schreiben gehört zum Können: Akzente, Artikel, Rechtschreibung. |
 
-Für unterwegs ohne Tippen. Karte zeigen → Nutzer denkt → „Zeigen" → Nutzer bewertet sich selbst mit „Gewusst" / „Nicht gewusst". Nicht der Standard, weil Eintippen ehrlicher prüft.
+**Eintippen:**
+
+1. Bildschirm zeigt nur: Wort (groß), Wortart, Eingabefeld, Akzent-Leiste. Den deutschen Beispielsatz als Hilfe, wenn es einen gibt.
+2. Nutzer tippt, `Enter` = prüfen.
+3. Ergebnis: ✓ richtig, ≈ fast richtig, ✗ falsch. Immer Symbol **und** Farbe **und** Wort.
+4. Lösung mit farbiger Unterschied-Anzeige, Beispielsatz, Audio. Nach ✗ zusätzlich die Eselsbrücke.
+5. `Enter` oder Button „Weiter“ → nächste Karte.
+
+**Umdrehen:**
+
+1. Wort groß, Audio spielt automatisch, spanischer Beispielsatz als Hilfe.
+2. Nutzer sucht die Antwort im Kopf (laut sagen hilft) und tippt „Umdrehen“.
+3. Nutzer bewertet sich: „Nicht gewusst“ (Taste 1) oder „Gewusst“ (Taste 2).
+4. „Gewusst“ → sofort weiter. „Nicht gewusst“ → Lösung, Beispielsatz, Eselsbrücke, dann „Weiter“.
+
+### Beispielsätze
+
+- Vor der Antwort: der Beispielsatz in der Sprache der Frage, als Hilfe. Er verrät die Lösung nicht.
+- Nach der Antwort: beide Sätze, gut sichtbar mit Lautsprecher-Button.
+- Die App erzeugt **nie** Beispielsätze von selbst. Sie kommen vom Nutzer (Formular oder CSV).
+
+### Eselsbrücke
+
+- Optionales Feld pro Wort (`mnemonic`).
+- Erscheint in der Vorschau und nach einer **falschen** Antwort.
+- Hat das Wort noch keine, kann man sie direkt dort eintragen.
 
 ### Ende der Sitzung
 
-Kurze Übersicht: Anzahl Karten, Trefferquote, Wörter mit Fehlern zum Nochmal-Anschauen.
+Kurze Übersicht: Anzahl Abfragen, Anteil gewusst, Wörter mit Fehlern zum Nochmal-Anschauen.
 
 ## Wiederholungs-Algorithmus
 
-Version 1 nutzt das **Leitner-System** mit 6 Fächern. Der Scheduler ist eine austauschbare reine Funktion, damit später SM-2 oder FSRS reinpassen.
+Seit Dec 18, 2026 nutzt die App **FSRS** statt Leitner. FSRS (Free Spaced Repetition Scheduler) schätzt für jede Karte, wie gut sie noch sitzt. Die Rechnung kommt aus `ts-fsrs` mit den Standard-Gewichten (FSRS-6). Grund: genauer als feste Fächer (siehe research.md). Der Scheduler bleibt eine austauschbare reine Funktion.
 
 ### Schnittstelle
 
 ```ts
 interface Scheduler {
-  schedule(card: Card, result: Result, now: number, settings: Settings): Card;
+  schedule<T extends Omit<Card, "direction">>(card: T, result: Result, now: number, settings: Settings): T;
 }
 ```
 
-### Leitner-Regeln
+Wort-Karten und Konjugations-Karten nutzen denselben Scheduler.
 
-| Fach (box) | Nächste Wiederholung nach |
-|---|---|
-| 1 | 1 Tag |
-| 2 | 2 Tagen |
-| 3 | 4 Tagen |
-| 4 | 8 Tagen |
-| 5 | 16 Tagen |
-| 6 | 32 Tagen (gilt als "sicher") |
+### FSRS-Regeln
 
-- **correct** → `box + 1` (maximal 6), `due` = Tagesbeginn heute + Intervall des neuen Fachs.
-- **almost** → wie correct. Der Fehler wird nur angezeigt und geloggt.
-- **wrong** → `box = 1`, `lapses + 1`. Karte kommt in **dieser Sitzung** nach 3–5 Karten nochmal. Danach `due` = morgen.
-- Fach 6 richtig → bleibt in Fach 6, Intervall 32 Tage.
+- **Ziel:** 90 % behalten (`DESIRED_RETENTION = 0.9`). Die Karte kommt wieder, wenn die Chance auf 90 % gefallen ist.
+- **Höchstens 365 Tage** Abstand. Jedes Wort kommt mindestens einmal im Jahr.
+- **correct** und **almost** zählen gleich („Good“). Tippfehler und fehlende Akzente sind mit LRS keine Gedächtnislücke. „Hard“ und „Easy“ gibt es nicht: weniger Knöpfe, weniger Entscheidungen.
+- **wrong** bei einer neuen Karte → bleibt `learning`, kommt in dieser Sitzung wieder. Kein Lapse.
+- **wrong** bei einer gelernten Karte → `lapses + 1` (nur wenn seit der letzten Abfrage ein Tag vergangen ist), kurzer Abstand, kommt in dieser Sitzung wieder.
+- **Fach (box)** gibt es nur noch zur Anzeige: Fach 1 = Abstand unter 2 Tagen, 2 = ab 2, 3 = ab 4, 4 = ab 8, 5 = ab 16, 6 = ab 32 Tagen.
 
 ### Tage richtig rechnen
 
-- Fälligkeit nach **Kalendertagen** in lokaler Zeit (Europe/Berlin), nicht nach exakten Stunden.
+- Fälligkeit nach **Lerntagen** in lokaler Zeit, nicht nach exakten Stunden.
 - Ein neuer Lerntag beginnt um `dayStartsAtHour` (Standard 4 Uhr). Wer um 1 Uhr nachts lernt, lernt noch "gestern".
 - Kleiner Zufall (±10 %) auf Intervalle ab 8 Tagen. So kommen nicht alle Karten eines Tages gleichzeitig wieder.
 
-### Später: Prüfungsmodus
+### Statistik aus FSRS
 
-Nutzer gibt ein Prüfungsdatum und Tags ein (z. B. "Lektion 5"). Bis dahin plant die App so, dass jede Karte vor der Prüfung mehrmals drankommt.
+- „Weißt du jetzt (geschätzt)“: mittlere Erinnerungs-Chance aller gelernten Karten.
 
-- Faustregel aus Cepeda et al. 2008: Abstand etwa 10–30 % der Restzeit bis zur Prüfung, aber mindestens 1 Tag.
-- Letzte Wiederholung 1 Tag vor der Prüfung.
-- Das ist eine Ableitung, keine exakte Zahl aus der Studie. Bitte als einstellbaren Wert bauen.
+### Später (offen): Planung bis zum Prüfungsdatum
 
-### Später: SM-2 oder FSRS
-
-- **SM-2:** klassischer Algorithmus mit einem "Leichtigkeits-Faktor" pro Karte.
-- **FSRS:** moderner Algorithmus, der aus der eigenen Lerngeschichte lernt. Es gibt eine Open-Source-Bibliothek (`ts-fsrs`).
-- Dafür sammelt der `ReviewLog` schon ab Version 1 alle Daten.
+Nutzer gibt ein Prüfungsdatum ein. Die App plant so, dass jede Karte vor der Prüfung mehrmals drankommt (Faustregel aus Cepeda et al. 2008: Abstand etwa 10–30 % der Restzeit). Noch nicht gebaut. Der Prüfungsmodus auf der Üben-Seite ist einfacher (siehe „Üben“).
 
 ## Antwortprüfung
 
@@ -277,10 +315,13 @@ Spanisch braucht vier Extras: Akzent-Tasten, Artikel, Konjugation und Audio.
 
 ### Konjugationsmodus
 
-- Abfrage: "tener · yo · presente" → "tengo".
-- **Regelmäßige Verben** (-ar, -er, -ir) im Presente erzeugt die App automatisch. Der Nutzer prüft und bestätigt.
-- **Unregelmäßige Formen** gibt der Nutzer selbst ein. Keine automatische Erzeugung, weil sie Fehler machen kann.
-- Start mit Presente. Weitere Zeiten nach Bedarf.
+- Abfrage: Verb „tener“, Person „yo“, Zeit „Presente“ → Eingabe „tengo“. Immer Eintippen, Akzent ist Pflicht.
+- **Formen eintragen:** Üben → Konjugieren → Verb antippen. Zeit wählen (Presente, Indefinido, Imperfecto, Futuro, Perfecto), sechs Felder, „Speichern“. Leere Felder werden nicht abgefragt.
+- **Regelmäßige Verben** (-ar, -er, -ir) im Presente: Button „Regelmäßig ausfüllen“. Der Nutzer prüft und tippt „Speichern“. Reflexive Verben bekommen me / te / se / nos / os / se. Rechtschreib-Regel g → j bei yo (escoger → escojo).
+- **Unregelmäßige Formen** gibt der Nutzer selbst ein. Die App erzeugt sie nie automatisch.
+- `irregular` wird beim Speichern berechnet: nur im Presente bekannt (Form ≠ regelmäßige Form). Nach der Antwort steht dann „unregelmäßig“.
+- Eine geänderte Form behält ihren Lernstand. Ein geleertes Feld löscht Form, Karte und Log.
+- Sitzung: fällige Formen, Formen in `learning`, dazu höchstens 12 neue (Verb für Verb, yo bis ellos). Neue Formen: erst Vorschau, dann 2× richtig, wie bei Wörtern.
 
 ### Audio
 
@@ -291,7 +332,7 @@ Spanisch braucht vier Extras: Akzent-Tasten, Artikel, Konjugation und Audio.
 ### Weitere Tags
 
 - "false friend" (z. B. "embarazada" = schwanger, nicht peinlich). Diese Karten mit kleinem Warnsymbol zeigen.
-- Tags für Lektion / Schulbuch-Kapitel, damit ich vor Tests gezielt filtern kann.
+- Tags für die Lektion: „Unidad N“. Unidades stehen in Listen immer zuerst, nach Nummer sortiert.
 
 ## LRS und Barrierefreiheit
 
@@ -300,15 +341,17 @@ Die Oberfläche zeigt pro Bildschirm nur eine Aufgabe und so wenig Text wie mög
 | Bereich | Regel |
 |---|---|
 | Schriftgröße | Abfrage-Wort mindestens 32 px, Rest mindestens 20 px, einstellbar |
-| Schriftart | Gut lesbare serifenlose Schrift, z. B. Atkinson Hyperlegible oder Lexend; keine Kursivschrift |
+| Schriftart | Atkinson Hyperlegible Next; keine Kursivschrift |
 | Zeilen | Zeilenabstand 1,5; linksbündig; kein Blocksatz; Zeilen höchstens ca. 60 Zeichen |
 | Text | Kurze Labels ("Prüfen", "Weiter"), keine langen Erklärtexte |
 | Audio | Jedes spanische Wort und jeder Beispielsatz hat einen Lautsprecher-Button |
 | Feedback | Immer Symbol + Farbe + Wort (✓ Richtig), nie nur Farbe |
-| Kontrast | Mindestens WCAG AA; Dark Mode verfügbar |
+| Kontrast | Mindestens WCAG AA für jede Textfarbe (geprüft). Nur dunkles Design „Jacaranda bei Nacht“: weniger Blendung, ruhiger |
 | Bedienung | Buttons mindestens 44 × 44 px; alles per Tastatur bedienbar (`Enter` = Prüfen/Weiter) |
 | Tippfehler | Toleranz wie in "Antwortprüfung"; Unterschied farbig zeigen statt nur "falsch" |
 | Ruhe | Keine Animationen, die ablenken; kein Zeitdruck oder Countdown |
+| Schreiben | Spanisch → Deutsch ohne Tippen (Umdrehen). Hör-Modus ganz ohne Schreiben |
+| Navigation | Leiste unten: Start, Üben, Wörter, Statistik. Beim Abfragen ausgeblendet: ein Bildschirm, eine Aufgabe |
 
 **Begriff: WCAG AA** ist ein Standard für gut lesbare Webseiten, z. B. genug Kontrast zwischen Schrift und Hintergrund.
 
@@ -318,7 +361,7 @@ Wörter kommen auf drei Wegen in die App: Formular, CSV-Import und JSON-Backup.
 
 ### Formular
 
-- Felder: Spanisch, Deutsch, Wortart, Artikel (nur bei Nomen sichtbar), Beispielsatz ES/DE, Merkhilfe, Tags.
+- Felder: Spanisch, Deutsch, Wortart, Artikel (nur bei Nomen sichtbar), Beispielsatz ES/DE, Eselsbrücke, Tags.
 - Pflicht: nur Spanisch und Deutsch.
 - Speichern erzeugt automatisch 2 Cards (es-de und de-es).
 - Nach dem Speichern bleibt das Formular offen und leer, für das nächste Wort.
@@ -330,12 +373,25 @@ Wörter kommen auf drei Wegen in die App: Formular, CSV-Import und JSON-Backup.
 
 ```
 spanish;german;article;type;exampleEs;exampleDe;tags
-mesa;Tisch;la;noun;La mesa es grande.;Der Tisch ist groß.;Lektion 3
-tener;haben;;verb;Tengo un perro.;Ich habe einen Hund.;Lektion 3
+mesa;"Tisch; Schreibtisch";la;noun;La mesa es grande.;Der Tisch ist groß.;Unidad 3
+tener;haben;;verb;Tengo un perro.;Ich habe einen Hund.;Unidad 3
 ```
 
+- Kopfzeile steht einmal im Code (`CSV_HEADER` in `src/lib/csv.ts`).
+- Datei wählen oder Text einfügen, dann „Vorschau“.
 - Vorschau vor dem Import mit Anzahl neu / Duplikat / fehlerhaft.
 - Fehlerhafte Zeilen rot markieren und überspringen, nicht alles abbrechen.
+
+### Vokabeln vom Foto (über einen Chatbot)
+
+Die App liest keine Fotos. Ich schicke Fotos der Buchseiten an einen Chatbot und importiere die fertige CSV.
+
+- Button **„Anleitung für Chatbot kopieren“** auf der Seite „Backup und Import“, direkt beim CSV-Import.
+- Kopiert über die Clipboard API. Fallback für ältere iOS-Safari: verstecktes Textfeld + `execCommand("copy")`. Klappt beides nicht, erscheint der Text zum Markieren.
+- Danach steht auf dem Button „Kopiert“.
+- Der Text steht an einer Stelle: `src/lib/chatbotPrompt.ts`. Kopfzeile, Artikel und Wortarten kommen direkt aus `csv.ts`.
+- Regeln im Text: Kopfzeile und `;`; Felder mit `;` in Anführungszeichen; Spanisch ohne Artikel, Artikel in eigener Spalte; Nomen mit el und la (estudiante) ohne Artikel; männlich und weiblich als zwei Zeilen (amigo / amiga); Adjektive nur männlich; kein „algo“ bei Verben; kein „etw./jdm./jdn.“ im Deutschen; reflexiv als „(sich) duschen“; mehrere Bedeutungen mit „; “; Tag „Unidad N“; keine erfundenen Beispielsätze; keine Duplikate; unsichere Wörter (Spiegelung, unscharf) nicht in die CSV, sondern als Liste am Ende; Ausgabe als Datei oder Codeblock.
+- Test: Die Kopfzeile im Text ist die, die `parseCsv` erwartet. Das Beispiel im Text importiert ohne Fehler.
 
 ### Wortliste
 
@@ -345,9 +401,36 @@ tener;haben;;verb;Tengo un perro.;Ich habe einen Hund.;Lektion 3
 
 ### Backup
 
-- Export: alle Words, Cards, ReviewLogs, Settings als eine JSON-Datei mit Datum im Namen.
-- Import: Backup einspielen, vorher Warnung, dass aktuelle Daten ersetzt werden.
+- Export: alle Words, Cards, ReviewLogs, Settings, VerbForms, ConjCards als eine JSON-Datei mit Datum im Namen. Auf iPhone/iPad öffnet sich das Teilen-Menü (AirDrop, „In Dateien sichern“).
+- Import: Datei wählen, dann **„Zusammenführen“** oder **„Alles ersetzen“** (mit Warnung).
+- Alte Backups (ohne FSRS-Daten, ohne Konjugation) lassen sich weiter einspielen.
 - Erinnerung, wenn das letzte Backup älter als 14 Tage ist.
+
+### Sync iPhone ↔ iPad
+
+Geprüft (Dec 18, 2026): Automatischer Sync braucht immer ein Konto, einen Server oder Geld.
+
+| Weg | Haken |
+|---|---|
+| iCloud für Web-Apps (CloudKit JS) | Apple-Entwicklerkonto (kostet jährlich), Anmeldung mit Apple-ID |
+| Google Drive / Dropbox | Konto und App-Anmeldung |
+| Direkt Gerät zu Gerät (WebRTC) | braucht einen Vermittlungs-Server, beide Geräte gleichzeitig offen |
+| Eigener Server / Firebase / Supabase | Konto, Server, ggf. Kosten |
+
+Darum (bis ich etwas anderes entscheide): Backup-Datei per AirDrop und **Zusammenführen**. Kein Konto, kein Server, keine Kosten.
+
+1. iPhone: „Backup speichern“ → AirDrop an das iPad.
+2. iPad: „Backup einspielen“ → „Zusammenführen“.
+3. Auch auf dem iPad gelernt? Dasselbe umgekehrt.
+
+Regeln beim Zusammenführen (`mergeBackups` in `src/lib/merge.ts`):
+
+- Wörter von beiden Geräten. Gleiche id → die neuere Änderung (`updatedAt`) gewinnt.
+- Gleiches Wort auf beiden Geräten neu angelegt (gleiches Spanisch, andere id) → nur einmal, das lokale.
+- Karten: die zuletzt abgefragte gewinnt (`lastReviewed`). Logs: alle.
+- Verbformen: gleiche Verb + Zeit + Person nur einmal.
+- Einstellungen bleiben, wie sie auf dem Gerät sind.
+- Grenze: Ein Wort, das nur auf einem Gerät gelöscht wurde, kommt zurück.
 
 ## Startseite und Statistik
 
@@ -355,42 +438,56 @@ Die Startseite beantwortet nur eine Frage: Was lerne ich heute?
 
 ### Startseite
 
-- Große Zahl: **"Heute fällig: 34"** und "Neu: 10".
-- Ein großer Button **"Lernen"**.
-- Kleine Links: Wörter, Hinzufügen, Statistik, Einstellungen.
-- Nichts fällig → "Alles erledigt für heute" + Datum der nächsten fälligen Karte.
+- Große Zahl: fällige Karten, darunter „und N neue Wörter“.
+- Ein großer Button **"Lernen"**. Darunter „Heute geschafft“ mit Fortschrittsbalken.
+- Leiste unten: Start, Üben, Wörter, Statistik. Einstellungen über das Symbol oben rechts.
+- Nichts fällig → "Alles erledigt" + Datum der nächsten fälligen Karte.
 
 ### Statistik
 
 - Lern-Serie in Tagen (Streak).
-- Karten pro Fach (Balkendiagramm Fach 1–6).
+- Anzahl Wörter und „weißt du jetzt (geschätzt)“ aus FSRS.
 - Trefferquote der letzten 7 und 30 Tage.
+- Karten pro Fach (Fach 1–6).
 - Top 10 der schwersten Wörter (meiste `lapses`).
 - Vorschau: wie viele Karten in den nächsten 7 Tagen fällig werden.
-- Tagesziel (z. B. alle fälligen Karten) mit Fortschrittsbalken.
+
+## Üben
+
+Eigener Tab neben dem normalen Lernplan. Vier Modi:
+
+| Modus | Was | Zählt für den Lernplan? |
+|---|---|---|
+| **Prüfung** | Eine oder mehrere Unidades (Tag „Unidad N“) wählen, Richtung wählen (es→de, de→es, beide). Alle Wörter dieser Tags, egal ob fällig. Am Ende: Prozent und Liste der falschen Wörter, „Falsche nochmal üben“. | **Nein.** Karten und Logs bleiben unverändert. |
+| **Hören** | Die App spricht das spanische Wort (es-ES). Bedeutung aus 4 antippen. Kein Lesen, kein Schreiben. Höchstens 20 pro Runde. Ohne spanische Stimme steht das Wort zusätzlich da. | **Nein.** Wiedererkennen ist leichter als Abrufen, der Plan würde zu optimistisch. |
+| **Fehler-Liste** | Wörter mit mindestens 2 falschen Antworten (beide Richtungen zusammen). Nach 3× richtig hintereinander fliegen sie raus. „Alle üben“. | **Ja.** Wie normales Lernen. |
+| **Konjugieren** | Siehe „Konjugationsmodus“. | **Ja**, mit eigenen Karten. |
 
 ## Bewusst nicht bauen
 
 Diese Features wirken nützlich, schaden aber dem Lernen oder kosten zu viel Zeit.
 
 - **Liste anschauen und "gelernt" markieren:** Das ist Wiederlesen, laut Dunlosky et al. wenig wirksam.
-- **Multiple Choice als Standard:** Wiedererkennen ist leichter als selbst abrufen. Höchstens als Option für ganz neue Wörter.
+- **Multiple Choice als Standard:** Wiedererkennen ist leichter als selbst abrufen. Nur im Hör-Modus und nur zum Üben (zählt nicht für den Lernplan).
 - **Punkte und Belohnungen für Tempo:** verleiten zum schnellen Durchklicken.
 - **Zeitlimit pro Karte:** erzeugt Stress, besonders mit LRS.
-- **Login, Cloud, Mehrnutzer:** in Version 1 unnötig. Das Backup reicht.
-- **KI-generierte Vokabellisten ohne Prüfung:** Fehler würden mitgelernt.
+- **Login, Cloud, Mehrnutzer:** unnötig. Sync über Backup-Zusammenführen (siehe „Sync“). Vor Konto, Server oder Kosten: erst fragen.
+- **KI-generierte Vokabellisten ohne Prüfung:** Fehler würden mitgelernt. Die Chatbot-CSV geht immer durch die Import-Vorschau.
+- **Automatische Beispielsätze:** Die App erzeugt keine Sätze ohne Nachfrage.
+- **Tägliche Erinnerung (Push):** bewusst gestrichen (Dec 18, 2026).
+- **Foto → Vokabeln in der App:** bewusst gestrichen (Dec 18, 2026). Weg über Chatbot + CSV-Import (siehe „Vokabeln vom Foto“).
 
 ## Meilensteine
 
-Sieben Meilensteine, jeder ergibt eine benutzbare App. Nach Meilenstein 3 kann ich schon richtig lernen.
+Sieben Meilensteine, jeder ergibt eine benutzbare App. Stand Dec 18, 2026: **alle erledigt**, offen ist nur die Planung bis zum Prüfungsdatum.
 
-1. **Grundgerüst:** Projekt-Setup, Datenmodell, IndexedDB, Formular "Wort hinzufügen", Wortliste.
-2. **Lernen:** Lernsitzung mit Eintippen, Antwortprüfung, Leitner-Scheduler. Unit-Tests für beides.
-3. **Spanisch + LRS:** Akzent-Leiste, Audio, Unterschied-Anzeige, LRS-Design, Einstellungen.
-4. **Daten:** CSV-Import, JSON-Export/-Import, Backup-Erinnerung.
-5. **Überblick:** Startseite mit Zahlen, Statistik, Tagesziel, PWA (offline, installierbar).
-6. **Konjugation:** VerbForms, automatische regelmäßige Formen im Presente, eigener Abfragemodus.
-7. **Profi:** Prüfungsmodus, danach Wechsel auf FSRS (`ts-fsrs`) als Option.
+1. ✓ **Grundgerüst:** Projekt-Setup, Datenmodell, IndexedDB, Formular "Wort hinzufügen", Wortliste.
+2. ✓ **Lernen:** Lernsitzung, Antwortprüfung, Scheduler. Unit-Tests für beides.
+3. ✓ **Spanisch + LRS:** Akzent-Leiste, Audio, Unterschied-Anzeige, LRS-Design, Einstellungen.
+4. ✓ **Daten:** CSV-Import, JSON-Export/-Import, Backup-Erinnerung.
+5. ✓ **Überblick:** Startseite mit Zahlen, Statistik, Tagesziel, PWA (offline, installierbar).
+6. ✓ **Konjugation:** VerbForms, regelmäßige Formen im Presente auf Knopfdruck, eigener Abfragemodus.
+7. ✓ **Profi:** Prüfungsmodus pro Unidad, FSRS (`ts-fsrs`) als Standard statt Option, Hören, Fehler-Liste, Sync per Zusammenführen.
 
 ## Akzeptanzkriterien und Testfälle
 
@@ -407,9 +504,31 @@ Diese Fälle müssen als automatische Tests laufen. Ein Meilenstein ist erst fer
 | Eingabe `entonzes` statt `entonces` | `almost` (1 Tippfehler, ≥ 5 Buchstaben) |
 | Eingabe `sol` statt `sal` | `wrong` (kurzes Wort, keine Toleranz) |
 | Konjugation hablar · él · indefinido, Eingabe `hablo` | `wrong` (Akzent ist Pflicht) |
-| Card in Fach 2, Ergebnis `correct` | Fach 3, fällig in 4 Tagen |
-| Card in Fach 5, Ergebnis `wrong` | Fach 1, `lapses + 1`, kommt in dieser Sitzung wieder |
+| Neue Karte, Ergebnis `correct` | `review`, bekommt `stability`/`difficulty`, fällig in ≥ 1 Tag |
+| Neue Karte, Ergebnis `almost` | wie `correct` |
+| Gelernte Karte, `correct` an einem späteren Tag | Abstand wächst |
+| Gelernte Karte, `wrong` | `lapses + 1`, viel kürzerer Abstand, kommt in dieser Sitzung wieder |
+| Zweites `wrong` am selben Tag | kein zweiter Lapse |
+| Sehr stabile Karte | nie mehr als 365 Tage Abstand |
 | Neue Karte falsch beantwortet | kommt nach 3–5 Karten in derselben Sitzung wieder |
+| Neue Karte richtig | kommt nach 6–9 Karten noch einmal (2× richtig) |
+| Beide Richtungen eines Wortes | mindestens 5 Karten Abstand |
+| Spanisch → Deutsch | immer Umdrehen; Deutsch → Spanisch nach Einstellung |
 | Lernen um 1:30 Uhr nachts | zählt zum Vortag (`dayStartsAtHour = 4`) |
+| Datenbank Version 1 → 3 | alle Wörter, Karten, Logs, Einstellungen bleiben; gelernte Karten bekommen FSRS-Daten; `due` und Fach unverändert |
+| Datenbank Version 2 → 3 | alles bleibt, zwei leere Tabellen für Konjugation |
+| Altes Backup einspielen | wird wie die Datenbank umgerechnet |
+| Prüfung | jedes Wort einmal (bei „beide“: zweimal, ≥ 5 Karten Abstand); Karten unverändert |
+| Hören | 4 verschiedene Bedeutungen, die richtige dabei, gleiche Wortart bevorzugt |
+| Fehler-Liste | ab 2× falsch; nach 3× richtig hintereinander raus |
+| `regularPresente("hablar")` | hablo, hablas, habla, hablamos, habláis, hablan |
+| `regularPresente("ducharse")` | me ducho … se duchan |
+| `regularPresente("tener que")` | `null` (keine einfache Grundform) |
+| Verbform geleert | Form, Karte und Log gelöscht; andere Formen behalten ihren Lernstand |
+| Wort löschen | auch seine Verbformen, Konjugations-Karten und Logs weg |
+| Zusammenführen | neuere Änderung gewinnt; zuletzt abgefragte Karte gewinnt; gleiches Wort nur einmal; Einstellungen lokal; mit sich selbst = unverändert |
+| Chatbot-Anleitung | enthält genau `CSV_HEADER`; ihr Beispiel importiert ohne Fehler |
 | Flugmodus an | App startet und Lernen funktioniert |
-| Export, alles löschen, Import | Alle Daten identisch wiederhergestellt |
+| Export, alles löschen, Import | Alle Daten identisch wiederhergestellt (auch Verbformen) |
+
+Zusätzlich vor jedem Push: Playwright-Durchlauf auf iPhone- und iPad-Größe durch alle Bildschirme (keine Konsolenfehler, kein seitliches Scrollen).

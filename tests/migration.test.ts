@@ -38,7 +38,7 @@ describe("database upgrade 1 -> 2 (Leitner -> FSRS)", () => {
     await createV1("test-migration");
     const db = new VocabDB("test-migration");
     await db.open();
-    expect(db.verno).toBe(2);
+    expect(db.verno).toBe(3);
 
     expect(await db.words.toArray()).toEqual([word]);
     expect(await db.logs.count()).toBe(2);
@@ -59,5 +59,34 @@ describe("database upgrade 1 -> 2 (Leitner -> FSRS)", () => {
     expect(backup.cards[0].stability).toBeGreaterThan(0);
     expect(backup.cards[0].due).toBe(learned.due);
     expect(backup.cards[1]).toEqual(fresh);
+    expect(backup.verbForms).toEqual([]);
+    expect(backup.conjCards).toEqual([]);
+  });
+});
+
+describe("database upgrade 2 -> 3 (conjugation)", () => {
+  it("keeps all data and adds empty tables for verb forms", async () => {
+    // A database exactly like version 2 (FSRS, no conjugation yet).
+    const stores = { words: "id, spanish, createdAt, *tags", cards: "id, wordId, state, due, box", logs: "id, cardId, timestamp", settings: "id", meta: "key" };
+    const old = new Dexie("test-migration-3");
+    old.version(2).stores(stores);
+    const migrated: Card = { ...learned, stability: 3.2, difficulty: 5 };
+    await old.table("words").add(word);
+    await old.table("cards").bulkAdd([migrated, fresh]);
+    await old.table("logs").bulkAdd(logs);
+    await old.table("settings").put({ id: "main", fontSize: 26 });
+    old.close();
+
+    const db = new VocabDB("test-migration-3");
+    await db.open();
+    expect(db.verno).toBe(3);
+    expect(await db.words.toArray()).toEqual([word]);
+    expect(await db.cards.get("a")).toEqual(migrated); // not replayed again
+    expect(await db.cards.get("b")).toEqual(fresh);
+    expect(await db.logs.count()).toBe(2);
+    expect((await db.settings.get("main"))?.fontSize).toBe(26);
+    expect(await db.verbForms.count()).toBe(0);
+    expect(await db.conjCards.count()).toBe(0);
+    db.close();
   });
 });

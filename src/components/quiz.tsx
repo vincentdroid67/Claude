@@ -394,7 +394,7 @@ export function Question({ card, word, mode, top, onAnswer, onNext }: QuestionPr
 
 // ---------- end of a session ----------
 
-/** Result: number of answers, share known, and the words to look at again. */
+/** Result: number of answers, share known, and what to look at again (e.g. <WordRows>). */
 export function Summary({
   title,
   answers,
@@ -405,7 +405,7 @@ export function Summary({
   title: string;
   answers: number;
   good: number;
-  mistakes: Word[];
+  mistakes?: ReactNode;
   children?: ReactNode;
 }) {
   const pct = answers ? Math.round((good / answers) * 100) : 0;
@@ -416,10 +416,10 @@ export function Summary({
         <Stat value={answers} label="Abfragen" />
         <Stat value={`${pct} %`} label="gewusst" />
       </div>
-      {mistakes.length > 0 && (
+      {mistakes && (
         <section className="mt-8">
           <h2 className="mb-3 text-[1.1rem] font-bold text-mute">Nochmal anschauen</h2>
-          <WordRows words={mistakes} />
+          {mistakes}
         </section>
       )}
       <Actions>{children}</Actions>

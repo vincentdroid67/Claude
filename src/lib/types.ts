@@ -37,6 +37,23 @@ export interface Card {
 
 export type Result = "correct" | "almost" | "wrong";
 
+// ---------- conjugation (since DB version 3) ----------
+
+export type Person = "yo" | "tu" | "el" | "nosotros" | "vosotros" | "ellos";
+export type Tense = "presente" | "indefinido" | "imperfecto" | "futuro" | "perfecto";
+
+export interface VerbForm {
+  id: string;
+  wordId: string; // a Word with wordType "verb"
+  tense: Tense;
+  person: Person;
+  form: string; // "tengo"
+  irregular: boolean; // only known for presente: differs from the regular form
+}
+
+/** Learning state of one verb form. id = the VerbForm's id. Same scheduler as word cards. */
+export type ConjCard = Omit<Card, "direction">;
+
 export interface ReviewLog {
   id: string;
   cardId: string;

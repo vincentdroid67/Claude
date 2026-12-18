@@ -5,7 +5,7 @@ import { learningDayStart } from "../lib/dates";
 import { afterAnswer, afterPreview, answerMode, createSession, nextItem, type SessionCard, type SessionItem, type SessionState } from "../lib/session";
 import { planDay } from "../lib/stats";
 import type { Card, Result, Word } from "../lib/types";
-import { Actions, Preview, Question, Screen, Summary, TopBar } from "../components/quiz";
+import { Actions, Preview, Question, Screen, Summary, TopBar, WordRows } from "../components/quiz";
 
 interface Tally {
   answers: number;
@@ -93,6 +93,7 @@ export default function Learn({ onlyWordIds }: { onlyWordIds?: string[] }) {
   if (!loaded) return <Screen top={<TopBar />} />;
 
   if (!item || !session) {
+    const wrongWords = tally.mistakes.map((id) => words.get(id)).filter((w): w is Word => !!w);
     if (tally.answers === 0) {
       return (
         <Screen top={<TopBar />}>
@@ -107,7 +108,7 @@ export default function Learn({ onlyWordIds }: { onlyWordIds?: string[] }) {
       );
     }
     return (
-      <Summary title="Geschafft." answers={tally.answers} good={tally.good} mistakes={tally.mistakes.map((id) => words.get(id)).filter((w): w is Word => !!w)}>
+      <Summary title="Geschafft." answers={tally.answers} good={tally.good} mistakes={wrongWords.length > 0 && <WordRows words={wrongWords} />}>
         <button className="btn-primary w-full" onClick={() => navigate("/")} autoFocus>
           Zur Startseite
         </button>

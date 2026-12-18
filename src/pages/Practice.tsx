@@ -1,14 +1,23 @@
+import type { ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db";
 import { navigate } from "../hooks";
 import { mistakeList } from "../lib/practice";
+import { planConj } from "../lib/conjugation";
 import { LinkRow, PageHeader } from "../components/ui";
 
 /** Overview of the extra practice modes. The daily plan stays on the start page. */
 export default function Practice() {
   const counts = useLiveQuery(async () => {
-    const [words, cards, logs] = await Promise.all([db.words.toArray(), db.cards.toArray(), db.logs.toArray()]);
-    return { mistakes: mistakeList(words, cards, logs).length };
+    const [words, cards, logs, conjCards, forms] = await Promise.all([
+      db.words.toArray(),
+      db.cards.toArray(),
+      db.logs.toArray(),
+      db.conjCards.toArray(),
+      db.verbForms.toArray(),
+    ]);
+    const conj = planConj(conjCards, forms, Date.now());
+    return { mistakes: mistakeList(words, cards, logs).length, conj: conj.reviews.length + conj.fresh.length };
   }, []);
 
   return (
@@ -22,10 +31,20 @@ export default function Practice() {
           title="Fehler-Liste"
           text="Wörter, die du oft falsch hast."
           onClick={() => navigate("/mistakes")}
-          badge={counts && counts.mistakes > 0 ? <span className="rounded-full bg-bad/15 px-2.5 py-0.5 font-semibold text-bad tabular-nums">{counts.mistakes}</span> : undefined}
+          badge={counts && counts.mistakes > 0 ? <Badge className="bg-bad/15 text-bad">{counts.mistakes}</Badge> : undefined}
         />
-        <LinkRow icon="verb" title="Konjugieren" text="Verbformen üben, z. B. tener, yo: tengo." onClick={() => navigate("/conj")} />
+        <LinkRow
+          icon="verb"
+          title="Konjugieren"
+          text="Verbformen üben, z. B. tener, yo: tengo."
+          onClick={() => navigate("/conj")}
+          badge={counts && counts.conj > 0 ? <Badge className="bg-jacaranda/15 text-jacaranda">{counts.conj}</Badge> : undefined}
+        />
       </div>
     </div>
   );
+}
+
+function Badge({ className, children }: { className: string; children: ReactNode }) {
+  return <span className={`rounded-full px-2.5 py-0.5 font-semibold tabular-nums ${className}`}>{children}</span>;
 }

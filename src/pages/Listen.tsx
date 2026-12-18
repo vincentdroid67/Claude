@@ -8,7 +8,7 @@ import { listenChoices, score, sortTags, wordsWithTags } from "../lib/practice";
 import { shuffle } from "../lib/session";
 import type { Result, Word } from "../lib/types";
 import { Icon, PageHeader, RESULT_STYLE, SpanishWord, SpeakButton, TagPicker } from "../components/ui";
-import { Actions, Example, Prompt, Screen, Summary, TopBar } from "../components/quiz";
+import { Actions, Example, Prompt, Screen, Summary, TopBar, WordRows } from "../components/quiz";
 
 /** Short rounds: easier to keep going with LRS. */
 const ROUND_SIZE = 20;
@@ -64,7 +64,7 @@ export default function Listen() {
     const s = score(answers);
     const wrong = s.wrongWordIds.map((id) => round.find((w) => w.id === id)).filter((w): w is Word => !!w);
     return (
-      <Summary title={`Ergebnis: ${s.percent} %`} answers={s.answers} good={s.good} mistakes={wrong}>
+      <Summary title="Runde fertig." answers={s.answers} good={s.good} mistakes={wrong.length > 0 && <WordRows words={wrong} />}>
         <div className="grid gap-3">
           <button className="btn-primary w-full" onClick={() => start(chosen)}>
             Neue Runde
@@ -139,11 +139,12 @@ function ListenQuestion({ word, pool, top, onAnswer, onNext }: { word: Word; poo
         {choices.map((c) => {
           const right = c === word.german;
           const state = !picked ? null : right ? "correct" : c === picked ? "wrong" : null;
+          if (picked && !state) return null; // after the answer: only your pick and the right one
           const style = state ? RESULT_STYLE[state] : null;
           return (
             <button
               key={c}
-              className={`flex min-h-[2.8rem] items-center gap-3 rounded-[1rem] border-2 px-4 py-2 text-left text-[1.1rem] font-semibold ${style ? style.tint : "border-transparent bg-raised"} ${picked && !state ? "opacity-50" : ""}`}
+              className={`flex min-h-[2.8rem] items-center gap-3 rounded-[1rem] border-2 px-4 py-2 text-left text-[1.1rem] font-semibold ${style ? style.tint : "border-transparent bg-raised"}`}
               onClick={() => pick(c)}
               disabled={!!picked}
               lang="de"

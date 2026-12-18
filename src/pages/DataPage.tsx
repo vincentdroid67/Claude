@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { addWords, clearAll, db, exportAll, getLastBackupAt, importAll, parseBackup, setLastBackupAt } from "../db";
-import { parseCsv, type CsvRow } from "../lib/csv";
+import { addWords, clearAll, db, exportAll, getLastBackupAt, importAll, parseBackup, setLastBackupAt, type Backup } from "../db";
+import { CSV_HEADER, parseCsv, type CsvRow } from "../lib/csv";
 import { formatDate } from "../lib/dates";
-import { PageHeader, Section } from "../components/ui";
+import { mergeBackups } from "../lib/merge";
+import { CHATBOT_PROMPT } from "../lib/chatbotPrompt";
+import { Icon, PageHeader, Section } from "../components/ui";
 
 async function readFile(): Promise<string | null> {
   return new Promise((resolve) => {
@@ -42,6 +44,25 @@ async function saveFile(name: string, text: string) {
   return true;
 }
 
+/** Copy to the clipboard. Older iOS Safari needs the hidden-textarea way. */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.readOnly = true;
+    ta.style.cssText = "position:fixed;top:0;opacity:0;font-size:16px";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  }
+}
+
 const STATUS = {
   new: { text: "✓ neu", cls: "text-good" },
   duplicate: { text: "= doppelt", cls: "text-almost" },
@@ -52,6 +73,8 @@ export default function DataPage() {
   const [msg, setMsg] = useState<string | null>(null);
   const [csvText, setCsvText] = useState("");
   const [rows, setRows] = useState<CsvRow[] | null>(null);
+  const [pending, setPending] = useState<Backup | null>(null); // chosen backup file, waiting for "merge" or "replace"
+  const [copied, setCopied] = useState<boolean | null>(null);
   const lastBackup = useLiveQuery(() => getLastBackupAt(), []);
 
   async function onExport() {
@@ -68,14 +91,33 @@ export default function DataPage() {
     const text = await readFile();
     if (!text) return;
     try {
-      const backup = parseBackup(text);
-      if (!confirm(`Achtung: Alle aktuellen Daten werden ersetzt.\nBackup mit ${backup.words.length} Wörtern einspielen?`)) return;
-      await importAll(backup);
-      await setLastBackupAt(Date.now());
-      setMsg(`✓ Backup eingespielt (${backup.words.length} Wörter).`);
+      setPending(parseBackup(text));
+      setMsg(null);
     } catch (e) {
       setMsg(`✗ ${(e as Error).message}`);
     }
+  }
+
+  async function onMerge() {
+    if (!pending) return;
+    const local = await exportAll();
+    const merged = mergeBackups(local, pending);
+    await importAll(merged);
+    setPending(null);
+    setMsg(`✓ Zusammengeführt. Jetzt ${merged.words.length} Wörter (${merged.words.length - local.words.length} neu).`);
+  }
+
+  async function onReplace() {
+    if (!pending) return;
+    if (!confirm(`Alle Daten auf diesem Gerät werden ersetzt.\nBackup mit ${pending.words.length} Wörtern einspielen?`)) return;
+    await importAll(pending);
+    await setLastBackupAt(Date.now());
+    setPending(null);
+    setMsg(`✓ Backup eingespielt (${pending.words.length} Wörter).`);
+  }
+
+  async function onCopyPrompt() {
+    setCopied(await copyText(CHATBOT_PROMPT));
   }
 
   async function preview(text: string) {
@@ -121,14 +163,45 @@ export default function DataPage() {
         <p className="muted">Letztes Backup: {lastBackup ? formatDate(lastBackup) : "noch nie"}</p>
         <button className="btn-primary w-full" onClick={onExport}>Backup speichern</button>
         <button className="btn w-full" onClick={onImportBackup}>Backup einspielen</button>
+        {pending && (
+          <div className="space-y-3 rounded-[1rem] border-2 border-jacaranda/50 p-4">
+            <p className="font-semibold">
+              Backup {pending.exportedAt ? `vom ${formatDate(pending.exportedAt)} ` : ""}mit {pending.words.length} Wörtern
+            </p>
+            <button className="btn-primary w-full" onClick={onMerge}>Zusammenführen</button>
+            <p className="muted">Behält alles von beiden Geräten. Für iPhone und iPad.</p>
+            <button className="btn w-full" onClick={onReplace}>Alles ersetzen</button>
+            <p className="muted">Löscht die Daten hier. Danach gilt nur das Backup.</p>
+            <button className="btn-quiet w-full" onClick={() => setPending(null)}>Abbrechen</button>
+          </div>
+        )}
+      </Section>
+
+      <Section title="iPhone und iPad abgleichen">
+        <ol className="list-decimal space-y-1 pl-6">
+          <li>iPhone: „Backup speichern“, dann AirDrop an das iPad.</li>
+          <li>iPad: „Backup einspielen“, dann „Zusammenführen“.</li>
+          <li>Hast du auch auf dem iPad gelernt? Dann dasselbe umgekehrt.</li>
+        </ol>
+        <p className="muted">Ohne Konto und ohne Server. Gelöschte Wörter können dabei zurückkommen.</p>
       </Section>
 
       <Section title="Liste importieren (CSV)">
-        <p className="muted">Eine Zeile pro Wort, getrennt mit ;</p>
-        <p className="muted">Mehrere Bedeutungen in "Anführungszeichen".</p>
+        <p className="muted">Fotos von Vokabelseiten macht ein Chatbot zur Liste. Kopiere die Anleitung und schick sie mit den Fotos mit.</p>
+        <button className="btn w-full" onClick={onCopyPrompt}>
+          <Icon name="copy" />
+          {copied ? "Kopiert" : "Anleitung für Chatbot kopieren"}
+        </button>
+        {copied === false && (
+          <>
+            <p className="text-bad">Kopieren ging nicht. Markiere den Text und kopiere ihn selbst.</p>
+            <textarea className="field min-h-[8rem] text-[0.9rem]" readOnly value={CHATBOT_PROMPT} onFocus={(e) => e.target.select()} />
+          </>
+        )}
+        <p className="muted">Eine Zeile pro Wort, getrennt mit ;. Mehrere Bedeutungen in "Anführungszeichen".</p>
         <pre className="overflow-x-auto rounded-[0.8rem] bg-night p-3 text-[0.85rem] text-mute">
-{`spanish;german;article;type;exampleEs;exampleDe;tags
-mesa;"Tisch; Schreibtisch";la;noun;La mesa es grande.;Der Tisch ist groß.;Lektion 3`}
+{`${CSV_HEADER}
+mesa;"Tisch; Schreibtisch";la;noun;La mesa es grande.;Der Tisch ist groß.;Unidad 3`}
         </pre>
         <button className="btn w-full" onClick={onCsvFile}>Datei wählen</button>
         <label className="label" htmlFor="csv">oder hier einfügen:</label>

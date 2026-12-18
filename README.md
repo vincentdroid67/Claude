@@ -11,8 +11,8 @@ Die genaue Beschreibung steht in [spec.md](spec.md).
 4. Starte die App ab jetzt immer über das Icon.
 
 **Wichtig:**
-- Jedes Gerät hat seinen **eigenen Speicher**. iPhone und iPad teilen keine Daten.
-- Daten von einem Gerät aufs andere: **Backup speichern** → Datei per AirDrop schicken → dort **Backup einspielen**.
+- Jedes Gerät hat seinen **eigenen Speicher**. iPhone und iPad teilen keine Daten von selbst.
+- Abgleichen: **Backup speichern** → Datei per AirDrop schicken → dort **Backup einspielen** → **Zusammenführen**.
 - Mach regelmäßig ein Backup. Die App erinnert dich nach 14 Tagen.
 
 ## Wo wird gespeichert?
@@ -36,8 +36,10 @@ npm run build    # fertige App in den Ordner dist/ bauen
 
 | Ordner | Inhalt |
 |---|---|
-| `src/lib/` | Lernlogik ohne Oberfläche: Scheduler, Antwortprüfung, Sitzung, CSV, Statistik |
-| `src/db.ts` | Datenbank (Dexie / IndexedDB), Backup |
-| `src/pages/` | Bildschirme: Start, Lernen, Wörter, Hinzufügen, Statistik, Einstellungen, Backup |
-| `src/components/` | Bausteine: Akzent-Leiste, Lautsprecher, Unterschied-Anzeige |
-| `tests/` | Unit-Tests (Vitest) |
+| `src/lib/` | Lernlogik ohne Oberfläche: FSRS-Scheduler, Antwortprüfung, Sitzung, CSV, Statistik, Üben, Konjugation, Zusammenführen, Chatbot-Anleitung |
+| `src/db.ts` | Datenbank (Dexie / IndexedDB) mit Versionen und Migrationen, Backup |
+| `src/pages/` | Bildschirme: Start, Lernen, Üben (Prüfung, Hören, Fehler-Liste, Konjugieren), Wörter, Hinzufügen, Statistik, Einstellungen, Backup |
+| `src/components/ui.tsx` | Bausteine: Symbole, Akzent-Leiste, Lautsprecher, Unterschied-Anzeige, Leiste unten |
+| `src/components/quiz.tsx` | Bausteine für jede Abfrage: Frage, Vorschau, Lösung, Beispielsatz, Eselsbrücke, Ergebnis |
+| `tests/` | Unit-Tests (Vitest), auch für Datenbank-Upgrades |
+| `research.md` | 15 Studien zum Vokabellernen, mit Quellen, und was daraus in der App steckt |

@@ -6,7 +6,7 @@ import { buildExam, score, sortTags, wordsWithTags, type ExamDirection } from ".
 import { answerMode } from "../lib/session";
 import type { Card, Result, Word } from "../lib/types";
 import { Choice, PageHeader, TagPicker } from "../components/ui";
-import { Question, Summary, TopBar } from "../components/quiz";
+import { Question, Summary, TopBar, WordRows } from "../components/quiz";
 
 const DIRECTIONS: { value: ExamDirection; label: string }[] = [
   { value: "es-de", label: "Spanisch → Deutsch" },
@@ -50,7 +50,7 @@ export default function Exam() {
           <p className="text-mute">Gib deinen Wörtern zuerst Tags, z. B. „Unidad 1“.</p>
         ) : (
           <>
-            <h2 className="mb-3 font-semibold">Unidades wählen</h2>
+            <h2 className="mb-3 font-semibold">Unidad oder Tag wählen</h2>
             <TagPicker tags={allTags} selected={tags} onChange={setTags} />
             <p className="mt-3 text-mute">{chosen.length} Wörter</p>
 
@@ -78,7 +78,7 @@ export default function Exam() {
     const s = score(answers);
     const wrongWords = s.wrongWordIds.map((id) => wordById.get(id)).filter((w): w is Word => !!w);
     return (
-      <Summary title={`Ergebnis: ${s.percent} %`} answers={s.answers} good={s.good} mistakes={wrongWords}>
+      <Summary title="Prüfung fertig." answers={s.answers} good={s.good} mistakes={wrongWords.length > 0 && <WordRows words={wrongWords} />}>
         <div className="grid gap-3">
           {wrongWords.length > 0 && (
             <button className="btn-primary w-full" onClick={() => start(wrongWords)}>

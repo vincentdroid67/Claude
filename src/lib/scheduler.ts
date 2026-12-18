@@ -11,8 +11,11 @@ import { FSRSAlgorithm, generatorParameters, type FSRSState } from "ts-fsrs";
 import type { Card, ReviewLog, Result, Settings } from "./types";
 import { addDays, daysBetween, learningDayStart } from "./dates";
 
+/** Anything with a learning state: word cards and verb-form cards. */
+type Schedulable = Omit<Card, "direction">;
+
 export interface Scheduler {
-  schedule(card: Card, result: Result, now: number, settings: Settings): Card;
+  schedule<T extends Schedulable>(card: T, result: Result, now: number, settings: Settings): T;
 }
 
 /** Target: you still know a word with 90 % probability when it comes back. */
@@ -64,7 +67,7 @@ export function retrievability(card: Card, now: number, dayStartsAtHour: number)
   return fsrs.forgetting_curve(elapsed, card.stability);
 }
 
-function memoryOf(card: Card): FSRSState | null {
+function memoryOf(card: Schedulable): FSRSState | null {
   return card.stability && card.difficulty ? { stability: card.stability, difficulty: card.difficulty } : null;
 }
 
@@ -76,7 +79,7 @@ export function createFsrsScheduler(random: () => number = Math.random): Schedul
       const memory = memoryOf(card);
       const elapsed = memory && card.lastReviewed !== undefined ? Math.max(0, daysBetween(card.lastReviewed, now, h)) : 0;
       const next = fsrs.next_state(memory, elapsed, RATING[result]);
-      const base: Card = {
+      const base = {
         ...card,
         stability: next.stability,
         difficulty: next.difficulty,

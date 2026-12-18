@@ -14,8 +14,10 @@ export interface CsvRow {
   word?: Omit<Word, "id" | "createdAt">;
 }
 
-const ARTICLES = ["el", "la", "los", "las"];
-const TYPES: WordType[] = ["noun", "verb", "adjective", "adverb", "phrase", "other"];
+/** First line of a CSV file. parseCsv reads the columns in this order. */
+export const CSV_HEADER = "spanish;german;article;type;exampleEs;exampleDe;tags";
+export const ARTICLES = ["el", "la", "los", "las"];
+export const TYPES: WordType[] = ["noun", "verb", "adjective", "adverb", "phrase", "other"];
 
 /** Key for duplicate checks: spanish word, case and spaces ignored. */
 export function duplicateKey(spanish: string): string {
