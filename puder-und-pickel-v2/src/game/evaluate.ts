@@ -153,10 +153,11 @@ export interface Verdict {
   line: string;
 }
 
-export function kissesFor(score: number): 0 | 1 | 2 | 3 {
-  if (score >= 0.9) return 3;
-  if (score >= 0.7) return 2;
-  if (score >= 0.45) return 1;
+/** Picky customers and stars want more for the same kisses. */
+export function kissesFor(score: number, strict = false): 0 | 1 | 2 | 3 {
+  if (score >= (strict ? 0.95 : 0.9)) return 3;
+  if (score >= (strict ? 0.8 : 0.7)) return 2;
+  if (score >= (strict ? 0.55 : 0.45)) return 1;
   return 0;
 }
 
@@ -167,12 +168,12 @@ const LINES: Record<0 | 1 | 2 | 3, string[]> = {
   0: ['Das war nicht mein Auftrag!', 'So gehe ich nicht vor die Tür.'],
 };
 
-export function evaluate(reqs: Req[], a: Analysis, skin: SkinStats, basePay: number, pickLine = 0): Verdict {
+export function evaluate(reqs: Req[], a: Analysis, skin: SkinStats, basePay: number, pickLine = 0, strict = false): Verdict {
   const results = reqs.map((r) => checkReq(r, a));
   const weights = results.map((r) => (r.req.kind === 'clean' ? 1.5 : 1));
   const total = weights.reduce((s, w) => s + w, 0) || 1;
   const score = results.reduce((s, r, i) => s + r.score * weights[i], 0) / total;
-  const kisses = kissesFor(score);
+  const kisses = kissesFor(score, strict);
   const pay = Math.round(basePay * (0.3 + 0.7 * score));
   const popQuality = skin.total > 0 ? skin.cleanPops / skin.total : 1;
   const tip = Math.max(0, Math.round(kisses * 3 + popQuality * 4 - skin.mirrorGoo * 4 - skin.messyPops));

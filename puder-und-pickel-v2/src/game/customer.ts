@@ -4,6 +4,7 @@ import { makeRng, pick, int, range, chance, shuffle, pickWeighted, type Rng } fr
 import { randomLook } from './look';
 import { pimpleSpots } from './spots';
 import { OCCASIONS, NAMES, type Occasion } from '../data/occasions';
+import { TRAITS, PROMI_NAMES, PROMI_OCCASIONS, PROMI_WISHES, hurryTime, type Trait } from '../data/traits';
 import { missingFor, type Req } from './orders';
 import type { Look } from '../render/face';
 import type { Scar } from './save';
@@ -26,6 +27,8 @@ export interface Extras {
   zyste: boolean;
   haare: number;
   chinHairs: number;
+  /** more normal pimples than the skin type gives */
+  more?: number;
 }
 
 const NO_EXTRAS: Extras = { riesig: false, zyste: false, haare: 0, chinHairs: 0 };
@@ -46,6 +49,10 @@ export interface Customer {
   skinType: SkinType;
   pimples: PimpleSpec[];
   scars: Scar[];
+  /** difficult customers */
+  trait?: Trait;
+  /** in a hurry: seconds you have */
+  timeLimit?: number;
 }
 
 function ageFor(r: Rng, o: Occasion): number {
@@ -55,7 +62,7 @@ function ageFor(r: Rng, o: Occasion): number {
 }
 
 export function placePimples(r: Rng, look: Look, skin: SkinType, wantBeule: boolean, extras: Extras = NO_EXTRAS): PimpleSpec[] {
-  const count = skin === 'rein' ? int(r, 2, 3) : skin === 'normal' ? int(r, 4, 6) : int(r, 7, 9);
+  const count = (skin === 'rein' ? int(r, 2, 3) : skin === 'normal' ? int(r, 4, 6) : int(r, 7, 9)) + (extras.more ?? 0);
   const spots = shuffle(r, pimpleSpots(look));
   const out: PimpleSpec[] = [];
   let beules = 0;
@@ -134,6 +141,51 @@ export function generateCustomer(seed: number, day: number, owned: readonly stri
   };
 }
 
+/** Extra wishes for a picky customer. All of them go with "Nicht zu viel". */
+const PICKY_EXTRAS: Req[] = [
+  { kind: 'mascara' },
+  { kind: 'gloss' },
+  { kind: 'brows' },
+  { kind: 'highlight' },
+  { kind: 'contour' },
+  { kind: 'cheeks', family: 'rosa' },
+  { kind: 'liner', wing: false },
+  { kind: 'lashes' },
+];
+
+/** Turns a customer into a difficult one. Null when that would not be fair with what you own. */
+export function makeDifficult(c: Customer, trait: Trait, r: Rng, owned: readonly string[], day: number): Customer | null {
+  switch (trait) {
+    case 'eilig':
+      return { ...c, trait, timeLimit: hurryTime(c.reqs.length, c.pimples.length) };
+    case 'notfall': {
+      // only when the order says the skin must be clean, else the pimples would not matter
+      if (!c.reqs.some((q) => q.kind === 'clean')) return null;
+      const pimples = placePimples(r, c.look, 'unrein', true, { riesig: true, zyste: owned.includes('dampf') && chance(r, 0.5), haare: 0, chinHairs: 0, more: 3 });
+      return { ...c, trait, skinType: 'unrein', pimples };
+    }
+    case 'waehlerisch': {
+      const subtle = c.reqs.some((q) => q.kind === 'subtle');
+      const extra = shuffle(r, PICKY_EXTRAS)
+        .filter((q) => !c.reqs.some((x) => x.kind === q.kind) && !(subtle && q.kind === 'lashes') && missingFor([q], owned).length === 0)
+        .slice(0, 2);
+      if (extra.length < 2) return null;
+      return { ...c, trait, reqs: [...c.reqs, ...extra] };
+    }
+    case 'empfindlich':
+      return { ...c, trait };
+    case 'promi': {
+      const options = PROMI_OCCASIONS.filter((id) => {
+        const o = OCCASIONS.find((x) => x.id === id)!;
+        return o.minDay <= day && missingFor(o.build(makeRng(c.seed + 7)), owned).length === 0;
+      });
+      if (!options.length) return null;
+      const star = generateCustomer(c.seed, day, owned, pick(r, options));
+      return { ...star, trait, name: pick(r, PROMI_NAMES), wish: pick(r, PROMI_WISHES) };
+    }
+  }
+}
+
 /** The appointment book for one day. Day 1 starts gentle. */
 export function generateDay(day: number, owned: readonly string[], seedBase: number): Customer[] {
   const out: Customer[] = [];
@@ -155,6 +207,21 @@ export function generateDay(day: number, owned: readonly string[], seedBase: num
     used.add(c.name);
     used.add(c.occasion);
     out.push(c);
+  }
+  // from day 3 one customer a day can be difficult
+  const tr = makeRng((seedBase * 131 + day * 977) >>> 0);
+  if (day >= 3 && chance(tr, day >= 5 ? 0.85 : 0.6)) {
+    const slot = int(tr, day === 3 ? 1 : 0, 2);
+    const options = TRAITS.filter((t) => t.minDay <= day);
+    for (let tries = 0; tries < 4; tries++) {
+      const trait = pickWeighted(tr, options, (t) => t.weight).id;
+      const hard = makeDifficult(out[slot], trait, tr, owned, day);
+      // a challenge, never a trap: you can always do the whole order
+      if (hard && missingFor(hard.reqs, owned).length === 0 && !out.some((o, i) => i !== slot && o.occasion === hard.occasion)) {
+        out[slot] = hard;
+        break;
+      }
+    }
   }
   return out;
 }

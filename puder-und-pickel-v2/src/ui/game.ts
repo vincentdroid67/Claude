@@ -6,6 +6,7 @@ import { RAINBOW } from '../render/paint';
 import type { PimpleKind } from '../game/customer';
 import { CATEGORIES, PRODUCTS, RARE_PRODUCTS, productById, tierOf, type Category, type Kind, type Product } from '../data/catalog';
 import { TOOLS } from '../data/tools';
+import { SENSITIVE_ZONE, traitById } from '../data/traits';
 import { DECOR, decorById, type DecorSlot } from '../data/decor';
 import { generateDay, type Customer } from '../game/customer';
 import { checkReq, evaluate, EMPTY_ANALYSIS, type Analysis, type SkinStats, type Verdict } from '../game/evaluate';
@@ -60,6 +61,9 @@ const HOW_TO: Record<Kind, string> = {
   freckles: 'Tupf über Nase und Wangen.',
   lashes: 'Tippe auf ein Auge.',
 };
+
+/** What a customer pays at most, bonus included. */
+const maxPay = (c: Customer) => Math.round(c.pay * (traitById(c.trait)?.payFactor ?? 1));
 
 const RAINBOW_SWATCH = 'conic-gradient(#FF8FC7, #FFD966, #8EE3B5, #8CC8FF, #C9A2FF, #FF8FC7)';
 
@@ -149,6 +153,10 @@ export class Game {
 
   private bubbleTimer = 0;
   private shopTab: 'makeup' | 'tools' | 'decor' = 'makeup';
+  // customers in a hurry
+  private timeLeft = 0;
+  private timerShown = -1;
+  private late = false;
   private tableEl!: HTMLElement;
 
   private embedded: boolean;
@@ -267,10 +275,38 @@ export class Game {
   private renderTop(): void {
     clear(this.top);
     if (this.phase === 'title') return;
-    this.top.append(
-      h('span', { class: 'plate' }, `Tag ${this.save.day}`),
-      h('span', { class: 'plate money', 'aria-label': `Geld: ${this.save.money} Euro` }, euro(this.save.money)),
-    );
+    const timer = this.cur?.timeLimit && (this.phase === 'skin' || this.phase === 'makeup') ? h('span', { class: 'plate timer', role: 'timer' }) : null;
+    this.top.append(h('span', { class: 'plate' }, `Tag ${this.save.day}`));
+    if (timer) this.top.append(timer);
+    this.top.append(h('span', { class: 'plate money', 'aria-label': `Geld: ${this.save.money} Euro` }, euro(this.save.money)));
+    if (timer) this.showTimer(timer);
+  }
+
+  private showTimer(el = this.top.querySelector<HTMLElement>('.timer')): void {
+    if (!el) return;
+    const sec = Math.max(0, Math.ceil(this.timeLeft));
+    el.textContent = sec > 0 ? `Noch ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : 'Zu spät';
+    el.classList.toggle('hurry', sec > 0 && sec <= 20);
+    el.classList.toggle('late', sec === 0);
+  }
+
+  /** Counts down while you work on a customer in a hurry. */
+  private timerTick(dt: number): void {
+    const c = this.cur;
+    if (!c?.timeLimit || this.late || !this.sheet.hidden || (this.phase !== 'skin' && this.phase !== 'makeup')) return;
+    this.timeLeft -= dt;
+    const sec = Math.max(0, Math.ceil(this.timeLeft));
+    if (sec !== this.timerShown) {
+      this.timerShown = sec;
+      this.showTimer();
+      if (sec > 0 && sec <= 5) buzz(15);
+    }
+    if (this.timeLeft <= 0) {
+      this.late = true;
+      this.say('Oh nein! Jetzt komme ich zu spät.', 3.5);
+      sfx.sfxBell();
+      buzz(60);
+    }
   }
 
   private setPhase(p: Phase): void {
@@ -370,8 +406,9 @@ export class Game {
           h('span', { class: 'appt-time' }, SLOTS[i]),
           h('span', { class: 'appt-name' }, `${c.name}, ${c.age}`),
           h('span', { class: 'appt-title' }, c.title),
-          h('span', { class: 'appt-pay' }, done ? `Verdient: ${euro(done.earned)}` : `Lohn bis ${euro(c.pay)}`),
+          h('span', { class: 'appt-pay' }, done ? `Verdient: ${euro(done.earned)}` : `Lohn bis ${euro(maxPay(c))}`),
         ),
+        c.trait && !done ? h('span', { class: 'trait-tape' }, traitById(c.trait)!.label) : null,
         done ? h('span', { class: 'stamp', html: `Fertig<span class="stamp-kisses">${[0, 1, 2].map((k) => kissSvg(k < done.kisses)).join('')}</span>` }) : null,
       );
       if (!done) note.addEventListener('click', () => this.startCustomer(c));
@@ -441,8 +478,15 @@ export class Game {
     this.doneReqs.clear();
     this.warnedResidue = false;
     this.saidGlass = false;
+    this.timeLeft = c.timeLimit ?? 0;
+    this.timerShown = -1;
+    this.late = false;
     this.stage.setCustomer(c);
     this.stage.startSkin();
+    if (c.trait === 'empfindlich' && this.stage.pimples) {
+      this.stage.pimples.zoneSoft = SENSITIVE_ZONE.soft;
+      this.stage.pimples.zoneHard = SENSITIVE_ZONE.hard;
+    }
     const home = this.stage.homeCam();
     if (!reducedMotion()) {
       this.stage.cam = { x: home.x, y: home.y + 320, z: 1 };
@@ -459,6 +503,7 @@ export class Game {
         'div',
         { class: 'intro-table' },
         h('p', { class: 'table-text' }, `${c.name} hat ${c.pimples.length} Pickel. Erst die Haut, dann das Make-up.`),
+        c.trait ? h('p', { class: 'table-text trait-text' }, h('b', {}, `${traitById(c.trait)!.label} `), traitById(c.trait)!.text, c.timeLimit ? ` Du hast ${Math.floor(c.timeLimit / 60)}:${String(c.timeLimit % 60).padStart(2, '0')} Minuten.` : '') : null,
         button('Los geht’s', () => this.startSkin(), { class: 'btn primary big' }),
       ),
     );
@@ -480,6 +525,7 @@ export class Game {
       'button',
       { type: 'button', class: `order${open ? '' : ' small'}`, 'aria-expanded': String(open), 'aria-label': 'Auftrag' },
       h('span', { class: 'tape-strip', 'aria-hidden': 'true' }),
+      c.trait ? h('span', { class: 'trait-tape' }, traitById(c.trait)!.label) : null,
       h('span', { class: 'order-head' }, c.title),
       list,
       h('span', { class: 'order-count' }),
@@ -950,7 +996,11 @@ export class Game {
       messyPops: this.stats.messy,
       mirrorGoo: clamp(this.stage.goo.coverage() / 0.12, 0, 1),
     };
-    const v = evaluate(c.reqs, this.analysis, skin, c.pay, Math.floor(Math.random() * 3));
+    const trait = traitById(c.trait);
+    // in a hurry and too late: no bonus, no tip
+    const bonus = trait && !this.late ? trait.payFactor : 1;
+    const v = evaluate(c.reqs, this.analysis, skin, Math.round(c.pay * bonus), Math.floor(Math.random() * 3), trait?.strict ?? false);
+    if (this.late) v.tip = 0;
     const earned = v.pay + v.tip;
     this.stage.zoomHome(0.5);
     this.stage.expr = { eyes: v.kisses >= 2 ? 'happy' : 'open', browLift: v.kisses === 3 ? 0.6 : 0, look: [0, 0] };
@@ -965,6 +1015,8 @@ export class Game {
         pimples: this.save.totals.pimples + this.stats.popped,
         kisses: this.save.totals.kisses + v.kisses,
         earned: this.save.totals.earned + earned,
+        difficult: this.save.totals.difficult + (trait ? 1 : 0),
+        promi: this.save.totals.promi + (c.trait === 'promi' ? 1 : 0),
       },
     };
     save = addPhoto(save, { id: `${this.save.day}-${c.id}`, name: c.name, title: c.title, kisses: v.kisses, day: this.save.day, img: photo });
@@ -997,6 +1049,14 @@ export class Game {
       h('p', { class: 'receipt-head' }, 'Quittung'),
       h('p', { class: 'line' }, h('span', {}, 'Auftrag erfüllt'), h('b', {}, `${Math.round(v.score * 100)} %`)),
       h('p', { class: 'line' }, h('span', {}, 'Lohn'), h('b', {}, euro(v.pay))),
+      c.trait
+        ? h(
+            'p',
+            { class: 'line bonus' },
+            h('span', {}, this.late ? 'Zu spät: kein Bonus' : `Bonus: ${traitById(c.trait)!.label.replace('!', '')}`),
+            h('b', {}, this.late ? '–' : `× ${String(traitById(c.trait)!.payFactor).replace('.', ',')}`),
+          )
+        : null,
       h('p', { class: 'line' }, h('span', {}, 'Trinkgeld'), h('b', {}, euro(v.tip))),
       h('p', { class: 'line sum' }, h('span', {}, 'Zusammen'), h('b', {}, euro(v.pay + v.tip))),
       missed.length
@@ -1240,6 +1300,7 @@ export class Game {
   // ================================================================ frame tick
 
   private tick(_dt: number): void {
+    this.timerTick(_dt);
     if (this.phase === 'skin' || this.phase === 'intro') {
       const sim = this.stage.pimples;
       if (!sim) return;

@@ -136,6 +136,52 @@ button:disabled {
     0 2px 0 rgba(0, 0, 0, 0.3);
 }
 
+.plate.timer {
+  font-variant-numeric: tabular-nums;
+}
+.plate.timer.hurry {
+  color: #fff;
+  background: linear-gradient(180deg, #f07a86, #d43a4f 55%, #a3112c);
+  animation: hurry 1s ease-in-out infinite;
+}
+.plate.timer.late {
+  color: var(--ink);
+  background: #b9aca6;
+}
+@keyframes hurry {
+  50% {
+    transform: scale(1.08);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plate.timer.hurry {
+    animation: none;
+  }
+}
+
+/* difficult customers: a strip of red tape on the note */
+.trait-tape {
+  position: absolute;
+  top: -7px;
+  right: 10px;
+  z-index: 1;
+  padding: 4px 9px 3px;
+  font: 800 13px/1 var(--ui);
+  color: #fff;
+  background: var(--cherry);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+  transform: rotate(4deg);
+}
+.order .trait-tape {
+  right: -8px;
+  top: -9px;
+  transform: rotate(7deg);
+}
+.trait-text {
+  margin-top: 4px;
+  font-weight: 600;
+}
+
 /* ------------------------------------------------------------------ mirror */
 
 .mirror {

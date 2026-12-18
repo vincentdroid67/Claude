@@ -8,6 +8,7 @@ import { DECOR } from '../src/data/decor';
 import { tableTop } from '../src/ui/art';
 import { STARTER_PRODUCTS, PRODUCTS } from '../src/data/catalog';
 import { OCCASIONS } from '../src/data/occasions';
+import { PROMI_NAMES, PROMI_OCCASIONS, TRAITS, hurryTime } from '../src/data/traits';
 
 const a = (patch: Partial<Analysis>): Analysis => ({ ...EMPTY_ANALYSIS, ...patch });
 
@@ -100,6 +101,50 @@ describe('customers', () => {
     for (const o of OCCASIONS)
       for (const v of [0, 0.3, 0.5, 0.7, 0.99])
         for (const r of o.build(() => v)) if (r.kind !== 'subtle') expect(cheapestFor(r), `${o.id}: ${reqLabel(r)}`).not.toBeNull();
+  });
+});
+
+describe('difficult customers', () => {
+  const ALL = [...PRODUCTS.filter((p) => p.price >= 0).map((p) => p.id), 'pinzette', 'dampf'];
+
+  it('come from day 3, at most one a day, and every kind shows up', () => {
+    const seen = new Set<string>();
+    for (let base = 1; base < 80; base++) {
+      for (const day of [1, 2]) expect(generateDay(day, ALL, base).some((c) => c.trait)).toBe(false);
+      for (let day = 3; day <= 9; day++) {
+        const hard = generateDay(day, ALL, base).filter((c) => c.trait);
+        expect(hard.length).toBeLessThanOrEqual(1);
+        for (const c of hard) seen.add(c.trait!);
+      }
+    }
+    expect([...seen].sort()).toEqual(TRAITS.map((t) => t.id).sort());
+  });
+
+  it('are fair: each one fits its kind and can be done with what you own', () => {
+    for (let base = 1; base < 80; base++)
+      for (let day = 3; day <= 9; day++)
+        for (const owned of [STARTER_PRODUCTS, ALL])
+          for (const c of generateDay(day, owned, base)) {
+            if (c.trait) expect(missingFor(c.reqs, owned)).toEqual([]);
+            if (c.trait === 'eilig') expect(c.timeLimit).toBe(hurryTime(c.reqs.length, c.pimples.length));
+            if (c.trait === 'notfall') {
+              expect(c.pimples.length).toBeGreaterThanOrEqual(10);
+              expect(c.pimples.some((p) => p.kind === 'riesig')).toBe(true);
+              expect(c.reqs.some((q) => q.kind === 'clean')).toBe(true);
+            }
+            if (c.trait === 'waehlerisch') expect(missingFor(c.reqs.slice(-2), owned)).toEqual([]);
+            if (c.trait === 'promi') {
+              expect(PROMI_NAMES).toContain(c.name);
+              expect(PROMI_OCCASIONS).toContain(c.occasion);
+              expect(missingFor(c.reqs, owned)).toEqual([]);
+            }
+          }
+  });
+
+  it('picky ones give fewer kisses for the same work', () => {
+    expect(kissesFor(0.92)).toBe(3);
+    expect(kissesFor(0.92, true)).toBe(2);
+    expect(kissesFor(0.5, true)).toBe(0);
   });
 });
 
