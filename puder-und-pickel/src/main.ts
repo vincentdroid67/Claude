@@ -1,5 +1,10 @@
 import './styles.css';
 import { Game } from './ui/game';
+import { setHairTest } from './game/spots';
+import { hairHides } from './render/hairtest';
+
+// pimples never sit under a fringe
+setHairTest(hairHides);
 
 /** Hosts such as claude.ai show the game inside a sandboxed frame. */
 const embedded = (() => {

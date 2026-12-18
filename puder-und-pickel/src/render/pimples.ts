@@ -85,6 +85,11 @@ export class PimpleSim {
     return this.worms.length > 0 || (this.active !== null && (this.holding || this.pressure > 0.01));
   }
 
+  /** The skin step is over: worms still falling are gone (else they freeze on the face). */
+  clearFalling(): void {
+    this.worms = [];
+  }
+
   hit(x: number, y: number, slop = 16): Pimple | null {
     let best: Pimple | null = null;
     let bd = Infinity;

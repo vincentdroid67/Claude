@@ -169,6 +169,7 @@ export class Stage implements Projector {
 
   startMakeup(): void {
     if (!this.geo) return;
+    this.pimples?.clearFalling();
     this.paint = new PaintLayers(this.geo);
   }
 

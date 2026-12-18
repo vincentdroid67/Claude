@@ -3,7 +3,7 @@
 Ein Handy-Spiel. Kundinnen setzen sich an deinen Schminktisch.
 Erst drückst du ihre Pickel aus. Dann schminkst du sie nach ihrem Auftrag.
 
-Version 2 baut auf Version 1 auf. **Version 1 bleibt unverändert** im Ordner `puder-und-pickel/`.
+Version 2 baut auf Version 1 auf. **Version 1 bleibt** im Ordner `puder-und-pickel/`. Dort gibt es nur Fehler-Korrekturen.
 
 | Version | Adresse |
 | --- | --- |
