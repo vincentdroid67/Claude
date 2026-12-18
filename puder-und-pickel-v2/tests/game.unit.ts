@@ -3,7 +3,7 @@ import { checkReq, evaluate, kissesFor, EMPTY_ANALYSIS, type Analysis } from '..
 import { generateCustomer, generateDay } from '../src/game/customer';
 import { missingFor, reqLabel, productsFor, type Req } from '../src/game/orders';
 import { deltaEHex, mix, contrast } from '../src/game/color';
-import { buy, defaultSave, loadSave, normalize, writeSave, addPhoto, MAX_PHOTOS, type KeyValueStore } from '../src/game/save';
+import { buy, defaultSave, loadSave, normalize, writeSave, addPhoto, MAX_PHOTOS, OLD_SAVE_KEY, SAVE_KEY, type KeyValueStore } from '../src/game/save';
 import { STARTER_PRODUCTS, PRODUCTS } from '../src/data/catalog';
 import { OCCASIONS } from '../src/data/occasions';
 
@@ -142,6 +142,53 @@ describe('save', () => {
     const rich = buy({ ...s, money: 100 }, 'glitzer');
     expect(rich.ok && rich.save.money).toBe(100 - glitter.price);
     expect(buy(s, 'foundation')).toEqual({ ok: false, reason: 'owned' });
+  });
+
+  it('takes over the progress of version 1 once, without touching it', () => {
+    const store = memory();
+    const v1 = {
+      v: 1,
+      day: 4,
+      money: 55,
+      owned: [...STARTER_PRODUCTS, 'glitzer'],
+      dayOwned: [...STARTER_PRODUCTS],
+      seedBase: 99,
+      today: [{ id: 'c1', name: 'Lena', kisses: 2, earned: 40 }],
+      photos: [],
+      totals: { customers: 9, pimples: 41, kisses: 20, earned: 380 },
+      settings: { sound: false, vibration: true },
+    };
+    store.setItem(OLD_SAVE_KEY, JSON.stringify(v1));
+    const s = loadSave(store);
+    expect(s.v).toBe(2);
+    expect([s.day, s.money, s.seedBase]).toEqual([4, 55, 99]);
+    expect(s.owned).toContain('glitzer');
+    expect(s.today).toHaveLength(1);
+    expect(s.totals.pimples).toBe(41);
+    expect(s.totals.zysten).toBe(0);
+    expect(s.settings.sound).toBe(false);
+    expect(s.decor.wall).toBe('wand-gruen');
+    writeSave(store, { ...s, money: 1 });
+    expect(JSON.parse(store.data.get(OLD_SAVE_KEY)!).money).toBe(55);
+    expect(loadSave(store).money).toBe(1);
+    expect(store.data.has(SAVE_KEY)).toBe(true);
+  });
+
+  it('buys tools and decor, but not what comes with the salon', () => {
+    const s = { ...defaultSave(1), money: 200 };
+    const t = buy(s, 'pinzette');
+    expect(t.ok && t.save.owned).toContain('pinzette');
+    const d = buy(s, 'pflanze');
+    expect(d.ok && d.save.decor.owned).toContain('pflanze');
+    expect(d.ok && d.save.owned).not.toContain('pflanze');
+    expect(buy(s, 'wand-gruen')).toEqual({ ok: false, reason: 'owned' });
+    expect(buy(s, 'gibtsnicht')).toEqual({ ok: false, reason: 'unknown' });
+  });
+
+  it('drops decor you do not own', () => {
+    const s = normalize({ decor: { owned: ['pflanze'], wall: 'wand-nacht', items: ['pflanze', 'neon'] } });
+    expect(s.decor.wall).toBe('wand-gruen');
+    expect(s.decor.items).toEqual(['pflanze']);
   });
 
   it('keeps at most the newest photos', () => {

@@ -1,6 +1,8 @@
 // Game progress in localStorage. Everything is optional: the game also runs without storage.
 
-import { STARTER_PRODUCTS, productById } from '../data/catalog';
+import { PRODUCTS, STARTER_PRODUCTS, productById } from '../data/catalog';
+import { TOOLS, toolById } from '../data/tools';
+import { DECOR, DEFAULT_DECOR, decorById, type DecorSlot } from '../data/decor';
 
 export interface Photo {
   id: string;
@@ -18,21 +20,85 @@ export interface DayResult {
   earned: number;
 }
 
+/** What the game counts: per day (for the daily tasks) and in total (for the stickers). */
+export const COUNTER_KEYS = [
+  'customers',
+  'pimples',
+  'cleanPops',
+  'mitesser',
+  'beulen',
+  'riesig',
+  'zysten',
+  'haare',
+  'kisses',
+  'threeKiss',
+  'earned',
+  'lipsRed',
+  'glitter',
+  'cleanMirror',
+  'noOuch',
+  'steamed',
+  'regulars',
+  'difficult',
+  'promi',
+] as const;
+export type CounterKey = (typeof COUNTER_KEYS)[number];
+export type Counters = Record<CounterKey, number>;
+
+export interface Totals extends Counters {
+  cleanStreak: number;
+  bestCleanStreak: number;
+}
+
+export interface Scar {
+  x: number;
+  y: number;
+  size: number;
+  depth: number; // 1 light .. 3 deep
+}
+
+/** What a regular customer remembers between visits. */
+export interface RegularState {
+  visits: number;
+  lastDay: number;
+  hearts: number; // 0..5
+  skin: number; // 0 bad .. 1 great
+  scars: Scar[];
+  lastKisses: number;
+}
+
+export interface Quest {
+  id: string;
+  target: number;
+  reward: number;
+  done: boolean;
+}
+
 export interface SaveData {
-  v: 1;
+  v: 2;
   day: number;
   money: number;
+  /** Products and tools. */
   owned: string[];
   /** What you owned when the day began: keeps the day's customers the same after shopping. */
   dayOwned: string[];
   seedBase: number;
   today: DayResult[];
   photos: Photo[];
-  totals: { customers: number; pimples: number; kisses: number; earned: number };
+  totals: Totals;
+  dayStats: Counters;
   settings: { sound: boolean; vibration: boolean };
+  decor: { owned: string[]; wall: string; table: string; bulbs: string; items: string[] };
+  regulars: Record<string, RegularState>;
+  /** Which regulars come today, fixed when the day begins. */
+  plan: { day: number; visits: { id: string; chapter: number }[] } | null;
+  quests: { day: number; list: Quest[]; bonus: boolean };
+  stickers: string[];
 }
 
-export const SAVE_KEY = 'puder-und-pickel:v1';
+export const SAVE_KEY = 'puder-und-pickel:v2';
+/** Version 1 of the game: read once to carry its progress over, never written. */
+export const OLD_SAVE_KEY = 'puder-und-pickel:v1';
 export const MAX_PHOTOS = 24;
 
 export interface KeyValueStore {
@@ -41,9 +107,13 @@ export interface KeyValueStore {
   removeItem(key: string): void;
 }
 
+export function newCounters(): Counters {
+  return Object.fromEntries(COUNTER_KEYS.map((k) => [k, 0])) as Counters;
+}
+
 export function defaultSave(seedBase = Math.floor(Math.random() * 1e9)): SaveData {
   return {
-    v: 1,
+    v: 2,
     day: 1,
     money: 20,
     owned: [...STARTER_PRODUCTS],
@@ -51,55 +121,139 @@ export function defaultSave(seedBase = Math.floor(Math.random() * 1e9)): SaveDat
     seedBase,
     today: [],
     photos: [],
-    totals: { customers: 0, pimples: 0, kisses: 0, earned: 0 },
+    totals: { ...newCounters(), cleanStreak: 0, bestCleanStreak: 0 },
+    dayStats: newCounters(),
     settings: { sound: true, vibration: true },
+    decor: { owned: [DEFAULT_DECOR.wall, DEFAULT_DECOR.table, DEFAULT_DECOR.bulbs], ...DEFAULT_DECOR, items: [] },
+    regulars: {},
+    plan: null,
+    quests: { day: 0, list: [], bonus: false },
+    stickers: [],
   };
 }
 
-/** Accepts anything and returns a valid save, keeping what is usable. */
+const num = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+
+function counters(raw: unknown): Counters {
+  const r = obj(raw);
+  return Object.fromEntries(COUNTER_KEYS.map((k) => [k, Math.max(0, num(r[k], 0))])) as Counters;
+}
+
+function knownItem(id: string): boolean {
+  if (toolById(id)) return true;
+  try {
+    productById(id);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function decorState(raw: unknown): SaveData['decor'] {
+  const r = obj(raw);
+  const owned = strings(r.owned).filter((id) => decorById(id));
+  for (const id of Object.values(DEFAULT_DECOR)) if (!owned.includes(id)) owned.push(id);
+  const chosen = (slot: DecorSlot, fallback: string) => {
+    const id = r[slot];
+    return typeof id === 'string' && owned.includes(id) && decorById(id)?.slot === slot ? id : fallback;
+  };
+  return {
+    owned,
+    wall: chosen('wall', DEFAULT_DECOR.wall),
+    table: chosen('table', DEFAULT_DECOR.table),
+    bulbs: chosen('bulbs', DEFAULT_DECOR.bulbs),
+    items: strings(r.items).filter((id, i, all) => owned.includes(id) && decorById(id)?.slot === 'item' && all.indexOf(id) === i),
+  };
+}
+
+function regularState(raw: unknown): RegularState | null {
+  const r = obj(raw);
+  if (typeof r.visits !== 'number') return null;
+  const scars = Array.isArray(r.scars)
+    ? r.scars
+        .map(obj)
+        .filter((s) => typeof s.x === 'number' && typeof s.y === 'number')
+        .map((s) => ({ x: num(s.x, 0), y: num(s.y, 0), size: num(s.size, 4), depth: Math.min(3, Math.max(1, Math.round(num(s.depth, 1)))) }))
+        .slice(0, 6)
+    : [];
+  return {
+    visits: Math.max(0, Math.floor(num(r.visits, 0))),
+    lastDay: Math.max(0, Math.floor(num(r.lastDay, 0))),
+    hearts: Math.min(5, Math.max(0, Math.round(num(r.hearts, 1)))),
+    skin: Math.min(1, Math.max(0, num(r.skin, 0.5))),
+    scars,
+    lastKisses: Math.min(3, Math.max(0, Math.round(num(r.lastKisses, 2)))),
+  };
+}
+
+/** Accepts anything (also a save of version 1) and returns a valid save, keeping what is usable. */
 export function normalize(raw: unknown): SaveData {
   const d = defaultSave();
   if (!raw || typeof raw !== 'object') return d;
-  const r = raw as Partial<SaveData>;
-  const num = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
-  const owned = Array.isArray(r.owned) ? r.owned.filter((id): id is string => typeof id === 'string') : d.owned;
+  const r = raw as Record<string, unknown>;
+  const owned = Array.isArray(r.owned) ? strings(r.owned) : d.owned;
   for (const id of STARTER_PRODUCTS) if (!owned.includes(id)) owned.push(id);
-  const valid = (id: string) => {
-    try {
-      productById(id);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  const validOwned = owned.filter(valid);
-  const dayOwned = Array.isArray(r.dayOwned) ? r.dayOwned.filter((id): id is string => typeof id === 'string' && valid(id)) : validOwned;
+  const validOwned = owned.filter(knownItem);
+  const dayOwned = Array.isArray(r.dayOwned) ? strings(r.dayOwned).filter(knownItem) : validOwned;
+  const totals = obj(r.totals);
+  const settings = obj(r.settings);
+  const regulars: Record<string, RegularState> = {};
+  for (const [id, v] of Object.entries(obj(r.regulars))) {
+    const st = regularState(v);
+    if (st) regulars[id] = st;
+  }
+  const plan = obj(r.plan);
+  const quests = obj(r.quests);
   return {
-    v: 1,
+    v: 2,
     day: Math.max(1, Math.floor(num(r.day, 1))),
     money: Math.max(0, Math.floor(num(r.money, d.money))),
     owned: validOwned,
     dayOwned,
     seedBase: Math.floor(num(r.seedBase, d.seedBase)),
-    today: Array.isArray(r.today) ? r.today.filter((x) => x && typeof x.id === 'string') : [],
-    photos: Array.isArray(r.photos) ? r.photos.filter((p) => p && typeof p.img === 'string').slice(0, MAX_PHOTOS) : [],
+    today: Array.isArray(r.today) ? (r.today as DayResult[]).filter((x) => x && typeof x.id === 'string') : [],
+    photos: Array.isArray(r.photos) ? (r.photos as Photo[]).filter((p) => p && typeof p.img === 'string').slice(0, MAX_PHOTOS) : [],
     totals: {
-      customers: num(r.totals?.customers, 0),
-      pimples: num(r.totals?.pimples, 0),
-      kisses: num(r.totals?.kisses, 0),
-      earned: num(r.totals?.earned, 0),
+      ...counters(totals),
+      cleanStreak: Math.max(0, num(totals.cleanStreak, 0)),
+      bestCleanStreak: Math.max(0, num(totals.bestCleanStreak, 0)),
     },
+    dayStats: counters(r.dayStats),
     settings: {
-      sound: typeof r.settings?.sound === 'boolean' ? r.settings.sound : true,
-      vibration: typeof r.settings?.vibration === 'boolean' ? r.settings.vibration : true,
+      sound: typeof settings.sound === 'boolean' ? settings.sound : true,
+      vibration: typeof settings.vibration === 'boolean' ? settings.vibration : true,
     },
+    decor: decorState(r.decor),
+    regulars,
+    plan:
+      typeof plan.day === 'number' && Array.isArray(plan.visits)
+        ? {
+            day: plan.day,
+            visits: plan.visits.map(obj).filter((v) => typeof v.id === 'string' && typeof v.chapter === 'number') as { id: string; chapter: number }[],
+          }
+        : null,
+    quests: {
+      day: num(quests.day, 0),
+      list: Array.isArray(quests.list)
+        ? (quests.list.map(obj).filter((q) => typeof q.id === 'string' && typeof q.target === 'number') as unknown as Quest[]).map((q) => ({
+            id: q.id,
+            target: q.target,
+            reward: num(q.reward, 10),
+            done: q.done === true,
+          }))
+        : [],
+      bonus: quests.bonus === true,
+    },
+    stickers: strings(r.stickers),
   };
 }
 
 export function loadSave(store: KeyValueStore | null): SaveData {
   if (!store) return defaultSave();
   try {
-    const text = store.getItem(SAVE_KEY);
+    const text = store.getItem(SAVE_KEY) ?? store.getItem(OLD_SAVE_KEY);
     return text ? normalize(JSON.parse(text)) : defaultSave();
   } catch {
     return defaultSave();
@@ -124,13 +278,22 @@ export function writeSave(store: KeyValueStore | null, data: SaveData): boolean 
   }
 }
 
-export type BuyResult = { ok: true; save: SaveData } | { ok: false; reason: 'owned' | 'money' };
+export type BuyResult = { ok: true; save: SaveData } | { ok: false; reason: 'owned' | 'money' | 'unknown' };
 
-export function buy(save: SaveData, productId: string): BuyResult {
-  const p = productById(productId);
-  if (save.owned.includes(p.id)) return { ok: false, reason: 'owned' };
-  if (save.money < p.price) return { ok: false, reason: 'money' };
-  return { ok: true, save: { ...save, money: save.money - p.price, owned: [...save.owned, p.id] } };
+/** Buys a product, a tool or a piece of decor. */
+export function buy(save: SaveData, id: string): BuyResult {
+  const product = PRODUCTS.find((p) => p.id === id);
+  const item = product ?? TOOLS.find((t) => t.id === id) ?? DECOR.find((d) => d.id === id);
+  if (!item) return { ok: false, reason: 'unknown' };
+  const isDecor = !product && !toolById(id);
+  const has = isDecor ? save.decor.owned.includes(id) : save.owned.includes(id);
+  if (has) return { ok: false, reason: 'owned' };
+  // price 0: comes with the salon; below 0: only as a reward
+  if (item.price <= 0) return { ok: false, reason: 'unknown' };
+  if (save.money < item.price) return { ok: false, reason: 'money' };
+  const money = save.money - item.price;
+  if (isDecor) return { ok: true, save: { ...save, money, decor: { ...save.decor, owned: [...save.decor.owned, id] } } };
+  return { ok: true, save: { ...save, money, owned: [...save.owned, id] } };
 }
 
 export function addPhoto(save: SaveData, photo: Photo): SaveData {

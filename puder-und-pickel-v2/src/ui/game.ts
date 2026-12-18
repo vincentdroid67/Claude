@@ -855,6 +855,7 @@ export class Game {
       money: this.save.money + earned,
       today: [...this.save.today, { id: c.id, name: c.name, kisses: v.kisses, earned }],
       totals: {
+        ...this.save.totals,
         customers: this.save.totals.customers + 1,
         pimples: this.save.totals.pimples + this.stats.popped,
         kisses: this.save.totals.kisses + v.kisses,
