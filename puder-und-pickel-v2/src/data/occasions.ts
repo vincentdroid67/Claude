@@ -211,10 +211,11 @@ export const OCCASIONS: Occasion[] = [
   },
 ];
 
+// The regulars (Lena, Mai, Doris, Zeynep, Amara, Helga) are not in here: there is only one of each.
 export const NAMES = [
-  'Lena', 'Amara', 'Aylin', 'Mai', 'Sofia', 'Jana', 'Fatma', 'Zeynep', 'Olga', 'Ines', 'Chiara', 'Hannah', 'Leonie', 'Mia',
-  'Emilia', 'Nour', 'Jasmin', 'Kim', 'Svenja', 'Marta', 'Ada', 'Ebru', 'Doris', 'Brigitte', 'Renate', 'Yasmin', 'Thuy',
+  'Aylin', 'Sofia', 'Jana', 'Fatma', 'Olga', 'Ines', 'Chiara', 'Hannah', 'Leonie', 'Mia',
+  'Emilia', 'Nour', 'Jasmin', 'Kim', 'Svenja', 'Marta', 'Ada', 'Ebru', 'Brigitte', 'Renate', 'Yasmin', 'Thuy',
   'Priya', 'Ana', 'Lucía', 'Ewa', 'Gül', 'Selin', 'Nia', 'Ama', 'Ikram', 'Paula', 'Greta', 'Frieda', 'Lotte', 'Ronja',
-  'Rosa', 'Vera', 'Helga', 'Ingrid', 'Malika', 'Dilara', 'Esra', 'Linh', 'Hiba', 'Zoe', 'Elif', 'Mira', 'Tanja', 'Bianca',
+  'Rosa', 'Vera', 'Ingrid', 'Malika', 'Dilara', 'Esra', 'Linh', 'Hiba', 'Zoe', 'Elif', 'Mira', 'Tanja', 'Bianca',
   'Rahel', 'Adaeze', 'Wanjiru', 'Maja', 'Carla',
 ];

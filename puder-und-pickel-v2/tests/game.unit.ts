@@ -3,12 +3,14 @@ import { checkReq, evaluate, kissesFor, EMPTY_ANALYSIS, type Analysis } from '..
 import { generateCustomer, generateDay } from '../src/game/customer';
 import { cheapestFor, missingFor, reqLabel, type Req } from '../src/game/orders';
 import { deltaEHex, mix, contrast } from '../src/game/color';
-import { buy, defaultSave, loadSave, normalize, placeDecor, writeSave, addPhoto, MAX_PHOTOS, OLD_SAVE_KEY, SAVE_KEY, type KeyValueStore } from '../src/game/save';
+import { buy, defaultSave, loadSave, normalize, placeDecor, writeSave, addPhoto, MAX_PHOTOS, OLD_SAVE_KEY, SAVE_KEY, type KeyValueStore, type RegularState } from '../src/game/save';
 import { DECOR } from '../src/data/decor';
 import { tableTop } from '../src/ui/art';
 import { STARTER_PRODUCTS, PRODUCTS } from '../src/data/catalog';
 import { OCCASIONS } from '../src/data/occasions';
 import { PROMI_NAMES, PROMI_OCCASIONS, TRAITS, hurryTime } from '../src/data/traits';
+import { REGULARS } from '../src/data/regulars';
+import { GAP, afterVisit, newRegularState, planDay, regularCustomer } from '../src/game/regulars';
 
 const a = (patch: Partial<Analysis>): Analysis => ({ ...EMPTY_ANALYSIS, ...patch });
 
@@ -145,6 +147,62 @@ describe('difficult customers', () => {
     expect(kissesFor(0.92)).toBe(3);
     expect(kissesFor(0.92, true)).toBe(2);
     expect(kissesFor(0.5, true)).toBe(0);
+  });
+});
+
+describe('regulars', () => {
+  it('only order things that exist', () => {
+    for (const reg of REGULARS) for (const ch of reg.chapters) expect(OCCASIONS.some((o) => o.id === ch.occasion), `${reg.id}: ${ch.occasion}`).toBe(true);
+  });
+
+  it('come back one part after another, with a break in between', () => {
+    const states: Record<string, RegularState> = {};
+    const seen: Record<string, { day: number; chapter: number }[]> = {};
+    for (let day = 1; day <= 45; day++) {
+      const visits = planDay(day, states, 5);
+      expect(new Set(visits.map((v) => v.slot)).size).toBe(visits.length);
+      for (const v of visits) {
+        const reg = REGULARS.find((r) => r.id === v.id)!;
+        expect(day).toBeGreaterThanOrEqual(reg.unlockDay);
+        (seen[v.id] ??= []).push({ day, chapter: v.chapter });
+        states[v.id] = afterVisit(states[v.id] ?? newRegularState(reg), { day, kisses: 2, messy: [] });
+      }
+    }
+    for (const reg of REGULARS) {
+      const list = seen[reg.id];
+      expect(list.map((x) => x.chapter), reg.id).toEqual(reg.chapters.map((_, i) => i));
+      for (let i = 1; i < list.length; i++) expect(list[i].day - list[i - 1].day).toBeGreaterThanOrEqual(GAP);
+    }
+  });
+
+  it('look the same on every visit, and remember how the last one went', () => {
+    const lena = REGULARS.find((r) => r.id === 'lena')!;
+    const st = newRegularState(lena);
+    const a = regularCustomer(lena, st, 0, 2, STARTER_PRODUCTS);
+    const good = regularCustomer(lena, { ...st, visits: 1, lastKisses: 3 }, 1, 5, STARTER_PRODUCTS);
+    const bad = regularCustomer(lena, { ...st, visits: 1, lastKisses: 0 }, 1, 5, STARTER_PRODUCTS);
+    expect(good.look).toEqual(a.look);
+    expect(good.name).toBe('Lena');
+    expect(good.regular).toEqual({ id: 'lena', chapter: 1, of: 4 });
+    expect(good.wish).toBe(lena.chapters[1].wish);
+    expect(bad.wish).toBe(lena.chapters[1].wishBad);
+  });
+
+  it('get scars from messy pops, and the scars fade after gentle visits', () => {
+    const helga = REGULARS.find((r) => r.id === 'helga')!;
+    let st = afterVisit(newRegularState(helga), { day: 7, kisses: 3, messy: [{ x: 150, y: 300, size: 11, kind: 'beule' }, { x: 220, y: 380, size: 3, kind: 'haar' }] });
+    expect(st.scars).toEqual([{ x: 150, y: 300, size: 9.9, depth: 3 }]);
+    expect(st.hearts).toBe(2);
+    expect(st.skin).toBeLessThan(helga.skin);
+    for (let i = 0; i < 3; i++) st = afterVisit(st, { day: 9 + i * 2, kisses: 1, messy: [] });
+    expect(st.scars).toEqual([]);
+    expect(st.hearts).toBe(0);
+  });
+
+  it('with problem skin bring more pimples', () => {
+    const zeynep = REGULARS.find((r) => r.id === 'zeynep')!;
+    const c = regularCustomer(zeynep, newRegularState(zeynep), 0, 5, STARTER_PRODUCTS);
+    expect(c.pimples.length).toBeGreaterThanOrEqual(9);
   });
 });
 

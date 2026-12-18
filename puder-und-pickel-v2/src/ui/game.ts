@@ -7,6 +7,8 @@ import type { PimpleKind } from '../game/customer';
 import { CATEGORIES, PRODUCTS, RARE_PRODUCTS, productById, tierOf, type Category, type Kind, type Product } from '../data/catalog';
 import { TOOLS } from '../data/tools';
 import { SENSITIVE_ZONE, traitById } from '../data/traits';
+import { regularById } from '../data/regulars';
+import { afterVisit, newRegularState, planDay, regularCustomer, MAX_HEARTS } from '../game/regulars';
 import { DECOR, decorById, type DecorSlot } from '../data/decor';
 import { generateDay, type Customer } from '../game/customer';
 import { checkReq, evaluate, EMPTY_ANALYSIS, type Analysis, type SkinStats, type Verdict } from '../game/evaluate';
@@ -15,7 +17,7 @@ import { addPhoto, buy, defaultSave, getStore, loadSave, normalize, placeDecor, 
 import { lighten, mix } from '../game/color';
 import { clamp } from '../render/geom';
 import { button, clear, euro, h, reducedMotion, wait } from './dom';
-import { BELL, ICONS, bulbGlow, bulbSvg, decorArt, kissSvg, productArt, tableTop } from './art';
+import { BELL, ICONS, bulbGlow, bulbSvg, decorArt, heartSvg, kissSvg, productArt, tableTop } from './art';
 import * as sfx from '../audio';
 import { buzz, setVibrationEnabled } from '../haptics';
 
@@ -61,6 +63,9 @@ const HOW_TO: Record<Kind, string> = {
   freckles: 'Tupf über Nase und Wangen.',
   lashes: 'Tippe auf ein Auge.',
 };
+
+/** Lenas, but Doris' */
+const genitive = (name: string) => (/[sxzß]$/.test(name) ? `${name}'` : `${name}s`);
 
 /** What a customer pays at most, bonus included. */
 const maxPay = (c: Customer) => Math.round(c.pay * (traitById(c.trait)?.payFactor ?? 1));
@@ -153,6 +158,8 @@ export class Game {
 
   private bubbleTimer = 0;
   private shopTab: 'makeup' | 'tools' | 'decor' = 'makeup';
+  /** hearts of a regular after her visit, for the receipt */
+  private resultHearts: number | null = null;
   // customers in a hurry
   private timeLeft = 0;
   private timerShown = -1;
@@ -252,7 +259,24 @@ export class Game {
   }
 
   private loadDay(): void {
-    this.day = generateDay(this.save.day, this.save.dayOwned, this.save.seedBase);
+    // which regulars come is decided once, when the day begins
+    if (this.save.plan?.day !== this.save.day) {
+      this.save = { ...this.save, plan: { day: this.save.day, visits: planDay(this.save.day, this.save.regulars, this.save.seedBase) } };
+      this.persist();
+    }
+    const visits = this.save.plan!.visits;
+    const theirs = visits.map((v) => regularById(v.id)?.chapters[v.chapter]?.occasion).filter((o): o is string => !!o);
+    const day = generateDay(this.save.day, this.save.dayOwned, this.save.seedBase, theirs);
+    const taken = new Set<number>();
+    for (const v of visits) {
+      const reg = regularById(v.id);
+      if (!reg || v.chapter >= reg.chapters.length) continue;
+      // a regular never pushes out a difficult customer
+      const slot = day[v.slot].trait || taken.has(v.slot) ? ([0, 1, 2].find((i) => !taken.has(i) && !day[i].trait) ?? v.slot) : v.slot;
+      taken.add(slot);
+      day[slot] = regularCustomer(reg, this.save.regulars[v.id] ?? newRegularState(reg), v.chapter, this.save.day, this.save.dayOwned);
+    }
+    this.day = day;
     this.portraits.clear();
   }
 
@@ -409,6 +433,7 @@ export class Game {
           h('span', { class: 'appt-pay' }, done ? `Verdient: ${euro(done.earned)}` : `Lohn bis ${euro(maxPay(c))}`),
         ),
         c.trait && !done ? h('span', { class: 'trait-tape' }, traitById(c.trait)!.label) : null,
+        c.regular && !done ? h('span', { class: 'trait-tape regular-tape' }, `Stammkundin ${c.regular.chapter + 1}/${c.regular.of}`) : null,
         done ? h('span', { class: 'stamp', html: `Fertig<span class="stamp-kisses">${[0, 1, 2].map((k) => kissSvg(k < done.kisses)).join('')}</span>` }) : null,
       );
       if (!done) note.addEventListener('click', () => this.startCustomer(c));
@@ -503,6 +528,7 @@ export class Game {
         'div',
         { class: 'intro-table' },
         h('p', { class: 'table-text' }, `${c.name} hat ${c.pimples.length} Pickel. Erst die Haut, dann das Make-up.`),
+        c.regular ? h('p', { class: 'table-text trait-text' }, h('b', {}, c.regular.chapter === 0 ? 'Neue Stammkundin! ' : `${c.name} kommt wieder! `), `Teil ${c.regular.chapter + 1} von ${c.regular.of} ihrer Geschichte.`) : null,
         c.trait ? h('p', { class: 'table-text trait-text' }, h('b', {}, `${traitById(c.trait)!.label} `), traitById(c.trait)!.text, c.timeLimit ? ` Du hast ${Math.floor(c.timeLimit / 60)}:${String(c.timeLimit % 60).padStart(2, '0')} Minuten.` : '') : null,
         button('Los geht’s', () => this.startSkin(), { class: 'btn primary big' }),
       ),
@@ -706,7 +732,7 @@ export class Game {
         else sfx.sfxPop(p.kind === 'beule' || p.kind === 'riesig');
         buzz(ev.clean ? [25, 30, 50] : [90, 40, 140]);
         this.countPop(p, ev.clean);
-        this.say(popLine(p, ev.clean), 2.4);
+        this.say(this.lovesGoo() && !ev.clean && p.kind !== 'haar' ? pick(['Jaaa! Wie im Horrorfilm!', 'Mehr! Mehr Blut!']) : popLine(p, ev.clean), 2.4);
         this.gauge(null);
         this.unfocusAt = performance.now() + 1500;
         this.hint(this.stage.pimples?.left === 0 ? 'Alle Pickel sind weg!' : null);
@@ -733,8 +759,14 @@ export class Game {
     if (size > 30) buzz(18, 90);
     if (!this.saidGlass && this.phase === 'skin' && kind !== 'blood') {
       this.saidGlass = true;
-      window.setTimeout(() => this.say(pick(['Ihh! Der ganze Spiegel!', 'Bäh! Das klebt am Spiegel!']), 2.2), 900);
+      const lines = this.lovesGoo() ? ['Herrlich! Lass das ruhig dran.', 'Schön eklig!'] : ['Ihh! Der ganze Spiegel!', 'Bäh! Das klebt am Spiegel!'];
+      window.setTimeout(() => this.say(pick(lines), 2.2), 900);
     }
+  }
+
+  /** Helga: the messier, the better. */
+  private lovesGoo(): boolean {
+    return !!this.cur?.regular && !!regularById(this.cur.regular.id)?.likesGoo;
   }
 
   private leaveSkin(): void {
@@ -997,10 +1029,30 @@ export class Game {
       mirrorGoo: clamp(this.stage.goo.coverage() / 0.12, 0, 1),
     };
     const trait = traitById(c.trait);
+    const reg = c.regular ? regularById(c.regular.id) : undefined;
     // in a hurry and too late: no bonus, no tip
     const bonus = trait && !this.late ? trait.payFactor : 1;
-    const v = evaluate(c.reqs, this.analysis, skin, Math.round(c.pay * bonus), Math.floor(Math.random() * 3), trait?.strict ?? false);
+    // Helga does not mind the mess
+    const judged = reg?.likesGoo ? { ...skin, messyPops: 0, mirrorGoo: 0 } : skin;
+    const v = evaluate(c.reqs, this.analysis, judged, Math.round(c.pay * bonus), Math.floor(Math.random() * 3), trait?.strict ?? false);
     if (this.late) v.tip = 0;
+    let regulars = this.save.regulars;
+    this.resultHearts = null;
+    if (reg && c.regular) {
+      const before = this.save.regulars[reg.id] ?? newRegularState(reg);
+      // regulars tip more the more they like you
+      v.tip += before.hearts;
+      if (reg.likesGoo) v.tip += Math.min(8, this.stats.messy * 2 + Math.round(skin.mirrorGoo * 6));
+      if (reg.lovesGlitter && this.analysis.glitter > 0) {
+        v.tip += 5;
+        if (v.kisses >= 1) v.line = 'Glitzer! Meine Fans werden das lieben!';
+      }
+      if (c.regular.chapter === c.regular.of - 1) v.line = reg.ending[v.kisses >= 2 ? 0 : 1];
+      const messy = sim.pimples.filter((p) => p.popped && p.messy).map((p) => ({ x: p.x, y: p.y, size: p.size, kind: p.kind }));
+      const after = afterVisit(before, { day: this.save.day, kisses: v.kisses, messy });
+      regulars = { ...regulars, [reg.id]: after };
+      this.resultHearts = after.hearts;
+    }
     const earned = v.pay + v.tip;
     this.stage.zoomHome(0.5);
     this.stage.expr = { eyes: v.kisses >= 2 ? 'happy' : 'open', browLift: v.kisses === 3 ? 0.6 : 0, look: [0, 0] };
@@ -1009,6 +1061,7 @@ export class Game {
       ...this.save,
       money: this.save.money + earned,
       today: [...this.save.today, { id: c.id, name: c.name, kisses: v.kisses, earned }],
+      regulars,
       totals: {
         ...this.save.totals,
         customers: this.save.totals.customers + 1,
@@ -1017,6 +1070,7 @@ export class Game {
         earned: this.save.totals.earned + earned,
         difficult: this.save.totals.difficult + (trait ? 1 : 0),
         promi: this.save.totals.promi + (c.trait === 'promi' ? 1 : 0),
+        regulars: this.save.totals.regulars + (reg ? 1 : 0),
       },
     };
     save = addPhoto(save, { id: `${this.save.day}-${c.id}`, name: c.name, title: c.title, kisses: v.kisses, day: this.save.day, img: photo });
@@ -1058,6 +1112,9 @@ export class Game {
           )
         : null,
       h('p', { class: 'line' }, h('span', {}, 'Trinkgeld'), h('b', {}, euro(v.tip))),
+      this.resultHearts !== null
+        ? h('p', { class: 'line hearts' }, h('span', {}, `${c.name} mag dich`), h('span', { class: 'heart-row', 'aria-label': `${this.resultHearts} von ${MAX_HEARTS} Herzen`, html: Array.from({ length: MAX_HEARTS }, (_, i) => heartSvg(i < this.resultHearts!)).join('') }))
+        : null,
       h('p', { class: 'line sum' }, h('span', {}, 'Zusammen'), h('b', {}, euro(v.pay + v.tip))),
       missed.length
         ? h(
@@ -1066,6 +1123,7 @@ export class Game {
             ...missed.slice(0, 3).map((r) => h('li', {}, h('b', {}, r.label), r.hint ? `: ${r.hint}` : '')),
           )
         : h('p', { class: 'all-done' }, 'Alles erledigt. Super!'),
+      c.regular && c.regular.chapter === c.regular.of - 1 ? h('p', { class: 'story-end' }, `Das war der letzte Teil von ${genitive(c.name)} Geschichte.`) : null,
     );
     this.tableUi.append(
       h(

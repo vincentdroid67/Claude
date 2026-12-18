@@ -53,6 +53,16 @@ export interface Customer {
   trait?: Trait;
   /** in a hurry: seconds you have */
   timeLimit?: number;
+  /** a regular customer: which part of her story this is */
+  regular?: { id: string; chapter: number; of: number };
+}
+
+/** Parts of a customer that stay the same, for regulars. */
+export interface Fixed {
+  look: Look;
+  skinType: SkinType;
+  /** more pimples than the skin type gives */
+  more: number;
 }
 
 function ageFor(r: Rng, o: Occasion): number {
@@ -100,7 +110,7 @@ export function placePimples(r: Rng, look: Look, skin: SkinType, wantBeule: bool
   return out;
 }
 
-export function generateCustomer(seed: number, day: number, owned: readonly string[], forceOccasion?: string): Customer {
+export function generateCustomer(seed: number, day: number, owned: readonly string[], forceOccasion?: string, fixed?: Fixed): Customer {
   const r = makeRng(seed);
   const candidates = OCCASIONS.filter((o) => o.minDay <= day);
   const occasion = forceOccasion
@@ -110,11 +120,11 @@ export function generateCustomer(seed: number, day: number, owned: readonly stri
         return missing === 0 ? 3 : day >= 3 ? 0.6 : 0.15;
       });
   const reqs = occasion.build(makeRng(seed + 7));
-  const age = ageFor(r, occasion);
-  const look = randomLook(r, seed, age);
-  const skinType: SkinType = pickWeighted<SkinType>(r, ['rein', 'normal', 'unrein'], (t) =>
-    t === 'rein' ? 1 : t === 'normal' ? 2 : day >= 2 ? 1.4 : 0.6,
-  );
+  const age = fixed ? fixed.look.age : ageFor(r, occasion);
+  const look = fixed ? fixed.look : randomLook(r, seed, age);
+  const skinType: SkinType = fixed
+    ? fixed.skinType
+    : pickWeighted<SkinType>(r, ['rein', 'normal', 'unrein'], (t) => (t === 'rein' ? 1 : t === 'normal' ? 2 : day >= 2 ? 1.4 : 0.6));
   const wantBeule = skinType === 'unrein' ? chance(r, 0.7) : chance(r, day >= 2 ? 0.25 : 0.1);
   // rare pimples: the giant one from day 3, cysts and hairs only once you have the tool for them
   const extras: Extras = {
@@ -122,6 +132,7 @@ export function generateCustomer(seed: number, day: number, owned: readonly stri
     zyste: owned.includes('dampf') && chance(r, skinType === 'unrein' ? 0.5 : skinType === 'normal' ? 0.3 : 0.12),
     haare: owned.includes('pinzette') && chance(r, 0.4) ? 1 : 0,
     chinHairs: owned.includes('pinzette') && age >= 50 && chance(r, 0.6) ? int(r, 1, 2) : 0,
+    more: fixed?.more ?? 0,
   };
   const pimples = placePimples(r, look, skinType, wantBeule, extras);
   return {
@@ -186,10 +197,10 @@ export function makeDifficult(c: Customer, trait: Trait, r: Rng, owned: readonly
   }
 }
 
-/** The appointment book for one day. Day 1 starts gentle. */
-export function generateDay(day: number, owned: readonly string[], seedBase: number): Customer[] {
+/** The appointment book for one day. Day 1 starts gentle. `taken`: occasions the regulars bring today. */
+export function generateDay(day: number, owned: readonly string[], seedBase: number, taken: readonly string[] = []): Customer[] {
   const out: Customer[] = [];
-  const used = new Set<string>();
+  const used = new Set<string>(taken);
   for (let i = 0; i < 3; i++) {
     let seed = (seedBase * 7919 + day * 101 + i * 17) >>> 0;
     let c: Customer;

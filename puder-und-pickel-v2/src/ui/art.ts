@@ -286,6 +286,11 @@ export function kissSvg(filled: boolean): string {
   </svg>`;
 }
 
+/** A heart: how much a regular likes you. */
+export function heartSvg(filled: boolean): string {
+  return `<svg viewBox="0 0 24 22" aria-hidden="true" focusable="false" class="heart${filled ? ' on' : ''}"><path d="M12 21C5 15.5 1 12 1 7a5.5 5.5 0 0 1 11-1 5.5 5.5 0 0 1 11 1c0 5-4 8.5-11 14z" fill="${filled ? CHERRY : 'none'}" stroke="${filled ? CHERRY : 'rgba(42,26,36,.4)'}" stroke-width="2"/></svg>`;
+}
+
 /** Bulb for the mirror frame. */
 export function bulbSvg(color = '#FFF4D6'): string {
   return `<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="8" fill="${color}"/><circle cx="7.5" cy="7.5" r="2.6" fill="#fff"/></svg>`;

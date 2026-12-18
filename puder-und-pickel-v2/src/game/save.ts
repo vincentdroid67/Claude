@@ -91,7 +91,7 @@ export interface SaveData {
   decor: { owned: string[]; wall: string; table: string; bulbs: string; items: string[] };
   regulars: Record<string, RegularState>;
   /** Which regulars come today, fixed when the day begins. */
-  plan: { day: number; visits: { id: string; chapter: number }[] } | null;
+  plan: { day: number; visits: { id: string; chapter: number; slot: number }[] } | null;
   quests: { day: number; list: Quest[]; bonus: boolean };
   stickers: string[];
 }
@@ -231,7 +231,10 @@ export function normalize(raw: unknown): SaveData {
       typeof plan.day === 'number' && Array.isArray(plan.visits)
         ? {
             day: plan.day,
-            visits: plan.visits.map(obj).filter((v) => typeof v.id === 'string' && typeof v.chapter === 'number') as { id: string; chapter: number }[],
+            visits: plan.visits
+              .map(obj)
+              .filter((v) => typeof v.id === 'string' && typeof v.chapter === 'number')
+              .map((v) => ({ id: v.id as string, chapter: v.chapter as number, slot: typeof v.slot === 'number' && v.slot >= 0 && v.slot <= 2 ? Math.round(v.slot) : 1 })),
           }
         : null,
     quests: {
