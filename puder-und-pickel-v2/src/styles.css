@@ -1219,6 +1219,62 @@ button:disabled {
 .shop-item.owned .prod-art {
   opacity: 0.85;
 }
+.tag.reward {
+  background: radial-gradient(circle at 10px 50%, var(--paper) 0 4px, var(--ink) 4.5px 5.5px, transparent 6px), linear-gradient(90deg, #ffd1e8, #fff1b8, #c9f2dc, #cfe4ff);
+  font-size: 15px;
+}
+.shop-head {
+  position: sticky;
+  top: -12px;
+  z-index: 1;
+  margin: -12px -16px 0;
+  padding: 10px 16px 8px;
+  background: var(--paper);
+  border-bottom: 2px dotted rgba(42, 26, 36, 0.25);
+}
+.shop-head .tab {
+  background: rgba(42, 26, 36, 0.07);
+}
+.shop-head .tab.on {
+  background: var(--note);
+}
+.shop-head .shop-money {
+  margin: 8px 0 0;
+}
+.shop-note {
+  margin: 4px 0 6px;
+  font: 600 15px/1.35 var(--ui);
+}
+.shop-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.tier {
+  padding: 3px 7px;
+  font: 800 12px/1 var(--ui);
+  border-radius: 999px;
+}
+.tier-profi {
+  background: #cfe3e2;
+}
+.tier-luxus {
+  color: var(--brass-l);
+  background: var(--ink);
+}
+.tier-selten {
+  background: linear-gradient(90deg, #ffd1e8, #fff1b8, #c9f2dc, #cfe4ff);
+}
+.table-swatch {
+  display: block;
+  width: 54px;
+  height: 54px;
+  margin: 3px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background-size: 140px 140px;
+}
 
 .gallery {
   display: grid;

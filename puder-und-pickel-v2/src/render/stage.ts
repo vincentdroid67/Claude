@@ -17,6 +17,8 @@ import { PaintLayers } from './paint';
 import { PimpleSim } from './pimples';
 import { Goo, type Projector } from './goo';
 import { Steam } from './steam';
+import { DEFAULT_ROOM, drawRoomItems, type Room } from './room';
+import { rgba } from '../game/color';
 import type { Customer } from '../game/customer';
 import { clamp, lerp } from './geom';
 
@@ -57,6 +59,7 @@ export class Stage implements Projector {
   private cacheBack: HTMLCanvasElement | null = null;
   private cacheFront: HTMLCanvasElement | null = null;
   private bg: HTMLCanvasElement | null = null;
+  private room: Room = DEFAULT_ROOM;
   private glare: HTMLCanvasElement | null = null;
   private dirty = true;
   private last = 0;
@@ -208,6 +211,13 @@ export class Stage implements Projector {
     this.cacheFront = make((ctx) => drawHairFront(ctx, g));
   }
 
+  /** The salon as the player decorated it. */
+  setRoom(room: Room): void {
+    this.room = room;
+    if (this.bg) this.buildBackground();
+    this.dirty = true;
+  }
+
   private buildBackground(): void {
     const { w, h, dpr } = this;
     const c = canvas(w * dpr, h * dpr);
@@ -215,8 +225,8 @@ export class Stage implements Projector {
     ctx.scale(dpr, dpr);
     // the dressing room behind you, seen in the mirror
     const wall = ctx.createLinearGradient(0, 0, 0, h);
-    wall.addColorStop(0, '#2F5F59');
-    wall.addColorStop(1, '#1A3936');
+    wall.addColorStop(0, this.room.wall[0]);
+    wall.addColorStop(1, this.room.wall[1]);
     ctx.fillStyle = wall;
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = 'rgba(255,255,255,0.035)';
@@ -226,10 +236,11 @@ export class Stage implements Projector {
     ctx.fillRect(w * 0.82, 0, w * 0.18, h);
     ctx.fillStyle = 'rgba(255,240,210,0.06)';
     ctx.fillRect(w * 0.82, 0, 4, h);
+    drawRoomItems(ctx, w, h, this.room.items);
     // warm light from the bulbs
     const warm = ctx.createRadialGradient(w * 0.5, -h * 0.1, 10, w * 0.5, -h * 0.1, h * 0.9);
-    warm.addColorStop(0, 'rgba(255,226,160,0.28)');
-    warm.addColorStop(1, 'rgba(255,226,160,0)');
+    warm.addColorStop(0, rgba(this.room.light, 0.28));
+    warm.addColorStop(1, rgba(this.room.light, 0));
     ctx.fillStyle = warm;
     ctx.fillRect(0, 0, w, h);
     this.bg = c;
@@ -330,7 +341,7 @@ export class Stage implements Projector {
       drawBrows(ctx, g, expr);
       this.pimples?.draw(ctx, g.look.skin.base, this.markers);
       this.paint?.composite(ctx);
-      drawAllLashes(ctx, g, expr, this.paint?.mascara ?? [0, 0], this.paint?.mascaraColor ?? '#141012');
+      drawAllLashes(ctx, g, expr, this.paint?.mascara ?? [0, 0], this.paint?.mascaraColor ?? '#141012', this.paint?.lashes);
       ctx.drawImage(this.cacheFront, CACHE_X, CACHE_Y, CACHE_W, CACHE_H);
       this.pimples?.drawOver(ctx);
       this.goo.drawFace(ctx);
@@ -349,8 +360,8 @@ export class Stage implements Projector {
     if (!g) return c;
     const ctx = c.getContext('2d')!;
     const bg = ctx.createLinearGradient(0, 0, 0, size);
-    bg.addColorStop(0, '#2F5F59');
-    bg.addColorStop(1, '#1A3936');
+    bg.addColorStop(0, this.room.wall[0]);
+    bg.addColorStop(1, this.room.wall[1]);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, size, size);
     const k = size / 330;
@@ -363,20 +374,20 @@ export class Stage implements Projector {
     drawBrows(ctx, g, expr);
     if (opts.pimples !== false && this.pimples) this.pimples.draw(ctx, g.look.skin.base, false);
     this.paint?.composite(ctx);
-    drawAllLashes(ctx, g, expr, this.paint?.mascara ?? [0, 0], this.paint?.mascaraColor ?? '#141012');
+    drawAllLashes(ctx, g, expr, this.paint?.mascara ?? [0, 0], this.paint?.mascaraColor ?? '#141012', this.paint?.lashes);
     drawHairFront(ctx, g);
     return c;
   }
 }
 
 /** Renders a customer's face without a stage (for appointment notes). */
-export function quickPortrait(c: Customer, size: number): HTMLCanvasElement {
+export function quickPortrait(c: Customer, size: number, wall: [string, string] = DEFAULT_ROOM.wall): HTMLCanvasElement {
   const out = canvas(size, size);
   const ctx = out.getContext('2d')!;
   const g = buildFace(c.look);
   const bg = ctx.createLinearGradient(0, 0, 0, size);
-  bg.addColorStop(0, '#2F5F59');
-  bg.addColorStop(1, '#1A3936');
+  bg.addColorStop(0, wall[0]);
+  bg.addColorStop(1, wall[1]);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, size, size);
   const k = size / 330;

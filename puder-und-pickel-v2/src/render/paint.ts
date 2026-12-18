@@ -6,6 +6,11 @@ import type { Pimple } from './pimples';
 import { deltaE, hexToRgb, rgba, type RGB } from '../game/color';
 import type { Analysis } from '../game/evaluate';
 import { makeRng } from '../game/rng';
+import type { Scar } from '../game/save';
+
+/** Colour name the game passes for the unicorn glitter: every speck gets its own colour. */
+export const RAINBOW = 'rainbow';
+const RAINBOW_COLORS = ['#FF8FC7', '#FFD966', '#8EE3B5', '#8CC8FF', '#C9A2FF', '#FFFFFF'];
 
 export interface DecoItem {
   kind: 'glitter' | 'gem' | 'freckle';
@@ -21,6 +26,7 @@ interface Snapshot {
   deco: DecoItem[];
   mascara: [number, number];
   mascaraColor: string;
+  lashes: [boolean, boolean];
 }
 
 export type Tool = Kind | 'eraser';
@@ -54,6 +60,8 @@ export class PaintLayers {
   deco: DecoItem[] = [];
   mascara: [number, number] = [0, 0];
   mascaraColor = '#141012';
+  /** false lashes glued on, per eye */
+  lashes: [boolean, boolean] = [false, false];
   private used = new Set<LayerId>();
   private history: Snapshot[] = [];
   private last: [number, number] | null = null;
@@ -100,7 +108,7 @@ export class PaintLayers {
   }
 
   get isEmpty(): boolean {
-    return this.used.size === 0 && this.deco.length === 0 && this.mascara[0] + this.mascara[1] === 0;
+    return this.used.size === 0 && this.deco.length === 0 && this.mascara[0] + this.mascara[1] === 0 && !this.lashes[0] && !this.lashes[1];
   }
 
   // ------------------------------------------------------------ strokes
@@ -110,14 +118,19 @@ export class PaintLayers {
     this.color = color;
     this.last = [x, y];
     const layers: LayerId[] =
-      tool === 'eraser' ? [...this.used] : tool === 'mascara' || tool === 'glitter' || tool === 'gems' || tool === 'freckles' ? [] : [BRUSHES[tool].layer];
+      tool === 'eraser'
+        ? [...this.used]
+        : tool === 'mascara' || tool === 'glitter' || tool === 'gems' || tool === 'freckles' || tool === 'lashes'
+          ? []
+          : [BRUSHES[tool].layer];
     this.pushHistory(layers);
     if (tool === 'gems') this.addGem(x, y);
+    else if (tool === 'lashes') this.addLashes(x, y);
     else this.stampRun([[x, y]]);
   }
 
   move(x: number, y: number): void {
-    if (!this.last || !this.tool || this.tool === 'gems') return;
+    if (!this.last || !this.tool || this.tool === 'gems' || this.tool === 'lashes') return;
     const [lx, ly] = this.last;
     const d = Math.hypot(x - lx, y - ly);
     const radius = this.tool === 'eraser' ? 12 : BRUSHES[this.tool].radius;
@@ -217,9 +230,17 @@ export class PaintLayers {
         this.deco.push({ kind: 'freckle', x: px, y: py, s: 0.9 + this.rng() * 1.1, color: this.color, rot: 0 });
       } else {
         if (!this.inside(this.geo.head, px, py)) continue;
-        this.deco.push({ kind: 'glitter', x: px, y: py, s: 1.2 + this.rng() * 2.2, color: this.color, rot: this.rng() * Math.PI });
+        const color = this.color === RAINBOW ? RAINBOW_COLORS[Math.floor(this.rng() * RAINBOW_COLORS.length)] : this.color;
+        this.deco.push({ kind: 'glitter', x: px, y: py, s: 1.2 + this.rng() * 2.2, color, rot: this.rng() * Math.PI });
       }
     }
+  }
+
+  /** Glue a strip of false lashes onto the eye that was tapped. */
+  private addLashes(x: number, y: number): void {
+    this.geo.eyes.forEach((e, i) => {
+      if (Math.abs(x - e.cx) < e.w * 0.9 && y > e.cy - e.h * 3 && y < e.cy + e.h * 1.5) this.lashes[i] = true;
+    });
   }
 
   private addGem(x: number, y: number): void {
@@ -241,6 +262,7 @@ export class PaintLayers {
       deco: this.deco.slice(),
       mascara: [...this.mascara] as [number, number],
       mascaraColor: this.mascaraColor,
+      lashes: [...this.lashes] as [boolean, boolean],
     };
     this.history.push(snap);
     // keep memory in check: at most 10 steps and 16 stored layers
@@ -259,6 +281,7 @@ export class PaintLayers {
     this.deco = snap.deco;
     this.mascara = snap.mascara;
     this.mascaraColor = snap.mascaraColor;
+    this.lashes = snap.lashes;
     this.version++;
     return true;
   }
@@ -439,7 +462,7 @@ export class PaintLayers {
     return best;
   }
 
-  analyze(pimples: Pimple[], skinBase: string): Analysis {
+  analyze(pimples: Pimple[], skinBase: string, scars: Scar[] = []): Analysis {
     if (!this.masks) this.buildMasks();
     const lips = this.read('lips');
     const gloss = this.read('gloss');
@@ -472,6 +495,13 @@ export class PaintLayers {
       for (const [dx, dy] of offs) cover += Math.min(1, sample(conceal, p.x + dx, p.y + dy) + sample(found, p.x + dx, p.y + dy) * 0.75);
       if (cover / offs.length < 0.55) marks++;
     }
+    // scars from earlier visits count like red marks until they are covered
+    for (const sc of scars) {
+      let cover = 0;
+      const offs = [[0, 0], [sc.size * 0.6, 0], [-sc.size * 0.6, 0]];
+      for (const [dx, dy] of offs) cover += Math.min(1, sample(conceal, sc.x + dx, sc.y + dy) + sample(found, sc.x + dx, sc.y + dy) * 0.75);
+      if (cover / offs.length < 0.55) marks++;
+    }
 
     return {
       lips: { coverage: this.coverage(lips, 'lips'), family: this.family('lipstick', this.avgColor(lips, ['lips'])) },
@@ -485,6 +515,7 @@ export class PaintLayers {
         wing: [this.coverage(liner, 'wingL', 90), this.coverage(liner, 'wingR', 90)],
       },
       mascara: [...this.mascara] as [number, number],
+      lashes: this.lashes.filter(Boolean).length,
       cheeks: {
         coverage: [this.coverage(blush, 'cheekL', 40), this.coverage(blush, 'cheekR', 40)],
         family: this.family('blush', this.avgColor(blush, ['cheekL', 'cheekR'])),
@@ -501,7 +532,7 @@ export class PaintLayers {
       freckles: this.deco.filter((d) => d.kind === 'freckle').length,
       pimplesLeft: pimples.filter((p) => !p.popped).length,
       marksVisible: marks,
-      pimplesTotal: pimples.length,
+      pimplesTotal: pimples.length + scars.length,
     };
   }
 }

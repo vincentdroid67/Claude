@@ -10,6 +10,7 @@ export type Req =
   | { kind: 'eyes'; family: string }
   | { kind: 'liner'; wing: boolean }
   | { kind: 'mascara' }
+  | { kind: 'lashes' }
   | { kind: 'cheeks'; family: string }
   | { kind: 'contour' }
   | { kind: 'highlight' }
@@ -37,6 +38,8 @@ export function reqLabel(r: Req): string {
       return r.wing ? 'Eyeliner mit Schwung' : 'Eyeliner';
     case 'mascara':
       return 'Wimpern getuscht';
+    case 'lashes':
+      return 'Falsche Wimpern';
     case 'cheeks':
       return `Rouge: ${fam(r.family)}`;
     case 'contour':
@@ -75,6 +78,8 @@ export function productsFor(r: Req): string[] {
       return byKind('liner');
     case 'mascara':
       return byKind('mascara');
+    case 'lashes':
+      return byKind('lashes');
     case 'cheeks':
       return byKind('blush', r.family);
     case 'contour':
@@ -102,9 +107,10 @@ export function missingFor(reqs: Req[], owned: readonly string[]): Req[] {
   });
 }
 
-/** Cheapest product that would unlock a requirement. */
+/** Cheapest product in the shop that would unlock a requirement. */
 export function cheapestFor(r: Req): string | null {
   const options = productsFor(r)
+    .filter((id) => PRODUCTS.find((p) => p.id === id)!.price >= 0)
     .map((id) => PRODUCTS.find((p) => p.id === id)!)
     .sort((a, b) => a.price - b.price);
   return options[0]?.id ?? null;

@@ -2,16 +2,19 @@
 
 import { Stage, quickPortrait } from '../render/stage';
 import { STEAM_NEEDED, type Pimple, type PimpleEvent } from '../render/pimples';
+import { RAINBOW } from '../render/paint';
 import type { PimpleKind } from '../game/customer';
-import { CATEGORIES, PRODUCTS, productById, type Category, type Kind, type Product } from '../data/catalog';
+import { CATEGORIES, PRODUCTS, RARE_PRODUCTS, productById, tierOf, type Category, type Kind, type Product } from '../data/catalog';
+import { TOOLS } from '../data/tools';
+import { DECOR, decorById, type DecorSlot } from '../data/decor';
 import { generateDay, type Customer } from '../game/customer';
 import { checkReq, evaluate, EMPTY_ANALYSIS, type Analysis, type SkinStats, type Verdict } from '../game/evaluate';
 import { reqLabel } from '../game/orders';
-import { addPhoto, buy, defaultSave, getStore, loadSave, normalize, writeSave, SAVE_KEY, type SaveData } from '../game/save';
-import { mix } from '../game/color';
+import { addPhoto, buy, defaultSave, getStore, loadSave, normalize, placeDecor, writeSave, SAVE_KEY, type SaveData } from '../game/save';
+import { lighten, mix } from '../game/color';
 import { clamp } from '../render/geom';
 import { button, clear, euro, h, reducedMotion, wait } from './dom';
-import { BELL, ICONS, bulbSvg, kissSvg, productArt, terrazzo } from './art';
+import { BELL, ICONS, bulbGlow, bulbSvg, decorArt, kissSvg, productArt, tableTop } from './art';
 import * as sfx from '../audio';
 import { buzz, setVibrationEnabled } from '../haptics';
 
@@ -37,6 +40,7 @@ const FOCUS_OF: Record<Kind, Focus> = {
   glitter: 'face',
   gems: 'face',
   freckles: 'face',
+  lashes: 'eyes',
 };
 
 const HOW_TO: Record<Kind, string> = {
@@ -54,7 +58,10 @@ const HOW_TO: Record<Kind, string> = {
   glitter: 'Streu ihn mit dem Finger.',
   gems: 'Tippe, wo ein Stein hin soll.',
   freckles: 'Tupf über Nase und Wangen.',
+  lashes: 'Tippe auf ein Auge.',
 };
+
+const RAINBOW_SWATCH = 'conic-gradient(#FF8FC7, #FFD966, #8EE3B5, #8CC8FF, #C9A2FF, #FF8FC7)';
 
 const pick = <T>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
@@ -141,6 +148,8 @@ export class Game {
   private painting = false;
 
   private bubbleTimer = 0;
+  private shopTab: 'makeup' | 'tools' | 'decor' = 'makeup';
+  private tableEl!: HTMLElement;
 
   private embedded: boolean;
 
@@ -168,8 +177,8 @@ export class Game {
     const bulbs = (n: number, cls: string) => h('div', { class: `bulbs ${cls}`, html: Array.from({ length: n }, () => `<i>${bulbSvg()}</i>`).join('') });
     const glass = h('div', { class: 'glass' }, canvas, this.glassUi);
     const mirror = h('div', { class: 'mirror' }, bulbs(6, 'top'), bulbs(4, 'left'), bulbs(4, 'right'), glass);
-    const table = h('div', { class: 'table', style: { backgroundImage: terrazzo(5) } }, this.tableUi);
-    this.app = h('div', { class: 'app' }, h('div', { class: 'wall' }, this.top, mirror), table, this.sheet);
+    this.tableEl = h('div', { class: 'table' }, this.tableUi);
+    this.app = h('div', { class: 'app' }, h('div', { class: 'wall' }, this.top, mirror), this.tableEl, this.sheet);
     root.append(this.app);
 
     this.stage = new Stage(canvas);
@@ -194,8 +203,33 @@ export class Game {
       if (!this.sheet.hidden) this.closeSheet(false);
     });
 
+    this.applyDecor();
     this.loadDay();
     this.showTitle();
+  }
+
+  /** Paints the salon the way the player decorated it. */
+  private applyDecor(): void {
+    const d = this.save.decor;
+    const wall = decorById(d.wall)!.colors;
+    const css = document.documentElement.style;
+    css.setProperty('--wall', wall[0]);
+    css.setProperty('--wall-d', wall[1]);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', wall[0]);
+    const top = tableTop(d.table);
+    this.tableEl.style.backgroundColor = top.color;
+    this.tableEl.style.backgroundImage = top.image;
+    this.tableEl.style.backgroundSize = top.size;
+    const bulbs = decorById(d.bulbs)!.colors;
+    this.app.querySelectorAll<HTMLElement>('.bulbs i').forEach((el, i) => {
+      const c = bulbs[i % bulbs.length];
+      el.innerHTML = bulbSvg(lighten(c, 0.5));
+      el.style.boxShadow = bulbGlow(c);
+    });
+    this.stage.setRoom({ wall: [wall[2], wall[3]], light: bulbs.length === 1 ? bulbs[0] : '#FFE2A0', items: d.items });
+    this.portraits.clear();
+    // the notes on the mirror show the new wall too
+    if (this.phase === 'book') this.centerBox.querySelectorAll<HTMLImageElement>('.appt-face').forEach((img, i) => (img.src = this.portraitOf(this.day[i])));
   }
 
   // ================================================================ save
@@ -217,7 +251,8 @@ export class Game {
   private portraitOf(c: Customer): string {
     let url = this.portraits.get(c.id);
     if (!url) {
-      url = quickPortrait(c, 180).toDataURL('image/jpeg', 0.85);
+      const wall = decorById(this.save.decor.wall)!.colors;
+      url = quickPortrait(c, 180, [wall[2], wall[3]]).toDataURL('image/jpeg', 0.85);
       this.portraits.set(c.id, url);
     }
     return url;
@@ -726,7 +761,7 @@ export class Game {
         }),
       );
     }
-    const missing = PRODUCTS.filter((p) => p.category === this.category && !this.save.owned.includes(p.id)).length;
+    const missing = PRODUCTS.filter((p) => p.category === this.category && p.price >= 0 && !this.save.owned.includes(p.id)).length;
     if (missing > 0) shelf.append(button(`${missing} mehr im Laden`, () => this.openShop(), { class: 'shelf-more' }));
 
     const p = this.product();
@@ -737,7 +772,7 @@ export class Game {
         p.shades.forEach((s, i) => {
           const on = (this.shadeOf[p.id] ?? 0) === i;
           shades.append(
-            button([h('span', { class: 'swatch', style: { background: s.hex } }), h('span', { class: 'shade-name' }, s.name)], () => this.selectShade(p.id, i), {
+            button([h('span', { class: 'swatch', style: { background: s.family === 'regenbogen' ? RAINBOW_SWATCH : s.hex } }), h('span', { class: 'shade-name' }, s.name)], () => this.selectShade(p.id, i), {
               class: `shade${on ? ' on' : ''}`,
               'aria-pressed': String(on),
             }),
@@ -854,12 +889,14 @@ export class Game {
     if (!s) return p.shades[0].hex;
     if (p.kind === 'concealer') return mix(s.base, s.light, 0.3);
     if (p.kind === 'contour') return mix(s.shade, '#ffffff', 0.2);
+    if (p.kind === 'foundation') return s.base;
     return p.shades[0].hex;
   }
 
   private paintColor(p: Product): string {
     if (p.matchesSkin) return this.skinColorFor(p);
-    return p.shades[this.shadeOf[p.id] ?? 0].hex;
+    const shade = p.shades[this.shadeOf[p.id] ?? 0];
+    return shade.family === 'regenbogen' ? RAINBOW : shade.hex;
   }
 
   private scheduleAnalysis(delay = 160): void {
@@ -872,7 +909,7 @@ export class Game {
     const paint = this.stage.paint;
     const sim = this.stage.pimples;
     if (!c || !paint || !sim) return;
-    this.analysis = paint.analyze(sim.pimples, c.look.skin.base);
+    this.analysis = paint.analyze(sim.pimples, c.look.skin.base, c.scars);
     let newly = false;
     c.reqs.forEach((r, i) => {
       const res = checkReq(r, this.analysis);
@@ -905,7 +942,7 @@ export class Game {
     buzz(20);
     const bell = this.tableUi.querySelector('.bell');
     bell?.classList.add('ring');
-    this.analysis = paint.analyze(sim.pimples, c.look.skin.base);
+    this.analysis = paint.analyze(sim.pimples, c.look.skin.base, c.scars);
     const skin: SkinStats = {
       total: sim.pimples.length,
       popped: this.stats.popped,
@@ -1155,7 +1192,8 @@ export class Game {
 
   private updateCursor(pt: { x: number; y: number }): void {
     const p = this.product();
-    const r = this.mkTool === 'eraser' ? 12 : p ? { foundation: 26, concealer: 7, contour: 13, blush: 18, highlight: 8, shadow: 9, liner: 2.1, mascara: 6, brow: 3.2, lipstick: 6.5, gloss: 5.5, glitter: 9, gems: 4, freckles: 10 }[p.kind] : 8;
+    const sizes: Record<Kind, number> = { foundation: 26, concealer: 7, contour: 13, blush: 18, highlight: 8, shadow: 9, liner: 2.1, mascara: 6, brow: 3.2, lipstick: 6.5, gloss: 5.5, glitter: 9, gems: 4, freckles: 10, lashes: 8 };
+    const r = this.mkTool === 'eraser' ? 12 : p ? sizes[p.kind] : 8;
     this.cursor = { x: pt.x, y: pt.y, r: Math.max(6, r * this.stage.scale()), kind: 'ring' };
   }
 
@@ -1291,50 +1329,129 @@ export class Game {
     if (this.phase === 'makeup') this.renderMakeupTable();
   }
 
-  private openShop(): void {
+  private openShop(tab = this.shopTab): void {
+    this.shopTab = tab;
     const body = h('div', { class: 'shop' });
-    const render = () => {
-      clear(body);
-      body.append(h('p', { class: 'shop-money' }, `Dein Geld: ${euro(this.save.money)}`));
+    const bought = (id: string) => {
+      const res = buy(this.save, id);
+      if (!res.ok) return;
+      this.save = res.save;
+      // new decor goes straight into the salon
+      if (decorById(id)) {
+        this.save = placeDecor(this.save, id);
+        this.applyDecor();
+      }
+      this.persist();
+      sfx.sfxCoins(4);
+      buzz(25);
+      render();
+      this.renderTop();
+    };
+    const priceTag = (id: string, price: number) => {
+      const lacking = price - this.save.money;
+      return lacking > 0
+        ? h('span', { class: 'tag poor' }, h('b', {}, euro(price)), h('small', {}, `Dir fehlen ${euro(lacking)}`))
+        : button([h('b', {}, euro(price)), h('small', {}, 'Kaufen')], () => bought(id), { class: 'tag buy' });
+    };
+    const row = (art: HTMLElement, text: HTMLElement, tag: HTMLElement, owned: boolean) => h('div', { class: `shop-item${owned ? ' owned' : ''}` }, art, text, tag);
+    const art = (svg: string) => h('span', { class: 'prod-art', html: svg });
+    const colorsOf = (p: Product) => (p.drawing === 'palette' || p.drawing === 'compact' ? p.shades.map((s) => s.hex) : [p.shades[0].hex]);
+    const productText = (p: Product) =>
+      h(
+        'span',
+        { class: 'shop-text' },
+        h('span', { class: 'shop-title' }, h('b', {}, p.name), h('span', { class: `tier tier-${tierOf(p).toLowerCase()}` }, tierOf(p))),
+        h('span', { class: 'shop-shades' }, ...p.shades.map((s) => h('span', { class: 'dot', style: { background: s.family === 'regenbogen' ? RAINBOW_SWATCH : s.hex }, title: s.name }))),
+        h('span', { class: 'shop-shade-names' }, p.matchesSkin ? 'Passt sich jeder Haut an.' : p.shades.map((s) => s.name).join(', ')),
+      );
+
+    const makeup = () => {
       for (const cat of CATEGORIES) {
         const items = PRODUCTS.filter((p) => p.category === cat.id && p.price > 0);
         if (!items.length) continue;
         body.append(h('h3', {}, cat.name));
         for (const p of items) {
           const owned = this.save.owned.includes(p.id);
-          const lacking = p.price - this.save.money;
-          const colors = p.drawing === 'palette' || p.drawing === 'compact' ? p.shades.map((s) => s.hex) : [p.shades[0].hex];
-          body.append(
-            h(
-              'div',
-              { class: `shop-item${owned ? ' owned' : ''}` },
-              h('span', { class: 'prod-art', html: productArt(p.drawing, colors) }),
-              h(
-                'span',
-                { class: 'shop-text' },
-                h('b', {}, p.name),
-                h('span', { class: 'shop-shades' }, ...p.shades.map((s) => h('span', { class: 'dot', style: { background: s.hex }, title: s.name }))),
-                h('span', { class: 'shop-shade-names' }, p.shades.map((s) => s.name).join(', ')),
-              ),
-              owned
-                ? h('span', { class: 'tag owned' }, 'Hast du')
-                : lacking > 0
-                  ? h('span', { class: 'tag poor' }, h('b', {}, euro(p.price)), h('small', {}, `Dir fehlen ${euro(lacking)}`))
-                  : button([h('b', {}, euro(p.price)), h('small', {}, 'Kaufen')], () => {
-                      const res = buy(this.save, p.id);
-                      if (res.ok) {
-                        this.save = res.save;
-                        this.persist();
-                        sfx.sfxCoins(4);
-                        buzz(25);
-                        render();
-                        this.renderTop();
-                      }
-                    }, { class: 'tag buy' }),
-            ),
-          );
+          body.append(row(art(productArt(p.drawing, colorsOf(p))), productText(p), owned ? h('span', { class: 'tag owned' }, 'Hast du') : priceTag(p.id, p.price), owned));
         }
       }
+      body.append(h('h3', {}, 'Seltene Schätze'), h('p', { class: 'shop-note' }, 'Kann man nicht kaufen. Schaff alle 3 Tagesaufgaben, dann bekommst du eins geschenkt.'));
+      for (const p of RARE_PRODUCTS) {
+        const owned = this.save.owned.includes(p.id);
+        body.append(row(art(productArt(p.drawing, colorsOf(p))), productText(p), h('span', { class: `tag ${owned ? 'owned' : 'reward'}` }, owned ? 'Hast du' : 'Geschenk'), owned));
+      }
+    };
+
+    const tools = () => {
+      body.append(h('p', { class: 'shop-note' }, 'Werkzeug für die Haut. Es liegt dann beim Pickel-Drücken auf dem Tisch.'));
+      for (const t of TOOLS) {
+        const owned = this.save.owned.includes(t.id);
+        const text = h('span', { class: 'shop-text' }, h('b', {}, t.name), h('span', { class: 'shop-shade-names' }, t.text));
+        body.append(row(art(t.id === 'pinzette' ? ICONS.tweezers : ICONS.steam), text, owned ? h('span', { class: 'tag owned' }, 'Hast du') : priceTag(t.id, t.price), owned));
+      }
+    };
+
+    const decor = () => {
+      const d = this.save.decor;
+      const groups: [DecorSlot, string][] = [
+        ['wall', 'Wandfarbe'],
+        ['table', 'Tisch'],
+        ['bulbs', 'Lampen am Spiegel'],
+        ['item', 'Extras im Salon'],
+      ];
+      for (const [slot, title] of groups) {
+        body.append(h('h3', {}, title));
+        for (const item of DECOR.filter((x) => x.slot === slot)) {
+          const owned = d.owned.includes(item.id);
+          const inUse = slot === 'item' ? d.items.includes(item.id) : d[slot] === item.id;
+          const pic =
+            slot === 'table'
+              ? h('span', { class: 'prod-art' }, h('span', { class: 'table-swatch', style: { backgroundColor: tableTop(item.id).color, backgroundImage: tableTop(item.id).image } }))
+              : art(decorArt(item));
+          const use = () => {
+            this.save = placeDecor(this.save, item.id);
+            this.applyDecor();
+            this.persist();
+            sfx.sfxClick();
+            render();
+          };
+          let tag: HTMLElement;
+          if (!owned) tag = priceTag(item.id, item.price);
+          else if (slot === 'item') tag = button(inUse ? 'Wegräumen' : 'Aufstellen', use, { class: `tag buy${inUse ? ' owned' : ''}` });
+          else tag = inUse ? h('span', { class: 'tag owned' }, 'Im Salon') : button('Nehmen', use, { class: 'tag buy' });
+          body.append(row(pic, h('span', { class: 'shop-text' }, h('b', {}, item.name)), tag, owned));
+        }
+      }
+    };
+
+    const render = () => {
+      clear(body);
+      const tabs: ['makeup' | 'tools' | 'decor', string][] = [
+        ['makeup', 'Make-up'],
+        ['tools', 'Werkzeug'],
+        ['decor', 'Deko'],
+      ];
+      body.append(
+        h(
+          'div',
+          { class: 'shop-head' },
+          h(
+            'div',
+            { class: 'tabs', role: 'tablist' },
+            ...tabs.map(([id, label]) =>
+              button(label, () => {
+                this.shopTab = id;
+                sfx.sfxClick();
+                render();
+              }, { class: `tab${this.shopTab === id ? ' on' : ''}`, role: 'tab', 'aria-selected': String(this.shopTab === id) }),
+            ),
+          ),
+          h('p', { class: 'shop-money' }, `Dein Geld: ${euro(this.save.money)}`),
+        ),
+      );
+      if (this.shopTab === 'makeup') makeup();
+      else if (this.shopTab === 'tools') tools();
+      else decor();
     };
     render();
     this.openSheet('Laden', body);

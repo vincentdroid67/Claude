@@ -8,6 +8,8 @@ export interface Analysis {
   eyes: { coverage: [number, number]; family: string | null };
   liner: { band: [number, number]; wing: [number, number] };
   mascara: [number, number];
+  /** eyes with false lashes: 0, 1 or 2 */
+  lashes: number;
   cheeks: { coverage: [number, number]; family: string | null };
   foundation: { coverage: number; deltaE: number | null };
   contour: number;
@@ -43,6 +45,7 @@ export const EMPTY_ANALYSIS: Analysis = {
   eyes: { coverage: [0, 0], family: null },
   liner: { band: [0, 0], wing: [0, 0] },
   mascara: [0, 0],
+  lashes: 0,
   cheeks: { coverage: [0, 0], family: null },
   foundation: { coverage: 0, deltaE: null },
   contour: 0,
@@ -108,6 +111,8 @@ export function checkReq(req: Req, a: Analysis): ReqResult {
     }
     case 'mascara':
       return res(min2(a.mascara) / 0.6, Math.max(...a.mascara) >= 0.6 ? 'Beide Augen tuschen' : 'Wimpern tuschen');
+    case 'lashes':
+      return res(a.lashes / 2, a.lashes === 1 ? 'Beide Augen' : 'Wimpern aufkleben');
     case 'cheeks': {
       const cov = clamp01(min2(a.cheeks.coverage) / 0.35);
       if (Math.max(...a.cheeks.coverage) < 0.05) return res(0, 'Rouge auftragen');
@@ -131,6 +136,7 @@ export function checkReq(req: Req, a: Analysis): ReqResult {
       if (a.lips.coverage > 0.2 && a.lips.family && LOUD_LIPS.includes(a.lips.family)) problems.push('Lippen zu kräftig');
       if (Math.max(...a.eyes.coverage) > 0.2 && a.eyes.family && LOUD_EYES.includes(a.eyes.family)) problems.push('Augen zu kräftig');
       if (a.glitter > 0 || a.gems > 0) problems.push('Kein Glitzer');
+      if (a.lashes > 0) problems.push('Keine falschen Wimpern');
       if (Math.max(...a.cheeks.coverage) > 0.9) problems.push('Weniger Rouge');
       if (Math.max(...a.liner.wing) > 0.35) problems.push('Kein Schwung');
       return res(1 - problems.length * 0.5, problems[0] ?? null);

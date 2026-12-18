@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { checkReq, evaluate, kissesFor, EMPTY_ANALYSIS, type Analysis } from '../src/game/evaluate';
 import { generateCustomer, generateDay } from '../src/game/customer';
-import { missingFor, reqLabel, productsFor, type Req } from '../src/game/orders';
+import { cheapestFor, missingFor, reqLabel, type Req } from '../src/game/orders';
 import { deltaEHex, mix, contrast } from '../src/game/color';
-import { buy, defaultSave, loadSave, normalize, writeSave, addPhoto, MAX_PHOTOS, OLD_SAVE_KEY, SAVE_KEY, type KeyValueStore } from '../src/game/save';
+import { buy, defaultSave, loadSave, normalize, placeDecor, writeSave, addPhoto, MAX_PHOTOS, OLD_SAVE_KEY, SAVE_KEY, type KeyValueStore } from '../src/game/save';
+import { DECOR } from '../src/data/decor';
+import { tableTop } from '../src/ui/art';
 import { STARTER_PRODUCTS, PRODUCTS } from '../src/data/catalog';
 import { OCCASIONS } from '../src/data/occasions';
 
@@ -95,7 +97,9 @@ describe('customers', () => {
   });
 
   it('every requirement can be bought somewhere', () => {
-    for (const o of OCCASIONS) for (const r of o.build(() => 0.7)) if (r.kind !== 'subtle') expect(productsFor(r).length).toBeGreaterThan(0);
+    for (const o of OCCASIONS)
+      for (const v of [0, 0.3, 0.5, 0.7, 0.99])
+        for (const r of o.build(() => v)) if (r.kind !== 'subtle') expect(cheapestFor(r), `${o.id}: ${reqLabel(r)}`).not.toBeNull();
   });
 });
 
@@ -183,6 +187,28 @@ describe('save', () => {
     expect(d.ok && d.save.owned).not.toContain('pflanze');
     expect(buy(s, 'wand-gruen')).toEqual({ ok: false, reason: 'owned' });
     expect(buy(s, 'gibtsnicht')).toEqual({ ok: false, reason: 'unknown' });
+    // rare products are rewards only
+    expect(buy(s, 'einhorn-glitzer')).toEqual({ ok: false, reason: 'unknown' });
+  });
+
+  it('puts bought decor into the salon', () => {
+    let s = { ...defaultSave(1), money: 200 };
+    expect(placeDecor(s, 'wand-mint')).toBe(s); // not bought yet
+    const r = buy(s, 'wand-mint');
+    if (!r.ok) throw new Error(r.reason);
+    s = placeDecor(r.save, 'wand-mint');
+    expect(s.decor.wall).toBe('wand-mint');
+    s = placeDecor(s, 'wand-gruen');
+    expect(s.decor.wall).toBe('wand-gruen');
+    const q = buy(s, 'neon');
+    if (!q.ok) throw new Error(q.reason);
+    s = placeDecor(q.save, 'neon');
+    expect(s.decor.items).toEqual(['neon']);
+    expect(placeDecor(s, 'neon').decor.items).toEqual([]);
+  });
+
+  it('keeps text on every table top readable', () => {
+    for (const d of DECOR.filter((x) => x.slot === 'table')) expect(contrast('#2A1A24', tableTop(d.id).color), d.id).toBeGreaterThan(7);
   });
 
   it('drops decor you do not own', () => {

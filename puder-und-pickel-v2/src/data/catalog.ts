@@ -14,7 +14,8 @@ export type Kind =
   | 'gloss'
   | 'glitter'
   | 'gems'
-  | 'freckles';
+  | 'freckles'
+  | 'lashes';
 
 export type Category = 'haut' | 'augen' | 'wangen' | 'lippen' | 'extras';
 
@@ -31,7 +32,7 @@ export type LayerId =
   | 'gloss'
   | 'deco';
 
-export type Drawing = 'bottle' | 'stick' | 'compact' | 'palette' | 'pencil' | 'wand' | 'tube' | 'gloss' | 'jar' | 'pot';
+export type Drawing = 'bottle' | 'stick' | 'compact' | 'palette' | 'pencil' | 'wand' | 'tube' | 'gloss' | 'jar' | 'pot' | 'lashes';
 
 export interface Shade {
   id: string;
@@ -45,7 +46,8 @@ export interface Product {
   name: string;
   kind: Kind;
   category: Category;
-  price: number; // 0 = you start with it
+  /** 0 = you start with it, -1 = only as a reward for the daily tasks */
+  price: number;
   drawing: Drawing;
   shades: Shade[];
   /** The colour comes from the customer's skin ("passt sich an"). */
@@ -79,6 +81,7 @@ export const FAMILY_NAMES: Record<string, string> = {
   pfirsich: 'pfirsich',
   koralle: 'koralle',
   bronze: 'bronze',
+  kupfer: 'kupfer',
 };
 
 const s = (id: string, name: string, hex: string, family: string): Shade => ({ id, name, hex, family });
@@ -132,6 +135,16 @@ export const PRODUCTS: Product[] = [
     drawing: 'compact',
     shades: [s('h1', 'Perle', '#F6ECDF', 'perle'), s('h2', 'Gold', '#EBCB83', 'gold')],
   },
+  {
+    id: 'seiden-foundation',
+    name: 'Seiden-Foundation',
+    kind: 'foundation',
+    category: 'haut',
+    price: 85,
+    drawing: 'bottle',
+    matchesSkin: true,
+    shades: [s('f9', 'Passt sich an', '#D9A88A', 'haut')],
+  },
   // Augen
   {
     id: 'palette-alltag',
@@ -176,6 +189,20 @@ export const PRODUCTS: Product[] = [
     ],
   },
   {
+    id: 'palette-galaxie',
+    name: 'Lidschatten Galaxie',
+    kind: 'shadow',
+    category: 'augen',
+    price: 65,
+    drawing: 'palette',
+    shades: [
+      s('g5', 'Mitternacht', '#1D2A6B', 'blau'),
+      s('g6', 'Smaragd', '#1F7A55', 'gruen'),
+      s('g7', 'Kupfer', '#B4643A', 'kupfer'),
+      s('g8', 'Amethyst', '#8E4FB0', 'lila'),
+    ],
+  },
+  {
     id: 'liner',
     name: 'Eyeliner',
     kind: 'liner',
@@ -210,6 +237,15 @@ export const PRODUCTS: Product[] = [
     price: 20,
     drawing: 'wand',
     shades: [s('m2', 'Braun', '#4A2E20', 'braun'), s('m3', 'Blau', '#24479A', 'blau')],
+  },
+  {
+    id: 'wimpern',
+    name: 'Falsche Wimpern',
+    kind: 'lashes',
+    category: 'augen',
+    price: 40,
+    drawing: 'lashes',
+    shades: [s('e1', 'Schwarz', '#120C0E', 'schwarz')],
   },
   {
     id: 'brow',
@@ -268,6 +304,15 @@ export const PRODUCTS: Product[] = [
     shades: [s('p7', 'Schwarz', '#1E1517', 'schwarz')],
   },
   {
+    id: 'lippen-luxus',
+    name: 'Lippenstift Luxus',
+    kind: 'lipstick',
+    category: 'lippen',
+    price: 60,
+    drawing: 'tube',
+    shades: [s('p8', 'Rubin', '#9B1030', 'rot'), s('p9', 'Pflaume', '#5E1A3C', 'beere'), s('p10', 'Gold', '#C99A3E', 'gold'), s('p11', 'Lila', '#7A3B8F', 'lila')],
+  },
+  {
     id: 'gloss',
     name: 'Lipgloss',
     kind: 'gloss',
@@ -304,7 +349,53 @@ export const PRODUCTS: Product[] = [
     drawing: 'pencil',
     shades: [s('z1', 'Braun', '#8A5232', 'braun')],
   },
+  // Rare: only as a reward for doing all daily tasks
+  {
+    id: 'einhorn-glitzer',
+    name: 'Einhorn-Glitzer',
+    kind: 'glitter',
+    category: 'extras',
+    price: -1,
+    drawing: 'jar',
+    shades: [s('x3', 'Regenbogen', '#E58AD4', 'regenbogen')],
+  },
+  {
+    id: 'diamant-strass',
+    name: 'Diamant-Strass',
+    kind: 'gems',
+    category: 'extras',
+    price: -1,
+    drawing: 'pot',
+    shades: [s('y3', 'Diamant', '#F4FBFF', 'kristall'), s('y4', 'Rubin', '#D0103A', 'rot'), s('y5', 'Smaragd', '#1E9A6A', 'gruen')],
+  },
+  {
+    id: 'regenbogen-liner',
+    name: 'Regenbogen-Eyeliner',
+    kind: 'liner',
+    category: 'augen',
+    price: -1,
+    drawing: 'pencil',
+    shades: [s('l5', 'Pink', '#E0407A', 'pink'), s('l6', 'Türkis', '#249A9A', 'blau'), s('l7', 'Lila', '#7A3B8F', 'lila')],
+  },
+  {
+    id: 'glanz-gloss',
+    name: 'Goldglanz-Gloss',
+    kind: 'gloss',
+    category: 'lippen',
+    price: -1,
+    drawing: 'gloss',
+    shades: [s('g2', 'Goldglanz', '#F3D58A', 'klar')],
+  },
 ];
+
+export const RARE_PRODUCTS = PRODUCTS.filter((p) => p.price < 0);
+
+/** Shop tiers, shown as a small label on each product. */
+export function tierOf(p: Product): 'Basis' | 'Profi' | 'Luxus' | 'Selten' {
+  if (p.price < 0) return 'Selten';
+  if (p.price === 0) return 'Basis';
+  return p.price >= 60 ? 'Luxus' : 'Profi';
+}
 
 export const STARTER_PRODUCTS = PRODUCTS.filter((p) => p.price === 0).map((p) => p.id);
 
@@ -337,6 +428,7 @@ export const BRUSHES: Record<Kind, Brush> = {
   glitter: { layer: 'deco', radius: 9, alpha: 1, soft: 0, spacing: 1.2 },
   gems: { layer: 'deco', radius: 4, alpha: 1, soft: 0, spacing: 99 },
   freckles: { layer: 'deco', radius: 10, alpha: 1, soft: 0, spacing: 1.4 },
+  lashes: { layer: 'deco', radius: 8, alpha: 1, soft: 0, spacing: 99 },
 };
 
 /** Paint order of the layers, bottom first. */

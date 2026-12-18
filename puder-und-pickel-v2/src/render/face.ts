@@ -803,9 +803,55 @@ export function drawFront(
   drawHairFront(ctx, g);
 }
 
-export function drawAllLashes(ctx: CanvasRenderingContext2D, g: FaceGeo, expr: Expression, mascara: [number, number], mascaraColor: string): void {
+export function drawAllLashes(
+  ctx: CanvasRenderingContext2D,
+  g: FaceGeo,
+  expr: Expression,
+  mascara: [number, number],
+  mascaraColor: string,
+  falseLashes: [boolean, boolean] = [false, false],
+): void {
   if (expr.eyes !== 'open') return;
-  g.eyes.forEach((e, i) => drawLashes(ctx, e, mascara[i], mascaraColor));
+  g.eyes.forEach((e, i) => {
+    drawLashes(ctx, e, mascara[i], mascaraColor);
+    if (falseLashes[i]) drawFalseLashes(ctx, e);
+  });
+}
+
+/** A strip of long, dense false lashes along the upper lid. */
+function drawFalseLashes(ctx: CanvasRenderingContext2D, e: EyeGeo): void {
+  const up = e.upper;
+  const n = 24;
+  ctx.strokeStyle = '#120C0E';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  const from = Math.round(0.12 * (up.length - 1));
+  for (let i = from; i < up.length; i++) (i === from ? ctx.moveTo : ctx.lineTo).call(ctx, up[i][0], up[i][1] - 0.3);
+  ctx.stroke();
+  ctx.lineWidth = 0.75;
+  for (let i = 0; i < n; i++) {
+    const t = 0.12 + (0.88 * i) / (n - 1);
+    const idx = Math.min(up.length - 1, Math.round(t * (up.length - 1)));
+    const [x, y] = up[idx];
+    const a = up[Math.max(0, idx - 1)];
+    const b = up[Math.min(up.length - 1, idx + 1)];
+    let nx = b[1] - a[1];
+    let ny = -(b[0] - a[0]);
+    const len = Math.hypot(nx, ny) || 1;
+    nx /= len;
+    ny /= len;
+    if (ny > 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    const L = 15 * (0.45 + 0.7 * Math.sin(Math.PI * Math.min(1, t * 1.05))) * (i % 2 ? 0.85 : 1);
+    const sweep = e.side * (0.35 + t * 1.1);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + nx * L * 0.55, y + ny * L * 0.6, x + nx * L + sweep * L * 0.6, y + ny * L * 0.85);
+    ctx.stroke();
+  }
 }
 
 export function drawHairFront(ctx: CanvasRenderingContext2D, g: FaceGeo): void {

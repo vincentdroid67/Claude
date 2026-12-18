@@ -280,6 +280,17 @@ export function writeSave(store: KeyValueStore | null, data: SaveData): boolean 
 
 export type BuyResult = { ok: true; save: SaveData } | { ok: false; reason: 'owned' | 'money' | 'unknown' };
 
+/** Puts decor you own into the salon. Extras go up or come down again. */
+export function placeDecor(save: SaveData, id: string): SaveData {
+  const d = decorById(id);
+  if (!d || !save.decor.owned.includes(id)) return save;
+  if (d.slot === 'item') {
+    const up = save.decor.items.includes(id);
+    return { ...save, decor: { ...save.decor, items: up ? save.decor.items.filter((x) => x !== id) : [...save.decor.items, id] } };
+  }
+  return { ...save, decor: { ...save.decor, [d.slot]: id } };
+}
+
 /** Buys a product, a tool or a piece of decor. */
 export function buy(save: SaveData, id: string): BuyResult {
   const product = PRODUCTS.find((p) => p.id === id);

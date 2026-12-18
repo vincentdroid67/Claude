@@ -7,7 +7,7 @@ export interface Decor {
   slot: DecorSlot;
   name: string;
   price: number; // 0 = you start with it
-  /** wall: [wall, wall dark, room top, room bottom]. bulbs: one colour per bulb, repeating. */
+  /** wall: [wall, wall dark, room top, room bottom]. bulbs: glow colour per bulb, repeating. */
   colors: string[];
 }
 
@@ -18,9 +18,9 @@ export const DECOR: Decor[] = [
   { id: 'wand-nacht', slot: 'wall', name: 'Nachtblau', price: 50, colors: ['#1C2541', '#121931', '#2D3A66', '#161E3A'] },
   { id: 'tisch-rosa', slot: 'table', name: 'Terrazzo rosa', price: 0, colors: [] },
   { id: 'tisch-mint', slot: 'table', name: 'Terrazzo mint', price: 35, colors: [] },
-  { id: 'tisch-holz', slot: 'table', name: 'Kirschholz', price: 45, colors: [] },
+  { id: 'tisch-holz', slot: 'table', name: 'Helles Holz', price: 45, colors: [] },
   { id: 'tisch-marmor', slot: 'table', name: 'Marmor', price: 60, colors: [] },
-  { id: 'birnen-warm', slot: 'bulbs', name: 'Warmweiß', price: 0, colors: ['#FFF4D6'] },
+  { id: 'birnen-warm', slot: 'bulbs', name: 'Warmweiß', price: 0, colors: ['#FFE7A8'] },
   { id: 'birnen-rosa', slot: 'bulbs', name: 'Rosa Birnen', price: 30, colors: ['#FFC9D8'] },
   { id: 'birnen-bunt', slot: 'bulbs', name: 'Bunte Birnen', price: 45, colors: ['#FF9DBB', '#FFE28A', '#A6E8C6', '#A9CBFF'] },
   { id: 'pflanze', slot: 'item', name: 'Monstera', price: 30, colors: [] },
