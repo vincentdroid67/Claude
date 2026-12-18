@@ -132,13 +132,15 @@ export async function deleteWord(id: string): Promise<void> {
   });
 }
 
-/** Pause or resume both cards of a word. */
+/** Pause or resume a word: both cards, and the cards of its verb forms. */
 export async function setSuspended(wordId: string, suspended: boolean): Promise<void> {
-  await db.transaction("rw", db.cards, async () => {
-    const cards = await db.cards.where("wordId").equals(wordId).toArray();
-    for (const c of cards) {
-      const state = suspended ? "suspended" : c.box === 0 ? "new" : "review";
-      await db.cards.update(c.id, { state });
+  await db.transaction("rw", db.cards, db.conjCards, async () => {
+    for (const table of [db.cards, db.conjCards] as Table<ConjCard, string>[]) {
+      const cards = await table.where("wordId").equals(wordId).toArray();
+      for (const c of cards) {
+        const state = suspended ? "suspended" : c.box === 0 ? "new" : "review";
+        await table.update(c.id, { state });
+      }
     }
   });
 }

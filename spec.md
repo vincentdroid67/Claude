@@ -50,7 +50,7 @@ Vorschlag: eine **Web-App als PWA**, die auf allen Geräten läuft. Eine **PWA**
 | Styling | Tailwind CSS | Schnell, einheitliches Design |
 | Speicher | IndexedDB über Dexie.js | Lokal im Browser, hält tausende Karten, offline |
 | Audio | Web Speech API, Stimme `es-ES` | Kostenlos im Browser eingebaut |
-| Offline | vite-plugin-pwa | Installierbar auf Handy und Tablet |
+| Offline | vite-plugin-pwa | Installierbar auf Handy und Tablet. Updates laden von selbst (beim Start und wenn die App wieder nach vorne kommt). Die Seite lädt neu, aber nie mitten in einer Abfrage. |
 | Scheduler | `ts-fsrs` 5.4.2 (fest gepinnt) | FSRS-Rechnung aus einer geprüften Bibliothek |
 | Schrift | Atkinson Hyperlegible Next (variabel, lokal gebündelt) | Für Leseschwäche entworfen, offline verfügbar |
 | Tests | Vitest + fake-indexeddb, Playwright für iPhone/iPad | Logik, Datenbank-Upgrades und Bildschirme |
@@ -397,7 +397,7 @@ Die App liest keine Fotos. Ich schicke Fotos der Buchseiten an einen Chatbot und
 
 - Suche (findet auch ohne Akzente: "manana" findet "mañana").
 - Filter nach Tag und Fach.
-- Bearbeiten, Löschen, Karte pausieren (`suspended`).
+- Bearbeiten, Löschen, Wort pausieren (`suspended`). Pausieren gilt für beide Karten und alle Verbformen. Pausierte Wörter kommen auch in Prüfung, Hören und Fehler-Liste nicht vor.
 
 ### Backup
 
@@ -440,6 +440,7 @@ Die Startseite beantwortet nur eine Frage: Was lerne ich heute?
 
 - Große Zahl: fällige Karten, darunter „und N neue Wörter“.
 - Ein großer Button **"Lernen"**. Darunter „Heute geschafft“ mit Fortschrittsbalken.
+- Sind Verbformen fällig: kleiner Hinweis „Konjugieren – N Verbformen fällig“.
 - Leiste unten: Start, Üben, Wörter, Statistik. Einstellungen über das Symbol oben rechts.
 - Nichts fällig → "Alles erledigt" + Datum der nächsten fälligen Karte.
 
@@ -520,7 +521,8 @@ Diese Fälle müssen als automatische Tests laufen. Ein Meilenstein ist erst fer
 | Altes Backup einspielen | wird wie die Datenbank umgerechnet |
 | Prüfung | jedes Wort einmal (bei „beide“: zweimal, ≥ 5 Karten Abstand); Karten unverändert |
 | Hören | 4 verschiedene Bedeutungen, die richtige dabei, gleiche Wortart bevorzugt |
-| Fehler-Liste | ab 2× falsch; nach 3× richtig hintereinander raus |
+| Fehler-Liste | ab 2× falsch; nach 3× richtig hintereinander raus; pausierte Wörter nicht |
+| Wort pausieren | auch seine Verbformen; Fortsetzen bringt den Lernstand zurück |
 | `regularPresente("hablar")` | hablo, hablas, habla, hablamos, habláis, hablan |
 | `regularPresente("ducharse")` | me ducho … se duchan |
 | `regularPresente("tener que")` | `null` (keine einfache Grundform) |

@@ -26,17 +26,20 @@ export default function Home() {
   const data = useLiveQuery(async () => {
     const now = Date.now();
     const since = learningDayStart(now, settings.dayStartsAtHour);
-    const [cards, words, logs, lastBackup] = await Promise.all([
+    const [cards, words, logs, lastBackup, conjCards] = await Promise.all([
       db.cards.toArray(),
       db.words.toArray(),
       db.logs.where("timestamp").aboveOrEqual(since).toArray(),
       getLastBackupAt(),
+      db.conjCards.toArray(),
     ]);
-    return { plan: planDay(cards, logs, words, settings, now), wordCount: words.length, lastBackup, now };
+    // Verb forms have their own practice (Üben → Konjugieren). Only due ones are shown here.
+    const formsDue = conjCards.filter((c) => c.state === "learning" || (c.state === "review" && c.due <= now)).length;
+    return { plan: planDay(cards, logs, words, settings, now), wordCount: words.length, lastBackup, now, formsDue };
   }, [settings]);
 
   if (!data) return null;
-  const { plan, wordCount, lastBackup, now } = data;
+  const { plan, wordCount, lastBackup, now, formsDue } = data;
   const due = plan.reviews.length;
   const fresh = plan.newCards.length + plan.learning.length;
   const nothing = due + fresh === 0;
@@ -91,6 +94,17 @@ export default function Home() {
       )}
 
       <div className="mt-10 space-y-3">
+        {formsDue > 0 && (
+          <button className="panel flex w-full items-center gap-3 text-left" onClick={() => navigate("/conj")}>
+            <Icon name="verb" className="h-[1.3rem] w-[1.3rem] shrink-0 text-jacaranda" />
+            <span>
+              <span className="block font-semibold">Konjugieren</span>
+              <span className="block text-mute">
+                {formsDue} {formsDue === 1 ? "Verbform fällig" : "Verbformen fällig"}
+              </span>
+            </span>
+          </button>
+        )}
         {needsBackup && (
           <button className="panel flex w-full items-center gap-3 text-left" onClick={() => navigate("/data")}>
             <Icon name="save" className="h-[1.3rem] w-[1.3rem] shrink-0 text-almost" />

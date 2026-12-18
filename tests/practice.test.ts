@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildExam, listenChoices, mistakeList, score, sortTags, wordsWithTags } from "../src/lib/practice";
+import { activeWords, buildExam, listenChoices, mistakeList, score, sortTags, wordsWithTags } from "../src/lib/practice";
 import type { Card, ReviewLog, Result, Word } from "../src/lib/types";
 
 const word = (id: string, p: Partial<Word> = {}): Word => ({ id, spanish: id, german: `de-${id}`, article: null, wordType: "noun", tags: [], createdAt: 0, ...p });
@@ -21,6 +21,12 @@ describe("tags", () => {
     const cards = [...cardsOf(a), ...cardsOf(b), ...cardsOf(c, "suspended")];
     expect(wordsWithTags([a, b, c], cards, ["Unidad 1"]).map((w) => w.id)).toEqual(["a"]);
     expect(wordsWithTags([a, b, c], cards, ["Unidad 1", "Unidad 2"]).map((w) => w.id)).toEqual(["a", "b"]);
+  });
+
+  it("activeWords: all words except paused ones (listening without tags)", () => {
+    const a = word("a");
+    const b = word("b");
+    expect(activeWords([a, b], [...cardsOf(a), ...cardsOf(b, "suspended")]).map((w) => w.id)).toEqual(["a"]);
   });
 });
 
@@ -104,5 +110,10 @@ describe("mistakes list", () => {
   it("most wrong answers first", () => {
     const logs = [log("a-es-de", "wrong"), log("a-es-de", "wrong"), log("b-es-de", "wrong"), log("b-es-de", "wrong"), log("b-de-es", "wrong")];
     expect(mistakeList([a, b], cards, logs).map((m) => m.word.id)).toEqual(["b", "a"]);
+  });
+
+  it("paused words are left out", () => {
+    const paused = cards.map((c) => (c.wordId === "a" ? { ...c, state: "suspended" as const } : c));
+    expect(mistakeList([a], paused, [log("a-es-de", "wrong"), log("a-es-de", "wrong")])).toEqual([]);
   });
 });

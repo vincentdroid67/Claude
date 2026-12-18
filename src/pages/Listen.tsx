@@ -4,7 +4,7 @@ import { db } from "../db";
 import { useSettings } from "../hooks";
 import { speak, useSpanishVoice } from "../speech";
 import { spanishWithArticle } from "../lib/checkAnswer";
-import { listenChoices, score, sortTags, wordsWithTags } from "../lib/practice";
+import { activeWords, listenChoices, score, sortTags, wordsWithTags } from "../lib/practice";
 import { shuffle } from "../lib/session";
 import type { Result, Word } from "../lib/types";
 import { Icon, PageHeader, RESULT_STYLE, SpanishWord, SpeakButton, TagPicker } from "../components/ui";
@@ -30,7 +30,7 @@ export default function Listen() {
 
   if (!data) return null;
   const allTags = sortTags(data.words.flatMap((w) => w.tags));
-  const chosen = tags.length ? wordsWithTags(data.words, data.cards, tags) : data.words;
+  const chosen = tags.length ? wordsWithTags(data.words, data.cards, tags) : activeWords(data.words, data.cards);
 
   function start(words: Word[]) {
     setRound(shuffle(words, Math.random).slice(0, ROUND_SIZE));

@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { NEW_FORMS_PER_SESSION, PERSONS, planConj, regularPresente } from "../src/lib/conjugation";
 import { checkConjugation } from "../src/lib/checkAnswer";
-import { VocabDB, addWord, db, deleteWord, recordConjAnswer, saveVerbForms, useDatabase } from "../src/db";
+import { VocabDB, addWord, db, deleteWord, recordConjAnswer, saveVerbForms, setSuspended, useDatabase } from "../src/db";
 import { DEFAULT_SETTINGS, type ConjCard, type VerbForm } from "../src/lib/types";
 
 describe("regularPresente", () => {
@@ -101,6 +101,13 @@ describe("verb forms in the database", () => {
     // Other tenses are separate.
     await saveVerbForms(word, "indefinido", { yo: "tuve" }, 3000);
     expect(await db.verbForms.count()).toBe(3);
+
+    // Pausing the verb pauses its forms too; resuming brings back the learning state.
+    await setSuspended(word.id, true);
+    expect((await db.conjCards.toArray()).every((c) => c.state === "suspended")).toBe(true);
+    await setSuspended(word.id, false);
+    expect((await db.conjCards.get(yo.id))!.state).toBe("review");
+    expect((await db.conjCards.toArray()).filter((c) => c.state === "new").length).toBe(2);
 
     await deleteWord(word.id);
     expect(await db.verbForms.count()).toBe(0);

@@ -35,7 +35,7 @@ Alle Quellen sind echt und wurden geprüft. Links stehen am Ende.
 |---|---|---|---|
 | 8 | **Roediger & Karpicke 2006** | Abfragen schlägt Wiederlesen, aber erst nach Tagen. Direkt danach wirkt Lesen besser. Das täuscht. | Lösung erst nach deinem Versuch. |
 | 9 | **Karpicke & Roediger 2008** (Suaheli-Vokabeln) | Wiederholtes Abrufen ließ viel mehr behalten. Wörter aus dem Abfragen zu streichen schadete stark. | Kein Wort gilt je als „fertig“. Auch sichere Wörter kommen wieder. |
-| 10 | **Rowland 2014** (Metaanalyse Testeffekt) | Abfragen schlägt Wiederlesen deutlich (Effekt g ≈ 0,5). Selbst erinnern wirkt stärker als Wiedererkennen. | Keine Multiple-Choice-Auswahl. Du erinnerst dich selbst. |
+| 10 | **Rowland 2014** (Metaanalyse Testeffekt) | Abfragen schlägt Wiederlesen deutlich (Effekt g ≈ 0,5). Selbst erinnern wirkt stärker als Wiedererkennen. | Beim Lernen keine Auswahl-Antworten. Du erinnerst dich selbst. Auswahl gibt es nur im Hör-Modus, und der zählt nicht für den Lernplan. |
 | 11 | **Pyc & Rawson 2009** | Schwerer, aber richtiger Abruf stärkt mehr als leichter Abruf. Mehr Wiederholungen am Stück bringen immer weniger. | Neue Wörter kommen in der Sitzung noch einmal, mit größerem Abstand. |
 | 12 | **Rawson & Dunlosky 2011** | Mehrmals richtig am ersten Tag hilft. Viel wichtiger sind spätere Wiederholungen an anderen Tagen. | Neue Wörter: 2× richtig in der ersten Sitzung. Danach übernimmt der Planer. |
 
@@ -61,6 +61,9 @@ Alle Quellen sind echt und wurden geprüft. Links stehen am Ende.
 | Spanisch → Deutsch: tippen | **Umdrehen + selbst bewerten** (nur 2 Knöpfe) | 13, 14 |
 | Deutsch → Spanisch: tippen | bleibt **tippen** (prüft Schreibweise und Artikel) | 8, 10 |
 | Statistik: nur Fächer | dazu: **geschätztes Behalten heute** in Prozent | 15 |
+| – | **Prüfung pro Unidad**: zusätzlich abfragen vor einem Test, der Lernplan bleibt gleich | 8, 9 (Abfragen hilft), 3 (die Pausen des Plans bleiben richtig) |
+| – | **Hören**: Bedeutung aus 4 antippen, nur Übung | 10 (Wiedererkennen ist leichter, darum zählt es nicht) |
+| Merkhilfe nur im Formular | **Eselsbrücke** nach einer falschen Antwort, dort direkt eintragbar | Atkinson & Raugh 1975 (Ergebnisse gemischt, darum freiwillig) |
 
 **Was bleibt:** gemischte Sitzungen (7), Lösung erst nach dem Versuch (8, 9), keine Liste zum Abhaken (1, 9).
 
@@ -68,7 +71,7 @@ Alle Quellen sind echt und wurden geprüft. Links stehen am Ende.
 
 - **Webb 2009:** Wer Wörter in eine Richtung übt, lernt vor allem diese Richtung. → Die App übt **beide** Richtungen.
 - **MacLeod et al. 2010 (Production Effect):** Laut sagen hilft dem Gedächtnis. → Beim Umdrehen steht: „Laut sagen hilft.“
-- **Atkinson & Raugh 1975:** Schlüsselwort-Methode. → Optionales Feld „Merkhilfe“.
+- **Atkinson & Raugh 1975:** Schlüsselwort-Methode. → Optionales Feld „Eselsbrücke“, erscheint nach Fehlern.
 - **FSRS-Benchmark (Open Spaced Repetition):** Vergleich vieler Planer auf echten Lern-Daten. Kein Fachartikel, aber offen nachprüfbar.
 
 ## Ehrliche Grenzen

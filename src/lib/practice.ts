@@ -13,15 +13,20 @@ export function sortTags(tags: Iterable<string>): string[] {
   return [...new Set(tags)].sort((a, b) => unidad(a) - unidad(b) || a.localeCompare(b, "de", { numeric: true }));
 }
 
-/** Words with at least one of the tags. Paused words are left out. */
-export function wordsWithTags(words: Word[], cards: Card[], tags: string[]): Word[] {
+/** Words that are not paused (a paused word has all its cards suspended). */
+export function activeWords(words: Word[], cards: Card[]): Word[] {
   const paused = new Set(
     words.filter((w) => {
       const cs = cards.filter((c) => c.wordId === w.id);
       return cs.length > 0 && cs.every((c) => c.state === "suspended");
     }).map((w) => w.id),
   );
-  return words.filter((w) => !paused.has(w.id) && w.tags.some((t) => tags.includes(t)));
+  return words.filter((w) => !paused.has(w.id));
+}
+
+/** Words with at least one of the tags. Paused words are left out. */
+export function wordsWithTags(words: Word[], cards: Card[], tags: string[]): Word[] {
+  return activeWords(words, cards).filter((w) => w.tags.some((t) => tags.includes(t)));
 }
 
 export type ExamDirection = Direction | "both";
@@ -93,7 +98,7 @@ export interface Mistake {
   lastWrong: number; // timestamp
 }
 
-/** Words you often get wrong (both directions together), most wrong answers first. */
+/** Words you often get wrong (both directions together), most wrong answers first. Paused words are left out. */
 export function mistakeList(words: Word[], cards: Card[], logs: ReviewLog[]): Mistake[] {
   const wordOfCard = new Map(cards.map((c) => [c.id, c.wordId]));
   const byWord = new Map<string, ReviewLog[]>();
@@ -102,7 +107,7 @@ export function mistakeList(words: Word[], cards: Card[], logs: ReviewLog[]): Mi
     if (wordId) byWord.set(wordId, [...(byWord.get(wordId) ?? []), l]);
   }
   const result: Mistake[] = [];
-  for (const w of words) {
+  for (const w of activeWords(words, cards)) {
     const ls = (byWord.get(w.id) ?? []).sort((a, b) => a.timestamp - b.timestamp);
     const wrong = ls.filter((l) => l.result === "wrong");
     if (wrong.length < MISTAKE_MIN_WRONG) continue;
