@@ -42,6 +42,22 @@ describe("CSV import", () => {
     expect(rows[0].word).toMatchObject({ german: "Tisch; Schreibtisch", exampleEs: "Hola, ¿qué tal?", tags: ["Lektion 3", "false friend"] });
   });
 
+  it("a whole pasted chatbot answer: only the word rows count", () => {
+    const answer = [
+      "Hier ist deine CSV:",
+      "",
+      "```csv",
+      "spanish;german;article;type;exampleEs;exampleDe;tags",
+      "mesa;Tisch;la;noun;;;Unidad 3",
+      "```",
+      "",
+      "Unsicher:",
+      "- cuchara (unscharf)",
+    ].join("\n");
+    const rows = parseCsv(answer, []);
+    expect(rows.map((r) => [r.line, r.status, r.word?.spanish])).toEqual([[5, "new", "mesa"]]);
+  });
+
   it("moves a leading article into the article column", () => {
     const rows = parseCsv("la mano;Hand", []);
     expect(rows[0].word).toMatchObject({ spanish: "mano", article: "la", wordType: "noun" });

@@ -401,6 +401,7 @@ tener;haben;;verb;Tengo un perro.;Ich habe einen Hund.;Unidad 3
 
 - Kopfzeile steht einmal im Code (`CSV_HEADER` in `src/lib/csv.ts`).
 - Datei wählen oder Text einfügen, dann „Vorschau“.
+- Man darf die ganze Chatbot-Antwort einfügen: Zeilen ohne `;` (Text, ```-Zeilen, die Liste „Unsicher“) und die Kopfzeile überspringt die App, egal wo sie stehen.
 - Vorschau vor dem Import mit Anzahl neu / Duplikat / fehlerhaft.
 - Fehlerhafte Zeilen rot markieren und überspringen, nicht alles abbrechen.
 
@@ -561,6 +562,7 @@ Diese Fälle müssen als automatische Tests laufen. Ein Meilenstein ist erst fer
 | Wort löschen | auch seine Verbformen, Konjugations-Karten und Logs weg |
 | Zusammenführen | neuere Änderung gewinnt; zuletzt abgefragte Karte gewinnt; gleiches Wort nur einmal; Einstellungen lokal; mit sich selbst = unverändert |
 | Chatbot-Anleitung | enthält genau `CSV_HEADER`; ihr Beispiel importiert ohne Fehler |
+| Ganze Chatbot-Antwort eingefügt (Text, ```, Kopfzeile, „Unsicher:“) | nur die Wortzeilen zählen, keine Fehler |
 | Flugmodus an | App startet und Lernen funktioniert |
 | Export, alles löschen, Import | Alle Daten identisch wiederhergestellt (auch Verbformen) |
 

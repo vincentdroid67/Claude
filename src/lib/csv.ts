@@ -60,10 +60,12 @@ export function parseCsv(text: string, existingSpanish: Iterable<string>): CsvRo
 
   lines.forEach((raw, index) => {
     const line = index + 1;
-    if (!raw.trim()) return;
+    // A whole chatbot answer may be pasted: text around the CSV, ``` fences,
+    // the list of unsure words. A line without ";" is no word row, so it is skipped.
+    if (!raw.includes(";") || raw.trim().startsWith("```")) return;
     const cols = splitCsvLine(raw);
-    // Skip a header line
-    if (index === 0 && cols[0].toLowerCase() === "spanish") return;
+    // Skip the header line (wherever it is)
+    if (cols[0].toLowerCase() === "spanish") return;
 
     const [spanishRaw = "", german = "", articleRaw = "", typeRaw = "", exampleEs = "", exampleDe = "", tagsRaw = ""] = cols;
     const err = (error: string): CsvRow => ({ line, raw, status: "error", error });

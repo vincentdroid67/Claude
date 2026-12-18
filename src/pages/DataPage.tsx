@@ -204,7 +204,7 @@ export default function DataPage() {
 mesa;"Tisch; Schreibtisch";la;noun;La mesa es grande.;Der Tisch ist groß.;Unidad 3`}
         </pre>
         <button className="btn w-full" onClick={onCsvFile}>Datei wählen</button>
-        <label className="label" htmlFor="csv">oder hier einfügen:</label>
+        <label className="label" htmlFor="csv">oder hier einfügen (auch die ganze Chatbot-Antwort):</label>
         <textarea id="csv" className="field min-h-[6rem] font-mono text-[0.9rem]" value={csvText} onChange={(e) => setCsvText(e.target.value)} autoCorrect="off" autoCapitalize="off" spellCheck={false} />
         <button className="btn w-full" disabled={!csvText.trim()} onClick={() => preview(csvText)}>Vorschau</button>
 
