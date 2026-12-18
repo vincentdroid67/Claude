@@ -1,0 +1,220 @@
+// All sounds are made on the fly with Web Audio: no sound files to download.
+
+type Ctx = AudioContext;
+
+let ctx: Ctx | null = null;
+let master: GainNode | null = null;
+let noise: AudioBuffer | null = null;
+let enabled = true;
+let squish: { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode; lfo: OscillatorNode } | null = null;
+let lastWipe = 0;
+
+export function setSoundEnabled(on: boolean): void {
+  enabled = on;
+  if (!on) stopSquish();
+  if (master && ctx) master.gain.setTargetAtTime(on ? 0.9 : 0, ctx.currentTime, 0.02);
+}
+
+/** Must be called from a tap: browsers only allow sound after the user touched the page. */
+export function unlockAudio(): void {
+  try {
+    if (!ctx) {
+      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AC) return;
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = enabled ? 0.9 : 0;
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14;
+      comp.ratio.value = 4;
+      master.connect(comp).connect(ctx.destination);
+      noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+      const d = noise.getChannelData(0);
+      // brown-ish noise: wetter than white noise
+      let last = 0;
+      for (let i = 0; i < d.length; i++) {
+        const w = Math.random() * 2 - 1;
+        last = (last + 0.06 * w) / 1.06;
+        d[i] = last * 3.2 + w * 0.12;
+      }
+    }
+    if (ctx.state === 'suspended') void ctx.resume();
+  } catch {
+    ctx = null;
+  }
+}
+
+function ready(): Ctx | null {
+  if (!enabled || !ctx || !master || ctx.state !== 'running') return null;
+  return ctx;
+}
+
+function env(g: GainNode, t: number, peak: number, attack: number, decay: number): void {
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+}
+
+function noiseBurst(c: Ctx, t: number, opts: { type: BiquadFilterType; freq: number; q: number; peak: number; attack: number; decay: number; sweepTo?: number }): void {
+  const src = c.createBufferSource();
+  src.buffer = noise;
+  src.playbackRate.value = 0.8 + Math.random() * 0.4;
+  const f = c.createBiquadFilter();
+  f.type = opts.type;
+  f.frequency.setValueAtTime(opts.freq, t);
+  if (opts.sweepTo) f.frequency.exponentialRampToValueAtTime(opts.sweepTo, t + opts.attack + opts.decay);
+  f.Q.value = opts.q;
+  const g = c.createGain();
+  env(g, t, opts.peak, opts.attack, opts.decay);
+  src.connect(f).connect(g).connect(master!);
+  src.start(t, Math.random() * 1.5);
+  src.stop(t + opts.attack + opts.decay + 0.05);
+}
+
+function tone(c: Ctx, t: number, freq: number, opts: { type?: OscillatorType; peak: number; attack: number; decay: number; to?: number }): void {
+  const o = c.createOscillator();
+  o.type = opts.type ?? 'sine';
+  o.frequency.setValueAtTime(freq, t);
+  if (opts.to) o.frequency.exponentialRampToValueAtTime(opts.to, t + opts.attack + opts.decay);
+  const g = c.createGain();
+  env(g, t, opts.peak, opts.attack, opts.decay);
+  o.connect(g).connect(master!);
+  o.start(t);
+  o.stop(t + opts.attack + opts.decay + 0.05);
+}
+
+// ------------------------------------------------------------------ sounds
+
+export function sfxClick(): void {
+  const c = ready();
+  if (!c) return;
+  tone(c, c.currentTime, 1800, { type: 'triangle', peak: 0.08, attack: 0.002, decay: 0.04, to: 900 });
+}
+
+/** The wet squelch while squeezing. pressure 0..1, 0 stops it. */
+export function sfxSquish(pressure: number): void {
+  const c = ready();
+  if (!c || pressure < 0.03) {
+    stopSquish();
+    return;
+  }
+  if (!squish) {
+    const src = c.createBufferSource();
+    src.buffer = noise;
+    src.loop = true;
+    const filter = c.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = 7;
+    filter.frequency.value = 300;
+    const lfo = c.createOscillator();
+    lfo.frequency.value = 7;
+    const lfoGain = c.createGain();
+    lfoGain.gain.value = 140;
+    lfo.connect(lfoGain).connect(filter.frequency);
+    const gain = c.createGain();
+    gain.gain.value = 0;
+    src.connect(filter).connect(gain).connect(master!);
+    src.start();
+    lfo.start();
+    squish = { src, gain, filter, lfo };
+  }
+  const t = c.currentTime;
+  squish.gain.gain.setTargetAtTime(0.05 + pressure * 0.32, t, 0.05);
+  squish.filter.frequency.setTargetAtTime(220 + pressure * 520, t, 0.08);
+  squish.lfo.frequency.setTargetAtTime(5 + pressure * 9, t, 0.1);
+}
+
+function stopSquish(): void {
+  if (!squish || !ctx) return;
+  const s = squish;
+  squish = null;
+  s.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
+  setTimeout(() => {
+    try {
+      s.src.stop();
+      s.lfo.stop();
+    } catch {
+      /* already stopped */
+    }
+  }, 200);
+}
+
+export function sfxPop(big: boolean): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  // the "plopp": a falling thump plus a wet click
+  tone(c, t, big ? 210 : 320, { peak: big ? 0.7 : 0.5, attack: 0.003, decay: big ? 0.22 : 0.12, to: 55 });
+  noiseBurst(c, t, { type: 'bandpass', freq: 1400, q: 1.2, peak: 0.45, attack: 0.002, decay: 0.08, sweepTo: 400 });
+  noiseBurst(c, t + 0.03, { type: 'lowpass', freq: 900, q: 3, peak: big ? 0.5 : 0.3, attack: 0.01, decay: 0.25, sweepTo: 180 });
+}
+
+export function sfxSplat(size: number): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime + Math.random() * 0.02;
+  const k = Math.min(1, size / 60);
+  noiseBurst(c, t, { type: 'lowpass', freq: 1700, q: 4, peak: 0.12 + k * 0.3, attack: 0.004, decay: 0.12 + k * 0.15, sweepTo: 240 });
+  tone(c, t, 160 + Math.random() * 60, { peak: 0.08 + k * 0.18, attack: 0.003, decay: 0.09, to: 70 });
+}
+
+export function sfxDrip(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  tone(c, t, 900 + Math.random() * 400, { peak: 0.06, attack: 0.002, decay: 0.07, to: 1900 });
+}
+
+export function sfxWipe(): void {
+  const c = ready();
+  if (!c) return;
+  const now = performance.now();
+  if (now - lastWipe < 110) return;
+  lastWipe = now;
+  noiseBurst(c, c.currentTime, { type: 'highpass', freq: 2200, q: 0.7, peak: 0.07, attack: 0.03, decay: 0.12 });
+}
+
+export function sfxOuch(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  // a short sharp breath in through the teeth
+  noiseBurst(c, t, { type: 'bandpass', freq: 3800, q: 2.5, peak: 0.14, attack: 0.05, decay: 0.18, sweepTo: 5200 });
+}
+
+export function sfxBell(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  const f = 1520;
+  tone(c, t, f, { peak: 0.32, attack: 0.002, decay: 1.6 });
+  tone(c, t, f * 2.76, { peak: 0.12, attack: 0.002, decay: 0.9 });
+  tone(c, t, f * 5.4, { peak: 0.05, attack: 0.002, decay: 0.4 });
+  noiseBurst(c, t, { type: 'highpass', freq: 5000, q: 0.7, peak: 0.12, attack: 0.001, decay: 0.03 });
+}
+
+export function sfxCoins(n = 3): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  for (let i = 0; i < n; i++) {
+    const at = t + i * 0.09 + Math.random() * 0.02;
+    tone(c, at, 2400 + Math.random() * 500, { type: 'triangle', peak: 0.1, attack: 0.002, decay: 0.16 });
+    tone(c, at, 3900 + Math.random() * 300, { peak: 0.05, attack: 0.002, decay: 0.1 });
+  }
+}
+
+export function sfxKiss(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  // "mwah": lips pressing, then a smack
+  tone(c, t, 240, { type: 'triangle', peak: 0.1, attack: 0.04, decay: 0.12, to: 420 });
+  noiseBurst(c, t + 0.15, { type: 'bandpass', freq: 2600, q: 1.5, peak: 0.25, attack: 0.002, decay: 0.05 });
+}
+
+export function sfxPaper(): void {
+  const c = ready();
+  if (!c) return;
+  noiseBurst(c, c.currentTime, { type: 'bandpass', freq: 3000, q: 0.8, peak: 0.1, attack: 0.01, decay: 0.16, sweepTo: 1800 });
+}

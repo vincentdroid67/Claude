@@ -1,0 +1,1291 @@
+// The game itself: one vanity table, many states.
+
+import { Stage, quickPortrait } from '../render/stage';
+import { ZONE_HARD, ZONE_SOFT, type PimpleEvent } from '../render/pimples';
+import { CATEGORIES, PRODUCTS, productById, type Category, type Kind, type Product } from '../data/catalog';
+import { generateDay, type Customer } from '../game/customer';
+import { checkReq, evaluate, EMPTY_ANALYSIS, type Analysis, type SkinStats, type Verdict } from '../game/evaluate';
+import { reqLabel } from '../game/orders';
+import { addPhoto, buy, defaultSave, getStore, loadSave, normalize, writeSave, SAVE_KEY, type SaveData } from '../game/save';
+import { mix } from '../game/color';
+import { clamp } from '../render/geom';
+import { button, clear, euro, h, reducedMotion, wait } from './dom';
+import { BELL, ICONS, bulbSvg, kissSvg, productArt, terrazzo } from './art';
+import * as sfx from '../audio';
+import { buzz, setVibrationEnabled } from '../haptics';
+
+type Phase = 'title' | 'book' | 'intro' | 'skin' | 'makeup' | 'result';
+type SkinTool = 'finger' | 'tissue' | 'cloth';
+type MakeupTool = 'paint' | 'eraser' | 'cloth';
+type Focus = 'home' | 'face' | 'eyes' | 'lips';
+
+const SLOTS = ['10 Uhr', '13 Uhr', '16 Uhr'];
+
+const FOCUS_OF: Record<Kind, Focus> = {
+  foundation: 'home',
+  concealer: 'face',
+  contour: 'face',
+  blush: 'face',
+  highlight: 'face',
+  shadow: 'eyes',
+  liner: 'eyes',
+  mascara: 'eyes',
+  brow: 'eyes',
+  lipstick: 'lips',
+  gloss: 'lips',
+  glitter: 'face',
+  gems: 'face',
+  freckles: 'face',
+};
+
+const HOW_TO: Record<Kind, string> = {
+  foundation: 'Verteile sie über das ganze Gesicht.',
+  concealer: 'Tupf auf rote Stellen.',
+  contour: 'Unter die Wangenknochen.',
+  blush: 'Auf die Wangen.',
+  highlight: 'Oben auf die Wangenknochen.',
+  shadow: 'Auf das Augenlid.',
+  liner: 'Am Wimpernrand entlang.',
+  mascara: 'Über die Wimpern streichen.',
+  brow: 'Über die Augenbrauen.',
+  lipstick: 'Male die Lippen aus.',
+  gloss: 'Über die Lippen.',
+  glitter: 'Streu ihn mit dem Finger.',
+  gems: 'Tippe, wo ein Stein hin soll.',
+  freckles: 'Tupf über Nase und Wangen.',
+};
+
+const pick = <T>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
+
+export class Game {
+  private save: SaveData;
+  private store = getStore();
+  private stage: Stage;
+  private phase: Phase = 'title';
+  private day: Customer[] = [];
+  private portraits = new Map<string, string>();
+  private cur: Customer | null = null;
+
+  // elements
+  private app: HTMLElement;
+  private top: HTMLElement;
+  private glassUi: HTMLElement;
+  private tableUi: HTMLElement;
+  private sheet: HTMLElement;
+  private noteBox: HTMLElement;
+  private bubbleBox: HTMLElement;
+  private hintBox: HTMLElement;
+  private gaugeBox: HTMLElement;
+  private centerBox: HTMLElement;
+  private reqEls: HTMLElement[] = [];
+
+  // input
+  private pointers = new Map<number, { x: number; y: number }>();
+  private pinch0 = 0;
+  private cursor: { x: number; y: number; r: number; kind: 'soft' | 'ring' } | null = null;
+  private lastWipe: [number, number] | null = null;
+
+  // skin phase
+  private skinTool: SkinTool = 'finger';
+  private stats = { popped: 0, clean: 0, messy: 0 };
+  private unfocusAt = 0;
+  private gaugeShown = -1;
+  private warnedResidue = false;
+  private saidGlass = false;
+
+  // make-up phase
+  private mkTool: MakeupTool = 'paint';
+  private category: Category = 'haut';
+  private productId: string | null = null;
+  private shadeOf: Record<string, number> = {};
+  private analysis: Analysis = EMPTY_ANALYSIS;
+  private analysisTimer = 0;
+  private zoomed = true;
+  private doneReqs = new Set<number>();
+  private painting = false;
+
+  private bubbleTimer = 0;
+
+  private embedded: boolean;
+
+  constructor(root: HTMLElement, opts: { restore?: unknown; embedded?: boolean } = {}) {
+    this.embedded = opts.embedded ?? false;
+    this.save = loadSave(this.store);
+    // Without storage (some preview frames) take the progress the host kept for us.
+    const kept = (opts.restore as { save?: unknown } | undefined)?.save;
+    if (kept && (!this.store || this.store.getItem(SAVE_KEY) === null)) this.save = normalize(kept);
+    sfx.setSoundEnabled(this.save.settings.sound);
+    setVibrationEnabled(this.save.settings.vibration);
+
+    const canvas = h('canvas', { class: 'stage', 'aria-label': 'Spiegel' });
+    this.glassUi = h('div', { class: 'glass-ui' });
+    this.noteBox = h('div', { class: 'note-box' });
+    this.bubbleBox = h('div', { class: 'bubble-box', 'aria-live': 'polite' });
+    this.hintBox = h('div', { class: 'hint-box', 'aria-live': 'polite' });
+    this.gaugeBox = h('div', { class: 'gauge-box' });
+    this.centerBox = h('div', { class: 'center-box' });
+    this.glassUi.append(this.centerBox, this.noteBox, this.bubbleBox, this.gaugeBox, this.hintBox);
+    this.top = h('div', { class: 'topbar' });
+    this.tableUi = h('div', { class: 'table-ui' });
+    this.sheet = h('div', { class: 'sheet', hidden: true });
+
+    const bulbs = (n: number, cls: string) => h('div', { class: `bulbs ${cls}`, html: Array.from({ length: n }, () => `<i>${bulbSvg()}</i>`).join('') });
+    const glass = h('div', { class: 'glass' }, canvas, this.glassUi);
+    const mirror = h('div', { class: 'mirror' }, bulbs(6, 'top'), bulbs(4, 'left'), bulbs(4, 'right'), glass);
+    const table = h('div', { class: 'table', style: { backgroundImage: terrazzo(5) } }, this.tableUi);
+    this.app = h('div', { class: 'app' }, h('div', { class: 'wall' }, this.top, mirror), table, this.sheet);
+    root.append(this.app);
+
+    this.stage = new Stage(canvas);
+    this.stage.onTick = (dt) => this.tick(dt);
+    this.stage.overlay = (ctx) => this.drawCursor(ctx);
+    this.stage.goo.onSplat = (kind, size) => this.onSplat(kind, size);
+
+    canvas.addEventListener('pointerdown', (e) => this.onDown(e));
+    canvas.addEventListener('pointermove', (e) => this.onMove(e));
+    canvas.addEventListener('pointerup', (e) => this.onUp(e));
+    canvas.addEventListener('pointercancel', (e) => this.onUp(e));
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    // sound may only start after a touch
+    window.addEventListener('pointerdown', () => sfx.unlockAudio(), { capture: true });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        sfx.sfxSquish(0);
+        this.persist();
+      }
+    });
+    window.addEventListener('popstate', () => {
+      if (!this.sheet.hidden) this.closeSheet(false);
+    });
+
+    this.loadDay();
+    this.showTitle();
+  }
+
+  // ================================================================ save
+
+  private persist(): void {
+    writeSave(this.store, this.save);
+  }
+
+  /** Plain data that is enough to continue the game. */
+  snapshot(): { save: SaveData } {
+    return { save: this.save };
+  }
+
+  private loadDay(): void {
+    this.day = generateDay(this.save.day, this.save.dayOwned, this.save.seedBase);
+    this.portraits.clear();
+  }
+
+  private portraitOf(c: Customer): string {
+    let url = this.portraits.get(c.id);
+    if (!url) {
+      url = quickPortrait(c, 180).toDataURL('image/jpeg', 0.85);
+      this.portraits.set(c.id, url);
+    }
+    return url;
+  }
+
+  private doneToday(c: Customer) {
+    return this.save.today.find((d) => d.id === c.id) ?? null;
+  }
+
+  // ================================================================ chrome
+
+  private renderTop(): void {
+    clear(this.top);
+    if (this.phase === 'title') return;
+    this.top.append(
+      h('span', { class: 'plate' }, `Tag ${this.save.day}`),
+      h('span', { class: 'plate money', 'aria-label': `Geld: ${this.save.money} Euro` }, euro(this.save.money)),
+    );
+  }
+
+  private setPhase(p: Phase): void {
+    this.phase = p;
+    this.app.dataset.phase = p;
+    this.renderTop();
+  }
+
+  private hint(text: string | null): void {
+    clear(this.hintBox);
+    if (text) this.hintBox.append(h('p', { class: 'tape' }, text));
+  }
+
+  private say(text: string, seconds = 3.2): void {
+    clear(this.bubbleBox);
+    window.clearTimeout(this.bubbleTimer);
+    const b = h('p', { class: 'bubble' }, text);
+    this.bubbleBox.append(b);
+    this.bubbleTimer = window.setTimeout(() => {
+      b.classList.add('out');
+      window.setTimeout(() => b.remove(), 300);
+    }, seconds * 1000);
+  }
+
+  private quiet(): void {
+    clear(this.bubbleBox);
+    window.clearTimeout(this.bubbleTimer);
+  }
+
+  // ================================================================ title
+
+  private showTitle(): void {
+    this.setPhase('title');
+    this.stage.setCustomer(null);
+    this.stage.markers = false;
+    clear(this.centerBox);
+    clear(this.noteBox);
+    this.quiet();
+    this.hint(null);
+    this.gauge(null);
+    const animate = !reducedMotion();
+    this.centerBox.append(
+      h(
+        'div',
+        { class: `logo${animate ? ' write' : ''}` },
+        h('h1', { class: 'logo-text' }, h('span', {}, 'Puder'), h('span', { class: 'amp' }, '&'), h('span', {}, 'Pickel')),
+        h('p', { class: 'logo-sub' }, 'Salon für harte Fälle'),
+      ),
+    );
+    clear(this.tableUi);
+    const fresh = this.save.totals.customers === 0 && this.save.today.length === 0 && this.save.day === 1;
+    this.tableUi.append(
+      h(
+        'div',
+        { class: 'title-table' },
+        button(fresh ? 'Salon öffnen' : `Weiter mit Tag ${this.save.day}`, () => this.showBook(), { class: 'btn primary big' }),
+        h(
+          'div',
+          { class: 'row' },
+          button('Laden', () => this.openShop(), { class: 'btn' }),
+          button('Fotos', () => this.openGallery(), { class: 'btn' }),
+          button('Einstellungen', () => this.openSettings(), { class: 'btn' }),
+        ),
+      ),
+    );
+  }
+
+  // ================================================================ appointment book
+
+  private showBook(): void {
+    sfx.sfxPaper();
+    this.setPhase('book');
+    this.stage.setCustomer(null);
+    this.cur = null;
+    clear(this.noteBox);
+    this.quiet();
+    this.gauge(null);
+    clear(this.centerBox);
+    const open = this.day.filter((c) => !this.doneToday(c));
+    const notes = h('div', { class: 'book' });
+    this.day.forEach((c, i) => {
+      const done = this.doneToday(c);
+      const isNext = c === open[0];
+      const note = h(
+        'button',
+        {
+          type: 'button',
+          class: `appt${done ? ' done' : ''}${isNext ? ' next' : ''}`,
+          style: { '--tilt': `${[-1.6, 1.2, -0.6][i]}deg` } as unknown as Partial<CSSStyleDeclaration>,
+          disabled: !!done,
+          'aria-label': `${SLOTS[i]}: ${c.name}, ${c.title}`,
+        },
+        h('img', { class: 'appt-face', src: this.portraitOf(c), alt: '' }),
+        h(
+          'span',
+          { class: 'appt-text' },
+          h('span', { class: 'appt-time' }, SLOTS[i]),
+          h('span', { class: 'appt-name' }, `${c.name}, ${c.age}`),
+          h('span', { class: 'appt-title' }, c.title),
+          h('span', { class: 'appt-pay' }, done ? `Verdient: ${euro(done.earned)}` : `Lohn bis ${euro(c.pay)}`),
+        ),
+        done ? h('span', { class: 'stamp', html: `Fertig<span class="stamp-kisses">${[0, 1, 2].map((k) => kissSvg(k < done.kisses)).join('')}</span>` }) : null,
+      );
+      if (!done) note.addEventListener('click', () => this.startCustomer(c));
+      notes.append(note);
+    });
+    this.centerBox.append(notes);
+
+    clear(this.tableUi);
+    if (open.length > 0) {
+      this.hint(open.length === 3 ? 'Drei Kundinnen warten. Tippe auf einen Zettel.' : null);
+      this.tableUi.append(
+        h(
+          'div',
+          { class: 'book-table' },
+          button(`${open[0].name} hereinbitten`, () => this.startCustomer(open[0]), { class: 'btn primary big' }),
+          h(
+            'div',
+            { class: 'row' },
+            button('Laden', () => this.openShop(), { class: 'btn' }),
+            button('Fotos', () => this.openGallery(), { class: 'btn' }),
+            button('Menü', () => this.showTitle(), { class: 'btn' }),
+          ),
+        ),
+      );
+    } else {
+      this.hint(null);
+      const earned = this.save.today.reduce((s, d) => s + d.earned, 0);
+      const kisses = this.save.today.reduce((s, d) => s + d.kisses, 0);
+      this.tableUi.append(
+        h(
+          'div',
+          { class: 'book-table' },
+          h(
+            'div',
+            { class: 'receipt short' },
+            h('p', { class: 'receipt-head' }, `Feierabend! Tag ${this.save.day} geschafft.`),
+            h('p', { class: 'line' }, h('span', {}, 'Heute verdient'), h('b', {}, euro(earned))),
+            h('p', { class: 'line' }, h('span', {}, 'Küsse'), h('b', {}, `${kisses} von 9`)),
+          ),
+          h(
+            'div',
+            { class: 'row' },
+            button('Laden', () => this.openShop(), { class: 'btn' }),
+            button('Nächster Tag', () => this.nextDay(), { class: 'btn primary' }),
+          ),
+        ),
+      );
+    }
+  }
+
+  private nextDay(): void {
+    this.save = { ...this.save, day: this.save.day + 1, today: [], dayOwned: [...this.save.owned] };
+    this.persist();
+    this.loadDay();
+    this.showBook();
+  }
+
+  // ================================================================ a customer arrives
+
+  private startCustomer(c: Customer): void {
+    sfx.sfxClick();
+    this.cur = c;
+    this.stats = { popped: 0, clean: 0, messy: 0 };
+    this.analysis = EMPTY_ANALYSIS;
+    this.productId = null;
+    this.doneReqs.clear();
+    this.warnedResidue = false;
+    this.saidGlass = false;
+    this.stage.setCustomer(c);
+    this.stage.startSkin();
+    const home = this.stage.homeCam();
+    if (!reducedMotion()) {
+      this.stage.cam = { x: home.x, y: home.y + 320, z: 1 };
+      this.stage.zoomHome(0.9);
+    }
+    this.setPhase('intro');
+    clear(this.centerBox);
+    this.hint(null);
+    this.renderNote(true);
+    window.setTimeout(() => this.say(c.wish, 6), reducedMotion() ? 0 : 700);
+    clear(this.tableUi);
+    this.tableUi.append(
+      h(
+        'div',
+        { class: 'intro-table' },
+        h('p', { class: 'table-text' }, `${c.name} hat ${c.pimples.length} Pickel. Erst die Haut, dann das Make-up.`),
+        button('Los geht’s', () => this.startSkin(), { class: 'btn primary big' }),
+      ),
+    );
+  }
+
+  /** The order, as a sticky note on the mirror. */
+  private renderNote(open: boolean): void {
+    const c = this.cur;
+    clear(this.noteBox);
+    this.reqEls = [];
+    if (!c) return;
+    const list = h('ul', { class: 'reqs' });
+    c.reqs.forEach((r, i) => {
+      const li = h('li', { class: `req${this.doneReqs.has(i) ? ' done' : ''}` }, h('span', { class: 'box', 'aria-hidden': 'true' }), h('span', {}, reqLabel(r)));
+      this.reqEls.push(li);
+      list.append(li);
+    });
+    const note = h(
+      'button',
+      { type: 'button', class: `order${open ? '' : ' small'}`, 'aria-expanded': String(open), 'aria-label': 'Auftrag' },
+      h('span', { class: 'tape-strip', 'aria-hidden': 'true' }),
+      h('span', { class: 'order-head' }, c.title),
+      list,
+      h('span', { class: 'order-count' }),
+    );
+    note.addEventListener('click', () => {
+      const small = note.classList.toggle('small');
+      note.setAttribute('aria-expanded', String(!small));
+      sfx.sfxPaper();
+    });
+    this.noteBox.append(note);
+    this.updateNoteCount();
+  }
+
+  private updateNoteCount(): void {
+    const c = this.cur;
+    const el = this.noteBox.querySelector('.order-count');
+    if (!c || !el) return;
+    el.textContent = `${this.doneReqs.size} von ${c.reqs.length}`;
+  }
+
+  // ================================================================ skin
+
+  private startSkin(): void {
+    sfx.sfxClick();
+    this.setPhase('skin');
+    this.quiet();
+    this.stage.markers = true;
+    this.skinTool = 'finger';
+    this.noteBox.querySelector('.order')?.classList.add('small');
+    this.hint('Tippe auf einen Pickel.');
+    this.renderSkinTable();
+    this.stage.invalidate();
+  }
+
+  private renderSkinTable(): void {
+    const sim = this.stage.pimples;
+    if (!sim) return;
+    clear(this.tableUi);
+    const tool = (id: SkinTool, icon: string, label: string) =>
+      button([h('span', { class: 'tool-art', html: icon }), h('span', { class: 'tool-label' }, label)], () => this.setSkinTool(id), {
+        class: `tool${this.skinTool === id ? ' on' : ''}`,
+        'aria-pressed': String(this.skinTool === id),
+      });
+    const left = sim.left;
+    const focused = sim.active !== null;
+    this.tableUi.append(
+      h(
+        'div',
+        { class: 'skin-table' },
+        h('p', { class: 'table-text' }, left === 0 ? 'Alle Pickel sind weg.' : left === 1 ? 'Noch 1 Pickel.' : `Noch ${left} Pickel.`),
+        h('div', { class: 'tools' }, tool('finger', ICONS.finger, 'Ausdrücken'), tool('tissue', ICONS.tissue, 'Haut abwischen'), tool('cloth', ICONS.cloth, 'Spiegel putzen')),
+        h(
+          'div',
+          { class: 'row' },
+          focused ? button('Ganzes Gesicht', () => this.unfocus(), { class: 'btn' }) : null,
+          button('Weiter zum Schminken', () => this.leaveSkin(), { class: `btn${left === 0 ? ' primary' : ''}` }),
+        ),
+      ),
+    );
+  }
+
+  private setSkinTool(t: SkinTool): void {
+    sfx.sfxClick();
+    this.skinTool = t;
+    if (t !== 'finger' && this.stage.pimples?.active) this.unfocus();
+    this.hint(t === 'finger' ? 'Tippe auf einen Pickel.' : t === 'tissue' ? 'Wisch über das Gesicht.' : 'Wisch über den Spiegel.');
+    this.renderSkinTable();
+  }
+
+  private focusPimple(id: number): void {
+    const sim = this.stage.pimples;
+    if (!sim) return;
+    const p = sim.pimples[id];
+    sim.active = p;
+    sim.pressure = 0;
+    sim.holding = false;
+    sim.pinchTarget = null;
+    this.unfocusAt = 0;
+    this.stage.zoomTo(p.x, p.y + 8, p.kind === 'beule' ? 3.3 : 4, 0.5);
+    this.hint('Gedrückt halten. Bleib im grünen Bereich.');
+    this.gauge(0);
+    buzz(12);
+    sfx.sfxClick();
+    this.renderSkinTable();
+  }
+
+  private unfocus(): void {
+    const sim = this.stage.pimples;
+    if (sim) {
+      sim.active = null;
+      sim.holding = false;
+      sim.pinchTarget = null;
+    }
+    this.unfocusAt = 0;
+    sfx.sfxSquish(0);
+    this.stage.zoomHome(0.5);
+    this.gauge(null);
+    this.stage.expr = { ...this.stage.expr, eyes: 'open' };
+    if (this.phase === 'skin') {
+      const left = sim?.left ?? 0;
+      this.hint(left > 0 ? 'Tippe auf den nächsten Pickel.' : 'Geschafft! Jetzt noch sauber wischen.');
+      this.renderSkinTable();
+    }
+  }
+
+  /** Pressure meter: null hides it. */
+  private gauge(pressure: number | null): void {
+    if (pressure === null) {
+      clear(this.gaugeBox);
+      this.gaugeShown = -1;
+      return;
+    }
+    if (!this.gaugeBox.firstChild) {
+      this.gaugeBox.append(
+        h(
+          'div',
+          { class: 'gauge', role: 'meter', 'aria-label': 'Druck', 'aria-valuemin': '0', 'aria-valuemax': '100' },
+          h('span', { class: 'zone soft', style: { width: `${ZONE_SOFT * 100}%` } }, 'zu sanft'),
+          h('span', { class: 'zone good', style: { width: `${(ZONE_HARD - ZONE_SOFT) * 100}%` } }, 'gut'),
+          h('span', { class: 'zone hard', style: { width: `${(1 - ZONE_HARD) * 100}%` } }, 'zu fest'),
+          h('span', { class: 'needle' }),
+        ),
+      );
+    }
+    if (Math.abs(pressure - this.gaugeShown) < 0.004) return;
+    this.gaugeShown = pressure;
+    const g = this.gaugeBox.firstChild as HTMLElement;
+    g.setAttribute('aria-valuenow', String(Math.round(pressure * 100)));
+    g.style.setProperty('--p', String(pressure));
+    g.dataset.zone = pressure > ZONE_HARD ? 'hard' : pressure >= ZONE_SOFT ? 'good' : 'soft';
+  }
+
+  private onPimpleEvent(ev: PimpleEvent): void {
+    switch (ev.type) {
+      case 'spurt':
+        sfx.sfxPop(true);
+        buzz(45);
+        break;
+      case 'ooze':
+        sfx.sfxDrip();
+        break;
+      case 'ouch':
+        sfx.sfxOuch();
+        buzz([70, 40, 70], 300);
+        this.stage.react({ eyes: 'squeeze', browLift: 0 }, 0.7);
+        this.say(pick(['Autsch!', 'Aua! Nicht so fest!', 'Hey! Vorsichtig!', 'Das tut weh!']), 1.6);
+        break;
+      case 'pop': {
+        const p = ev.pimple;
+        sfx.sfxPop(p.kind === 'beule');
+        buzz(ev.clean ? [25, 30, 50] : [90, 40, 140]);
+        this.stats.popped++;
+        if (ev.clean) this.stats.clean++;
+        else this.stats.messy++;
+        this.say(
+          ev.clean
+            ? p.kind === 'mitesser'
+              ? pick(['Ihh, so lang?', 'Was war DAS denn?'])
+              : pick(['Uff. Danke.', 'Oh, das tat gut.', 'Ihh! Ist das von mir?'])
+            : pick(['Aua! Das blutet ja!', 'Autsch. Das gibt eine Narbe.']),
+          2.4,
+        );
+        this.gauge(null);
+        this.unfocusAt = performance.now() + 1500;
+        this.hint(this.stage.pimples?.left === 0 ? 'Alle Pickel sind weg!' : null);
+        this.renderSkinTable();
+        break;
+      }
+    }
+  }
+
+  private onSplat(kind: string, size: number): void {
+    sfx.sfxSplat(size);
+    if (size > 30) buzz(18, 90);
+    if (!this.saidGlass && this.phase === 'skin' && kind !== 'blood') {
+      this.saidGlass = true;
+      window.setTimeout(() => this.say(pick(['Ihh! Der ganze Spiegel!', 'Bäh! Das klebt am Spiegel!']), 2.2), 900);
+    }
+  }
+
+  private leaveSkin(): void {
+    const sim = this.stage.pimples;
+    if (!sim) return;
+    const sticky = sim.pimples.some((p) => p.popped && p.residue > 0.25);
+    if (sticky && !this.warnedResidue) {
+      this.warnedResidue = true;
+      this.say('Da klebt noch Eiter! Wisch das bitte ab.', 3.4);
+      this.setSkinTool('tissue');
+      buzz(30);
+      return;
+    }
+    if (sim.active) this.unfocus();
+    this.startMakeup();
+  }
+
+  // ================================================================ make-up
+
+  private ownedIn(cat: Category): Product[] {
+    return PRODUCTS.filter((p) => p.category === cat && this.save.owned.includes(p.id));
+  }
+
+  private startMakeup(): void {
+    sfx.sfxClick();
+    this.setPhase('makeup');
+    this.quiet();
+    this.stage.markers = false;
+    this.stage.startMakeup();
+    this.stage.zoomHome(0.5);
+    this.gauge(null);
+    this.mkTool = 'paint';
+    this.category = 'haut';
+    this.productId = null;
+    this.zoomed = true;
+    this.noteBox.querySelector('.order')?.classList.remove('small');
+    const red = this.stage.pimples?.pimples.some((p) => p.popped && p.redness >= 0.2);
+    this.hint(red ? 'Tipp: Rote Stellen mit dem Abdeckstift abdecken.' : 'Wähle ein Produkt auf dem Tisch.');
+    this.renderMakeupTable();
+    this.scheduleAnalysis(0);
+  }
+
+  private product(): Product | null {
+    return this.productId ? productById(this.productId) : null;
+  }
+
+  private renderMakeupTable(): void {
+    clear(this.tableUi);
+    const tabs = h(
+      'div',
+      { class: 'tabs', role: 'tablist' },
+      ...CATEGORIES.map((c) =>
+        button(c.name, () => this.setCategory(c.id), {
+          class: `tab${this.category === c.id ? ' on' : ''}`,
+          role: 'tab',
+          'aria-selected': String(this.category === c.id),
+        }),
+      ),
+    );
+    const products = this.ownedIn(this.category);
+    const shelf = h('div', { class: 'shelf' });
+    for (const p of products) {
+      const idx = this.shadeOf[p.id] ?? 0;
+      const colors = p.drawing === 'palette' || (p.drawing === 'compact' && p.shades.length > 1) ? p.shades.map((s) => s.hex) : [p.matchesSkin ? this.skinColorFor(p) : p.shades[idx].hex];
+      const on = this.productId === p.id && this.mkTool === 'paint';
+      shelf.append(
+        button([h('span', { class: 'prod-art', html: productArt(p.drawing, colors) }), h('span', { class: 'prod-name' }, p.name)], () => this.selectProduct(p.id), {
+          class: `prod${on ? ' on' : ''}`,
+          'aria-pressed': String(on),
+        }),
+      );
+    }
+    const missing = PRODUCTS.filter((p) => p.category === this.category && !this.save.owned.includes(p.id)).length;
+    if (missing > 0) shelf.append(button(`${missing} mehr im Laden`, () => this.openShop(), { class: 'shelf-more' }));
+
+    const p = this.product();
+    const shades = h('div', { class: 'shades' });
+    if (p && this.mkTool === 'paint') {
+      if (p.matchesSkin) shades.append(h('p', { class: 'shade-note' }, `${p.name}: passt sich der Haut an.`));
+      else
+        p.shades.forEach((s, i) => {
+          const on = (this.shadeOf[p.id] ?? 0) === i;
+          shades.append(
+            button([h('span', { class: 'swatch', style: { background: s.hex } }), h('span', { class: 'shade-name' }, s.name)], () => this.selectShade(p.id, i), {
+              class: `shade${on ? ' on' : ''}`,
+              'aria-pressed': String(on),
+            }),
+          );
+        });
+    } else if (this.mkTool === 'eraser') shades.append(h('p', { class: 'shade-note' }, 'Wattepad: wischt Make-up weg.'));
+    else if (this.mkTool === 'cloth') shades.append(h('p', { class: 'shade-note' }, 'Lappen: putzt den Spiegel.'));
+    else shades.append(h('p', { class: 'shade-note' }, 'Tippe oben auf ein Produkt.'));
+
+    const tool = (id: MakeupTool, icon: string, label: string) =>
+      button([h('span', { class: 'tool-art', html: icon }), h('span', { class: 'tool-label' }, label)], () => this.setMakeupTool(id), {
+        class: `tool small${this.mkTool === id ? ' on' : ''}`,
+        'aria-pressed': String(this.mkTool === id),
+      });
+    const canUndo = this.stage.paint?.canUndo ?? false;
+    const bell = button([h('span', { class: 'bell-art', html: BELL }), h('span', { class: 'tool-label' }, 'Fertig')], () => this.finish(), {
+      class: 'bell',
+      'aria-label': 'Fertig: Klingel drücken',
+    });
+    this.tableUi.append(
+      h(
+        'div',
+        { class: 'makeup-table' },
+        tabs,
+        shelf,
+        shades,
+        h(
+          'div',
+          { class: 'tools' },
+          tool('eraser', ICONS.eraser, 'Wattepad'),
+          button([h('span', { class: 'tool-art', html: ICONS.undo }), h('span', { class: 'tool-label' }, 'Zurück')], () => this.undo(), {
+            class: 'tool small',
+            'data-undo': '1',
+            disabled: !canUndo,
+          }),
+          button([h('span', { class: 'tool-art', html: this.zoomed ? ICONS.zoomOut : ICONS.zoom }), h('span', { class: 'tool-label' }, this.zoomed ? 'Weit' : 'Nah')], () => this.toggleZoom(), {
+            class: 'tool small',
+          }),
+          tool('cloth', ICONS.cloth, 'Spiegel'),
+          bell,
+        ),
+      ),
+    );
+  }
+
+  private setCategory(c: Category): void {
+    sfx.sfxClick();
+    this.category = c;
+    const first = this.ownedIn(c)[0];
+    if (first) this.selectProduct(first.id, true);
+    else this.renderMakeupTable();
+  }
+
+  private selectProduct(id: string, quietly = false): void {
+    if (!quietly) sfx.sfxClick();
+    this.productId = id;
+    this.mkTool = 'paint';
+    const p = productById(id);
+    this.hint(HOW_TO[p.kind]);
+    if (this.zoomed) this.focusOn(FOCUS_OF[p.kind]);
+    this.renderMakeupTable();
+  }
+
+  private selectShade(id: string, i: number): void {
+    sfx.sfxClick();
+    this.shadeOf[id] = i;
+    this.productId = id;
+    this.mkTool = 'paint';
+    this.renderMakeupTable();
+  }
+
+  private setMakeupTool(t: MakeupTool): void {
+    sfx.sfxClick();
+    this.mkTool = this.mkTool === t ? 'paint' : t;
+    if (this.mkTool === 'cloth') this.hint('Wisch über den Spiegel.');
+    else if (this.mkTool === 'eraser') this.hint('Wisch über das, was weg soll.');
+    else if (this.product()) this.hint(HOW_TO[this.product()!.kind]);
+    this.renderMakeupTable();
+  }
+
+  private undo(): void {
+    if (this.stage.paint?.undo()) {
+      sfx.sfxClick();
+      this.stage.invalidate();
+      this.scheduleAnalysis();
+      this.renderMakeupTable();
+    }
+  }
+
+  private toggleZoom(): void {
+    sfx.sfxClick();
+    this.zoomed = !this.zoomed;
+    const p = this.product();
+    if (this.zoomed && p) this.focusOn(FOCUS_OF[p.kind]);
+    else this.focusOn('home');
+    this.renderMakeupTable();
+  }
+
+  private focusOn(f: Focus): void {
+    const g = this.stage.geo;
+    if (!g) return;
+    // the note would hide the eyes or lips when zoomed in
+    const note = this.noteBox.querySelector('.order');
+    note?.classList.toggle('small', f !== 'home');
+    note?.setAttribute('aria-expanded', String(f === 'home'));
+    if (f === 'home') this.stage.zoomHome(0.45);
+    else if (f === 'eyes') this.stage.zoomTo(200, g.eyes[0].cy - 8, 2.05, 0.45);
+    else if (f === 'lips') this.stage.zoomTo(200, g.lips.y, 2.7, 0.45);
+    else this.stage.zoomTo(200, 282, 1.35, 0.45);
+  }
+
+  private skinColorFor(p: Product): string {
+    const s = this.cur?.look.skin;
+    if (!s) return p.shades[0].hex;
+    if (p.kind === 'concealer') return mix(s.base, s.light, 0.3);
+    if (p.kind === 'contour') return mix(s.shade, '#ffffff', 0.2);
+    return p.shades[0].hex;
+  }
+
+  private paintColor(p: Product): string {
+    if (p.matchesSkin) return this.skinColorFor(p);
+    return p.shades[this.shadeOf[p.id] ?? 0].hex;
+  }
+
+  private scheduleAnalysis(delay = 160): void {
+    window.clearTimeout(this.analysisTimer);
+    this.analysisTimer = window.setTimeout(() => this.runAnalysis(), delay);
+  }
+
+  private runAnalysis(): void {
+    const c = this.cur;
+    const paint = this.stage.paint;
+    const sim = this.stage.pimples;
+    if (!c || !paint || !sim) return;
+    this.analysis = paint.analyze(sim.pimples, c.look.skin.base);
+    let newly = false;
+    c.reqs.forEach((r, i) => {
+      const res = checkReq(r, this.analysis);
+      const el = this.reqEls[i];
+      if (res.done && !this.doneReqs.has(i)) {
+        this.doneReqs.add(i);
+        newly = true;
+        el?.classList.add('done', 'just');
+        window.setTimeout(() => el?.classList.remove('just'), 700);
+      } else if (!res.done && this.doneReqs.has(i)) {
+        this.doneReqs.delete(i);
+        el?.classList.remove('done');
+      }
+    });
+    if (newly) {
+      sfx.sfxKiss();
+      buzz(15);
+    }
+    this.updateNoteCount();
+  }
+
+  // ================================================================ result
+
+  private finish(): void {
+    const c = this.cur;
+    const paint = this.stage.paint;
+    const sim = this.stage.pimples;
+    if (!c || !paint || !sim) return;
+    sfx.sfxBell();
+    buzz(20);
+    const bell = this.tableUi.querySelector('.bell');
+    bell?.classList.add('ring');
+    this.analysis = paint.analyze(sim.pimples, c.look.skin.base);
+    const skin: SkinStats = {
+      total: sim.pimples.length,
+      popped: this.stats.popped,
+      cleanPops: this.stats.clean,
+      messyPops: this.stats.messy,
+      mirrorGoo: clamp(this.stage.goo.coverage() / 0.12, 0, 1),
+    };
+    const v = evaluate(c.reqs, this.analysis, skin, c.pay, Math.floor(Math.random() * 3));
+    const earned = v.pay + v.tip;
+    this.stage.zoomHome(0.5);
+    this.stage.expr = { eyes: v.kisses >= 2 ? 'happy' : 'open', browLift: v.kisses === 3 ? 0.6 : 0, look: [0, 0] };
+    const photo = this.stage.portrait(240).toDataURL('image/jpeg', 0.8);
+    let save: SaveData = {
+      ...this.save,
+      money: this.save.money + earned,
+      today: [...this.save.today, { id: c.id, name: c.name, kisses: v.kisses, earned }],
+      totals: {
+        customers: this.save.totals.customers + 1,
+        pimples: this.save.totals.pimples + this.stats.popped,
+        kisses: this.save.totals.kisses + v.kisses,
+        earned: this.save.totals.earned + earned,
+      },
+    };
+    save = addPhoto(save, { id: `${this.save.day}-${c.id}`, name: c.name, title: c.title, kisses: v.kisses, day: this.save.day, img: photo });
+    this.save = save;
+    this.persist();
+    window.setTimeout(() => this.showResult(c, v, photo), 450);
+  }
+
+  private async showResult(c: Customer, v: Verdict, photo: string): Promise<void> {
+    this.setPhase('result');
+    this.hint(null);
+    clear(this.noteBox);
+    this.say(v.line, 5);
+    clear(this.centerBox);
+    const kisses = h('span', { class: 'polaroid-kisses' }, ...[0, 1, 2].map(() => h('span', { class: 'kiss-slot', html: kissSvg(false) })));
+    const polaroid = h(
+      'figure',
+      { class: 'polaroid drop' },
+      h('img', { src: photo, alt: `Foto von ${c.name}` }),
+      h('figcaption', {}, h('span', { class: 'polaroid-name' }, `${c.name}: ${c.title}`), kisses),
+    );
+    this.centerBox.append(h('div', { class: 'result-photo' }, polaroid));
+
+    clear(this.tableUi);
+    const open = this.day.filter((d) => !this.doneToday(d));
+    const missed = v.results.filter((r) => !r.done);
+    const receipt = h(
+      'div',
+      { class: 'receipt' },
+      h('p', { class: 'receipt-head' }, 'Quittung'),
+      h('p', { class: 'line' }, h('span', {}, 'Auftrag erfüllt'), h('b', {}, `${Math.round(v.score * 100)} %`)),
+      h('p', { class: 'line' }, h('span', {}, 'Lohn'), h('b', {}, euro(v.pay))),
+      h('p', { class: 'line' }, h('span', {}, 'Trinkgeld'), h('b', {}, euro(v.tip))),
+      h('p', { class: 'line sum' }, h('span', {}, 'Zusammen'), h('b', {}, euro(v.pay + v.tip))),
+      missed.length
+        ? h(
+            'ul',
+            { class: 'missed' },
+            ...missed.slice(0, 3).map((r) => h('li', {}, h('b', {}, r.label), r.hint ? `: ${r.hint}` : '')),
+          )
+        : h('p', { class: 'all-done' }, 'Alles erledigt. Super!'),
+    );
+    this.tableUi.append(
+      h(
+        'div',
+        { class: 'result-table' },
+        receipt,
+        button(open.length ? 'Nächste Kundin' : 'Feierabend', () => this.leaveCustomer(), { class: 'btn primary big' }),
+      ),
+    );
+
+    // stamp the kisses, one after another
+    const slots = [...kisses.querySelectorAll<HTMLElement>('.kiss-slot')];
+    await wait(reducedMotion() ? 0 : 700);
+    for (let i = 0; i < v.kisses; i++) {
+      slots[i].innerHTML = kissSvg(true);
+      slots[i].classList.add('stamped');
+      sfx.sfxKiss();
+      buzz(20);
+      await wait(reducedMotion() ? 0 : 420);
+    }
+    sfx.sfxCoins(3);
+  }
+
+  private leaveCustomer(): void {
+    sfx.sfxClick();
+    this.quiet();
+    clear(this.centerBox);
+    const home = this.stage.homeCam();
+    if (reducedMotion()) this.showBook();
+    else {
+      this.stage.zoomTo(home.x, home.y + 360, 1, 0.55);
+      window.setTimeout(() => this.showBook(), 560);
+    }
+  }
+
+  // ================================================================ input
+
+  private local(e: PointerEvent): { x: number; y: number } {
+    const r = this.stage.canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  private onDown(e: PointerEvent): void {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    try {
+      this.stage.canvas.setPointerCapture(e.pointerId);
+    } catch {
+      /* fine */
+    }
+    const pt = this.local(e);
+    this.pointers.set(e.pointerId, pt);
+    const [fx, fy] = this.stage.toFace(pt.x, pt.y);
+    this.lookAt(fx, fy);
+
+    if (this.phase === 'skin') {
+      const sim = this.stage.pimples;
+      if (!sim) return;
+      if (this.skinTool === 'finger') {
+        if (sim.active) {
+          if (this.pointers.size >= 2) {
+            const [a, b] = [...this.pointers.values()];
+            this.pinch0 = Math.max(30, Math.hypot(a.x - b.x, a.y - b.y));
+            sim.holding = false;
+            sim.pinchTarget = 0;
+          } else sim.holding = true;
+        } else {
+          const hit = sim.hit(fx, fy, 18);
+          if (hit) this.focusPimple(hit.id);
+          else if (!this.stage.zoomed) this.hint('Tippe genau auf einen Pickel.');
+        }
+      } else this.wipeAt(pt, fx, fy, true);
+    } else if (this.phase === 'makeup') {
+      const paint = this.stage.paint;
+      if (!paint) return;
+      if (this.mkTool === 'cloth') return this.wipeAt(pt, fx, fy, true);
+      if (this.pointers.size > 1) return;
+      const p = this.product();
+      if (this.mkTool === 'eraser') paint.begin('eraser', '#000000', fx, fy);
+      else if (p) paint.begin(p.kind, this.paintColor(p), fx, fy);
+      else {
+        this.hint('Wähle zuerst ein Produkt auf dem Tisch.');
+        return;
+      }
+      this.painting = true;
+      this.updateCursor(pt);
+      this.stage.invalidate();
+    } else if (this.phase === 'intro') {
+      this.say(pick(['Na, fang schon an!', 'Und? Kriegst du das hin?', 'Bitte vorsichtig.']), 1.8);
+    }
+  }
+
+  private onMove(e: PointerEvent): void {
+    if (!this.pointers.has(e.pointerId)) return;
+    const pt = this.local(e);
+    this.pointers.set(e.pointerId, pt);
+    const [fx, fy] = this.stage.toFace(pt.x, pt.y);
+    this.lookAt(fx, fy);
+    if (this.phase === 'skin') {
+      const sim = this.stage.pimples;
+      if (!sim) return;
+      if (this.skinTool === 'finger') {
+        if (sim.active && this.pointers.size >= 2 && sim.pinchTarget !== null) {
+          const [a, b] = [...this.pointers.values()];
+          const d = Math.hypot(a.x - b.x, a.y - b.y);
+          sim.pinchTarget = clamp((this.pinch0 - d) / (this.pinch0 * 0.55), 0, 1);
+        }
+      } else this.wipeAt(pt, fx, fy, false);
+    } else if (this.phase === 'makeup') {
+      if (this.mkTool === 'cloth') return this.wipeAt(pt, fx, fy, false);
+      if (!this.painting) return;
+      this.stage.paint?.move(fx, fy);
+      this.updateCursor(pt);
+      this.stage.invalidate();
+    }
+  }
+
+  private onUp(e: PointerEvent): void {
+    if (!this.pointers.has(e.pointerId)) return;
+    this.pointers.delete(e.pointerId);
+    this.lastWipe = null;
+    if (this.cursor) {
+      this.cursor = null;
+      this.stage.invalidate();
+    }
+    if (this.phase === 'skin') {
+      const sim = this.stage.pimples;
+      if (!sim) return;
+      if (this.pointers.size === 0) {
+        sim.holding = false;
+        sim.pinchTarget = null;
+      } else if (this.pointers.size === 1 && sim.pinchTarget !== null) {
+        sim.pinchTarget = null;
+        sim.holding = true;
+      }
+    } else if (this.phase === 'makeup' && this.painting && this.pointers.size === 0) {
+      this.painting = false;
+      this.stage.paint?.end();
+      this.scheduleAnalysis();
+      const undoBtn = this.tableUi.querySelector<HTMLButtonElement>('[data-undo]');
+      if (undoBtn) undoBtn.disabled = !(this.stage.paint?.canUndo ?? false);
+    }
+    if (this.pointers.size === 0) window.setTimeout(() => this.lookAt(null, null), 900);
+  }
+
+  private wipeAt(pt: { x: number; y: number }, fx: number, fy: number, first: boolean): void {
+    const tool = this.phase === 'skin' ? this.skinTool : this.mkTool;
+    if (tool === 'tissue') {
+      if (this.stage.pimples?.wipe(fx, fy, 12)) {
+        sfx.sfxWipe();
+        buzz(8, 120);
+      }
+      this.cursor = { x: pt.x, y: pt.y, r: 12 * this.stage.scale(), kind: 'soft' };
+    } else if (tool === 'cloth') {
+      const from = first || !this.lastWipe ? [pt.x, pt.y] : this.lastWipe;
+      this.stage.goo.wipe(from[0], from[1], pt.x, pt.y, 28);
+      this.lastWipe = [pt.x, pt.y];
+      if (!first) sfx.sfxWipe();
+      this.cursor = { x: pt.x, y: pt.y, r: 28, kind: 'soft' };
+    }
+    this.stage.invalidate();
+  }
+
+  private updateCursor(pt: { x: number; y: number }): void {
+    const p = this.product();
+    const r = this.mkTool === 'eraser' ? 12 : p ? { foundation: 26, concealer: 7, contour: 13, blush: 18, highlight: 8, shadow: 9, liner: 2.1, mascara: 6, brow: 3.2, lipstick: 6.5, gloss: 5.5, glitter: 9, gems: 4, freckles: 10 }[p.kind] : 8;
+    this.cursor = { x: pt.x, y: pt.y, r: Math.max(6, r * this.stage.scale()), kind: 'ring' };
+  }
+
+  private drawCursor(ctx: CanvasRenderingContext2D): void {
+    const c = this.cursor;
+    if (!c) return;
+    ctx.save();
+    if (c.kind === 'soft') {
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /** The customer follows your finger with her eyes. */
+  private lookAt(fx: number | null, fy: number | null): void {
+    if (!this.stage.geo) return;
+    let look: [number, number] = [0, 0];
+    if (fx !== null && fy !== null && this.pointers.size > 0) {
+      const dx = fx - 200;
+      const dy = fy - 255;
+      const d = Math.hypot(dx, dy) || 1;
+      const k = Math.min(1, d / 120) * 2.6;
+      look = [(dx / d) * k, (dy / d) * k * 0.7];
+    }
+    const cur = this.stage.expr.look;
+    if (Math.abs(cur[0] - look[0]) + Math.abs(cur[1] - look[1]) < 0.15) return;
+    this.stage.expr = { ...this.stage.expr, look };
+    this.stage.invalidate();
+  }
+
+  // ================================================================ frame tick
+
+  private tick(_dt: number): void {
+    if (this.phase === 'skin' || this.phase === 'intro') {
+      const sim = this.stage.pimples;
+      if (!sim) return;
+      if (this.phase === 'skin') {
+        const events = sim.update(_dt);
+        for (const ev of events) this.onPimpleEvent(ev);
+        const pr = sim.active ? sim.pressure : 0;
+        if (sim.active) this.gauge(pr);
+        sfx.sfxSquish(sim.active && (sim.holding || sim.pinchTarget !== null) ? pr : 0);
+        const eyes = pr > ZONE_HARD ? 'squeeze' : pr > 0.5 ? 'closed' : 'open';
+        if (eyes !== this.stage.expr.eyes) {
+          this.stage.expr = { ...this.stage.expr, eyes };
+          this.stage.invalidate();
+        }
+        if (this.unfocusAt && performance.now() > this.unfocusAt && this.pointers.size === 0) this.unfocus();
+        if (sim.holding && sim.active && sim.pressure > 0.02) buzz(Math.round(6 + sim.pressure * 14), 140 - sim.pressure * 60);
+      }
+    }
+  }
+
+  // ================================================================ sheets: shop, photos, settings
+
+  private openSheet(title: string, body: HTMLElement): void {
+    clear(this.sheet);
+    const panel = h(
+      'div',
+      { class: 'sheet-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+      h('div', { class: 'sheet-head' }, h('h2', {}, title), button('Schließen', () => this.closeSheet(), { class: 'btn small' })),
+      h('div', { class: 'sheet-body' }, body),
+    );
+    this.sheet.append(panel);
+    this.sheet.hidden = false;
+    this.sheet.onclick = (e) => {
+      if (e.target === this.sheet) this.closeSheet();
+    };
+    // The phone's back button closes the sheet (only when we own the whole page).
+    if (!this.embedded) {
+      try {
+        history.pushState({ sheet: true }, '');
+      } catch {
+        /* not allowed here */
+      }
+    }
+    sfx.sfxPaper();
+  }
+
+  private closeSheet(viaButton = true): void {
+    if (this.sheet.hidden) return;
+    this.sheet.hidden = true;
+    clear(this.sheet);
+    sfx.sfxPaper();
+    if (viaButton && !this.embedded) {
+      try {
+        if (history.state?.sheet) history.back();
+      } catch {
+        /* not allowed here */
+      }
+    }
+    this.renderTop();
+    if (this.phase === 'makeup') this.renderMakeupTable();
+  }
+
+  private openShop(): void {
+    const body = h('div', { class: 'shop' });
+    const render = () => {
+      clear(body);
+      body.append(h('p', { class: 'shop-money' }, `Dein Geld: ${euro(this.save.money)}`));
+      for (const cat of CATEGORIES) {
+        const items = PRODUCTS.filter((p) => p.category === cat.id && p.price > 0);
+        if (!items.length) continue;
+        body.append(h('h3', {}, cat.name));
+        for (const p of items) {
+          const owned = this.save.owned.includes(p.id);
+          const lacking = p.price - this.save.money;
+          const colors = p.drawing === 'palette' || p.drawing === 'compact' ? p.shades.map((s) => s.hex) : [p.shades[0].hex];
+          body.append(
+            h(
+              'div',
+              { class: `shop-item${owned ? ' owned' : ''}` },
+              h('span', { class: 'prod-art', html: productArt(p.drawing, colors) }),
+              h(
+                'span',
+                { class: 'shop-text' },
+                h('b', {}, p.name),
+                h('span', { class: 'shop-shades' }, ...p.shades.map((s) => h('span', { class: 'dot', style: { background: s.hex }, title: s.name }))),
+                h('span', { class: 'shop-shade-names' }, p.shades.map((s) => s.name).join(', ')),
+              ),
+              owned
+                ? h('span', { class: 'tag owned' }, 'Hast du')
+                : lacking > 0
+                  ? h('span', { class: 'tag poor' }, h('b', {}, euro(p.price)), h('small', {}, `Dir fehlen ${euro(lacking)}`))
+                  : button([h('b', {}, euro(p.price)), h('small', {}, 'Kaufen')], () => {
+                      const res = buy(this.save, p.id);
+                      if (res.ok) {
+                        this.save = res.save;
+                        this.persist();
+                        sfx.sfxCoins(4);
+                        buzz(25);
+                        render();
+                        this.renderTop();
+                      }
+                    }, { class: 'tag buy' }),
+            ),
+          );
+        }
+      }
+    };
+    render();
+    this.openSheet('Laden', body);
+  }
+
+  private openGallery(): void {
+    const photos = this.save.photos;
+    const body = h('div', { class: 'gallery' });
+    if (!photos.length) body.append(h('p', { class: 'empty' }, 'Noch keine Fotos. Nach jeder Kundin kommt hier ein Foto rein.'));
+    photos.forEach((p, i) =>
+      body.append(
+        h(
+          'figure',
+          { class: 'polaroid', style: { '--tilt': `${((i * 37) % 7) - 3}deg` } as unknown as Partial<CSSStyleDeclaration> },
+          h('img', { src: p.img, alt: `Foto von ${p.name}`, loading: 'lazy' }),
+          h('figcaption', {}, h('span', { class: 'polaroid-name' }, `${p.name}: ${p.title}`), h('span', { class: 'polaroid-kisses', html: [0, 1, 2].map((k) => kissSvg(k < p.kisses)).join('') })),
+        ),
+      ),
+    );
+    const t = this.save.totals;
+    const stats = h('p', { class: 'stats' }, `${t.customers} Kundinnen, ${t.pimples} Pickel, ${t.kisses} Küsse, ${euro(t.earned)} verdient.`);
+    this.openSheet('Fotos', h('div', {}, stats, body));
+  }
+
+  private openSettings(): void {
+    const body = h('div', { class: 'settings' });
+    const render = () => {
+      clear(body);
+      const toggle = (label: string, on: boolean, flip: () => void) =>
+        button([h('span', {}, label), h('span', { class: `switch${on ? ' on' : ''}`, 'aria-hidden': 'true' })], flip, {
+          class: 'setting',
+          role: 'switch',
+          'aria-checked': String(on),
+        });
+      body.append(
+        toggle('Ton', this.save.settings.sound, () => {
+          this.save = { ...this.save, settings: { ...this.save.settings, sound: !this.save.settings.sound } };
+          sfx.setSoundEnabled(this.save.settings.sound);
+          sfx.sfxClick();
+          this.persist();
+          render();
+        }),
+        toggle('Vibration', this.save.settings.vibration, () => {
+          this.save = { ...this.save, settings: { ...this.save.settings, vibration: !this.save.settings.vibration } };
+          setVibrationEnabled(this.save.settings.vibration);
+          buzz(30);
+          this.persist();
+          render();
+        }),
+      );
+      const reset = button('Spiel neu starten', () => {
+        if (reset.dataset.armed) {
+          this.save = defaultSave();
+          this.persist();
+          this.loadDay();
+          this.closeSheet();
+          this.showTitle();
+        } else {
+          reset.dataset.armed = '1';
+          reset.textContent = 'Wirklich? Alles wird gelöscht.';
+          reset.classList.add('danger');
+        }
+      }, { class: 'btn' });
+      body.append(h('div', { class: 'reset' }, reset));
+      if (!this.store) body.append(h('p', { class: 'note-small' }, 'Hier kann das Spiel nicht speichern. Dein Fortschritt geht beim Schließen verloren.'));
+      body.append(h('p', { class: 'note-small' }, 'Schriften: Shantell Sans und Atkinson Hyperlegible Next (SIL Open Font License).'));
+    };
+    render();
+    this.openSheet('Einstellungen', body);
+  }
+}

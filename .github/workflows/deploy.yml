@@ -27,6 +27,7 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             puder-und-pickel/package-lock.json
+            puder-und-pickel-v2/package-lock.json
       - run: npm ci
       - run: npm test
       - run: npm run build
@@ -38,6 +39,15 @@ jobs:
       - run: npm run build
         working-directory: puder-und-pickel
       - run: cp -r puder-und-pickel/dist dist/puder-und-pickel
+      # Version 2 of the game, served at /v2/puder-und-pickel/. The path keeps "/puder-und-pickel/"
+      # so the main app's offline worker leaves it alone; version 1 stays where it is.
+      - run: npm ci
+        working-directory: puder-und-pickel-v2
+      - run: npm test
+        working-directory: puder-und-pickel-v2
+      - run: npm run build
+        working-directory: puder-und-pickel-v2
+      - run: mkdir -p dist/v2 && cp -r puder-und-pickel-v2/dist dist/v2/puder-und-pickel
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
