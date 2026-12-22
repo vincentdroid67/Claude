@@ -18,13 +18,14 @@ import { isBrowType } from '../data/brows';
 import { generateDay, type Customer } from '../game/customer';
 import { checkReq, evaluate, EMPTY_ANALYSIS, type Analysis, type SkinStats, type Verdict } from '../game/evaluate';
 import { reqLabel } from '../game/orders';
-import { addPhoto, buy, defaultSave, getStore, loadSave, newCounters, normalize, placeDecor, writeSave, COUNTER_KEYS, SAVE_KEY, type Counters, type SaveData } from '../game/save';
+import { addPhoto, buy, defaultSave, getStore, loadSave, newCounters, normalize, placeDecor, writeSave, COUNTER_KEYS, SAVE_KEY, type Counters, type Photo, type SaveData } from '../game/save';
 import { lighten, mix } from '../game/color';
 import { genitive } from '../game/words';
 import { clamp } from '../render/geom';
 import { MAX_BACKUP_BYTES, packSave, unpackSave } from '../game/backup';
 import { button, clear, euro, h, reducedMotion, wait } from './dom';
 import { download, pickFile } from './files';
+import { photoCard, photoFileName } from './photo-card';
 import { BELL, ICONS, browArt, bulbGlow, bulbSvg, decorArt, heartSvg, kissSvg, productArt, stickerArt, tableTop } from './art';
 import * as sfx from '../audio';
 import { buzz, setVibrationEnabled } from '../haptics';
@@ -123,6 +124,14 @@ function popLine(p: Pimple, clean: boolean): string {
   }
 }
 
+/** The face as a small picture that is good enough to share. */
+function photoOf(stage: Stage): string {
+  const c = stage.portrait(480);
+  const webp = c.toDataURL('image/webp', 0.82);
+  // Safari cannot write WebP and would hand out a huge PNG
+  return webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/jpeg', 0.75);
+}
+
 /** Rough outline of the head in face space: steam only works on the face. */
 const onFace = (fx: number, fy: number) => Math.hypot((fx - 200) / 115, (fy - 265) / 155) < 1;
 
@@ -134,6 +143,8 @@ export class Game {
   private day: Customer[] = [];
   private portraits = new Map<string, string>();
   private cur: Customer | null = null;
+  /** her face before you start, for the before-and-after picture */
+  private before = '';
 
   // elements
   private app: HTMLElement;
@@ -584,6 +595,7 @@ export class Game {
       this.stage.pimples.zoneSoft = SENSITIVE_ZONE.soft;
       this.stage.pimples.zoneHard = SENSITIVE_ZONE.hard;
     }
+    this.before = photoOf(this.stage);
     const home = this.stage.homeCam();
     if (!reducedMotion()) {
       this.stage.cam = { x: home.x, y: home.y + 320, z: 1 };
@@ -1137,7 +1149,7 @@ export class Game {
     const earned = v.pay + v.tip;
     this.stage.zoomHome(0.5);
     this.stage.expr = { eyes: v.kisses >= 2 ? 'happy' : 'open', browLift: v.kisses === 3 ? 0.6 : 0, look: [0, 0] };
-    const photo = this.stage.portrait(240).toDataURL('image/jpeg', 0.8);
+    const photo: Photo = { id: `${this.save.day}-${c.id}`, name: c.name, title: c.title, kisses: v.kisses, day: this.save.day, img: photoOf(this.stage), before: this.before };
     const counted: Partial<Counters> = {
       customers: 1,
       pimples: this.stats.popped,
@@ -1169,7 +1181,7 @@ export class Game {
       totals: { ...add(this.save.totals), cleanStreak: this.streak, bestCleanStreak: Math.max(this.save.totals.bestCleanStreak, this.streak) },
     };
     save = this.rewards(save);
-    save = addPhoto(save, { id: `${this.save.day}-${c.id}`, name: c.name, title: c.title, kisses: v.kisses, day: this.save.day, img: photo });
+    save = addPhoto(save, photo);
     this.save = save;
     this.persist();
     window.setTimeout(() => this.showResult(c, v, photo), 450);
@@ -1211,7 +1223,7 @@ export class Game {
     return next;
   }
 
-  private async showResult(c: Customer, v: Verdict, photo: string): Promise<void> {
+  private async showResult(c: Customer, v: Verdict, photo: Photo): Promise<void> {
     this.setPhase('result');
     this.hint(null);
     clear(this.noteBox);
@@ -1221,7 +1233,7 @@ export class Game {
     const polaroid = h(
       'figure',
       { class: 'polaroid drop' },
-      h('img', { src: photo, alt: `Foto von ${c.name}` }),
+      h('img', { src: photo.img, alt: `Foto von ${c.name}` }),
       h('figcaption', {}, h('span', { class: 'polaroid-name' }, `${c.name}: ${c.title}`), kisses),
     );
     this.centerBox.append(h('div', { class: 'result-photo' }, polaroid));
@@ -1262,7 +1274,12 @@ export class Game {
         'div',
         { class: 'result-table' },
         receipt,
-        button(open.length ? 'Nächste Kundin' : 'Feierabend', () => this.leaveCustomer(), { class: 'btn primary big' }),
+        h(
+          'div',
+          { class: 'row' },
+          button('Foto teilen', () => this.openPhoto(photo), { class: 'btn' }),
+          button(open.length ? 'Nächste Kundin' : 'Feierabend', () => this.leaveCustomer(), { class: 'btn primary wide' }),
+        ),
       ),
     );
 
@@ -1547,6 +1564,7 @@ export class Game {
   // ================================================================ sheets: shop, photos, settings
 
   private openSheet(title: string, body: HTMLElement): void {
+    const another = !this.sheet.hidden;
     clear(this.sheet);
     const panel = h(
       'div',
@@ -1560,7 +1578,7 @@ export class Game {
       if (e.target === this.sheet) this.closeSheet();
     };
     // The phone's back button closes the sheet (only when we own the whole page).
-    if (!this.embedded) {
+    if (!this.embedded && !another) {
       try {
         history.pushState({ sheet: true }, '');
       } catch {
@@ -1714,6 +1732,51 @@ export class Game {
     this.openSheet('Laden', body);
   }
 
+  /** Before and after as one picture, to send it to somebody. */
+  private openPhoto(p: Photo, back?: () => void): void {
+    sfx.sfxClick();
+    const body = h('div', { class: 'photo-sheet' }, h('p', { class: 'shop-note' }, 'Moment, das Bild wird gemacht.'));
+    this.openSheet('Dein Foto', body);
+    const say = (text: string) => {
+      body.querySelector('.backup-note')?.remove();
+      body.append(h('p', { class: 'backup-note', role: 'status' }, text));
+    };
+    const build = async () => {
+      const card = await photoCard(p, this.save.decor.table);
+      const blob = await new Promise<Blob | null>((r) => card.toBlob(r, 'image/jpeg', 0.9));
+      if (!blob) throw new Error('no picture');
+      const file = new File([blob], photoFileName(p), { type: 'image/jpeg' });
+      const canShare = !!navigator.canShare?.({ files: [file] });
+      const send = () => {
+        sfx.sfxClick();
+        navigator.share({ files: [file] }).catch((e: unknown) => {
+          // closing the phone's share window is not a mistake
+          if ((e as { name?: string })?.name !== 'AbortError') say('Teilen geht hier nicht. Speichere das Bild und schick es dann.');
+        });
+      };
+      const keep = () => {
+        sfx.sfxClick();
+        download(file.name, file);
+        say('Gespeichert! Das Bild liegt bei deinen Downloads.');
+      };
+      clear(body);
+      body.append(
+        h('img', { class: 'photo-card', src: card.toDataURL('image/jpeg', 0.85), alt: `Foto von ${p.name}, ${p.before ? 'vorher und nachher' : 'fertig geschminkt'}` }),
+        h(
+          'div',
+          { class: 'row' },
+          back ? button('Zurück', back, { class: 'btn' }) : null,
+          button('Speichern', keep, { class: `btn${canShare ? '' : ' primary'}` }),
+          canShare ? button('Teilen', send, { class: 'btn primary' }) : null,
+        ),
+      );
+    };
+    build().catch(() => {
+      clear(body);
+      say('Das Foto lässt sich nicht öffnen.');
+    });
+  }
+
   /** Stickers, regulars and photos. */
   private openAlbum(tab = this.albumTab): void {
     this.albumTab = tab;
@@ -1781,8 +1844,8 @@ export class Game {
           h(
             'figure',
             { class: 'polaroid', style: { '--tilt': `${((i * 37) % 7) - 3}deg` } as unknown as Partial<CSSStyleDeclaration> },
-            h('img', { src: p.img, alt: `Foto von ${p.name}`, loading: 'lazy' }),
-            h('figcaption', {}, h('span', { class: 'polaroid-name' }, `${p.name}: ${p.title}`), h('span', { class: 'polaroid-kisses', html: [0, 1, 2].map((k) => kissSvg(k < p.kisses)).join('') })),
+            button(h('img', { src: p.img, alt: '', loading: 'lazy' }), () => this.openPhoto(p, () => this.openAlbum('fotos')), { class: 'photo-open', 'aria-label': `Foto von ${p.name} ansehen` }),
+            h('figcaption', {}, h('span', { class: 'polaroid-name' }, p.title ? `${p.name}: ${p.title}` : p.name), p.free ? null : h('span', { class: 'polaroid-kisses', html: [0, 1, 2].map((k) => kissSvg(k < p.kisses)).join('') })),
           ),
         ),
       );

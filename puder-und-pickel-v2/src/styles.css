@@ -1280,6 +1280,11 @@ button:disabled {
   color: var(--cherry);
 }
 
+/* the way on is the bigger button */
+.row > .wide {
+  flex-grow: 1.6;
+}
+
 /* ------------------------------------------------------------------ sheets: shop, photos, settings */
 
 .sheet {
@@ -1550,6 +1555,30 @@ button:disabled {
 .gallery .polaroid .kiss {
   width: 30px;
   height: 20px;
+}
+/* the whole picture opens the photo */
+.photo-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.photo-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.photo-card {
+  display: block;
+  align-self: center;
+  max-width: 100%;
+  max-height: 62dvh;
+  border-radius: 4px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+}
+.photo-sheet .backup-note {
+  margin: 0;
 }
 .empty,
 .stats {

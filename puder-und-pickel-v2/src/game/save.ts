@@ -10,7 +10,11 @@ export interface Photo {
   title: string;
   kisses: number;
   day: number;
-  img: string; // small JPEG data URL
+  img: string; // small picture as data URL
+  /** the same face before you started */
+  before?: string;
+  /** made without an order: no kisses */
+  free?: boolean;
 }
 
 export interface DayResult {
@@ -154,7 +158,16 @@ function photoList(raw: unknown): Photo[] {
   return raw
     .map(obj)
     .filter((p) => picture(p.img))
-    .map((p) => ({ id: text(p.id), name: text(p.name), title: text(p.title), kisses: kissCount(p.kisses), day: num(p.day, 1), img: p.img as string }))
+    .map((p) => ({
+      id: text(p.id),
+      name: text(p.name),
+      title: text(p.title),
+      kisses: kissCount(p.kisses),
+      day: num(p.day, 1),
+      img: p.img as string,
+      ...(picture(p.before) ? { before: p.before } : {}),
+      ...(p.free === true ? { free: true } : {}),
+    }))
     .slice(0, MAX_PHOTOS);
 }
 

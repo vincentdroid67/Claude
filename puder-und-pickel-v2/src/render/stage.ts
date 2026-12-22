@@ -367,8 +367,8 @@ export class Stage implements Projector {
     this.overlay?.(ctx);
   }
 
-  /** A square photo of the customer for notes and Polaroids. */
-  portrait(size: number, opts: { pimples?: boolean } = {}): HTMLCanvasElement {
+  /** A square photo of the customer for Polaroids: the whole face, from the hair to the chin. */
+  portrait(size: number): HTMLCanvasElement {
     const c = canvas(size, size);
     const g = this.geo;
     if (!g) return c;
@@ -378,15 +378,15 @@ export class Stage implements Projector {
     bg.addColorStop(1, this.room.wall[1]);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, size, size);
-    const k = size / 330;
-    ctx.setTransform(k, 0, 0, k, -35 * k, -30 * k);
+    const k = size / 390;
+    ctx.setTransform(k, 0, 0, k, -5 * k, -46 * k);
     setPixelScale(k);
     drawBack(ctx, g);
     drawSkin(ctx, g);
     const expr = this.paint ? { ...NEUTRAL, eyes: 'open' as const } : NEUTRAL;
     drawEyes(ctx, g, expr);
     drawBrows(ctx, g, expr);
-    if (opts.pimples !== false && this.pimples) this.pimples.draw(ctx, g.look.skin.base, false);
+    this.pimples?.draw(ctx, g.look.skin.base, false);
     this.paint?.composite(ctx);
     drawAllLashes(ctx, g, expr, this.paint?.mascara ?? [0, 0], this.paint?.mascaraColor ?? '#141012', this.paint?.lashes);
     drawHairFront(ctx, g);

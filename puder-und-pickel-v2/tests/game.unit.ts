@@ -14,6 +14,7 @@ import { REGULARS } from '../src/data/regulars';
 import { GAP, afterVisit, newRegularState, planDay, regularCustomer } from '../src/game/regulars';
 import { checkQuests, makeQuests, questDef } from '../src/game/quests';
 import { STICKERS, newStickers } from '../src/game/stickers';
+import { photoFileName } from '../src/ui/photo-card';
 import { BROW_TYPES, browParts, browShape } from '../src/data/brows';
 
 const a = (patch: Partial<Analysis>): Analysis => ({ ...EMPTY_ANALYSIS, ...patch });
@@ -360,6 +361,15 @@ describe('save', () => {
     const s = normalize({ photos: [photo('https://example.com/x.jpg'), photo(5), photo('data:text/html,x'), photo('data:image/jpeg;base64,AAAA')] });
     expect(s.photos).toHaveLength(1);
     expect(s.photos[0].kisses).toBe(3);
+    const pair = normalize({ photos: [{ ...photo('data:image/webp;base64,AA'), before: 'data:image/webp;base64,BB' }, { ...photo('data:image/webp;base64,AA'), before: 'https://example.com/x.jpg' }] });
+    expect(pair.photos.map((p) => p.before)).toEqual(['data:image/webp;base64,BB', undefined]);
+  });
+
+  it('gives shared photos a name every app can read', () => {
+    const name = (n: string) => photoFileName({ id: '', name: n, title: '', kisses: 0, day: 1, img: '' });
+    expect(name('Gül')).toBe('puder-und-pickel-guel.jpg');
+    expect(name('Lucía Groß')).toBe('puder-und-pickel-lucia-gross.jpg');
+    expect(name('😀')).toBe('puder-und-pickel-foto.jpg');
   });
 
   it('buys only with enough money', () => {
