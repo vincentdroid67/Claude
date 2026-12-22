@@ -4,6 +4,7 @@ import { generateCustomer, generateDay } from '../src/game/customer';
 import { cheapestFor, missingFor, reqLabel, type Req } from '../src/game/orders';
 import { deltaEHex, mix, contrast } from '../src/game/color';
 import { buy, defaultSave, loadSave, newCounters, normalize, placeDecor, writeSave, addPhoto, MAX_PHOTOS, OLD_SAVE_KEY, SAVE_KEY, type KeyValueStore, type RegularState } from '../src/game/save';
+import { packSave, unpackSave } from '../src/game/backup';
 import { DECOR } from '../src/data/decor';
 import { tableTop } from '../src/ui/art';
 import { STARTER_PRODUCTS, PRODUCTS } from '../src/data/catalog';
@@ -340,6 +341,25 @@ describe('save', () => {
     expect(s.owned).toContain('glitzer');
     expect(s.owned).not.toContain('quatsch');
     for (const id of STARTER_PRODUCTS) expect(s.owned).toContain(id);
+  });
+
+  it('goes into a file and comes back the same', () => {
+    let s = { ...defaultSave(42), day: 12, money: 340, stickers: ['mega'] };
+    s = addPhoto(s, { id: '12-c1', name: 'Aylin', title: 'Gala', kisses: 3, day: 12, img: 'data:image/jpeg;base64,AAAA' });
+    const file = packSave(s, new Date(2026, 11, 5));
+    expect(file.name).toBe('puder-und-pickel-tag-12-2026-12-05.json');
+    expect(unpackSave(file.text)).toEqual(s);
+  });
+
+  it('takes no other files', () => {
+    for (const bad of ['', 'hallo', '{}', '[]', 'null', '{"app":"anderes","save":{"day":3}}', '{"app":"puder-und-pickel"}', '{"app":"puder-und-pickel","save":"x"}']) expect(unpackSave(bad), bad).toBeNull();
+  });
+
+  it('only shows pictures that are inside the save', () => {
+    const photo = (img: unknown) => ({ id: 'a', name: 'A', title: 'B', kisses: 9, day: 1, img });
+    const s = normalize({ photos: [photo('https://example.com/x.jpg'), photo(5), photo('data:text/html,x'), photo('data:image/jpeg;base64,AAAA')] });
+    expect(s.photos).toHaveLength(1);
+    expect(s.photos[0].kisses).toBe(3);
   });
 
   it('buys only with enough money', () => {

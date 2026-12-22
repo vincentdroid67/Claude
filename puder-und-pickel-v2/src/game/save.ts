@@ -137,6 +137,27 @@ const num = (v: unknown, fallback: number) => (typeof v === 'number' && Number.i
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
+const text = (v: unknown) => (typeof v === 'string' ? v : '');
+const picture = (v: unknown): v is string => typeof v === 'string' && v.startsWith('data:image/');
+const kissCount = (v: unknown) => Math.min(3, Math.max(0, Math.round(num(v, 0))));
+
+function dayResults(raw: unknown): DayResult[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map(obj)
+    .filter((x) => typeof x.id === 'string')
+    .map((x) => ({ id: x.id as string, name: text(x.name), kisses: kissCount(x.kisses), earned: num(x.earned, 0) }));
+}
+
+function photoList(raw: unknown): Photo[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map(obj)
+    .filter((p) => picture(p.img))
+    .map((p) => ({ id: text(p.id), name: text(p.name), title: text(p.title), kisses: kissCount(p.kisses), day: num(p.day, 1), img: p.img as string }))
+    .slice(0, MAX_PHOTOS);
+}
+
 function counters(raw: unknown): Counters {
   const r = obj(raw);
   return Object.fromEntries(COUNTER_KEYS.map((k) => [k, Math.max(0, num(r[k], 0))])) as Counters;
@@ -214,8 +235,8 @@ export function normalize(raw: unknown): SaveData {
     owned: validOwned,
     dayOwned,
     seedBase: Math.floor(num(r.seedBase, d.seedBase)),
-    today: Array.isArray(r.today) ? (r.today as DayResult[]).filter((x) => x && typeof x.id === 'string') : [],
-    photos: Array.isArray(r.photos) ? (r.photos as Photo[]).filter((p) => p && typeof p.img === 'string').slice(0, MAX_PHOTOS) : [],
+    today: dayResults(r.today),
+    photos: photoList(r.photos),
     totals: {
       ...counters(totals),
       cleanStreak: Math.max(0, num(totals.cleanStreak, 0)),

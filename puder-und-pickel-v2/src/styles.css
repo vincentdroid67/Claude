@@ -1605,6 +1605,25 @@ button:disabled {
 .switch.on::after {
   transform: translateX(24px);
 }
+/* save to a file, load from a file */
+.backup {
+  padding: 16px 0 4px;
+}
+.backup h3 {
+  margin: 0;
+  font: 800 19px/1.2 var(--hand);
+}
+.backup .note-small {
+  margin: 4px 0 10px;
+}
+.backup-note {
+  margin: 12px 0 10px;
+  padding: 10px 12px;
+  font: 600 15px/1.4 var(--ui);
+  overflow-wrap: anywhere;
+  background: var(--note);
+  border-radius: 2px 2px 10px 2px;
+}
 .reset {
   margin: 22px 0 6px;
 }

@@ -22,7 +22,9 @@ import { addPhoto, buy, defaultSave, getStore, loadSave, newCounters, normalize,
 import { lighten, mix } from '../game/color';
 import { genitive } from '../game/words';
 import { clamp } from '../render/geom';
+import { MAX_BACKUP_BYTES, packSave, unpackSave } from '../game/backup';
 import { button, clear, euro, h, reducedMotion, wait } from './dom';
+import { download, pickFile } from './files';
 import { BELL, ICONS, browArt, bulbGlow, bulbSvg, decorArt, heartSvg, kissSvg, productArt, stickerArt, tableTop } from './art';
 import * as sfx from '../audio';
 import { buzz, setVibrationEnabled } from '../haptics';
@@ -1818,6 +1820,57 @@ export class Game {
     this.openSheet('Album', body);
   }
 
+  /** Save everything to a file, or go on from one. */
+  private backupBox(): HTMLElement {
+    const box = h('div', { class: 'backup' });
+    const show = (...extra: (HTMLElement | null)[]) => {
+      clear(box);
+      box.append(
+        h('h3', {}, 'Spielstand'),
+        h('p', { class: 'note-small' }, 'Sichere alles in einer Datei. Damit geht es auch auf einem neuen Handy weiter.'),
+        h('div', { class: 'row' }, button('In Datei sichern', keep, { class: 'btn' }), button('Aus Datei holen', () => pickFile((f) => void read(f)), { class: 'btn' })),
+        ...extra.filter((x) => x !== null),
+      );
+    };
+    const note = (text: string) => h('p', { class: 'backup-note', role: 'status' }, text);
+    const keep = () => {
+      sfx.sfxClick();
+      const file = packSave(this.save, new Date());
+      download(file.name, new Blob([file.text], { type: 'application/json' }));
+      // asks the browser not to clear the game when the phone is full
+      void navigator.storage?.persist?.().catch(() => undefined);
+      show(note(`Gesichert! Die Datei liegt bei deinen Downloads: ${file.name}`));
+    };
+    const read = async (file: File) => {
+      const save = file.size <= MAX_BACKUP_BYTES ? unpackSave(await file.text().catch(() => '')) : null;
+      if (!save) {
+        show(note('Das ist kein Spielstand. Nimm die Datei, die mit „puder-und-pickel“ anfängt.'));
+        return;
+      }
+      show(
+        note(`In der Datei: Tag ${save.day} und ${euro(save.money)}. Jetzt hast du: Tag ${this.save.day} und ${euro(this.save.money)}. Der jetzige Stand geht dann weg.`),
+        h('div', { class: 'row' }, button('Abbrechen', () => show(), { class: 'btn' }), button('Diesen Stand nehmen', () => this.takeSave(save, `Spielstand geladen: Tag ${save.day}`), { class: 'btn primary' })),
+      );
+    };
+    show();
+    return box;
+  }
+
+  /** Goes on with another save, as if the game had just been opened. */
+  private takeSave(save: SaveData, news: string): void {
+    this.save = save;
+    this.persist();
+    sfx.setSoundEnabled(save.settings.sound);
+    setVibrationEnabled(save.settings.vibration);
+    this.streak = save.totals.cleanStreak;
+    this.applyDecor();
+    this.loadDay();
+    this.closeSheet();
+    this.showTitle();
+    this.news = [news];
+    void this.showNews();
+  }
+
   private openSettings(): void {
     const body = h('div', { class: 'settings' });
     const render = () => {
@@ -1846,18 +1899,14 @@ export class Game {
       );
       const reset = button('Spiel neu starten', () => {
         if (reset.dataset.armed) {
-          this.save = defaultSave();
-          this.persist();
-          this.loadDay();
-          this.closeSheet();
-          this.showTitle();
+          this.takeSave(defaultSave(), 'Alles neu. Viel Spaß!');
         } else {
           reset.dataset.armed = '1';
           reset.textContent = 'Wirklich? Alles wird gelöscht.';
           reset.classList.add('danger');
         }
       }, { class: 'btn' });
-      body.append(h('div', { class: 'reset' }, reset));
+      body.append(this.backupBox(), h('div', { class: 'reset' }, reset));
       if (!this.store) body.append(h('p', { class: 'note-small' }, 'Hier kann das Spiel nicht speichern. Dein Fortschritt geht beim Schließen verloren.'));
       body.append(h('p', { class: 'note-small' }, 'Schriften: Shantell Sans und Atkinson Hyperlegible Next (SIL Open Font License).'));
     };
