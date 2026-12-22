@@ -56,6 +56,8 @@ export class Stage implements Projector {
   readonly goo = new Goo();
   readonly steam = new Steam();
   markers = false;
+  /** no twinkling for people who asked their phone for less motion */
+  calm = false;
   private cacheBack: HTMLCanvasElement | null = null;
   private cacheFront: HTMLCanvasElement | null = null;
   private bg: HTMLCanvasElement | null = null;
@@ -66,6 +68,8 @@ export class Stage implements Projector {
   private blinkIn = 2.5;
   private blinkLeft = 0;
   private holdLeft = 0;
+  private clock = 0;
+  private shimmerIn = 0;
   private held: Expression | null = null;
   onTick: ((dt: number) => void) | null = null;
   overlay: ((ctx: CanvasRenderingContext2D) => void) | null = null;
@@ -303,6 +307,15 @@ export class Stage implements Projector {
         if (this.blinkLeft <= 0) this.dirty = true;
       }
     }
+    this.clock += dt;
+    if (this.paint?.shimmers && !this.calm) {
+      // 12 pictures a second are enough for a twinkle and save battery
+      this.shimmerIn -= dt;
+      if (this.shimmerIn <= 0) {
+        this.shimmerIn = 1 / 12;
+        this.dirty = true;
+      }
+    }
     this.onTick?.(dt);
     if (this.pimples) {
       if (this.pimples.busy) animating = true;
@@ -341,7 +354,7 @@ export class Stage implements Projector {
       drawEyes(ctx, g, expr);
       drawBrows(ctx, g, expr);
       this.pimples?.draw(ctx, g.look.skin.base, this.markers);
-      this.paint?.composite(ctx);
+      this.paint?.composite(ctx, this.clock);
       drawAllLashes(ctx, g, expr, this.paint?.mascara ?? [0, 0], this.paint?.mascaraColor ?? '#141012', this.paint?.lashes);
       ctx.drawImage(this.cacheFront, CACHE_X, CACHE_Y, CACHE_W, CACHE_H);
       this.pimples?.drawOver(ctx);
