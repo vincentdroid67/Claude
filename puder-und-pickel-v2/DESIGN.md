@@ -94,3 +94,20 @@ Alles Neue folgt denselben Regeln: **ein echtes Ding statt einer App-Seite.**
 
 Die neuen Pickel bleiben **eklig, aber gezeichnet**: Der Riesen-Pickel spritzt viel,
 die Zyste braucht erst Dampf, das Haar zieht man mit der Pinzette.
+
+## Das Winter-Update
+
+| Neu | Wie es aussieht | Warum so |
+|---|---|---|
+| Augenbrauen | Neun Formen aus einzelnen Härchen, eine Schablone aus Plastik | Eine Braue ändert das ganze Gesicht |
+| Gesichtsmaske | Grüne Paste, die matt wird und Risse bekommt. Beim Abziehen rollt sie sich auf | Das Abziehen ist der schöne Moment |
+| Mitesser-Streifen | Weißer Streifen auf der Nase, danach die Stöpsel auf der Rückseite | Man will sehen, was rauskam |
+| Frei schminken | Kein Zettel, keine Quittung | Spielen ohne Druck |
+| Gesicht bauen | Der Name steht auf einem Zettel am Spiegel | Es ist deine Kundin |
+| Foto teilen | Zwei Polaroids auf dem Schminktisch, dazu ein Zettel mit dem Namen | Vorher und nachher auf einen Blick |
+| Fenster | Das Schaufenster des Salons, immer dieselbe Straße | Der Raum hat jetzt ein Draußen |
+| Wetter | Nur hinter dem Glas. Nah am Gesicht hält es an | Es soll nicht vom Schminken ablenken |
+| Fest-Gast | Blaues Klebeband auf dem Zettel, Haarreif auf dem Kopf | Man sieht sofort, worum es geht |
+| Adventskalender | Ein Papierhaus: die Front des Salons. Die Fensterläden sind die Türchen | Licht heißt: Das darfst du aufmachen |
+
+Wer am Handy „weniger Bewegung“ einstellt, sieht den Schnee als stilles Bild.
