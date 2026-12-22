@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkReq, evaluate, kissesFor, EMPTY_ANALYSIS, type Analysis } from '../src/game/evaluate';
 import { generateCustomer, generateDay } from '../src/game/customer';
-import { cheapestFor, missingFor, reqLabel, type Req } from '../src/game/orders';
+import { TREATMENTS, cheapestFor, isTreatment, missingFor, reqLabel, type Req, type Treatment } from '../src/game/orders';
 import { deltaEHex, mix, contrast } from '../src/game/color';
 import { buy, defaultSave, loadSave, newCounters, normalize, placeDecor, writeSave, addPhoto, MAX_PHOTOS, OLD_SAVE_KEY, SAVE_KEY, type KeyValueStore, type RegularState } from '../src/game/save';
 import { packSave, unpackSave } from '../src/game/backup';
@@ -9,6 +9,7 @@ import { DECOR } from '../src/data/decor';
 import { tableTop } from '../src/ui/art';
 import { STARTER_PRODUCTS, PRODUCTS } from '../src/data/catalog';
 import { OCCASIONS } from '../src/data/occasions';
+import { TOOLS } from '../src/data/tools';
 import { PROMI_NAMES, PROMI_OCCASIONS, TRAITS, hurryTime } from '../src/data/traits';
 import { REGULARS } from '../src/data/regulars';
 import { GAP, afterVisit, newRegularState, planDay, regularCustomer } from '../src/game/regulars';
@@ -160,8 +161,63 @@ describe('brow types', () => {
   });
 });
 
+describe('treatments', () => {
+  const make = PRODUCTS.map((p) => p.id);
+  const wishes = (owned: string[]) => {
+    const out: { kind: Treatment; c: ReturnType<typeof generateDay>[number] }[] = [];
+    for (let base = 1; base < 120; base++)
+      for (const c of generateDay(4, owned, base)) {
+        const own = c.reqs.filter(isTreatment);
+        expect(own.length).toBeLessThanOrEqual(1);
+        if (own.length) out.push({ kind: own[0].kind, c });
+        // only who asks for it has something to treat
+        expect(!!c.strays).toBe(own[0]?.kind === 'pluck');
+        expect(!!c.pores).toBe(own[0]?.kind === 'strip');
+      }
+    return out;
+  };
+
+  it('are only ordered when you own the tool', () => {
+    expect(wishes(make)).toEqual([]);
+    for (const [kind, tool] of Object.entries(TREATMENTS)) {
+      const list = wishes([...make, tool]);
+      expect(list.length).toBeGreaterThan(20);
+      expect(new Set(list.map((w) => w.kind))).toEqual(new Set([kind]));
+    }
+    expect(new Set(wishes([...make, ...TOOLS.map((t) => t.id)]).map((w) => w.kind)).size).toBe(3);
+  });
+
+  it('stray hairs sit at the brows, and a monobrow becomes two', () => {
+    let monos = 0;
+    for (const { c } of wishes([...make, 'pinzette'])) {
+      const s = c.strays!;
+      expect(s.length).toBeGreaterThanOrEqual(5);
+      expect(c.look.brow).not.toBe('zusammen');
+      for (const h of s) {
+        expect(Math.abs(h.x - 200)).toBeLessThan(105);
+        expect(h.y).toBeGreaterThan(190);
+        expect(h.y).toBeLessThan(236);
+        expect(h.len).toBeGreaterThan(5);
+      }
+      if (c.look.brow === 'buschig' && s.every((h) => Math.abs(h.x - 200) < 40)) monos++;
+    }
+    expect(monos).toBeGreaterThan(0);
+  });
+
+  it('are done when the work is done', () => {
+    const care = (patch: Partial<Analysis['care']>) => a({ care: { ...EMPTY_ANALYSIS.care, ...patch } });
+    expect(checkReq({ kind: 'mask' }, care({})).hint).toBe('Vergessen');
+    expect(checkReq({ kind: 'mask' }, care({ mask: true })).done).toBe(true);
+    expect(checkReq({ kind: 'strip' }, care({ strip: true })).done).toBe(true);
+    expect(checkReq({ kind: 'pluck' }, care({ strays: 8, straysLeft: 8 })).score).toBe(0);
+    expect(checkReq({ kind: 'pluck' }, care({ strays: 8, straysLeft: 2 })).hint).toBe('Noch 2 Härchen');
+    expect(checkReq({ kind: 'pluck' }, care({ strays: 8, straysLeft: 0 })).done).toBe(true);
+    for (const [kind, tool] of Object.entries(TREATMENTS)) expect(cheapestFor({ kind } as Req)).toBe(tool);
+  });
+});
+
 describe('difficult customers', () => {
-  const ALL = [...PRODUCTS.filter((p) => p.price >= 0).map((p) => p.id), 'pinzette', 'dampf'];
+  const ALL = [...PRODUCTS.filter((p) => p.price >= 0).map((p) => p.id), ...TOOLS.map((t) => t.id)];
 
   it('come from day 3, at most one a day, and every kind shows up', () => {
     const seen = new Set<string>();
@@ -261,7 +317,7 @@ describe('regulars', () => {
 });
 
 describe('daily tasks', () => {
-  const ALL = [...PRODUCTS.filter((p) => p.price >= 0).map((p) => p.id), 'pinzette', 'dampf'];
+  const ALL = [...PRODUCTS.filter((p) => p.price >= 0).map((p) => p.id), ...TOOLS.map((t) => t.id)];
 
   it('are three different ones a day, and today you can do all of them', () => {
     for (let base = 1; base < 40; base++)
@@ -279,6 +335,8 @@ describe('daily tasks', () => {
             if (q.id === 'zyste') expect(pimples(['zyste'])).toBeGreaterThan(0);
             if (q.id === 'glitzer') expect(owned).toContain('glitzer');
             if (q.id === 'dampf') expect(owned).toContain('dampf');
+            if (q.id === 'maske') expect(owned).toContain('maske');
+            if (q.id === 'zupfen') expect(q.target).toBeLessThanOrEqual(customers.reduce((n, c) => n + (c.strays?.length ?? 0), 0));
             expect(questDef(q.id)!.text(q.target).length).toBeGreaterThan(8);
           }
         }

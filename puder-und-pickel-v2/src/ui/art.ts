@@ -295,6 +295,25 @@ export const ICONS = {
     <ellipse cx="68" cy="66" rx="12" ry="16" fill="#E2D4C8"/>
     <path d="M68 54c-6 0-8 6-8 12s3 11 8 11" stroke="#C9B9AE" stroke-width="3" fill="none"/>
     <path d="M26 60h30M26 70h30" stroke="#8CC7A1" stroke-width="3" stroke-linecap="round"/>`),
+  /** an open jar of green cream with a flat brush in it */
+  mask: wrap(`${shadow(50, 32)}
+    <path d="M20 52h56l-4 34a5 5 0 0 1-5 4H29a5 5 0 0 1-5-4z" fill="#DDE9E2"/>
+    <path d="M23 60h50l-3 25a4 4 0 0 1-4 3H30a4 4 0 0 1-4-3z" fill="#9ACB66"/>
+    <path d="M28 64l2 20" stroke="#D3EDA8" stroke-width="4" stroke-linecap="round"/>
+    <ellipse cx="48" cy="52" rx="29" ry="9" fill="#F7FBF8"/>
+    <ellipse cx="48" cy="52" rx="24" ry="6.5" fill="#83B457"/>
+    <path d="M30 51c6-5 13 3 19-1s11-1 16 1" stroke="#D3EDA8" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <g transform="rotate(32 62 40)">
+      <rect x="57" y="4" width="10" height="26" rx="4" fill="${CHERRY}"/>
+      <rect x="55" y="28" width="14" height="8" rx="2" fill="${BRASS}"/>
+      <path d="M55 36h14l1 10c-4 5-12 5-16 0z" fill="#F0DCC0"/>
+      <path d="M54.5 42h15l.5 5c-4 5-12 5-16 0z" fill="#9ACB66"/>
+    </g>`),
+  /** a nose strip, seen from the side that sticks: full of blackheads */
+  strip: wrap(`${shadow(50, 34)}
+    <path d="M50 46c8-7 20-9 31-5 6 2 8 7 8 13s-3 11-9 13c-10 3-21 1-30-5-9 6-20 8-30 5-6-2-9-7-9-13s2-11 8-13c11-4 23-2 31 5z" fill="#C6D2CB" transform="translate(0 4)"/>
+    <path d="M50 46c8-7 20-9 31-5 6 2 8 7 8 13s-3 11-9 13c-10 3-21 1-30-5-9 6-20 8-30 5-6-2-9-7-9-13s2-11 8-13c11-4 23-2 31 5z" fill="#F7F7F2" stroke="#8CC7A1" stroke-width="3"/>
+    ${[[24, 52], [33, 58], [40, 50], [50, 56], [59, 50], [67, 58], [76, 52], [29, 46], [71, 46]].map(([x, y]) => `<path d="M${x - 2.6} ${y}q1-9 3.4-13q1.6 5 1.8 13z" fill="#E4D18F" stroke="#A9975A" stroke-width="1"/><ellipse cx="${x}" cy="${y}" rx="2.8" ry="1.6" fill="#4A3524"/>`).join('')}`),
   zoomOut: wrap(`
     <circle cx="42" cy="42" r="23" fill="#CFE3E2" stroke="${INK}" stroke-width="8"/>
     <path d="M31 42h22" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>
@@ -341,6 +360,10 @@ const GLYPHS: Record<Glyph, string> = {
   clock: `<circle cx="50" cy="52" r="22" fill="#FFF6D6" stroke="${INK}" stroke-width="4"/><path d="M50 52V38M50 52l10 6" stroke="${INK}" stroke-width="4" stroke-linecap="round"/><path d="M44 24h12" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`,
   house: `<path d="M26 50l24-22 24 22v24H26z" fill="#FFF6D6" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M50 66c-7-5-10-8-10-12a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 4-3 7-10 12z" fill="${CHERRY}"/>`,
   list: `<rect x="30" y="24" width="40" height="52" rx="4" fill="#FFF6D6" stroke="${INK}" stroke-width="3"/><path d="M37 40l4 4 7-8M37 54l4 4 7-8M53 42h10M53 56h10" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  mask: `<path d="M27 40c0-14 10-20 23-20s23 6 23 20c0 18-10 36-23 36S27 58 27 40z" fill="#9ACB66" stroke="${INK}" stroke-width="3"/><path d="M41 63c5 4 13 4 18 0-5-3-13-3-18 0z" fill="#E88A9A" stroke="${INK}" stroke-width="2"/>${[39, 61].map((x) => `<circle cx="${x}" cy="44" r="9" fill="#CFE8A6" stroke="#3F7A34" stroke-width="3"/><circle cx="${x}" cy="44" r="3" fill="#F7FBE6"/>`).join('')}`,
+  strip: `<path d="M50 48c7-6 16-8 25-5 7 3 7 19 0 22-9 3-18 1-25-4-7 5-16 7-25 4-7-3-7-19 0-22 9-3 18-1 25 5z" fill="#F7F7F2" stroke="${INK}" stroke-width="3"/>${[30, 40, 50, 60, 70].map((x, i) => `<path d="M${x - 3} ${54 + (i % 2) * 4}q1-14 3.5-20q2 7 2.5 20z" fill="#EBD991" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`).join('')}`,
+  brow: `<path d="M22 52c8-14 28-22 56-8-20-6-40-2-52 14z" fill="${INK}"/><path d="M34 40l-3-7M44 36l0-8M56 35l4-7" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><path d="M34 66c10-7 22-7 32 0" stroke="${INK}" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M36 70l-4 5M46 72l-1 6M56 71l2 6M64 68l5 5" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`,
+  face: `<path d="M29 46c0-14 9-22 21-22s21 8 21 22c0 16-9 29-21 29S29 62 29 46z" fill="#E7B496" stroke="${INK}" stroke-width="3"/><path d="M27 48c-2-18 8-28 23-28s25 10 23 28c-5-6-7-12-9-15-9 4-20 4-28 0-2 4-4 9-9 15z" fill="#5B3A2B" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><circle cx="42" cy="49" r="2.6" fill="${INK}"/><circle cx="58" cy="49" r="2.6" fill="${INK}"/><path d="M42 61c5 5 11 5 16 0" stroke="${CHERRY}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
   book: `<path d="M50 34c-8-6-18-7-26-5v40c8-2 18-1 26 5 8-6 18-7 26-5V29c-8-2-18-1-26 5z" fill="#FFF6D6" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M50 34v40" stroke="${INK}" stroke-width="3"/><path d="M50 62c-5-4-7-6-7-9a3.5 3.5 0 0 1 7-1 3.5 3.5 0 0 1 7 1c0 3-2 5-7 9z" fill="${CHERRY}" transform="translate(-13 -6)"/>`,
 };
 

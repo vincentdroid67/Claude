@@ -18,6 +18,8 @@ import { PaintLayers } from './paint';
 import { PimpleSim } from './pimples';
 import { Goo, type Projector } from './goo';
 import { Steam } from './steam';
+import { Care } from './care';
+import { drawStrays } from './strays';
 import { DEFAULT_ROOM, drawRoomItems, type Room } from './room';
 import { rgba } from '../game/color';
 import type { Customer } from '../game/customer';
@@ -54,6 +56,8 @@ export class Stage implements Projector {
   expr: Expression = { ...NEUTRAL };
   paint: PaintLayers | null = null;
   pimples: PimpleSim | null = null;
+  /** face mask, nose strip, stray brow hairs */
+  care: Care | null = null;
   readonly goo = new Goo();
   readonly steam = new Steam();
   markers = false;
@@ -163,6 +167,7 @@ export class Stage implements Projector {
     this.geo = c ? buildFace(c.look) : null;
     this.paint = null;
     this.pimples = null;
+    this.care = null;
     this.expr = { ...NEUTRAL };
     this.goo.clearAll();
     this.steam.clear();
@@ -182,8 +187,9 @@ export class Stage implements Projector {
   }
 
   startSkin(): void {
-    if (!this.customer) return;
+    if (!this.customer || !this.geo) return;
     this.pimples = new PimpleSim(this.customer.pimples, this.goo, this.customer.scars);
+    this.care = new Care(this.geo, this.customer, this.calm);
   }
 
   startMakeup(): void {
@@ -325,9 +331,7 @@ export class Stage implements Projector {
       }
     }
     this.onTick?.(dt);
-    if (this.pimples) {
-      if (this.pimples.busy) animating = true;
-    }
+    if (this.pimples?.busy || this.care?.busy) animating = true;
     if (this.goo.busy) {
       this.goo.update(dt, this);
       animating = true;
@@ -361,17 +365,20 @@ export class Stage implements Projector {
       ctx.drawImage(this.cacheBack, CACHE_X, CACHE_Y, CACHE_W, CACHE_H);
       drawEyes(ctx, g, expr);
       drawBrows(ctx, g, expr);
-      this.pimples?.draw(ctx, g.look.skin.base, this.markers);
+      this.pimples?.draw(ctx, g.look.skin.base, this.markers && !this.care?.mask);
+      this.care?.draw(ctx, expr.browLift);
       this.paint?.composite(ctx, this.clock);
       drawAllLashes(ctx, g, expr, this.paint?.mascara ?? [0, 0], this.paint?.mascaraColor ?? '#141012', this.paint?.lashes);
       ctx.drawImage(this.cacheFront, CACHE_X, CACHE_Y, CACHE_W, CACHE_H);
       this.pimples?.drawOver(ctx);
+      this.care?.drawOver(ctx);
       this.goo.drawFace(ctx);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (this.glare) ctx.drawImage(this.glare, 0, 0, w, h);
     this.goo.drawGlass(ctx, this);
     this.steam.draw(ctx);
+    this.care?.drawGlass(ctx, w, h);
     this.overlay?.(ctx);
   }
 
@@ -395,6 +402,7 @@ export class Stage implements Projector {
     drawEyes(ctx, g, expr);
     drawBrows(ctx, g, expr);
     this.pimples?.draw(ctx, g.look.skin.base, false);
+    this.care?.draw(ctx);
     this.paint?.composite(ctx);
     drawAllLashes(ctx, g, expr, this.paint?.mascara ?? [0, 0], this.paint?.mascaraColor ?? '#141012', this.paint?.lashes);
     drawHairFront(ctx, g);
@@ -430,6 +438,7 @@ export function quickPortrait(c: Customer, size: number, wall: [string, string] 
   }
   drawEyes(ctx, g, NEUTRAL);
   drawBrows(ctx, g, NEUTRAL);
+  drawStrays(ctx, c.strays ?? [], c.look.browColor);
   drawAllLashes(ctx, g, NEUTRAL, [0, 0], '#141012');
   drawHairFront(ctx, g);
   return out;

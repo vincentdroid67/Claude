@@ -1,6 +1,7 @@
 // What a customer asks for, and which products can deliver it.
 
 import { FAMILY_NAMES, PRODUCTS, type Kind } from '../data/catalog';
+import { TOOLS, type ToolId } from '../data/tools';
 import { browInfo, type BrowType } from '../data/brows';
 
 export type Req =
@@ -20,7 +21,15 @@ export type Req =
   | { kind: 'freckles' }
   | { kind: 'brows' }
   | { kind: 'browshape'; shape: BrowType }
+  | { kind: 'mask' }
+  | { kind: 'strip' }
+  | { kind: 'pluck' }
   | { kind: 'subtle' };
+
+/** Wishes for the skin, before the make-up: what tool each of them needs. */
+export const TREATMENTS = { mask: 'maske', strip: 'streifen', pluck: 'pinzette' } as const satisfies Record<string, ToolId>;
+export type Treatment = keyof typeof TREATMENTS;
+export const isTreatment = (r: Req): r is { kind: Treatment } => r.kind in TREATMENTS;
 
 const fam = (f: string) => FAMILY_NAMES[f] ?? f;
 
@@ -58,12 +67,18 @@ export function reqLabel(r: Req): string {
       return 'Kräftige Augenbrauen';
     case 'browshape':
       return `Brauen: ${browInfo(r.shape).order}`;
+    case 'mask':
+      return 'Gesichtsmaske';
+    case 'strip':
+      return 'Mitesser-Streifen';
+    case 'pluck':
+      return 'Brauen zupfen';
     case 'subtle':
       return 'Nicht zu viel';
   }
 }
 
-/** Products that can fulfil the requirement. Empty list = needs nothing special. */
+/** Products and tools that can fulfil the requirement. Empty list = needs nothing special. */
 export function productsFor(r: Req): string[] {
   const byKind = (kind: Kind, family?: string) =>
     PRODUCTS.filter((p) => p.kind === kind && (!family || p.shades.some((s) => s.family === family))).map((p) => p.id);
@@ -100,6 +115,10 @@ export function productsFor(r: Req): string[] {
       return byKind('brow');
     case 'browshape':
       return byKind('stencil', r.shape);
+    case 'mask':
+    case 'strip':
+    case 'pluck':
+      return [TREATMENTS[r.kind]];
     case 'subtle':
       return [];
   }
@@ -116,8 +135,8 @@ export function missingFor(reqs: Req[], owned: readonly string[]): Req[] {
 /** Cheapest product in the shop that would unlock a requirement. */
 export function cheapestFor(r: Req): string | null {
   const options = productsFor(r)
-    .filter((id) => PRODUCTS.find((p) => p.id === id)!.price >= 0)
-    .map((id) => PRODUCTS.find((p) => p.id === id)!)
+    .map((id) => [...PRODUCTS, ...TOOLS].find((p) => p.id === id)!)
+    .filter((p) => p.price >= 0)
     .sort((a, b) => a.price - b.price);
   return options[0]?.id ?? null;
 }

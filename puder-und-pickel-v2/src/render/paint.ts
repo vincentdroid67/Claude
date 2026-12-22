@@ -546,7 +546,7 @@ export class PaintLayers {
     return best;
   }
 
-  analyze(pimples: Pimple[], skinBase: string, scars: Scar[] = []): Analysis {
+  analyze(pimples: Pimple[], skinBase: string, scars: Scar[] = []): Omit<Analysis, 'care'> {
     if (!this.masks) this.buildMasks();
     const lips = this.read('lips');
     const gloss = this.read('gloss');

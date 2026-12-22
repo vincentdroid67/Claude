@@ -784,7 +784,7 @@ button:disabled {
   color: var(--cherry);
 }
 .order.small {
-  width: 118px;
+  width: 126px;
 }
 .order.small .reqs {
   display: none;
@@ -993,6 +993,34 @@ button:disabled {
 }
 .tools.many .tool-label {
   font-size: 12px;
+}
+/* six or seven tools: two rows */
+.tools.two-rows {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px 3px;
+}
+.tools.two-rows .tool {
+  padding: 3px 2px;
+}
+.tools.two-rows .tool-art svg {
+  width: clamp(38px, 5.9dvh, 54px);
+  height: clamp(38px, 5.9dvh, 54px);
+}
+/* a yellow flag: this one is on the order */
+.tool.wanted {
+  position: relative;
+}
+.tool.wanted::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 14%;
+  width: 11px;
+  height: 17px;
+  background: var(--note);
+  box-shadow: 0 1px 2px rgba(42, 26, 36, 0.4);
+  transform: rotate(8deg);
 }
 
 /* ------------------------------------------------------------------ make-up table */

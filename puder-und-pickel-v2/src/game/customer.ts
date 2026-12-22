@@ -5,7 +5,8 @@ import { randomLook } from './look';
 import { pimpleSpots } from './spots';
 import { OCCASIONS, NAMES, type Occasion } from '../data/occasions';
 import { TRAITS, PROMI_NAMES, PROMI_OCCASIONS, PROMI_WISHES, hurryTime, type Trait } from '../data/traits';
-import { missingFor, type Req } from './orders';
+import { TREATMENTS, missingFor, type Req, type Treatment } from './orders';
+import { strayHairs } from './strays';
 import type { Look } from '../render/face';
 import { BROW_TYPES } from '../data/brows';
 import type { Scar } from './save';
@@ -20,6 +21,15 @@ export interface PimpleSpec {
   /** hairs only: length, and false for a plain chin hair without a bump */
   len?: number;
   bump?: boolean;
+}
+
+/** One hair next to a brow. */
+export interface Stray {
+  x: number;
+  y: number;
+  angle: number;
+  len: number;
+  width: number;
 }
 
 /** The rare ones, added on top of the normal pimples. */
@@ -52,6 +62,10 @@ export interface Customer {
   scars: Scar[];
   /** difficult customers */
   trait?: Trait;
+  /** hairs around the brows that should go */
+  strays?: Stray[];
+  /** the nose is full of tiny blackheads */
+  pores?: boolean;
   /** in a hurry: seconds you have */
   timeLimit?: number;
   /** a regular customer: which part of her story this is */
@@ -209,8 +223,17 @@ export function addWishes(c: Customer, owned: readonly string[]): Customer {
     const shapes = BROW_TYPES.filter((b) => b.id !== c.look.brow && b.id !== 'zusammen');
     wishes.push({ kind: 'browshape', shape: pick(r, shapes).id });
   }
+  let done = c;
+  const treatments = (Object.keys(TREATMENTS) as Treatment[]).filter((t) => owned.includes(TREATMENTS[t]));
+  if (treatments.length && chance(r, 0.45)) {
+    const kind = pick(r, treatments);
+    const hairs = kind === 'pluck' ? strayHairs(c.look, r) : null;
+    if (hairs) done = { ...c, ...hairs };
+    if (kind === 'strip') done = { ...c, pores: true };
+    if (kind !== 'pluck' || hairs) wishes.push({ kind });
+  }
   const doable = wishes.filter((q) => missingFor([q], owned).length === 0);
-  return { ...c, reqs: [...c.reqs, ...doable], pay: c.pay + doable.length * WISH_PAY };
+  return { ...done, reqs: [...c.reqs, ...doable], pay: c.pay + doable.length * WISH_PAY };
 }
 
 /** The appointment book for one day. Day 1 starts gentle. `taken`: occasions the regulars bring today. */

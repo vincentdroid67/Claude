@@ -6,7 +6,7 @@ import { RAINBOW } from '../render/paint';
 import { drawPowderBrush } from '../render/brush';
 import type { PimpleKind } from '../game/customer';
 import { CATEGORIES, PRODUCTS, RARE_PRODUCTS, productById, tierOf, type Category, type Kind, type Product } from '../data/catalog';
-import { TOOLS } from '../data/tools';
+import { TOOLS, type ToolId } from '../data/tools';
 import { SENSITIVE_ZONE, traitById } from '../data/traits';
 import { regularById } from '../data/regulars';
 import { afterVisit, newRegularState, planDay, regularCustomer, MAX_HEARTS } from '../game/regulars';
@@ -17,10 +17,10 @@ import { DECOR, decorById, type DecorSlot } from '../data/decor';
 import { isBrowType } from '../data/brows';
 import { generateDay, type Customer } from '../game/customer';
 import { checkReq, evaluate, EMPTY_ANALYSIS, type Analysis, type SkinStats, type Verdict } from '../game/evaluate';
-import { reqLabel } from '../game/orders';
+import { TREATMENTS, isTreatment, reqLabel, type Treatment } from '../game/orders';
 import { addPhoto, buy, defaultSave, getStore, loadSave, newCounters, normalize, placeDecor, writeSave, COUNTER_KEYS, SAVE_KEY, type Counters, type Photo, type SaveData } from '../game/save';
 import { lighten, mix } from '../game/color';
-import { genitive } from '../game/words';
+import { breakable, genitive } from '../game/words';
 import { clamp } from '../render/geom';
 import { MAX_BACKUP_BYTES, packSave, unpackSave } from '../game/backup';
 import { MAX_FACES, designLook, faceCustomer, newFace, surpriseFace, type FaceDesign } from '../game/faces';
@@ -28,12 +28,12 @@ import { button, clear, euro, h, reducedMotion, reveal, wait } from './dom';
 import { download, pickFile } from './files';
 import { photoCard, photoFileName } from './photo-card';
 import { builderTable, nameNote } from './builder';
+import { Treatments, type SkinTool } from './treatments';
 import { BELL, ICONS, browArt, bulbGlow, bulbSvg, decorArt, heartSvg, kissSvg, productArt, stickerArt, tableTop } from './art';
 import * as sfx from '../audio';
 import { buzz, setVibrationEnabled } from '../haptics';
 
 type Phase = 'title' | 'book' | 'intro' | 'skin' | 'makeup' | 'result' | 'faces' | 'builder';
-type SkinTool = 'finger' | 'pinzette' | 'dampf' | 'tissue' | 'cloth';
 type MakeupTool = 'paint' | 'eraser' | 'cloth';
 type Focus = 'home' | 'face' | 'eyes' | 'lips';
 
@@ -91,8 +91,19 @@ const SKIN_HINT: Record<SkinTool, string> = {
   finger: 'Tippe auf einen Pickel.',
   pinzette: 'Tippe auf ein Haar.',
   dampf: 'Halt das Dampftuch aufs Gesicht.',
+  maske: 'Streich die Creme aufs Gesicht.',
+  streifen: 'Tippe auf die Nase.',
   tissue: 'Wisch über das Gesicht.',
   cloth: 'Wisch über den Spiegel.',
+};
+
+const TOOL_ART: Record<ToolId, string> = { pinzette: ICONS.tweezers, dampf: ICONS.steam, maske: ICONS.mask, streifen: ICONS.strip };
+
+/** She reminds you once before the make-up. */
+const FORGOTTEN: Record<Treatment, string> = {
+  mask: 'Und meine Gesichtsmaske? Die wollte ich doch!',
+  strip: 'Und meine Nase? Die ist voller Mitesser!',
+  pluck: 'Und wer zupft meine Augenbrauen?',
 };
 
 /** What one customer's skin gave you. */
@@ -158,7 +169,7 @@ export class Game {
   // input
   private pointers = new Map<number, { x: number; y: number }>();
   private pinch0 = 0;
-  private cursor: { x: number; y: number; r: number; kind: 'soft' | 'ring' | 'brush' } | null = null;
+  private cursor: { x: number; y: number; r: number; kind: 'soft' | 'ring' | 'brush'; color?: string } | null = null;
   private lastWipe: [number, number] | null = null;
 
   // skin phase
@@ -171,6 +182,8 @@ export class Game {
   private gaugeShown = -1;
   private warnedResidue = false;
   private saidGlass = false;
+  private warnedWish = false;
+  private treat: Treatments | null = null;
 
   // make-up phase
   private mkTool: MakeupTool = 'paint';
@@ -588,11 +601,19 @@ export class Game {
     this.doneReqs.clear();
     this.warnedResidue = false;
     this.saidGlass = false;
+    this.warnedWish = false;
     this.timeLeft = c.timeLimit ?? 0;
     this.timerShown = -1;
     this.late = false;
     this.stage.setCustomer(c);
     this.stage.startSkin();
+    this.treat = new Treatments({
+      stage: this.stage,
+      hint: (t) => this.hint(t),
+      say: (t, s) => this.say(t, s),
+      popped: (p) => this.countPop(p, true),
+      changed: () => this.treatmentStep(),
+    });
     if (c.trait === 'empfindlich' && this.stage.pimples) {
       this.stage.pimples.zoneSoft = SENSITIVE_ZONE.soft;
       this.stage.pimples.zoneHard = SENSITIVE_ZONE.hard;
@@ -638,7 +659,7 @@ export class Game {
       { type: 'button', class: `order${open ? '' : ' small'}`, 'aria-expanded': String(open), 'aria-label': 'Auftrag' },
       h('span', { class: 'tape-strip', 'aria-hidden': 'true' }),
       c.trait ? h('span', { class: 'trait-tape' }, traitById(c.trait)!.label) : null,
-      h('span', { class: 'order-head' }, c.title),
+      h('span', { class: 'order-head' }, breakable(c.title)),
       list,
       h('span', { class: 'order-count' }),
     );
@@ -672,30 +693,65 @@ export class Game {
     this.stage.invalidate();
   }
 
+  /** The first treatment on the order that is still to do. */
+  private openTreatment(): Treatment | null {
+    const i = this.cur?.reqs.findIndex((r, k) => isTreatment(r) && !this.doneReqs.has(k)) ?? -1;
+    return i < 0 ? null : (this.cur!.reqs[i].kind as Treatment);
+  }
+
+  /** A treatment got one step further. */
+  private treatmentStep(): void {
+    const care = this.stage.care;
+    const hairs = care?.strays.left || this.stage.pimples?.pimples.some((p) => p.kind === 'haar' && !p.popped);
+    if ((this.skinTool === 'maske' && care?.maskDone) || (this.skinTool === 'streifen' && care?.stripDone) || (this.skinTool === 'pinzette' && !hairs)) this.skinTool = 'finger';
+    this.runAnalysis();
+    this.hint(this.treat?.next ?? this.nextHint());
+    this.renderSkinTable();
+  }
+
+  private nextHint(): string {
+    if (this.stage.pimples?.left) return this.stats.popped ? 'Tippe auf den nächsten Pickel.' : 'Tippe auf einen Pickel.';
+    return this.openTreatment() ? this.todo() : 'Geschafft! Jetzt noch sauber wischen.';
+  }
+
+  /** What is left to do on the skin, in one short line. */
+  private todo(): string {
+    const left = this.stage.pimples?.left ?? 0;
+    const wish = this.openTreatment();
+    if (left > 0) return left === 1 ? 'Noch 1 Pickel.' : `Noch ${left} Pickel.`;
+    return wish ? `Jetzt noch: ${reqLabel({ kind: wish })}.` : 'Alle Pickel sind weg.';
+  }
+
   private renderSkinTable(): void {
     const sim = this.stage.pimples;
     if (!sim) return;
     clear(this.tableUi);
-    const tool = (id: SkinTool, icon: string, label: string) =>
+    const wish = this.openTreatment();
+    const tool = (id: SkinTool, icon: string, label: string, done = false) =>
       button([h('span', { class: 'tool-art', html: icon }), h('span', { class: 'tool-label' }, label)], () => this.setSkinTool(id), {
-        class: `tool${this.skinTool === id ? ' on' : ''}`,
+        class: `tool${this.skinTool === id ? ' on' : ''}${wish && TREATMENTS[wish] === id ? ' wanted' : ''}`,
         'aria-pressed': String(this.skinTool === id),
+        disabled: done,
       });
     const left = sim.left;
-    const focused = sim.active !== null;
-    const has = (id: string) => this.save.owned.includes(id);
-    const many = has('pinzette') || has('dampf');
+    const focused = sim.active !== null || !!this.treat?.canLeave;
+    const care = this.stage.care;
+    const has = (id: ToolId) => this.save.owned.includes(id);
+    const extra = TOOLS.filter((t) => has(t.id)).length;
+    const many = extra > 0;
     this.tableUi.append(
       h(
         'div',
         { class: 'skin-table' },
-        h('p', { class: 'table-text' }, left === 0 ? 'Alle Pickel sind weg.' : left === 1 ? 'Noch 1 Pickel.' : `Noch ${left} Pickel.`),
+        h('p', { class: 'table-text' }, this.todo()),
         h(
           'div',
-          { class: `tools${many ? ' many' : ''}` },
+          { class: `tools${many ? ' many' : ''}${extra > 2 ? ' two-rows' : ''}` },
           tool('finger', ICONS.finger, many ? 'Drücken' : 'Ausdrücken'),
           has('pinzette') ? tool('pinzette', ICONS.tweezers, 'Pinzette') : null,
           has('dampf') ? tool('dampf', ICONS.steam, 'Dampf') : null,
+          has('maske') ? tool('maske', ICONS.mask, 'Maske', care?.maskDone) : null,
+          has('streifen') ? tool('streifen', ICONS.strip, 'Streifen', care?.stripDone) : null,
           tool('tissue', ICONS.tissue, many ? 'Abwischen' : 'Haut abwischen'),
           tool('cloth', ICONS.cloth, many ? 'Spiegel' : 'Spiegel putzen'),
         ),
@@ -703,7 +759,7 @@ export class Game {
           'div',
           { class: 'row' },
           focused ? button('Ganzes Gesicht', () => this.unfocus(), { class: 'btn' }) : null,
-          button('Weiter zum Schminken', () => this.leaveSkin(), { class: `btn${left === 0 ? ' primary' : ''}` }),
+          button('Weiter zum Schminken', () => this.leaveSkin(), { class: `btn${left === 0 && !wish ? ' primary' : ''}` }),
         ),
       ),
     );
@@ -714,7 +770,8 @@ export class Game {
     this.skinTool = t;
     const active = this.stage.pimples?.active;
     if (active && !(t === 'finger' && active.kind !== 'haar') && !(t === 'pinzette' && active.kind === 'haar')) this.unfocus();
-    this.hint(SKIN_HINT[t]);
+    if (t !== 'pinzette' && t !== 'cloth' && this.treat?.canLeave) this.treat.leave();
+    this.hint(this.treat?.next ?? (t === 'pinzette' && this.stage.care?.strays.left ? 'Tippe auf die Augenbrauen.' : SKIN_HINT[t]));
     this.renderSkinTable();
   }
 
@@ -722,6 +779,7 @@ export class Game {
     const sim = this.stage.pimples;
     if (!sim) return;
     const p = sim.pimples[id];
+    this.treat?.leave(false);
     sim.active = p;
     sim.pressure = 0;
     sim.holding = false;
@@ -754,12 +812,12 @@ export class Game {
     }
     this.unfocusAt = 0;
     sfx.sfxSquish(0);
+    this.treat?.leave();
     this.stage.zoomHome(0.5);
     this.gauge(null);
     this.stage.expr = { ...this.stage.expr, eyes: 'open' };
     if (this.phase === 'skin') {
-      const left = sim?.left ?? 0;
-      this.hint(left > 0 ? 'Tippe auf den nächsten Pickel.' : 'Geschafft! Jetzt noch sauber wischen.');
+      this.hint(this.nextHint());
       this.renderSkinTable();
     }
   }
@@ -859,6 +917,21 @@ export class Game {
   private leaveSkin(): void {
     const sim = this.stage.pimples;
     if (!sim) return;
+    const complaint = this.treat?.complaint;
+    if (complaint) {
+      this.say(complaint, 2.6);
+      this.hint(this.treat!.next);
+      buzz(30);
+      return;
+    }
+    const wish = this.openTreatment();
+    if (wish && !this.warnedWish) {
+      this.warnedWish = true;
+      this.say(FORGOTTEN[wish], 3.4);
+      this.setSkinTool(TREATMENTS[wish]);
+      buzz(30);
+      return;
+    }
     const sticky = sim.pimples.some((p) => p.popped && p.residue > 0.25);
     if (sticky && !this.warnedResidue) {
       this.warnedResidue = true;
@@ -868,6 +941,7 @@ export class Game {
       return;
     }
     if (sim.active) this.unfocus();
+    this.treat?.leave();
     this.startMakeup();
   }
 
@@ -1077,14 +1151,20 @@ export class Game {
     this.analysisTimer = window.setTimeout(() => this.runAnalysis(), delay);
   }
 
+  private analyze(c: Customer): Analysis {
+    const { paint, pimples, care } = this.stage;
+    const painted = paint && pimples ? paint.analyze(pimples.pimples, c.look.skin.base, c.scars) : EMPTY_ANALYSIS;
+    return { ...painted, care: care?.state ?? EMPTY_ANALYSIS.care };
+  }
+
   private runAnalysis(): void {
     const c = this.cur;
-    const paint = this.stage.paint;
-    const sim = this.stage.pimples;
-    if (!c || !paint || !sim) return;
-    this.analysis = paint.analyze(sim.pimples, c.look.skin.base, c.scars);
+    if (!c) return;
+    this.analysis = this.analyze(c);
     let newly = false;
     c.reqs.forEach((r, i) => {
+      // before the make-up only the treatments count
+      if (!this.stage.paint && !isTreatment(r)) return;
       const res = checkReq(r, this.analysis);
       const el = this.reqEls[i];
       if (res.done && !this.doneReqs.has(i)) {
@@ -1116,7 +1196,7 @@ export class Game {
     const bell = this.tableUi.querySelector('.bell');
     bell?.classList.add('ring');
     if (this.free) return this.finishFree(c, this.free);
-    this.analysis = paint.analyze(sim.pimples, c.look.skin.base, c.scars);
+    this.analysis = this.analyze(c);
     const skin: SkinStats = {
       total: sim.pimples.length,
       popped: this.stats.popped,
@@ -1173,6 +1253,10 @@ export class Game {
       regulars: reg ? 1 : 0,
       difficult: trait ? 1 : 0,
       promi: c.trait === 'promi' ? 1 : 0,
+      browshapes: this.analysis.browTypes.every((t) => t !== c.look.brow) ? 1 : 0,
+      plucked: this.treat?.plucked,
+      masks: this.treat?.masks,
+      strips: this.treat?.strips,
     };
     const add = <T extends Counters>(base: T): T => ({ ...base, ...Object.fromEntries(COUNTER_KEYS.map((k) => [k, base[k] + (counted[k] ?? 0)])) });
     let save: SaveData = {
@@ -1493,6 +1577,7 @@ export class Game {
     if (this.phase === 'skin') {
       const sim = this.stage.pimples;
       if (!sim) return;
+      if (this.treat?.down(this.skinTool, fx, fy, e.pointerId)) return this.holdTool(pt);
       if (this.skinTool === 'finger' || this.skinTool === 'pinzette') {
         const act = sim.active;
         if (act?.kind === 'haar') {
@@ -1546,6 +1631,7 @@ export class Game {
     if (this.phase === 'skin') {
       const sim = this.stage.pimples;
       if (!sim) return;
+      if (this.treat?.move(fx, fy, e.pointerId)) return this.holdTool(pt);
       if (this.skinTool === 'finger' || this.skinTool === 'pinzette') {
         if (sim.active?.kind === 'haar' && sim.active.grip) {
           for (const ev of sim.pull(fx, fy, performance.now())) this.onPimpleEvent(ev);
@@ -1580,6 +1666,7 @@ export class Game {
     if (this.phase === 'skin') {
       const sim = this.stage.pimples;
       if (!sim) return;
+      this.treat?.up(e.pointerId);
       if (this.pointers.size === 0) {
         sim.holding = false;
         sim.pinchTarget = null;
@@ -1598,6 +1685,13 @@ export class Game {
       if (undoBtn) undoBtn.disabled = !(this.stage.paint?.canUndo ?? false);
     }
     if (this.pointers.size === 0) window.setTimeout(() => this.lookAt(null, null), 900);
+  }
+
+  /** The brush or tissue of a treatment follows the finger. */
+  private holdTool(pt: { x: number; y: number }): void {
+    const t = this.treat?.inHand;
+    this.cursor = t ? { x: pt.x, y: pt.y, r: t.r * this.stage.scale(), kind: t.color ? 'brush' : 'soft', color: t.color } : null;
+    this.stage.invalidate();
   }
 
   private wipeAt(pt: { x: number; y: number }, fx: number, fy: number, first: boolean): void {
@@ -1641,7 +1735,7 @@ export class Game {
       ctx.stroke();
     } else if (c.kind === 'brush') {
       const p = this.product();
-      drawPowderBrush(ctx, c.x, c.y, c.r, p ? this.paintColor(p) : '#F6ECDF');
+      drawPowderBrush(ctx, c.x, c.y, c.r, c.color ?? (p ? this.paintColor(p) : '#F6ECDF'));
     } else {
       ctx.strokeStyle = 'rgba(255,255,255,0.85)';
       ctx.lineWidth = 1.5;
@@ -1685,7 +1779,8 @@ export class Game {
         if (squeezing) this.gauge(pr);
         sfx.sfxSquish(squeezing && (sim.holding || sim.pinchTarget !== null) ? pr : 0);
         if (this.steaming) this.steamTick(_dt);
-        const eyes = pr > sim.zoneHard ? 'squeeze' : pr > 0.5 || this.steaming ? 'closed' : 'open';
+        this.treat?.tick(_dt);
+        const eyes = this.treat?.eyesShut ? 'closed' : pr > sim.zoneHard ? 'squeeze' : pr > 0.5 || this.steaming ? 'closed' : 'open';
         if (eyes !== this.stage.expr.eyes) {
           this.stage.expr = { ...this.stage.expr, eyes };
           this.stage.invalidate();
@@ -1822,7 +1917,7 @@ export class Game {
       for (const t of TOOLS) {
         const owned = this.save.owned.includes(t.id);
         const text = h('span', { class: 'shop-text' }, h('b', {}, t.name), h('span', { class: 'shop-shade-names' }, t.text));
-        body.append(row(art(t.id === 'pinzette' ? ICONS.tweezers : ICONS.steam), text, owned ? h('span', { class: 'tag owned' }, 'Hast du') : priceTag(t.id, t.price), owned));
+        body.append(row(art(TOOL_ART[t.id]), text, owned ? h('span', { class: 'tag owned' }, 'Hast du') : priceTag(t.id, t.price), owned));
       }
     };
 
