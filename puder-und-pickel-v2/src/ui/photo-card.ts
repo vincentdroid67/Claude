@@ -130,9 +130,9 @@ export async function photoCard(p: Photo, table: string): Promise<HTMLCanvasElem
     placed(ctx, 800, 190, 3, () => note(ctx, p.name, p.title));
     placed(ctx, 734, 850, 3, () => polaroid(ctx, after!, 560, 'Nachher', stamps as HTMLImageElement[]));
   } else {
-    placed(ctx, 212, 1130, -7, () => logo(ctx));
-    placed(ctx, 560, 560, -3, () => polaroid(ctx, after!, 800, p.name, stamps as HTMLImageElement[]));
-    placed(ctx, 830, 1180, 3, () => note(ctx, p.name, p.title));
+    placed(ctx, 212, 1138, -7, () => logo(ctx));
+    placed(ctx, 545, 516, -3, () => polaroid(ctx, after!, 720, p.name, stamps as HTMLImageElement[]));
+    placed(ctx, 815, 1165, 3, () => note(ctx, p.name, p.title));
   }
   return c;
 }

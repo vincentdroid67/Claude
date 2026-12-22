@@ -73,8 +73,8 @@ export const OCCASIONS: Occasion[] = [
   },
   {
     id: 'halloween',
-    title: 'Halloween-Party',
-    wishes: ['Halloween! Ich will gruselig aussehen. Die Pickel dürfen bleiben.', 'Ich gehe als Vampirin. Ganz dunkel, bitte!'],
+    title: 'Grusel-Party',
+    wishes: ['Grusel-Party! Ich will zum Fürchten aussehen. Die Pickel dürfen bleiben.', 'Ich gehe als Vampirin. Ganz dunkel, bitte!'],
     pay: 35,
     ages: [18, 40],
     minDay: 2,
@@ -118,8 +118,8 @@ export const OCCASIONS: Occasion[] = [
   },
   {
     id: 'fasching',
-    title: 'Fasching',
-    wishes: ['Fasching! Ich will Sommersprossen und rote Bäckchen.', 'Ich verkleide mich als Bauernmädchen. Mit Sommersprossen!'],
+    title: 'Kostüm-Party',
+    wishes: ['Kostüm-Party! Ich will Sommersprossen und rote Bäckchen.', 'Ich verkleide mich als Bauernmädchen. Mit Sommersprossen!'],
     pay: 30,
     ages: [18, 50],
     minDay: 3,
@@ -154,8 +154,8 @@ export const OCCASIONS: Occasion[] = [
   },
   {
     id: 'weihnachten',
-    title: 'Weihnachtsfeier',
-    wishes: ['Weihnachtsfeier im Büro! Rot und Gold, bitte.', 'Heute ist unsere Weihnachtsfeier. Ich will funkeln wie der Baum.'],
+    title: 'Firmenfeier',
+    wishes: ['Feier im Büro! Rot und Gold, bitte.', 'Heute feiert die ganze Firma. Ich will funkeln wie ein Kronleuchter.'],
     pay: 40,
     ages: [20, 65],
     minDay: 2,
