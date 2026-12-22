@@ -1,6 +1,7 @@
 // Checks a finished look against the order. Pure functions: easy to test.
 
 import { reqLabel, type Req } from './orders';
+import { browInfo, type BrowType } from '../data/brows';
 
 export interface Analysis {
   lips: { coverage: number; family: string | null };
@@ -15,6 +16,7 @@ export interface Analysis {
   contour: number;
   highlight: number;
   brows: [number, number];
+  browTypes: [BrowType, BrowType];
   glitter: number;
   gems: number;
   freckles: number;
@@ -51,6 +53,7 @@ export const EMPTY_ANALYSIS: Analysis = {
   contour: 0,
   highlight: 0,
   brows: [0, 0],
+  browTypes: ['natur', 'natur'],
   glitter: 0,
   gems: 0,
   freckles: 0,
@@ -131,6 +134,10 @@ export function checkReq(req: Req, a: Analysis): ReqResult {
       return res(a.freckles / 12, 'Mehr Sommersprossen');
     case 'brows':
       return res(min2(a.brows) / 0.4, 'Brauen nachziehen');
+    case 'browshape': {
+      const right = a.browTypes.filter((t) => t === req.shape).length;
+      return res(right / 2, right === 1 ? 'Beide Augenbrauen' : `Schablone „${browInfo(req.shape).name}“ nehmen`);
+    }
     case 'subtle': {
       const problems: string[] = [];
       if (a.lips.coverage > 0.2 && a.lips.family && LOUD_LIPS.includes(a.lips.family)) problems.push('Lippen zu kräftig');

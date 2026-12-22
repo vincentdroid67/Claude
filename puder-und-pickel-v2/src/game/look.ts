@@ -1,9 +1,10 @@
 // Random but believable looks for customers.
 
-import { type Rng, pick, range, int, chance, pickWeighted } from './rng';
+import { type Rng, makeRng, pick, range, int, chance, pickWeighted } from './rng';
 import { SKIN_TONES, type Look, type Neckline, type Earrings } from '../render/face';
 import type { HairStyle } from '../render/hair';
 import { darken, mix } from './color';
+import type { BrowType } from '../data/brows';
 
 export const EYE_COLORS = ['#5B3A21', '#3A2414', '#7A5E2E', '#4C7246', '#4A77A6', '#6F838F'];
 
@@ -22,6 +23,23 @@ export const HAIR_COLORS = {
 export const TOP_COLORS = ['#C7922E', '#2E4E9A', '#6B2C5A', '#2F5D46', '#D8674E', '#1C1A1F', '#E8E2D6', '#7FA3C9', '#9C2F3A'];
 export const SCARF_COLORS = ['#6E3B5C', '#2F5D6B', '#B85C3C', '#C9A79C', '#3D4F7A', '#7D8C53', '#1F2A3A'];
 const METALS = ['#D4A53A', '#C9C9CF', '#B87333'];
+
+/** Has its own dice, so nobody's face changes because of the brows. */
+export function randomBrow(seed: number, age: number): BrowType {
+  const r = makeRng((seed ^ 0xb20a77) >>> 0);
+  const weights: Record<BrowType, number> = {
+    natur: 4,
+    gerade: 2,
+    rund: 2,
+    bogen: 2,
+    eckig: 2,
+    schmal: age > 50 ? 3 : 1,
+    buschig: 2,
+    schlitz: age < 32 ? 1 : 0,
+    zusammen: 0.7,
+  };
+  return pickWeighted(r, Object.keys(weights) as BrowType[], (b) => weights[b]);
+}
 
 export function randomLook(r: Rng, seed: number, age: number): Look {
   const toneIndex = int(r, 0, SKIN_TONES.length - 1);
@@ -72,6 +90,7 @@ export function randomLook(r: Rng, seed: number, age: number): Look {
     eyeTilt: range(r, -0.5, 3.5),
     eyeGap: range(r, 0.97, 1.03),
     lid: chance(r, 0.25) ? range(r, 0.6, 1) : range(r, 0, 0.4),
+    brow: randomBrow(seed, age),
     browColor,
     browThick: range(r, 0.75, 1.25),
     browArch: range(r, 0, 1.4),

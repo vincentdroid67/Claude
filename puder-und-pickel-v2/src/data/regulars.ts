@@ -2,6 +2,7 @@
 
 import type { HairStyle } from '../render/hair';
 import type { Earrings, Neckline } from '../render/face';
+import type { BrowType } from './brows';
 
 export interface Chapter {
   /** occasion id: decides what she orders */
@@ -25,6 +26,7 @@ export interface Regular {
     tone: number;
     hair: HairStyle;
     hairColor: string;
+    brow: BrowType;
     browColor: string;
     top: string;
     neckline: Neckline;
@@ -51,7 +53,7 @@ export const REGULARS: Regular[] = [
     about: 'Verliebt in Tim. Wird sie ihn heiraten?',
     unlockDay: 2,
     seed: 4711,
-    look: { tone: 1, hair: 'wellen', hairColor: '#9A4320', browColor: '#6A3A22', top: '#7FA3C9', neckline: 'v', earrings: 'stecker', eyeColor: '#4C7246', freckles: 0.7 },
+    look: { tone: 1, hair: 'wellen', hairColor: '#9A4320', brow: 'rund', browColor: '#6A3A22', top: '#7FA3C9', neckline: 'v', earrings: 'stecker', eyeColor: '#4C7246', freckles: 0.7 },
     skin: 0.6,
     chapters: [
       { occasion: 'date', title: 'Erstes Date mit Tim', wish: 'Heute treffe ich Tim. Zum ersten Mal! Bitte ganz natürlich.' },
@@ -83,7 +85,7 @@ export const REGULARS: Regular[] = [
     about: 'Geht auf die FOS. Schafft sie ihren Abschluss?',
     unlockDay: 3,
     seed: 1903,
-    look: { tone: 2, hair: 'dutt', hairColor: '#1E1714', browColor: '#2A1C16', top: '#9C2F3A', neckline: 'rund', earrings: 'creolen', eyeColor: '#3A2414' },
+    look: { tone: 2, hair: 'dutt', hairColor: '#1E1714', brow: 'gerade', browColor: '#2A1C16', top: '#9C2F3A', neckline: 'rund', earrings: 'creolen', eyeColor: '#3A2414' },
     skin: 0.45,
     chapters: [
       { occasion: 'klassenfoto', title: 'Das Referat', wish: 'Heute halte ich mein Referat. Die ganze Klasse schaut mich an!' },
@@ -109,7 +111,7 @@ export const REGULARS: Regular[] = [
     about: 'Oma mit rosa Haaren. Will berühmt werden im Internet.',
     unlockDay: 4,
     seed: 6767,
-    look: { tone: 0, hair: 'pixie', hairColor: '#D46F98', browColor: '#8A7468', top: '#C7922E', neckline: 'v', earrings: 'tropfen', eyeColor: '#4A77A6' },
+    look: { tone: 0, hair: 'pixie', hairColor: '#D46F98', brow: 'schmal', browColor: '#8A7468', top: '#C7922E', neckline: 'v', earrings: 'tropfen', eyeColor: '#4A77A6' },
     skin: 0.7,
     lovesGlitter: true,
     chapters: [
@@ -136,7 +138,7 @@ export const REGULARS: Regular[] = [
     about: 'Hat schwierige Haut. Mit dir wird sie besser.',
     unlockDay: 5,
     seed: 3333,
-    look: { tone: 4, hair: 'kopftuch', hairColor: '#3D4F7A', browColor: '#2A1C16', top: '#E8E2D6', neckline: 'rund', earrings: 'keine', eyeColor: '#5B3A21' },
+    look: { tone: 4, hair: 'kopftuch', hairColor: '#3D4F7A', brow: 'buschig', browColor: '#2A1C16', top: '#E8E2D6', neckline: 'rund', earrings: 'keine', eyeColor: '#5B3A21' },
     skin: 0.15,
     problemSkin: true,
     chapters: [
@@ -163,7 +165,7 @@ export const REGULARS: Regular[] = [
     about: 'Singt für ihr Leben gern. Wird sie ein Star?',
     unlockDay: 6,
     seed: 2929,
-    look: { tone: 7, hair: 'afro', hairColor: '#1E1714', browColor: '#1A1210', top: '#C7922E', neckline: 'schulterfrei', earrings: 'creolen', eyeColor: '#3A2414' },
+    look: { tone: 7, hair: 'afro', hairColor: '#1E1714', brow: 'bogen', browColor: '#1A1210', top: '#C7922E', neckline: 'schulterfrei', earrings: 'creolen', eyeColor: '#3A2414' },
     skin: 0.6,
     chapters: [
       { occasion: 'karaoke', title: 'Erster Auftritt', wish: 'Heute singe ich zum ersten Mal vor Publikum. Ich zittere!' },
@@ -195,7 +197,7 @@ export const REGULARS: Regular[] = [
     about: 'Liebt Horrorfilme. Je ekliger, desto besser.',
     unlockDay: 7,
     seed: 6660,
-    look: { tone: 1, hair: 'bob', hairColor: '#1E1714', browColor: '#2A1C16', top: '#1C1A1F', neckline: 'rollkragen', earrings: 'stecker', eyeColor: '#6F838F' },
+    look: { tone: 1, hair: 'bob', hairColor: '#1E1714', brow: 'eckig', browColor: '#2A1C16', top: '#1C1A1F', neckline: 'rollkragen', earrings: 'stecker', eyeColor: '#6F838F' },
     skin: 0.4,
     likesGoo: true,
     chapters: [

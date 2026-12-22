@@ -5,6 +5,7 @@ import { type Pt, smoothClosed, sampleBez, ellipse, circle, smoothOpen, lerp, cl
 import { mix, darken, lighten, rgba } from '../game/color';
 import { makeRng } from '../game/rng';
 import { HAIR, type HairStyle } from './hair';
+import { SLIT, browParts, browShape, isBushy, type BrowType } from '../data/brows';
 
 export const FACE_W = 400;
 export const FACE_H = 520;
@@ -45,6 +46,7 @@ export interface Look {
   eyeTilt: number; // -1 .. 4 (outer corner up)
   eyeGap: number; // 0.96 - 1.04
   lid: number; // 0 visible crease .. 1 hooded / monolid
+  brow: BrowType;
   browColor: string;
   browThick: number; // 0.7 - 1.3
   browArch: number; // 0 - 1.5
@@ -86,10 +88,17 @@ export interface EyeGeo {
   lineBand: Path2D;
   wing: Path2D;
   crease: Pt[];
-  brow: Path2D;
-  browZone: Path2D;
-  browLine: Pt[];
+  brow: BrowGeo;
   iris: Circle;
+}
+
+export interface BrowGeo {
+  type: BrowType;
+  shape: Path2D;
+  /** the shape and a little around it: here the pencil paints */
+  zone: Path2D;
+  line: Pt[];
+  hairs: Path2D;
 }
 
 export interface FaceGeo {
@@ -172,16 +181,6 @@ export function ribbon(points: Pt[], widths: number[]): Path2D {
   return smoothClosed([...left, ...right.reverse()], 0.9);
 }
 
-function quadPoints(a: Pt, c: Pt, b: Pt, n: number): Pt[] {
-  const out: Pt[] = [];
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    const u = 1 - t;
-    out.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]);
-  }
-  return out;
-}
-
 function buildEye(look: Look, side: 1 | -1, ey: number): EyeGeo {
   const ex = 49 * look.eyeGap;
   const w = 52 * look.eyeSize;
@@ -261,24 +260,59 @@ function buildEye(look: Look, side: 1 | -1, ey: number): EyeGeo {
     return [x + side * 2, y - lift - 2] as Pt;
   });
 
-  // Brow: centre line inner -> peak -> tail, thick at the inner end.
-  const arch = look.browArch;
-  const bInner: Pt = [X(-w / 2 - 4), cy - 31];
-  const bPeak: Pt = [X(w * 0.2), cy - 43 - arch * 4];
-  const bTail: Pt = [X(w / 2 + 13), cy - 33 - arch];
-  const browLine = quadPoints(bInner, [X(w * 0.05), cy - 44 - arch * 5], bTail, 12);
-  // keep the peak believable
-  void bPeak;
-  const bw = browLine.map((_, i) => {
-    const t = i / (browLine.length - 1);
-    return look.browThick * (t < 0.55 ? lerp(8.5, 6.2, t / 0.55) : lerp(6.2, 1.6, (t - 0.55) / 0.45));
-  });
-  const brow = ribbon(browLine, bw);
-  const browZone = ribbon(browLine, bw.map((v) => v + 7));
+  const brow = buildBrow(look, look.brow, side, cx, cy, w);
 
   const iris: Circle = { x: cx + side * 1.5, y: cy + 1, r: h * 0.66 };
 
-  return { side, cx, cy, w, h, inner, outer, opening, upper, lower, lid, liner, lineBand, wing, crease, brow, browZone, browLine, iris };
+  return { side, cx, cy, w, h, inner, outer, opening, upper, lower, lid, liner, lineBand, wing, crease, brow, iris };
+}
+
+function buildBrow(look: Look, type: BrowType, side: 1 | -1, cx: number, cy: number, w: number): BrowGeo {
+  const s = browShape(type, w, look.browThick, look.browArch);
+  s.line = s.line.map(([dx, dy]) => [cx + side * dx, cy + dy]);
+  const shape = new Path2D();
+  for (const part of browParts(type, s)) shape.addPath(ribbon(part.line, part.widths));
+  return { type, shape, zone: ribbon(s.line, s.widths.map((v) => v + 7)), line: s.line, hairs: browHairs(s.line, s.widths, type, look.seed + side) };
+}
+
+/** Gives an eye another brow (stencil). */
+export function setBrow(g: FaceGeo, eye: 0 | 1, type: BrowType): void {
+  const e = g.eyes[eye];
+  e.brow = buildBrow(g.look, type, e.side, e.cx, e.cy, e.w);
+}
+
+/** Single hairs: they stand up at the nose and lie flat towards the temple. */
+function browHairs(line: Pt[], widths: number[], type: BrowType, seed: number): Path2D {
+  const r = makeRng(seed ^ 0x6b726f);
+  const bushy = isBushy(type);
+  const n = bushy ? 54 : type === 'schmal' ? 14 : 30;
+  const p = new Path2D();
+  for (let i = 0; i < n; i++) {
+    const t = (i + r()) / n;
+    if (type === 'schlitz' && t > SLIT[0] - 0.02 && t < SLIT[1] + 0.02) continue;
+    const at = t * (line.length - 1);
+    const k = Math.min(line.length - 2, Math.floor(at));
+    const [ax, ay] = line[k];
+    const [bx, by] = line[k + 1];
+    const len = Math.hypot(bx - ax, by - ay) || 1;
+    const tx = (bx - ax) / len;
+    const ty = (by - ay) / len;
+    // across the brow, pointing up
+    const up = tx > 0 ? 1 : -1;
+    const nx = ty * up;
+    const ny = -tx * up;
+    const w = lerp(widths[k], widths[k + 1], at - k);
+    const angle = lerp(1.25, 0.3, t) + (r() - 0.5) * 0.5;
+    const dx = tx * Math.cos(angle) + nx * Math.sin(angle);
+    const dy = ty * Math.cos(angle) + ny * Math.sin(angle);
+    const l = (w * (bushy ? 0.95 : 0.75) + 2) * (0.75 + r() * 0.5);
+    const off = (r() - 0.5) * w * 0.55;
+    const x = lerp(ax, bx, at - k) + nx * off - dx * l * 0.5;
+    const y = lerp(ay, by, at - k) + ny * off - dy * l * 0.5;
+    p.moveTo(x, y);
+    p.quadraticCurveTo(x + dx * l * 0.5 + nx * 0.6, y + dy * l * 0.5 + ny * 0.6, x + dx * l + tx, y + dy * l + ty);
+  }
+  return p;
 }
 
 function buildLips(look: Look, y: number) {
@@ -581,6 +615,7 @@ export function drawEyes(ctx: CanvasRenderingContext2D, g: FaceGeo, expr: Expres
 
 export function drawBrows(ctx: CanvasRenderingContext2D, g: FaceGeo, expr: Expression = NEUTRAL): void {
   for (const eye of g.eyes) drawBrow(ctx, g, eye, expr);
+  if (g.eyes.every((e) => e.brow.type === 'zusammen')) drawBrowBridge(ctx, g, expr);
 }
 
 export function drawHead(ctx: CanvasRenderingContext2D, g: FaceGeo, expr: Expression = NEUTRAL): void {
@@ -772,20 +807,45 @@ export function drawEye(ctx: CanvasRenderingContext2D, g: FaceGeo, e: EyeGeo, ex
 }
 
 function drawBrow(ctx: CanvasRenderingContext2D, g: FaceGeo, e: EyeGeo, expr: Expression): void {
-  const lift = expr.browLift * 6;
+  const b = e.brow;
   ctx.save();
-  ctx.translate(0, -lift);
+  ctx.translate(0, -expr.browLift * 6);
+  ctx.lineCap = 'round';
   ctx.fillStyle = g.look.browColor;
-  ctx.fill(e.brow);
-  // a few hair strokes
-  ctx.strokeStyle = rgba(darken(g.look.browColor, 0.3), 0.6);
-  ctx.lineWidth = 0.9;
-  const pts = e.browLine;
-  for (let i = 1; i < pts.length - 2; i += 1) {
-    const [x, y] = pts[i];
+  ctx.fill(b.shape);
+  if (isBushy(b.type)) {
+    // hairs that stick out of the shape
+    ctx.strokeStyle = g.look.browColor;
+    ctx.lineWidth = 1.5;
+    ctx.stroke(b.hairs);
+  }
+  ctx.strokeStyle = rgba(darken(g.look.browColor, 0.35), 0.55);
+  ctx.lineWidth = 0.8;
+  ctx.stroke(b.hairs);
+  ctx.restore();
+}
+
+/** The hairs over the nose of a monobrow. */
+function drawBrowBridge(ctx: CanvasRenderingContext2D, g: FaceGeo, expr: Expression): void {
+  const r = makeRng(g.look.seed ^ 0x3b1d);
+  const [l, m] = g.eyes.map((e) => e.brow.line[0]);
+  ctx.save();
+  ctx.translate(0, -expr.browLift * 5);
+  ctx.lineCap = 'round';
+  const n = 38;
+  for (let i = 0; i < n; i++) {
+    const t = (i + r()) / n;
+    const x = lerp(l[0] - 4, m[0] + 4, t);
+    // thinner in the middle, and the hairs part to both sides
+    const thin = 1 - Math.sin(Math.PI * t) * 0.4;
+    const y = l[1] + (r() - 0.5) * 5 * thin;
+    const lean = (t - 0.5) * 7 + (r() - 0.5) * 2;
+    const len = 5.2 * thin * (0.8 + r() * 0.4);
+    ctx.strokeStyle = i % 3 ? g.look.browColor : rgba(darken(g.look.browColor, 0.35), 0.8);
+    ctx.lineWidth = i % 3 ? 1.6 : 0.9;
     ctx.beginPath();
-    ctx.moveTo(x - e.side * 2, y + 2.5);
-    ctx.lineTo(x + e.side * 2.5, y - 2.5);
+    ctx.moveTo(x - lean * 0.2, y + len);
+    ctx.quadraticCurveTo(x + lean * 0.2, y, x + lean, y - len);
     ctx.stroke();
   }
   ctx.restore();

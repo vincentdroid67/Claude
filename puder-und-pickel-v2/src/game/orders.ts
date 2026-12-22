@@ -1,6 +1,7 @@
 // What a customer asks for, and which products can deliver it.
 
 import { FAMILY_NAMES, PRODUCTS, type Kind } from '../data/catalog';
+import { browInfo, type BrowType } from '../data/brows';
 
 export type Req =
   | { kind: 'clean' }
@@ -18,6 +19,7 @@ export type Req =
   | { kind: 'gems' }
   | { kind: 'freckles' }
   | { kind: 'brows' }
+  | { kind: 'browshape'; shape: BrowType }
   | { kind: 'subtle' };
 
 const fam = (f: string) => FAMILY_NAMES[f] ?? f;
@@ -54,6 +56,8 @@ export function reqLabel(r: Req): string {
       return 'Sommersprossen';
     case 'brows':
       return 'Kräftige Augenbrauen';
+    case 'browshape':
+      return `Brauen: ${browInfo(r.shape).order}`;
     case 'subtle':
       return 'Nicht zu viel';
   }
@@ -94,6 +98,8 @@ export function productsFor(r: Req): string[] {
       return byKind('freckles');
     case 'brows':
       return byKind('brow');
+    case 'browshape':
+      return byKind('stencil', r.shape);
     case 'subtle':
       return [];
   }

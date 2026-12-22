@@ -1,5 +1,7 @@
 // Everything that can lie on the table: products, their shades and how they paint.
 
+import { BROW_TYPES } from './brows';
+
 export type Kind =
   | 'foundation'
   | 'concealer'
@@ -10,6 +12,7 @@ export type Kind =
   | 'liner'
   | 'mascara'
   | 'brow'
+  | 'stencil'
   | 'lipstick'
   | 'gloss'
   | 'glitter'
@@ -32,7 +35,7 @@ export type LayerId =
   | 'gloss'
   | 'deco';
 
-export type Drawing = 'bottle' | 'stick' | 'compact' | 'palette' | 'pencil' | 'wand' | 'tube' | 'gloss' | 'jar' | 'pot' | 'lashes';
+export type Drawing = 'bottle' | 'stick' | 'compact' | 'palette' | 'pencil' | 'wand' | 'tube' | 'gloss' | 'jar' | 'pot' | 'lashes' | 'stencil';
 
 export interface Shade {
   id: string;
@@ -256,6 +259,16 @@ export const PRODUCTS: Product[] = [
     drawing: 'pencil',
     shades: [s('w1', 'Dunkel', '#33211A', 'dunkel'), s('w2', 'Hell', '#8A6A4A', 'braun')],
   },
+  {
+    // gives the brows another shape: here the "family" is the brow type
+    id: 'brauen-schablone',
+    name: 'Brauen-Schablone',
+    kind: 'stencil',
+    category: 'augen',
+    price: 0,
+    drawing: 'stencil',
+    shades: BROW_TYPES.map((b) => s(`sch-${b.id}`, b.name, '#4A2E20', b.id)),
+  },
   // Wangen
   {
     id: 'rouge',
@@ -423,6 +436,7 @@ export const BRUSHES: Record<Kind, Brush> = {
   liner: { layer: 'liner', radius: 2.1, alpha: 0.95, soft: 0.15, spacing: 0.3 },
   mascara: { layer: 'liner', radius: 6, alpha: 0, soft: 0, spacing: 0.5 },
   brow: { layer: 'brow', radius: 3.2, alpha: 0.3, soft: 0.4, spacing: 0.3 },
+  stencil: { layer: 'brow', radius: 14, alpha: 1, soft: 0, spacing: 99 },
   lipstick: { layer: 'lips', radius: 6.5, alpha: 0.45, soft: 0.35, spacing: 0.25 },
   gloss: { layer: 'gloss', radius: 5.5, alpha: 0.3, soft: 0.8, spacing: 0.3 },
   glitter: { layer: 'deco', radius: 9, alpha: 1, soft: 0, spacing: 1.2 },

@@ -4,6 +4,7 @@ import type { Drawing } from '../data/catalog';
 import type { Decor } from '../data/decor';
 import type { Glyph } from '../game/stickers';
 import { darken, lighten, mix, rgba } from '../game/color';
+import { browParts, browShape, type BrowType } from '../data/brows';
 
 const INK = '#2A1A24';
 const BRASS = '#B8862B';
@@ -75,7 +76,7 @@ function palette(c: string[]): string {
     <rect x="11" y="25" width="78" height="66" rx="8" fill="${darken(INK, 0.2)}"/>
     <rect x="11" y="23" width="78" height="66" rx="8" fill="${INK}"/>
     ${pans
-      .map(([col], i) => {
+      .map((col, i) => {
         const [x, y] = pos[i];
         return `<rect x="${x}" y="${y}" width="26" height="22" rx="4" fill="${darken(c[i], 0.25)}"/>
           <rect x="${x + 1.5}" y="${y + 1.5}" width="23" height="19" rx="3" fill="${col}"/>
@@ -178,6 +179,41 @@ function lashes(c: string[]): string {
     ${fringe(32, -1)}${fringe(68, 1)}`);
 }
 
+/** One brow as an SVG path, seen from the front, inner end on the left. */
+function browPath(type: BrowType): string {
+  return browParts(type, browShape(type, 52, 1.1, 0.8))
+    .map(({ line, widths }) => {
+      const side = (k: 1 | -1) =>
+        line.map(([x, y], i) => {
+          const [ax, ay] = line[Math.max(0, i - 1)];
+          const [bx, by] = line[Math.min(line.length - 1, i + 1)];
+          const len = Math.hypot(bx - ax, by - ay) || 1;
+          const w = (widths[i] / 2) * k;
+          return `${(x + (-(by - ay) / len) * w).toFixed(1)} ${(y + ((bx - ax) / len) * w).toFixed(1)}`;
+        });
+      return `M${[...side(1), ...side(-1).reverse()].join('L')}Z`;
+    })
+    .join('');
+}
+
+/** A brow type for the buttons. The monobrow needs both sides to be recognised. */
+export function browArt(type: BrowType, color = '#3B2417'): string {
+  const d = browPath(type);
+  if (type !== 'zusammen') return `<svg viewBox="-36 -58 82 36" aria-hidden="true" focusable="false"><path d="${d}" fill="${color}" stroke="${color}" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+  return `<svg viewBox="-92 -76 184 80" aria-hidden="true" focusable="false"><g fill="${color}" stroke="${color}" stroke-width="3" stroke-linejoin="round"><path d="${d}" transform="translate(46 0)"/><path d="${d}" transform="translate(-46 0) scale(-1 1)"/><path d="M-13-32h26" stroke-width="7"/></g></svg>`;
+}
+
+/** A see-through card with two brows cut out. */
+function stencil(c: string[]): string {
+  const cut = (y: number, type: BrowType) => `<path d="${browPath(type)}" transform="translate(47 ${y}) scale(.78)" fill="${c[0]}"/>`;
+  return wrap(`${shadow(50, 34)}
+    <rect x="12" y="30" width="76" height="60" rx="8" fill="#7FB3C4"/>
+    <rect x="12" y="27" width="76" height="60" rx="8" fill="#BFE3EA"/>
+    <path d="M20 79L62 31h12L32 79z" fill="#fff" opacity=".4"/>
+    ${cut(80, 'bogen')}${cut(106, 'gerade')}
+    <circle cx="50" cy="33" r="3" fill="#5E94A6"/>`);
+}
+
 const DRAW: Record<Drawing, (c: string[]) => string> = {
   bottle,
   stick,
@@ -190,6 +226,7 @@ const DRAW: Record<Drawing, (c: string[]) => string> = {
   jar,
   pot,
   lashes,
+  stencil,
 };
 
 export function productArt(d: Drawing, colors: string[]): string {

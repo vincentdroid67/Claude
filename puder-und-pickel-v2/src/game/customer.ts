@@ -7,6 +7,7 @@ import { OCCASIONS, NAMES, type Occasion } from '../data/occasions';
 import { TRAITS, PROMI_NAMES, PROMI_OCCASIONS, PROMI_WISHES, hurryTime, type Trait } from '../data/traits';
 import { missingFor, type Req } from './orders';
 import type { Look } from '../render/face';
+import { BROW_TYPES } from '../data/brows';
 import type { Scar } from './save';
 
 export type PimpleKind = 'pustel' | 'mitesser' | 'beule' | 'riesig' | 'zyste' | 'haar';
@@ -197,6 +198,21 @@ export function makeDifficult(c: Customer, trait: Trait, r: Rng, owned: readonly
   }
 }
 
+/** Money for a wish that comes on top of the occasion. */
+const WISH_PAY = 6;
+
+/** Some want something done to the face itself. Own dice, so everything else about the day stays the same. */
+export function addWishes(c: Customer, owned: readonly string[]): Customer {
+  const r = makeRng((c.seed ^ 0x5eed1) >>> 0);
+  const wishes: Req[] = [];
+  if (chance(r, 0.25)) {
+    const shapes = BROW_TYPES.filter((b) => b.id !== c.look.brow && b.id !== 'zusammen');
+    wishes.push({ kind: 'browshape', shape: pick(r, shapes).id });
+  }
+  const doable = wishes.filter((q) => missingFor([q], owned).length === 0);
+  return { ...c, reqs: [...c.reqs, ...doable], pay: c.pay + doable.length * WISH_PAY };
+}
+
 /** The appointment book for one day. Day 1 starts gentle. `taken`: occasions the regulars bring today. */
 export function generateDay(day: number, owned: readonly string[], seedBase: number, taken: readonly string[] = []): Customer[] {
   const out: Customer[] = [];
@@ -219,6 +235,8 @@ export function generateDay(day: number, owned: readonly string[], seedBase: num
     used.add(c.occasion);
     out.push(c);
   }
+  // day 1 stays simple
+  if (day >= 2) out.forEach((c, i) => (out[i] = addWishes(c, owned)));
   // from day 3 one customer a day can be difficult
   const tr = makeRng((seedBase * 131 + day * 977) >>> 0);
   if (day >= 3 && chance(tr, day >= 5 ? 0.85 : 0.6)) {

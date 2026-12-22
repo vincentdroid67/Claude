@@ -13,6 +13,7 @@ import { REGULARS } from '../src/data/regulars';
 import { GAP, afterVisit, newRegularState, planDay, regularCustomer } from '../src/game/regulars';
 import { checkQuests, makeQuests, questDef } from '../src/game/quests';
 import { STICKERS, newStickers } from '../src/game/stickers';
+import { BROW_TYPES, browParts, browShape } from '../src/data/brows';
 
 const a = (patch: Partial<Analysis>): Analysis => ({ ...EMPTY_ANALYSIS, ...patch });
 
@@ -110,6 +111,48 @@ describe('customers', () => {
     for (const o of OCCASIONS)
       for (const v of [0, 0.3, 0.5, 0.7, 0.99])
         for (const r of o.build(() => v)) if (r.kind !== 'subtle') expect(cheapestFor(r), `${o.id}: ${reqLabel(r)}`).not.toBeNull();
+  });
+});
+
+describe('brow types', () => {
+  it('are real shapes that never touch the eye', () => {
+    for (const { id } of BROW_TYPES)
+      for (const [w, thick, arch] of [[48, 0.75, 0], [52, 1, 0.7], [57, 1.25, 1.4]]) {
+        const { line, widths } = browShape(id, w, thick, arch);
+        for (let i = 0; i < line.length; i++) {
+          if (i > 0) expect(line[i][0], id).toBeGreaterThan(line[i - 1][0]);
+          expect(widths[i], id).toBeGreaterThan(0.5);
+          expect(line[i][1] + widths[i] / 2, id).toBeLessThan(-22);
+        }
+        expect(browParts(id, { line, widths })).toHaveLength(id === 'schlitz' ? 2 : 1);
+      }
+  });
+
+  it('all turn up on customers', () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed < 400; seed++) seen.add(generateCustomer(seed, 3, STARTER_PRODUCTS).look.brow);
+    expect([...seen].sort()).toEqual(BROW_TYPES.map((b) => b.id).sort());
+  });
+
+  it('can be ordered, but never the one the customer already has', () => {
+    let n = 0;
+    for (let base = 1; base < 60; base++)
+      for (const c of generateDay(2, STARTER_PRODUCTS, base))
+        for (const q of c.reqs)
+          if (q.kind === 'browshape') {
+            n++;
+            expect(q.shape).not.toBe(c.look.brow);
+          }
+    expect(n).toBeGreaterThan(15);
+    const without = STARTER_PRODUCTS.filter((id) => id !== 'brauen-schablone');
+    for (let base = 1; base < 60; base++) for (const c of generateDay(2, without, base)) expect(c.reqs.some((q) => q.kind === 'browshape')).toBe(false);
+  });
+
+  it('must be right on both sides', () => {
+    const req: Req = { kind: 'browshape', shape: 'bogen' };
+    expect(checkReq(req, a({ browTypes: ['bogen', 'bogen'] })).done).toBe(true);
+    expect(checkReq(req, a({ browTypes: ['bogen', 'natur'] })).hint).toBe('Beide Augenbrauen');
+    expect(checkReq(req, a({})).score).toBe(0);
   });
 });
 

@@ -14,6 +14,7 @@ import { BONUS_MONEY, checkQuests, makeQuests, questDef } from '../game/quests';
 import { STICKERS, newStickers } from '../game/stickers';
 import { REGULARS } from '../data/regulars';
 import { DECOR, decorById, type DecorSlot } from '../data/decor';
+import { isBrowType } from '../data/brows';
 import { generateDay, type Customer } from '../game/customer';
 import { checkReq, evaluate, EMPTY_ANALYSIS, type Analysis, type SkinStats, type Verdict } from '../game/evaluate';
 import { reqLabel } from '../game/orders';
@@ -22,7 +23,7 @@ import { lighten, mix } from '../game/color';
 import { genitive } from '../game/words';
 import { clamp } from '../render/geom';
 import { button, clear, euro, h, reducedMotion, wait } from './dom';
-import { BELL, ICONS, bulbGlow, bulbSvg, decorArt, heartSvg, kissSvg, productArt, stickerArt, tableTop } from './art';
+import { BELL, ICONS, browArt, bulbGlow, bulbSvg, decorArt, heartSvg, kissSvg, productArt, stickerArt, tableTop } from './art';
 import * as sfx from '../audio';
 import { buzz, setVibrationEnabled } from '../haptics';
 
@@ -43,6 +44,7 @@ const FOCUS_OF: Record<Kind, Focus> = {
   liner: 'eyes',
   mascara: 'eyes',
   brow: 'eyes',
+  stencil: 'eyes',
   lipstick: 'lips',
   gloss: 'lips',
   glitter: 'face',
@@ -61,6 +63,7 @@ const HOW_TO: Record<Kind, string> = {
   liner: 'Am Wimpernrand entlang.',
   mascara: 'Über die Wimpern streichen.',
   brow: 'Über die Augenbrauen.',
+  stencil: 'Wähle eine Form. Dann tippe auf jede Braue.',
   lipstick: 'Male die Lippen aus.',
   gloss: 'Über die Lippen.',
   glitter: 'Streu ihn mit dem Finger.',
@@ -86,6 +89,16 @@ const SKIN_HINT: Record<SkinTool, string> = {
   tissue: 'Wisch über das Gesicht.',
   cloth: 'Wisch über den Spiegel.',
 };
+
+/** Scrolls a row just far enough to show the chosen thing completely. */
+function reveal(el: HTMLElement | null): void {
+  const row = el?.parentElement;
+  if (!el || !row) return;
+  const box = row.getBoundingClientRect();
+  const b = el.getBoundingClientRect();
+  if (b.left < box.left) row.scrollLeft += b.left - box.left - 12;
+  else if (b.right > box.right) row.scrollLeft += b.right - box.right + 12;
+}
 
 /** What one customer's skin gave you. */
 function newStats() {
@@ -155,6 +168,7 @@ export class Game {
   private category: Category = 'haut';
   private productId: string | null = null;
   private shadeOf: Record<string, number> = {};
+  private shelfShown: Category | null = null;
   private analysis: Analysis = EMPTY_ANALYSIS;
   private analysisTimer = 0;
   private zoomed = true;
@@ -871,6 +885,10 @@ export class Game {
   }
 
   private renderMakeupTable(): void {
+    // a long shelf or shade row stays where the finger left it
+    const rows = ['.shelf', '.shades'].map((sel) => [sel, this.tableUi.querySelector(sel)?.scrollLeft ?? 0] as const);
+    const sameShelf = this.shelfShown === this.category;
+    this.shelfShown = this.category;
     clear(this.tableUi);
     const tabs = h(
       'div',
@@ -907,7 +925,7 @@ export class Game {
         p.shades.forEach((s, i) => {
           const on = (this.shadeOf[p.id] ?? 0) === i;
           shades.append(
-            button([h('span', { class: 'swatch', style: { background: s.family === 'regenbogen' ? RAINBOW_SWATCH : s.hex } }), h('span', { class: 'shade-name' }, s.name)], () => this.selectShade(p.id, i), {
+            button([isBrowType(s.family) ? h('span', { class: 'swatch brow', html: browArt(s.family) }) : h('span', { class: 'swatch', style: { background: s.family === 'regenbogen' ? RAINBOW_SWATCH : s.hex } }), h('span', { class: 'shade-name' }, s.name)], () => this.selectShade(p.id, i), {
               class: `shade${on ? ' on' : ''}`,
               'aria-pressed': String(on),
             }),
@@ -951,6 +969,8 @@ export class Game {
         ),
       ),
     );
+    if (sameShelf) for (const [sel, left] of rows) this.tableUi.querySelector(sel)!.scrollLeft = left;
+    for (const sel of ['.prod.on', '.shade.on']) reveal(this.tableUi.querySelector<HTMLElement>(sel));
   }
 
   private setCategory(c: Category): void {
@@ -1031,6 +1051,8 @@ export class Game {
   private paintColor(p: Product): string {
     if (p.matchesSkin) return this.skinColorFor(p);
     const shade = p.shades[this.shadeOf[p.id] ?? 0];
+    // the stencil has a shape, not a colour
+    if (p.kind === 'stencil') return shade.family;
     return shade.family === 'regenbogen' ? RAINBOW : shade.hex;
   }
 
@@ -1420,7 +1442,7 @@ export class Game {
 
   private updateCursor(pt: { x: number; y: number }): void {
     const p = this.product();
-    const sizes: Record<Kind, number> = { foundation: 26, concealer: 7, contour: 13, blush: 18, highlight: 14, shadow: 9, liner: 2.1, mascara: 6, brow: 3.2, lipstick: 6.5, gloss: 5.5, glitter: 9, gems: 4, freckles: 10, lashes: 8 };
+    const sizes: Record<Kind, number> = { foundation: 26, concealer: 7, contour: 13, blush: 18, highlight: 14, shadow: 9, liner: 2.1, mascara: 6, brow: 3.2, stencil: 14, lipstick: 6.5, gloss: 5.5, glitter: 9, gems: 4, freckles: 10, lashes: 8 };
     const r = this.mkTool === 'eraser' ? 12 : p ? sizes[p.kind] : 8;
     const brush = this.mkTool === 'paint' && !!p && BRUSHED.includes(p.kind);
     this.cursor = { x: pt.x, y: pt.y, r: Math.max(6, r * this.stage.scale()), kind: brush ? 'brush' : 'ring' };
