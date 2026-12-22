@@ -5,6 +5,8 @@ import { STEAM_NEEDED, type Pimple, type PimpleEvent } from '../render/pimples';
 import { RAINBOW, STAR } from '../render/paint';
 import { drawPowderBrush } from '../render/brush';
 import { TISSUE, Tissue } from '../render/tissue';
+import { drawInstrument } from '../render/instruments';
+import { STEPS, type Step } from '../render/dental';
 import type { PimpleKind } from '../game/customer';
 import { ADVENT_PRODUCTS, CATEGORIES, PRODUCTS, RARE_PRODUCTS, productById, tierOf, type Category, type Kind, type Product } from '../data/catalog';
 import { TOOLS, type ToolId } from '../data/tools';
@@ -16,7 +18,7 @@ import { STICKERS, newStickers } from '../game/stickers';
 import { REGULARS } from '../data/regulars';
 import { DECOR, decorById, type DecorSlot } from '../data/decor';
 import { isBrowType } from '../data/brows';
-import { feastCustomer, generateDay, type Customer } from '../game/customer';
+import { feastCustomer, generateDay, withTeeth, type Customer } from '../game/customer';
 import { checkReq, evaluate, EMPTY_ANALYSIS, type Analysis, type SkinStats, type Verdict } from '../game/evaluate';
 import { TREATMENTS, isTreatment, reqLabel, type Treatment } from '../game/orders';
 import { doorOn, feastOn, openDoor, openedDoors, viewOn, waitingDoors } from '../game/season';
@@ -32,11 +34,12 @@ import { photoCard, photoFileName } from './photo-card';
 import { calendar, calendarTag } from './advent';
 import { builderTable, nameNote } from './builder';
 import { Treatments, type SkinTool } from './treatments';
+import { Dentist, TOOL_NAMES } from './dentist';
 import { BELL, ICONS, browArt, bulbGlow, bulbSvg, decorArt, heartSvg, kissSvg, productArt, stickerArt, tableTop } from './art';
 import * as sfx from '../audio';
 import { buzz, setVibrationEnabled } from '../haptics';
 
-type Phase = 'title' | 'book' | 'intro' | 'skin' | 'makeup' | 'result' | 'faces' | 'builder';
+type Phase = 'title' | 'book' | 'intro' | 'skin' | 'teeth' | 'makeup' | 'result' | 'faces' | 'builder';
 type MakeupTool = 'paint' | 'eraser' | 'cloth';
 type Focus = 'home' | 'face' | 'eyes' | 'lips';
 
@@ -99,6 +102,8 @@ const SKIN_HINT: Record<SkinTool, string> = {
   tissue: 'Wisch über das Gesicht.',
   cloth: 'Wisch über den Spiegel.',
 };
+
+const DENTAL_ART: Record<Step, string> = { stocher: ICONS.toothpick, kratzer: ICONS.scaler, buerste: ICONS.toothbrush, wasser: ICONS.water, licht: ICONS.lamp };
 
 const TOOL_ART: Record<ToolId, string> = { pinzette: ICONS.tweezers, dampf: ICONS.steam, maske: ICONS.mask, streifen: ICONS.strip };
 
@@ -172,7 +177,7 @@ export class Game {
   // input
   private pointers = new Map<number, { x: number; y: number }>();
   private pinch0 = 0;
-  private cursor: { x: number; y: number; r: number; kind: 'soft' | 'ring' | 'brush' | 'tissue'; color?: string } | null = null;
+  private cursor: { x: number; y: number; r: number; kind: 'soft' | 'ring' | 'brush' | 'tissue' | 'dental'; color?: string } | null = null;
   private tissue = new Tissue();
   private lastWipe: [number, number] | null = null;
 
@@ -188,6 +193,10 @@ export class Game {
   private saidGlass = false;
   private warnedWish = false;
   private treat: Treatments | null = null;
+
+  // teeth phase
+  private dentist: Dentist | null = null;
+  private warnedTeeth = false;
 
   // make-up phase
   private mkTool: MakeupTool = 'paint';
@@ -346,11 +355,11 @@ export class Game {
       const slot = free.find((i) => !day[i].trait) ?? free[0];
       day[slot] = feastCustomer(guest, this.save.day, this.save.dayOwned, this.save.seedBase, day.map((c) => c.name));
     }
-    this.day = day;
+    this.day = withTeeth(this.save.day, day, this.save.seedBase);
     this.portraits.clear();
     // three new tasks when the day begins, made for today's customers
     if (this.save.quests.day !== this.save.day) {
-      const list = makeQuests({ day: this.save.day, customers: day, owned: this.save.dayOwned }, this.save.seedBase);
+      const list = makeQuests({ day: this.save.day, customers: this.day, owned: this.save.dayOwned }, this.save.seedBase);
       this.save = { ...this.save, quests: { day: this.save.day, list, bonus: false }, dayStats: newCounters() };
       this.persist();
     }
@@ -651,6 +660,8 @@ export class Game {
     this.warnedResidue = false;
     this.saidGlass = false;
     this.warnedWish = false;
+    this.warnedTeeth = false;
+    this.dentist = null;
     this.timeLeft = c.timeLimit ?? 0;
     this.timerShown = -1;
     this.late = false;
@@ -683,7 +694,7 @@ export class Game {
       h(
         'div',
         { class: 'intro-table' },
-        h('p', { class: 'table-text' }, `${c.name} hat ${c.pimples.length} Pickel. Erst die Haut, dann das Make-up.`),
+        h('p', { class: 'table-text' }, c.look.smile ? `${c.name} hat ${c.pimples.length} Pickel und eklige Zähne. Erst die Haut, dann die Zähne, dann das Make-up.` : `${c.name} hat ${c.pimples.length} Pickel. Erst die Haut, dann das Make-up.`),
         c.regular ? h('p', { class: 'table-text trait-text' }, h('b', {}, c.regular.chapter === 0 ? 'Neue Stammkundin! ' : `${c.name} kommt wieder! `), `Teil ${c.regular.chapter + 1} von ${c.regular.of} ihrer Geschichte.`) : null,
         c.trait ? h('p', { class: 'table-text trait-text' }, h('b', {}, `${traitById(c.trait)!.label} `), traitById(c.trait)!.text, c.timeLimit ? ` Du hast ${Math.floor(c.timeLimit / 60)}:${String(c.timeLimit % 60).padStart(2, '0')} Minuten.` : '') : null,
         button('Los geht’s', () => this.startSkin(), { class: 'btn primary big' }),
@@ -808,7 +819,7 @@ export class Game {
           'div',
           { class: 'row' },
           focused ? button('Ganzes Gesicht', () => this.unfocus(), { class: 'btn' }) : null,
-          button('Weiter zum Schminken', () => this.leaveSkin(), { class: `btn${left === 0 && !wish ? ' primary' : ''}` }),
+          button(this.stage.teeth ? 'Weiter zu den Zähnen' : 'Weiter zum Schminken', () => this.leaveSkin(), { class: `btn${left === 0 && !wish ? ' primary' : ''}` }),
         ),
       ),
     );
@@ -992,6 +1003,75 @@ export class Game {
     }
     if (sim.active) this.unfocus();
     this.treat?.leave();
+    if (this.stage.teeth) this.startTeeth();
+    else this.startMakeup();
+  }
+
+  // ================================================================ teeth
+
+  private startTeeth(): void {
+    sfx.sfxClick();
+    this.setPhase('teeth');
+    this.quiet();
+    this.gauge(null);
+    this.stage.markers = false;
+    this.stage.pimples?.clearFalling();
+    this.dentist = new Dentist({
+      stage: this.stage,
+      hint: (t) => this.hint(t),
+      say: (t, s) => this.say(t, s),
+      quiet: () => this.quiet(),
+      changed: () => {
+        this.runAnalysis();
+        this.renderTeethTable();
+      },
+    });
+    this.dentist.begin();
+    this.renderTeethTable();
+  }
+
+  private renderTeethTable(): void {
+    const { dentist } = this;
+    if (!dentist) return;
+    clear(this.tableUi);
+    const tool = (id: Step | 'cloth', icon: string, label: string) =>
+      button([h('span', { class: 'tool-art', html: icon }), h('span', { class: 'tool-label' }, label)], () => {
+        sfx.sfxClick();
+        dentist.choose(id);
+      }, {
+        class: `tool${dentist.tool === id ? ' on' : ''}${dentist.wanted === id && dentist.tool !== id ? ' wanted' : ''}`,
+        'aria-pressed': String(dentist.tool === id),
+        disabled: id !== 'cloth' && dentist.done,
+      });
+    this.tableUi.append(
+      h(
+        'div',
+        { class: 'skin-table' },
+        h('p', { class: 'table-text' }, dentist.todo),
+        h('div', { class: 'tools many two-rows teeth' }, ...STEPS.map((id) => tool(id, DENTAL_ART[id], TOOL_NAMES[id])), tool('cloth', ICONS.cloth, 'Spiegel')),
+        h('div', { class: 'row' }, button('Weiter zum Schminken', () => this.leaveTeeth(), { class: `btn${dentist.done ? ' primary' : ''}` })),
+      ),
+    );
+  }
+
+  private leaveTeeth(): void {
+    const { dentist } = this;
+    if (!dentist || dentist.waiting) return;
+    const complaint = dentist.complaint;
+    if (complaint) {
+      this.say(complaint, 2.6);
+      dentist.choose('wasser');
+      buzz(30);
+      return;
+    }
+    if (!dentist.done && !this.warnedTeeth) {
+      this.warnedTeeth = true;
+      this.say(this.stage.teeth!.step === 'licht' ? 'Und die gelben Zähne? So gehe ich nicht!' : 'Halt! Meine Zähne sind noch dreckig!', 3.2);
+      dentist.choose(this.stage.teeth!.step!);
+      buzz(30);
+      return;
+    }
+    dentist.end();
     this.startMakeup();
   }
 
@@ -1204,7 +1284,7 @@ export class Game {
   private analyze(c: Customer): Analysis {
     const { paint, pimples, care } = this.stage;
     const painted = paint && pimples ? paint.analyze(pimples.pimples, c.look.skin.base, c.scars) : EMPTY_ANALYSIS;
-    return { ...painted, care: care?.state ?? EMPTY_ANALYSIS.care };
+    return { ...painted, care: care?.state ?? EMPTY_ANALYSIS.care, teeth: this.stage.teeth?.state ?? 0 };
   }
 
   private runAnalysis(): void {
@@ -1214,7 +1294,7 @@ export class Game {
     let newly = false;
     c.reqs.forEach((r, i) => {
       // before the make-up only the treatments count
-      if (!this.stage.paint && !isTreatment(r)) return;
+      if (!this.stage.paint && !isTreatment(r) && r.kind !== 'teeth') return;
       const res = checkReq(r, this.analysis);
       const el = this.reqEls[i];
       if (res.done && !this.doneReqs.has(i)) {
@@ -1308,6 +1388,8 @@ export class Game {
       plucked: this.treat?.plucked,
       masks: this.treat?.masks,
       strips: this.treat?.strips,
+      teeth: this.stage.teeth && !this.stage.teeth.step ? 1 : 0,
+      bits: this.dentist?.bits,
     };
     const add = <T extends Counters>(base: T): T => ({ ...base, ...Object.fromEntries(COUNTER_KEYS.map((k) => [k, base[k] + (counted[k] ?? 0)])) });
     let save: SaveData = {
@@ -1653,6 +1735,10 @@ export class Game {
         this.steaming = pt;
         this.cursor = { x: pt.x, y: pt.y, r: 30, kind: 'soft' };
       } else this.wipeAt(pt, fx, fy, true);
+    } else if (this.phase === 'teeth') {
+      if (this.dentist?.tool === 'cloth') return this.wipeAt(pt, fx, fy, true);
+      this.dentist?.down(fx, fy, e.pointerId);
+      this.holdInstrument(pt);
     } else if (this.phase === 'makeup') {
       const paint = this.stage.paint;
       if (!paint) return;
@@ -1697,6 +1783,10 @@ export class Game {
         this.cursor = { x: pt.x, y: pt.y, r: 30, kind: 'soft' };
         this.stage.invalidate();
       } else this.wipeAt(pt, fx, fy, false);
+    } else if (this.phase === 'teeth') {
+      if (this.dentist?.tool === 'cloth') return this.wipeAt(pt, fx, fy, false);
+      this.dentist?.move(fx, fy, e.pointerId);
+      this.holdInstrument(pt);
     } else if (this.phase === 'makeup') {
       if (this.mkTool === 'cloth') return this.wipeAt(pt, fx, fy, false);
       if (!this.painting) return;
@@ -1728,7 +1818,8 @@ export class Game {
         sim.pinchTarget = null;
         sim.holding = true;
       }
-    } else if (this.phase === 'makeup' && this.painting && this.pointers.size === 0) {
+    } else if (this.phase === 'teeth') this.dentist?.up(e.pointerId);
+    else if (this.phase === 'makeup' && this.painting && this.pointers.size === 0) {
       this.painting = false;
       this.stage.paint?.end();
       this.scheduleAnalysis();
@@ -1745,8 +1836,14 @@ export class Game {
     this.stage.invalidate();
   }
 
+  /** The same at the mouth. */
+  private holdInstrument(pt: { x: number; y: number }): void {
+    this.cursor = this.dentist?.inHand ? { x: pt.x, y: pt.y, r: this.stage.scale(), kind: 'dental' } : null;
+    this.stage.invalidate();
+  }
+
   private wipeAt(pt: { x: number; y: number }, fx: number, fy: number, first: boolean): void {
-    const tool = this.phase === 'skin' ? this.skinTool : this.mkTool;
+    const tool = this.phase === 'skin' ? this.skinTool : this.phase === 'teeth' ? 'cloth' : this.mkTool;
     if (tool === 'tissue') {
       const got = this.stage.pimples?.wipe(fx, fy, TISSUE) ?? [];
       if (got.length) {
@@ -1779,6 +1876,10 @@ export class Game {
     if (!c) return;
     ctx.save();
     if (c.kind === 'tissue') this.tissue.draw(ctx, c.x, c.y, c.r);
+    else if (c.kind === 'dental') {
+      const tool = this.dentist?.inHand;
+      if (tool) drawInstrument(ctx, tool, c.x, c.y, c.r, performance.now() / 1000);
+    }
     else if (c.kind === 'soft') {
       ctx.fillStyle = 'rgba(255,255,255,0.28)';
       ctx.strokeStyle = 'rgba(255,255,255,0.7)';
@@ -1822,6 +1923,8 @@ export class Game {
 
   private tick(_dt: number): void {
     this.timerTick(_dt);
+    // also while the make-up begins: the mouth still has to close
+    if (this.stage.teeth) this.dentist?.tick(_dt);
     if (this.phase === 'skin' || this.phase === 'intro') {
       const sim = this.stage.pimples;
       if (!sim) return;

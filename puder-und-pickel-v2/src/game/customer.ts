@@ -2,7 +2,7 @@
 
 import { makeRng, pick, int, range, chance, shuffle, pickWeighted, type Rng } from './rng';
 import { randomLook } from './look';
-import { pimpleSpots } from './spots';
+import { faceMetrics, pimpleSpots } from './spots';
 import { OCCASIONS, NAMES, type Occasion } from '../data/occasions';
 import { TRAITS, PROMI_NAMES, PROMI_OCCASIONS, PROMI_WISHES, hurryTime, type Trait } from '../data/traits';
 import { TREATMENTS, missingFor, type Req, type Treatment } from './orders';
@@ -237,6 +237,38 @@ export function addWishes(c: Customer, owned: readonly string[]): Customer {
   }
   const doable = wishes.filter((q) => missingFor([q], owned).length === 0);
   return { ...done, reqs: [...c.reqs, ...doable], pay: c.pay + doable.length * WISH_PAY };
+}
+
+/** Money for a whole mouth of clean teeth. */
+const TEETH_PAY = 12;
+
+/** Would a pimple here be under the open mouth? */
+export const atMouth = (look: Look, p: { x: number; y: number; size: number }): boolean => {
+  const { lipY } = faceMetrics(look);
+  return Math.abs(p.x - 200) < 46 + p.size && p.y > lipY - 14 - p.size && p.y < lipY + 22 + p.size;
+};
+
+/** She smiles, and her teeth are disgusting. */
+export function dirtyTeeth(c: Customer): Customer {
+  return {
+    ...c,
+    look: { ...c.look, smile: true },
+    pimples: c.pimples.filter((p) => !atMouth(c.look, p)),
+    scars: c.scars.filter((s) => !atMouth(c.look, s)),
+    reqs: [...c.reqs, { kind: 'teeth' }],
+    pay: c.pay + TEETH_PAY,
+  };
+}
+
+/** From day 2 on somebody with dirty teeth comes every day, now and then two. Never in a hurry: this takes time. */
+export function withTeeth(day: number, customers: Customer[], seedBase: number): Customer[] {
+  if (day < 2) return customers;
+  const r = makeRng((seedBase * 211 + day * 4003) >>> 0);
+  const able = shuffle(r, customers.map((_, i) => i)).filter((i) => customers[i].trait !== 'eilig' && dirtyTeeth(customers[i]).pimples.length > 0);
+  // if possible somebody without a long list
+  able.sort((a, b) => Number(customers[a].reqs.length > 5) - Number(customers[b].reqs.length > 5));
+  const chosen = able.slice(0, chance(r, 0.35) ? 2 : 1);
+  return customers.map((c, i) => (chosen.includes(i) ? dirtyTeeth(c) : c));
 }
 
 /** Somebody on the way to a feast. Never wants something you cannot do yet. */

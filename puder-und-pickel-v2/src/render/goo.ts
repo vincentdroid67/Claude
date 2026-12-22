@@ -3,13 +3,14 @@
 import { makeRng } from '../game/rng';
 import { rgba } from '../game/color';
 
-export type GooKind = 'pus' | 'gruen' | 'blood' | 'sebum';
+export type GooKind = 'pus' | 'gruen' | 'blood' | 'sebum' | 'spucke';
 
 export const GOO_COLORS: Record<GooKind, { base: string; light: string; dark: string }> = {
   pus: { base: '#E4D27E', light: '#FAF1C8', dark: '#A99645' },
   gruen: { base: '#C6C75F', light: '#F0F2B9', dark: '#82882F' },
   sebum: { base: '#EDE0B2', light: '#FFF8E2', dark: '#B9A877' },
   blood: { base: '#8C1120', light: '#D0434B', dark: '#4E0710' },
+  spucke: { base: '#C9BF8C', light: '#F6F1DA', dark: '#8A7F45' },
 };
 
 interface Blob {
@@ -304,16 +305,16 @@ export class Goo {
     g.restore();
   }
 
-  /** Share of the glass covered by goo, roughly 0..1. */
-  coverage(): number {
+  /** Share of the glass covered by goo, roughly 0..1. from and to: only this part, 0 top .. 1 bottom */
+  coverage(from = 0, to = 1): number {
     const s = document.createElement('canvas');
     s.width = 48;
     s.height = 64;
     const c = s.getContext('2d', { willReadFrequently: true })!;
     c.drawImage(this.glass, 0, 0, 48, 64);
-    const d = c.getImageData(0, 0, 48, 64).data;
+    const d = c.getImageData(0, Math.round(from * 64), 48, Math.round((to - from) * 64)).data;
     let n = 0;
     for (let i = 3; i < d.length; i += 4) if (d[i] > 50) n++;
-    return n / (48 * 64);
+    return n / (d.length / 4);
   }
 }

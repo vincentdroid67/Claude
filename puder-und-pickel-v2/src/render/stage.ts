@@ -19,6 +19,7 @@ import { PimpleSim } from './pimples';
 import { Goo, type Projector } from './goo';
 import { Steam } from './steam';
 import { Care } from './care';
+import { Dental } from './dental';
 import { drawStrays } from './strays';
 import { DEFAULT_ROOM, drawRoomItems, type Room } from './room';
 import { Weather, drawStreet, drawWindow } from './window';
@@ -30,6 +31,8 @@ const CACHE_X = -40;
 const CACHE_Y = -80;
 const CACHE_W = 480;
 const CACHE_H = 660;
+/** below this line in face space there are no eyes and lashes */
+const EYES_END = 276;
 /** where a picture has to begin so that a headband fits in (face space) */
 const BAND_TOP = 22;
 
@@ -61,6 +64,8 @@ export class Stage implements Projector {
   pimples: PimpleSim | null = null;
   /** face mask, nose strip, stray brow hairs */
   care: Care | null = null;
+  /** dirty teeth, for customers who show them */
+  teeth: Dental | null = null;
   readonly goo = new Goo();
   readonly steam = new Steam();
   markers = false;
@@ -181,6 +186,7 @@ export class Stage implements Projector {
     this.paint = null;
     this.pimples = null;
     this.care = null;
+    this.teeth = null;
     this.expr = { ...NEUTRAL };
     this.goo.clearAll();
     this.steam.clear();
@@ -204,6 +210,7 @@ export class Stage implements Projector {
     if (!this.customer || !this.geo) return;
     this.pimples = new PimpleSim(this.customer.pimples, this.goo, this.customer.scars);
     this.care = new Care(this.geo, this.customer, this.calm);
+    this.teeth = this.customer.look.smile ? new Dental(this.geo, this.goo, this.calm) : null;
   }
 
   startMakeup(): void {
@@ -362,7 +369,7 @@ export class Stage implements Projector {
       }
     }
     this.onTick?.(dt);
-    if (this.pimples?.busy || this.care?.busy) animating = true;
+    if (this.pimples?.busy || this.care?.busy || this.teeth?.busy) animating = true;
     if (this.goo.busy) {
       this.goo.update(dt, this);
       animating = true;
@@ -421,15 +428,21 @@ export class Stage implements Projector {
       setPixelScale(dpr * s);
       const expr = this.currentExpression();
       ctx.drawImage(this.cacheBack, CACHE_X, CACHE_Y, CACHE_W, CACHE_H);
-      drawEyes(ctx, g, expr);
-      drawBrows(ctx, g, expr);
+      // close to the mouth you do not see them, that saves time
+      const eyes = this.cam.y - h / 2 / s < EYES_END;
+      if (eyes) {
+        drawEyes(ctx, g, expr);
+        drawBrows(ctx, g, expr);
+      }
       this.pimples?.draw(ctx, g.look.skin.base, this.markers && !this.care?.mask, g.head);
       this.care?.draw(ctx, expr.browLift);
+      this.teeth?.draw(ctx);
       this.paint?.composite(ctx, this.clock);
-      drawAllLashes(ctx, g, expr, this.paint?.mascara ?? [0, 0], this.paint?.mascaraColor ?? '#141012', this.paint?.lashes);
+      if (eyes) drawAllLashes(ctx, g, expr, this.paint?.mascara ?? [0, 0], this.paint?.mascaraColor ?? '#141012', this.paint?.lashes);
       ctx.drawImage(this.cacheFront, CACHE_X, CACHE_Y, CACHE_W, CACHE_H);
       this.pimples?.drawOver(ctx);
       this.care?.drawOver(ctx);
+      this.teeth?.drawOver(ctx);
       this.goo.drawFace(ctx);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -437,6 +450,7 @@ export class Stage implements Projector {
     this.goo.drawGlass(ctx, this);
     this.steam.draw(ctx);
     this.care?.drawGlass(ctx, w, h);
+    this.teeth?.bowl?.draw(ctx, w, h);
     this.overlay?.(ctx);
   }
 
@@ -459,6 +473,7 @@ export class Stage implements Projector {
     drawBrows(ctx, g, expr);
     this.pimples?.draw(ctx, g.look.skin.base, false, g.head);
     this.care?.draw(ctx);
+    this.teeth?.draw(ctx);
     this.paint?.composite(ctx);
     drawAllLashes(ctx, g, expr, this.paint?.mascara ?? [0, 0], this.paint?.mascaraColor ?? '#141012', this.paint?.lashes);
     drawHairFront(ctx, g);
@@ -493,6 +508,7 @@ export function quickPortrait(c: Customer, size: number, wall: [string, string] 
   }
   drawBack(ctx, g);
   drawSkin(ctx, g);
+  if (c.look.smile) new Dental(g, null, true).draw(ctx);
   // pimples as small red dots so you can see the skin is bad
   for (const p of c.pimples) {
     if (p.kind === 'haar' && !p.bump) continue;

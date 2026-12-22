@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkReq, evaluate, kissesFor, EMPTY_ANALYSIS, type Analysis } from '../src/game/evaluate';
-import { feastCustomer, generateCustomer, generateDay, type PimpleSpec } from '../src/game/customer';
+import { atMouth, dirtyTeeth, feastCustomer, generateCustomer, generateDay, withTeeth, type PimpleSpec } from '../src/game/customer';
 import { TREATMENTS, cheapestFor, isTreatment, missingFor, reqLabel, type Req, type Treatment } from '../src/game/orders';
 import { deltaEHex, hexToRgb, mix, contrast, rgbToHex, type RGB } from '../src/game/color';
 import { buy, defaultSave, loadSave, newCounters, normalize, placeDecor, writeSave, addPhoto, MAX_PHOTOS, OLD_SAVE_KEY, SAVE_KEY, type KeyValueStore, type RegularState, type SaveData } from '../src/game/save';
@@ -528,6 +528,50 @@ describe('advent calendar', () => {
     expect(s.plan).toEqual({ day: 3, visits: [] });
     expect(normalize({ plan: { day: 3, visits: [], feast: 'advent' } }).plan!.feast).toBe('advent');
     expect(normalize({}).advent.opened).toEqual([]);
+  });
+});
+
+describe('dirty teeth', () => {
+  it('count only when they are clean and white', () => {
+    const teeth = (n: number) => checkReq({ kind: 'teeth' }, a({ teeth: n }));
+    expect(teeth(0).hint).toBe('Vergessen');
+    expect(teeth(0.45)).toMatchObject({ done: false, hint: 'Noch nicht sauber' });
+    expect(teeth(0.7)).toMatchObject({ done: false, hint: 'Noch zu gelb' });
+    expect(teeth(1)).toMatchObject({ done: true, hint: null });
+    // they weigh more than a single product
+    const reqs: Req[] = [{ kind: 'gloss' }, { kind: 'teeth' }];
+    const skin = { total: 1, popped: 1, cleanPops: 1, messyPops: 0, mirrorGoo: 0 };
+    expect(evaluate(reqs, a({ teeth: 1 }), skin, 20).score).toBeGreaterThan(evaluate(reqs, a({ gloss: 1 }), skin, 20).score);
+  });
+
+  it('come every day from day 2 on, and never in a hurry', () => {
+    const owned = PRODUCTS.map((p) => p.id);
+    for (let base = 1; base < 25; base++)
+      for (let day = 1; day < 25; day++) {
+        const before = generateDay(day, owned, base);
+        const after = withTeeth(day, before, base);
+        const smiling = after.filter((c) => c.look.smile);
+        if (day === 1) expect(smiling).toHaveLength(0);
+        else expect([1, 2]).toContain(smiling.length);
+        for (const c of smiling) {
+          expect(c.trait).not.toBe('eilig');
+          expect(c.reqs.filter((r) => r.kind === 'teeth')).toHaveLength(1);
+          expect(c.pay).toBeGreaterThan(before.find((b) => b.name === c.name)!.pay);
+        }
+        // the same people again when you open the game a second time
+        expect(withTeeth(day, generateDay(day, owned, base), base)).toEqual(after);
+      }
+  });
+
+  it('leave no pimple under the open mouth, but always one to pop', () => {
+    for (let base = 1; base < 40; base++)
+      for (const c of withTeeth(6, generateDay(6, STARTER_PRODUCTS, base), base).filter((x) => x.look.smile)) {
+        expect(c.pimples.length).toBeGreaterThan(0);
+        expect(c.pimples.some((p) => atMouth(c.look, p))).toBe(false);
+      }
+    const c = generateDay(3, STARTER_PRODUCTS, 5)[0];
+    const y = 372;
+    expect(dirtyTeeth({ ...c, pimples: [{ kind: 'pustel', x: 200, y, size: 6 }, { kind: 'pustel', x: 150, y: 160, size: 6 }] }).pimples).toHaveLength(1);
   });
 });
 

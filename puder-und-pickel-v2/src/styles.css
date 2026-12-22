@@ -1209,6 +1209,10 @@ button:disabled {
   width: clamp(38px, 5.9dvh, 54px);
   height: clamp(38px, 5.9dvh, 54px);
 }
+/* the dentist has six: two rows of three */
+.tools.teeth {
+  grid-template-columns: repeat(3, 1fr);
+}
 /* a yellow flag: this one is on the order */
 .tool.wanted {
   position: relative;

@@ -111,3 +111,21 @@ die Zyste braucht erst Dampf, das Haar zieht man mit der Pinzette.
 | Adventskalender | Ein Papierhaus: die Front des Salons. Die Fensterläden sind die Türchen | Licht heißt: Das darfst du aufmachen |
 
 Wer am Handy „weniger Bewegung“ einstellt, sieht den Schnee als stilles Bild.
+
+## Das Zähne-Update
+
+Von dreckig und eklig zu schön: Der Weg dahin ist das Spiel.
+
+| Neu | Wie es aussieht | Warum so |
+|---|---|---|
+| Eklige Zähne | Gelb und braun, mit Belag, Zahnstein und Essensresten. Beim „Aaah“ kommt grüner Atem raus | Man sieht das Lachen schon im Terminbuch |
+| Werkzeug für die Zähne | Zahnstocher, Kratzer, Bürste, Wasserglas, blaues Licht. Fünf Schritte. Das nächste Werkzeug springt von selbst in die Hand | Nach jedem Schritt sieht man einen Unterschied |
+| Schaum | Eine Wolke mit Rand. Erst bräunlich, dann weiß, rosa bei Blut | Am Schaum sieht man, wie sauber es ist |
+| Spuckschale | Aus Stahl. Darin schwimmt alles, was im Mund war | Man will sehen, was rauskam |
+| Weiße Zähne | Sie funkeln, dann schließt sich der Mund zum Lächeln | Das ist die Belohnung, auch auf dem Foto |
+| Mundspalt | Liegt immer über Lippenstift und Gloss | Sonst sehen die Lippen aus wie ein Fleck |
+| Kontur | Fünf dunkle Brauntöne, weicher Rand vom Pinsel | Sie ist ein Schatten, kein Rouge |
+| Taschentuch | Nimmt Eiter und Blut mit und wird selbst dreckig | Man sieht, dass es wirkt |
+
+Der Mund ist beim Zahnarzt-Schritt ganz nah. Darum wird er scharf gezeichnet und zwischengespeichert:
+Neu gemalt wird nur, was sich geändert hat.

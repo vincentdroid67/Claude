@@ -15,11 +15,12 @@ Version 2 baut auf Version 1 auf. **Version 1 bleibt** im Ordner `puder-und-pick
 1. **Termin wählen:** Tippe auf einen gelben Zettel am Spiegel.
 2. **Pickel ausdrücken:** Tippe auf einen Pickel. Halte dann den Finger auf dem Glas.
    Bleib im grünen Bereich. Zu fest tut weh und blutet. Mit zwei Fingern kneifen geht auch.
-3. **Sauber machen:** „Haut abwischen“ putzt das Gesicht. „Spiegel putzen“ putzt das Glas.
-4. **Schminken:** Produkt wählen, Farbe wählen, mit dem Finger malen.
+3. **Sauber machen:** „Abwischen“ nimmt Eiter und Blut von der Haut. „Spiegel“ putzt das Glas.
+4. **Zähne:** Manche Kundinnen kommen mit ekligen Zähnen. Dann putzt du sie, bis sie weiß sind.
+5. **Schminken:** Produkt wählen, Farbe wählen, mit dem Finger malen.
    Der Zettel hakt erledigte Wünsche ab.
-5. **Klingel drücken:** Die Kundin gibt dir bis zu drei Küsse. Du bekommst Lohn und Trinkgeld.
-6. **Laden:** Kauf Make-up, Werkzeug und Deko.
+6. **Klingel drücken:** Die Kundin gibt dir bis zu drei Küsse. Du bekommst Lohn und Trinkgeld.
+7. **Laden:** Kauf Make-up, Werkzeug und Deko.
 
 ## Neu in Version 2
 
@@ -34,11 +35,13 @@ Version 2 baut auf Version 1 auf. **Version 1 bleibt** im Ordner `puder-und-pick
 | **Stammkundinnen** | Ab Tag 2. Sechs Frauen mit eigener Geschichte. Sie kommen wieder. |
 | **Herzen und Narben** | Gute Arbeit gibt Herzen. Grob gedrückte Pickel werden zu Narben. Saubere Besuche heilen sie. |
 | **Tagesaufgaben** | Drei pro Tag. Schaffst du alle drei, gibt es ein Geschenk. |
-| **Album** | 43 Sticker, die Geschichten der Stammkundinnen und deine Fotos. |
+| **Album** | 46 Sticker, die Geschichten der Stammkundinnen und deine Fotos. |
 | **Augenbrauen** | Neun Typen, von dünn bis Monobraue. Mit der Schablone malst du eine neue Form. |
 | **Gesichtsmaske** | Aufstreichen, trocknen lassen, abziehen. Rote Stellen werden blasser. |
 | **Mitesser-Streifen** | Auf die Nase kleben, festreiben, abreißen. |
 | **Brauen zupfen** | Mit der Pinzette, Härchen für Härchen. |
+| **Eklige Zähne** | Ab Tag 2, jeden Tag bei ein bis zwei Kundinnen. Reste rausziehen, Zahnstein abkratzen, putzen, ausspülen, bleichen. |
+| **Kontur** | Fünf Brauntöne, von Karamell bis Espresso. Du trägst sie mit dem Pinsel auf. |
 | **Frei schminken** | Ohne Auftrag und ohne Zeit. Bau dir dafür bis zu 12 eigene Gesichter. |
 | **Foto teilen** | Vorher und nachher auf einem Bild. Auf dem Zettel nach dem Schminken oder im Album. |
 | **Jahreszeiten** | Durch das Fenster siehst du Schnee, Blüten, Laub oder Feuerwerk. Es zählt das echte Datum. |
@@ -71,7 +74,7 @@ Kein Framework, nur TypeScript, Canvas und SVG.
 
 | Ordner | Inhalt |
 | --- | --- |
-| `src/render/` | Gesichter, Haare, Haarreifen, Make-up-Ebenen, Pickel, Behandlungen, Deko, Fenster und Wetter |
+| `src/render/` | Gesichter, Haare, Haarreifen, Make-up-Ebenen, Pickel, Behandlungen, Mund und Zähne, Deko, Fenster und Wetter |
 | `src/game/` | Kundinnen, Aufträge, Bewertung, Stammkundinnen, Aufgaben, Sticker, Feste, eigene Gesichter, Speicherstand |
 | `src/data/` | Produkte, Werkzeug, Deko, Anlässe, Augenbrauen, Stammkundinnen, schwierige Kundinnen |
 | `src/ui/` | Alle Bildschirme und die Zeichnungen der Produkte |

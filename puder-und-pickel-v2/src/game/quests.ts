@@ -40,6 +40,8 @@ export const QUESTS: QuestDef[] = [
   { id: 'maske', key: 'masks', reward: 10, text: () => 'Mach eine Gesichtsmaske.', target: (c) => (ownsAny(c, ['maske']) ? 1 : null) },
   { id: 'streifen', key: 'strips', reward: 10, text: (t) => `Zieh ${t} Mitesser-Streifen ab.`, target: (c) => (ownsAny(c, ['streifen']) ? 2 : null) },
   { id: 'zupfen', key: 'plucked', reward: 10, text: (t) => `Zupf ${t} Härchen an den Brauen.`, target: (c) => Math.min(8, c.customers.reduce((n, x) => n + (x.strays?.length ?? 0), 0)) || null },
+  { id: 'zaehne', key: 'teeth', reward: 15, text: () => 'Mach dreckige Zähne ganz weiß.', target: (c) => (c.customers.some((x) => x.look.smile) ? 1 : null) },
+  { id: 'reste', key: 'bits', reward: 10, text: (t) => `Zieh ${t} Essensreste zwischen den Zähnen raus.`, target: (c) => (c.customers.some((x) => x.look.smile) ? 5 : null) },
   { id: 'geld', key: 'earned', reward: 15, text: (t) => `Verdien heute ${t} €.`, target: (c) => Math.round(Math.min(120, 50 + c.day * 7) / 10) * 10 },
   { id: 'stamm', key: 'regulars', reward: 10, text: () => 'Schmink deine Stammkundin.', target: (c) => (c.customers.some((x) => x.regular) ? 1 : null) },
   { id: 'fest', key: 'feasts', reward: 15, text: () => 'Mach deinen Fest-Gast hübsch.', target: (c) => (c.customers.some((x) => x.feast) ? 1 : null) },
