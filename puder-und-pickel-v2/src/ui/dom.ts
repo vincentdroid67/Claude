@@ -49,6 +49,16 @@ export function button(label: Child | Child[], onTap: () => void, attrs: Attrs =
   return b;
 }
 
+/** Scrolls a row just far enough to show the chosen thing completely. */
+export function reveal(el: HTMLElement | null): void {
+  const row = el?.parentElement;
+  if (!el || !row) return;
+  const box = row.getBoundingClientRect();
+  const b = el.getBoundingClientRect();
+  if (b.left < box.left) row.scrollLeft += b.left - box.left - 12;
+  else if (b.right > box.right) row.scrollLeft += b.right - box.right + 12;
+}
+
 export function wait(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }

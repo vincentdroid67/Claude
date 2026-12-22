@@ -23,14 +23,16 @@ import { lighten, mix } from '../game/color';
 import { genitive } from '../game/words';
 import { clamp } from '../render/geom';
 import { MAX_BACKUP_BYTES, packSave, unpackSave } from '../game/backup';
-import { button, clear, euro, h, reducedMotion, wait } from './dom';
+import { MAX_FACES, designLook, faceCustomer, newFace, surpriseFace, type FaceDesign } from '../game/faces';
+import { button, clear, euro, h, reducedMotion, reveal, wait } from './dom';
 import { download, pickFile } from './files';
 import { photoCard, photoFileName } from './photo-card';
+import { builderTable, nameNote } from './builder';
 import { BELL, ICONS, browArt, bulbGlow, bulbSvg, decorArt, heartSvg, kissSvg, productArt, stickerArt, tableTop } from './art';
 import * as sfx from '../audio';
 import { buzz, setVibrationEnabled } from '../haptics';
 
-type Phase = 'title' | 'book' | 'intro' | 'skin' | 'makeup' | 'result';
+type Phase = 'title' | 'book' | 'intro' | 'skin' | 'makeup' | 'result' | 'faces' | 'builder';
 type SkinTool = 'finger' | 'pinzette' | 'dampf' | 'tissue' | 'cloth';
 type MakeupTool = 'paint' | 'eraser' | 'cloth';
 type Focus = 'home' | 'face' | 'eyes' | 'lips';
@@ -93,16 +95,6 @@ const SKIN_HINT: Record<SkinTool, string> = {
   cloth: 'Wisch über den Spiegel.',
 };
 
-/** Scrolls a row just far enough to show the chosen thing completely. */
-function reveal(el: HTMLElement | null): void {
-  const row = el?.parentElement;
-  if (!el || !row) return;
-  const box = row.getBoundingClientRect();
-  const b = el.getBoundingClientRect();
-  if (b.left < box.left) row.scrollLeft += b.left - box.left - 12;
-  else if (b.right > box.right) row.scrollLeft += b.right - box.right + 12;
-}
-
 /** What one customer's skin gave you. */
 function newStats() {
   return { popped: 0, clean: 0, messy: 0, mitesser: 0, beulen: 0, riesig: 0, zysten: 0, haare: 0 };
@@ -145,6 +137,10 @@ export class Game {
   private cur: Customer | null = null;
   /** her face before you start, for the before-and-after picture */
   private before = '';
+  /** make-up just for fun: no order, no clock, no money. The id its photo gets. */
+  private free: string | null = null;
+  /** the photo you tapped last among your own faces */
+  private faceKey = '';
 
   // elements
   private app: HTMLElement;
@@ -380,6 +376,10 @@ export class Game {
   private renderTop(): void {
     clear(this.top);
     if (this.phase === 'title') return;
+    if (this.free || this.phase === 'faces' || this.phase === 'builder') {
+      this.top.append(h('span', { class: 'plate' }, 'Frei schminken'));
+      return;
+    }
     const timer = this.cur?.timeLimit && (this.phase === 'skin' || this.phase === 'makeup') ? h('span', { class: 'plate timer', role: 'timer' }) : null;
     this.top.append(h('span', { class: 'plate' }, `Tag ${this.save.day}`));
     if (timer) this.top.append(timer);
@@ -444,6 +444,7 @@ export class Game {
   // ================================================================ title
 
   private showTitle(): void {
+    this.free = null;
     this.setPhase('title');
     this.stage.setCustomer(null);
     this.stage.markers = false;
@@ -468,6 +469,7 @@ export class Game {
         'div',
         { class: 'title-table' },
         button(fresh ? 'Salon öffnen' : `Weiter mit Tag ${this.save.day}`, () => this.showBook(), { class: 'btn primary big' }),
+        button('Frei schminken', () => this.showFaces(), { class: 'btn' }),
         h(
           'div',
           { class: 'row' },
@@ -872,7 +874,7 @@ export class Game {
   // ================================================================ make-up
 
   private ownedIn(cat: Category): Product[] {
-    return PRODUCTS.filter((p) => p.category === cat && this.save.owned.includes(p.id));
+    return PRODUCTS.filter((p) => p.category === cat && (this.free || this.save.owned.includes(p.id)));
   }
 
   private startMakeup(): void {
@@ -928,7 +930,7 @@ export class Game {
         }),
       );
     }
-    const missing = PRODUCTS.filter((p) => p.category === this.category && p.price >= 0 && !this.save.owned.includes(p.id)).length;
+    const missing = this.free ? 0 : PRODUCTS.filter((p) => p.category === this.category && p.price >= 0 && !this.save.owned.includes(p.id)).length;
     if (missing > 0) shelf.append(button(`${missing} mehr im Laden`, () => this.openShop(), { class: 'shelf-more' }));
 
     const p = this.product();
@@ -1113,6 +1115,7 @@ export class Game {
     buzz(20);
     const bell = this.tableUi.querySelector('.bell');
     bell?.classList.add('ring');
+    if (this.free) return this.finishFree(c, this.free);
     this.analysis = paint.analyze(sim.pimples, c.look.skin.base, c.scars);
     const skin: SkinStats = {
       total: sim.pimples.length,
@@ -1296,6 +1299,163 @@ export class Game {
     sfx.sfxCoins(3);
     this.renderTop();
     void this.showNews();
+  }
+
+  // ================================================================ make-up just for fun
+
+  /** Your faces as photos on the mirror. */
+  private showFaces(): void {
+    sfx.sfxPaper();
+    this.free = null;
+    this.cur = null;
+    this.setPhase('faces');
+    this.stage.setCustomer(null);
+    clear(this.noteBox);
+    clear(this.centerBox);
+    this.quiet();
+    const faces = this.save.faces;
+    const chosen = faces.find((f) => f.id === this.faceKey) ?? faces[0];
+    this.hint(faces.length ? null : 'Bau dir ein Gesicht. Dich selbst oder wen du magst.');
+    this.centerBox.append(
+      h(
+        'div',
+        { class: 'faces' },
+        ...faces.map((f, i) =>
+          button(
+            [h('img', { src: this.facePicture(f), alt: '' }), h('span', { class: 'polaroid-name' }, f.name)],
+            () => {
+              this.faceKey = f.id;
+              this.showFaces();
+            },
+            {
+              class: `polaroid face${f === chosen ? ' on' : ''}`,
+              style: { '--tilt': `${((i * 37) % 7) - 3}deg` } as unknown as Partial<CSSStyleDeclaration>,
+              'aria-pressed': String(f === chosen),
+            },
+          ),
+        ),
+      ),
+    );
+    this.centerBox.querySelector('.face.on')?.scrollIntoView({ block: 'nearest' });
+
+    const room = faces.length < MAX_FACES;
+    const fresh = button('Neues Gesicht', () => this.showBuilder(newFace(`g${Date.now()}`)), { class: `btn${chosen ? '' : ' primary big'}`, disabled: !room });
+    const surprise = button('Überrasch mich', () => this.startFree(surpriseFace(Math.floor(Math.random() * 1e9))), { class: 'btn' });
+    const menu = button('Menü', () => this.showTitle(), { class: 'btn' });
+    clear(this.tableUi);
+    const table = h('div', { class: 'title-table faces-table' });
+    if (chosen) {
+      const remove = button('Löschen', () => {
+        sfx.sfxClick();
+        if (!remove.dataset.armed) {
+          remove.dataset.armed = '1';
+          remove.textContent = 'Wirklich?';
+          remove.classList.add('danger');
+          return;
+        }
+        this.save = { ...this.save, faces: faces.filter((f) => f !== chosen) };
+        this.persist();
+        this.showFaces();
+      }, { class: 'btn' });
+      const edit = button('Ändern', () => this.showBuilder({ ...chosen, parts: { ...chosen.parts } }), { class: 'btn' });
+      table.append(
+        button(`${chosen.name} schminken`, () => this.startFree(chosen), { class: 'btn primary big' }),
+        h('div', { class: 'row' }, edit, remove, fresh),
+        h('div', { class: 'row' }, surprise, menu),
+      );
+    } else table.append(fresh, h('div', { class: 'row' }, surprise, menu));
+    this.tableUi.append(table);
+  }
+
+  private facePicture(f: FaceDesign): string {
+    const key = JSON.stringify(f.parts);
+    let url = this.portraits.get(key);
+    if (!url) {
+      const wall = decorById(this.save.decor.wall)!.colors;
+      url = quickPortrait(faceCustomer(f), 200, [wall[2], wall[3]], true).toDataURL('image/jpeg', 0.85);
+      this.portraits.set(key, url);
+    }
+    return url;
+  }
+
+  private showBuilder(face: FaceDesign): void {
+    sfx.sfxClick();
+    this.setPhase('builder');
+    this.hint(null);
+    clear(this.centerBox);
+    this.stage.setCustomer(faceCustomer(face));
+    clear(this.noteBox);
+    this.noteBox.append(nameNote(face));
+    clear(this.tableUi);
+    this.tableUi.append(
+      builderTable(face, {
+        change: () => this.stage.setLook(designLook(face)),
+        cancel: () => this.showFaces(),
+        done: () => {
+          const old = this.save.faces;
+          const free = Array.from({ length: MAX_FACES + 1 }, (_, i) => `Gesicht ${i + 1}`).find((n) => !old.some((f) => f.name === n))!;
+          const done = { ...face, name: face.name || free };
+          this.save = { ...this.save, faces: old.some((f) => f.id === face.id) ? old.map((f) => (f.id === face.id ? done : f)) : [done, ...old] };
+          this.persist();
+          this.faceKey = face.id;
+          this.showFaces();
+        },
+      }),
+    );
+  }
+
+  private startFree(face: FaceDesign): void {
+    const c = faceCustomer(face);
+    this.free = `frei-${Date.now()}`;
+    this.cur = c;
+    this.stage.setCustomer(c);
+    this.stage.startSkin();
+    this.before = photoOf(this.stage);
+    this.hint(null);
+    clear(this.centerBox);
+    clear(this.noteBox);
+    this.startMakeup();
+  }
+
+  private finishFree(c: Customer, id: string): void {
+    this.stage.zoomHome(0.5);
+    this.stage.expr = { eyes: 'happy', browLift: 0.4, look: [0, 0] };
+    const photo: Photo = { id, name: c.name, title: '', kisses: 0, day: this.save.day, img: photoOf(this.stage), before: this.before, free: true };
+    const again = this.save.photos.some((p) => p.id === id);
+    const totals = { ...this.save.totals, free: this.save.totals.free + (again ? 0 : 1) };
+    this.save = addPhoto(this.rewards({ ...this.save, totals }), photo);
+    this.persist();
+    window.setTimeout(() => {
+      this.setPhase('result');
+      this.hint(null);
+      this.say(pick(['Oh, wow!', 'Gefällt mir!', 'Mutig! Ich mag das.', 'Das ist mal was anderes!']), 4);
+      clear(this.centerBox);
+      this.centerBox.append(
+        h('div', { class: 'result-photo' }, h('figure', { class: 'polaroid drop' }, h('img', { src: photo.img, alt: `Foto von ${c.name}` }), h('figcaption', {}, h('span', { class: 'polaroid-name' }, c.name)))),
+      );
+      clear(this.tableUi);
+      this.tableUi.append(
+        h(
+          'div',
+          { class: 'title-table' },
+          h('p', { class: 'table-text' }, 'Das Foto ist jetzt in deinem Album.'),
+          button('Foto teilen', () => this.openPhoto(photo), { class: 'btn' }),
+          h('div', { class: 'row' }, button('Weiter schminken', () => this.backToMakeup(), { class: 'btn' }), button('Fertig', () => this.showFaces(), { class: 'btn primary' })),
+        ),
+      );
+      void this.showNews();
+    }, 450);
+  }
+
+  /** After the photo: go on with the same face. */
+  private backToMakeup(): void {
+    sfx.sfxClick();
+    this.quiet();
+    clear(this.centerBox);
+    this.stage.expr = { eyes: 'open', browLift: 0, look: [0, 0] };
+    this.stage.invalidate();
+    this.setPhase('makeup');
+    this.renderMakeupTable();
   }
 
   private leaveCustomer(): void {

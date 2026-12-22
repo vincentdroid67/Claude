@@ -16,6 +16,8 @@ import { checkQuests, makeQuests, questDef } from '../src/game/quests';
 import { STICKERS, newStickers } from '../src/game/stickers';
 import { photoFileName } from '../src/ui/photo-card';
 import { BROW_TYPES, browParts, browShape } from '../src/data/brows';
+import { FACE_GROUPS, MAX_FACES, designLook, faceList, newFace, randomParts, surpriseFace } from '../src/game/faces';
+import { makeRng } from '../src/game/rng';
 
 const a = (patch: Partial<Analysis>): Analysis => ({ ...EMPTY_ANALYSIS, ...patch });
 
@@ -455,5 +457,50 @@ describe('save', () => {
     for (let i = 0; i < MAX_PHOTOS + 5; i++) s = addPhoto(s, { id: `p${i}`, name: 'A', title: 'B', kisses: 2, day: 1, img: 'data:' });
     expect(s.photos).toHaveLength(MAX_PHOTOS);
     expect(s.photos[0].id).toBe(`p${MAX_PHOTOS + 4}`);
+  });
+});
+
+describe('own faces', () => {
+  const parts = FACE_GROUPS.flatMap((g) => g.parts);
+
+  it('every choice gives a complete look', () => {
+    const keys = Object.keys(designLook(newFace('a'))).sort();
+    for (const p of parts)
+      for (const o of p.options) {
+        const face = newFace('a');
+        const look = designLook({ ...face, parts: { ...face.parts, [p.id]: o.id } });
+        expect(Object.keys(look).sort(), `${p.id} ${o.id}`).toEqual(keys);
+        for (const [k, v] of Object.entries(look)) expect(v, k).not.toBeUndefined();
+        expect(look.browColor).toMatch(/^#[0-9a-f]{6}$/i);
+      }
+  });
+
+  it('has no two options with the same id', () => {
+    for (const p of parts) expect(new Set(p.options.map((o) => o.id)).size, p.id).toBe(p.options.length);
+    expect(new Set(parts.map((p) => p.id)).size).toBe(parts.length);
+  });
+
+  it('a scarf has its own colour, the brows keep the colour of the hair', () => {
+    const face = newFace('a');
+    const blond = designLook({ ...face, parts: { ...face.parts, haarfarbe: 'blond' } });
+    const withScarf = designLook({ ...face, parts: { ...face.parts, haarfarbe: 'blond', frisur: 'kopftuch', tuch: 'olive' } });
+    expect(withScarf.hairColor).toBe('#7D8C53');
+    expect(withScarf.browColor).toBe(blond.browColor);
+  });
+
+  it('survives a save file and repairs broken faces', () => {
+    const face = { ...surpriseFace(5), name: 'Mika' };
+    const s = normalize({ faces: [face, face, null, 'x', { id: 'b', name: 'Ein viel zu langer Name', parts: { haut: 'lila' } }] });
+    expect(s.faces).toHaveLength(2);
+    expect(s.faces[0]).toEqual(face);
+    expect(s.faces[1].name).toHaveLength(14);
+    expect(s.faces[1].parts).toEqual(newFace('b').parts);
+    expect(faceList(Array.from({ length: 40 }, (_, i) => newFace(`f${i}`)))).toHaveLength(MAX_FACES);
+    expect(unpackSave(packSave({ ...defaultSave(1), faces: [face] }, new Date()).text)!.faces).toEqual([face]);
+  });
+
+  it('chance gives many different faces', () => {
+    const r = makeRng(3);
+    expect(new Set(Array.from({ length: 30 }, () => JSON.stringify(randomParts(r)))).size).toBe(30);
   });
 });

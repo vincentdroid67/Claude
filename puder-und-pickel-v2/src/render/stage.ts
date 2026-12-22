@@ -12,6 +12,7 @@ import {
   NEUTRAL,
   type FaceGeo,
   type Expression,
+  type Look,
 } from './face';
 import { PaintLayers } from './paint';
 import { PimpleSim } from './pimples';
@@ -170,6 +171,13 @@ export class Stage implements Projector {
     this.cam = { ...home };
     this.camTo = { ...home };
     this.camT = 1;
+    this.dirty = true;
+  }
+
+  /** Another look for whoever sits there. The camera stays. */
+  setLook(look: Look): void {
+    this.geo = buildFace(look);
+    this.buildCaches();
     this.dirty = true;
   }
 
@@ -394,8 +402,8 @@ export class Stage implements Projector {
   }
 }
 
-/** Renders a customer's face without a stage (for appointment notes). */
-export function quickPortrait(c: Customer, size: number, wall: [string, string] = DEFAULT_ROOM.wall): HTMLCanvasElement {
+/** Renders a customer's face without a stage. Close up for the small appointment notes, or the whole head. */
+export function quickPortrait(c: Customer, size: number, wall: [string, string] = DEFAULT_ROOM.wall, whole = false): HTMLCanvasElement {
   const out = canvas(size, size);
   const ctx = out.getContext('2d')!;
   const g = buildFace(c.look);
@@ -404,8 +412,8 @@ export function quickPortrait(c: Customer, size: number, wall: [string, string] 
   bg.addColorStop(1, wall[1]);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, size, size);
-  const k = size / 330;
-  ctx.setTransform(k, 0, 0, k, -35 * k, -30 * k);
+  const k = size / (whole ? 390 : 330);
+  ctx.setTransform(k, 0, 0, k, (whole ? -5 : -35) * k, (whole ? -46 : -30) * k);
   setPixelScale(k);
   drawBack(ctx, g);
   drawSkin(ctx, g);

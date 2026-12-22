@@ -3,6 +3,7 @@
 import { PRODUCTS, STARTER_PRODUCTS, productById } from '../data/catalog';
 import { TOOLS, toolById } from '../data/tools';
 import { DECOR, DEFAULT_DECOR, decorById, type DecorSlot } from '../data/decor';
+import { faceList, type FaceDesign } from './faces';
 
 export interface Photo {
   id: string;
@@ -46,6 +47,7 @@ export const COUNTER_KEYS = [
   'difficult',
   'promi',
   'questsDone',
+  'free',
 ] as const;
 export type CounterKey = (typeof COUNTER_KEYS)[number];
 export type Counters = Record<CounterKey, number>;
@@ -99,6 +101,8 @@ export interface SaveData {
   plan: { day: number; visits: { id: string; chapter: number; slot: number }[] } | null;
   quests: { day: number; list: Quest[]; bonus: boolean };
   stickers: string[];
+  /** faces you built yourself, newest first */
+  faces: FaceDesign[];
 }
 
 export const SAVE_KEY = 'puder-und-pickel:v2';
@@ -134,6 +138,7 @@ export function defaultSave(seedBase = Math.floor(Math.random() * 1e9)): SaveDat
     plan: null,
     quests: { day: 0, list: [], bonus: false },
     stickers: [],
+    faces: [],
   };
 }
 
@@ -285,6 +290,7 @@ export function normalize(raw: unknown): SaveData {
       bonus: quests.bonus === true,
     },
     stickers: strings(r.stickers),
+    faces: faceList(r.faces),
   };
 }
 

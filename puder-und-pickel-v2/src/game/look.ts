@@ -41,6 +41,14 @@ export function randomBrow(seed: number, age: number): BrowType {
   return pickWeighted(r, Object.keys(weights) as BrowType[], (b) => weights[b]);
 }
 
+/** Brows are a bit darker than the hair. Dyed hair and scarves show the natural colour. */
+export function browColorFor(hairColor: string, toneIndex: number, scarf = false): string {
+  const natural = scarf || hairColor === HAIR_COLORS.rosa || hairColor === HAIR_COLORS.petrol ? (toneIndex >= 3 ? HAIR_COLORS.schwarz : HAIR_COLORS.dunkelbraun) : hairColor;
+  if (hairColor === HAIR_COLORS.grau) return '#6E655C';
+  if (hairColor === HAIR_COLORS.platin || hairColor === HAIR_COLORS.blond) return mix(HAIR_COLORS.blond, '#5E3A22', 0.55);
+  return darken(natural, 0.08);
+}
+
 export function randomLook(r: Rng, seed: number, age: number): Look {
   const toneIndex = int(r, 0, SKIN_TONES.length - 1);
   const skin = SKIN_TONES[toneIndex];
@@ -68,12 +76,7 @@ export function randomLook(r: Rng, seed: number, age: number): Look {
   else if (dark || toneIndex >= 4) hairColor = pick(r, [HAIR_COLORS.schwarz, HAIR_COLORS.schwarz, HAIR_COLORS.dunkelbraun]);
   else hairColor = pick(r, [HAIR_COLORS.schwarz, HAIR_COLORS.dunkelbraun, HAIR_COLORS.braun, HAIR_COLORS.braun, HAIR_COLORS.kupfer, HAIR_COLORS.blond]);
 
-  const naturalHair = hair === 'kopftuch' || hairColor === HAIR_COLORS.rosa || hairColor === HAIR_COLORS.petrol
-    ? (dark || toneIndex >= 3 ? HAIR_COLORS.schwarz : HAIR_COLORS.dunkelbraun)
-    : hairColor;
-  const browColor = hairColor === HAIR_COLORS.grau ? '#6E655C'
-    : hairColor === HAIR_COLORS.platin || hairColor === HAIR_COLORS.blond ? mix(HAIR_COLORS.blond, '#5E3A22', 0.55)
-    : darken(naturalHair, 0.08);
+  const browColor = browColorFor(hairColor, toneIndex, hair === 'kopftuch');
 
   const neckline = pick<Neckline>(r, ['rund', 'v', 'schulterfrei', 'rollkragen', 'rund', 'v']);
   const earrings = pick<Earrings>(r, ['keine', 'creolen', 'stecker', 'tropfen', 'creolen']);
