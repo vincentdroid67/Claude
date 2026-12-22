@@ -6,6 +6,7 @@ import { mix, darken, lighten, rgba } from '../game/color';
 import { makeRng } from '../game/rng';
 import { HAIR, type HairStyle } from './hair';
 import { drawBeard, drawStubble, type BeardType } from './beard';
+import { drawHeadband, type BandId } from './headband';
 import { SLIT, browParts, browShape, isBushy, type BrowType } from '../data/brows';
 
 export const FACE_W = 400;
@@ -65,6 +66,7 @@ export interface Look {
   freckles: number; // 0 - 1
   mole: Pt | null;
   beard?: BeardType;
+  band?: BandId;
   age: number;
 }
 
@@ -921,6 +923,7 @@ export function drawHairFront(ctx: CanvasRenderingContext2D, g: FaceGeo): void {
   drawBeard(ctx, g);
   HAIR[g.look.hair].front?.(ctx, g);
   drawEarrings(ctx, g);
+  drawHeadband(ctx, g);
 }
 
 function drawLashes(ctx: CanvasRenderingContext2D, e: EyeGeo, m: number, color: string): void {

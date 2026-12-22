@@ -2,10 +2,10 @@
 
 import { Stage, quickPortrait } from '../render/stage';
 import { STEAM_NEEDED, type Pimple, type PimpleEvent } from '../render/pimples';
-import { RAINBOW } from '../render/paint';
+import { RAINBOW, STAR } from '../render/paint';
 import { drawPowderBrush } from '../render/brush';
 import type { PimpleKind } from '../game/customer';
-import { CATEGORIES, PRODUCTS, RARE_PRODUCTS, productById, tierOf, type Category, type Kind, type Product } from '../data/catalog';
+import { ADVENT_PRODUCTS, CATEGORIES, PRODUCTS, RARE_PRODUCTS, productById, tierOf, type Category, type Kind, type Product } from '../data/catalog';
 import { TOOLS, type ToolId } from '../data/tools';
 import { SENSITIVE_ZONE, traitById } from '../data/traits';
 import { regularById } from '../data/regulars';
@@ -15,9 +15,10 @@ import { STICKERS, newStickers } from '../game/stickers';
 import { REGULARS } from '../data/regulars';
 import { DECOR, decorById, type DecorSlot } from '../data/decor';
 import { isBrowType } from '../data/brows';
-import { generateDay, type Customer } from '../game/customer';
+import { feastCustomer, generateDay, type Customer } from '../game/customer';
 import { checkReq, evaluate, EMPTY_ANALYSIS, type Analysis, type SkinStats, type Verdict } from '../game/evaluate';
 import { TREATMENTS, isTreatment, reqLabel, type Treatment } from '../game/orders';
+import { doorOn, feastOn, openDoor, openedDoors, viewOn, waitingDoors } from '../game/season';
 import { addPhoto, buy, defaultSave, getStore, loadSave, newCounters, normalize, placeDecor, writeSave, COUNTER_KEYS, SAVE_KEY, type Counters, type Photo, type SaveData } from '../game/save';
 import { lighten, mix } from '../game/color';
 import { breakable, genitive } from '../game/words';
@@ -27,6 +28,7 @@ import { MAX_FACES, designLook, faceCustomer, newFace, surpriseFace, type FaceDe
 import { button, clear, euro, h, reducedMotion, reveal, wait } from './dom';
 import { download, pickFile } from './files';
 import { photoCard, photoFileName } from './photo-card';
+import { calendar, calendarTag } from './advent';
 import { builderTable, nameNote } from './builder';
 import { Treatments, type SkinTool } from './treatments';
 import { BELL, ICONS, browArt, bulbGlow, bulbSvg, decorArt, heartSvg, kissSvg, productArt, stickerArt, tableTop } from './art';
@@ -205,6 +207,7 @@ export class Game {
   private streak = 0;
   /** news after a customer: tasks done, presents, stickers */
   private news: string[] = [];
+  private sheetClosed: (() => void) | null = null;
   private albumTab: 'sticker' | 'kundinnen' | 'fotos' = 'sticker';
   private toastBox!: HTMLElement;
   // customers in a hurry
@@ -262,6 +265,11 @@ export class Game {
       if (document.hidden) {
         sfx.sfxSquish(0);
         this.persist();
+      } else if (this.phase === 'title' && this.sheet.hidden) {
+        // the app may have slept for days: another season, another guest, another door
+        this.applyDecor();
+        this.loadDay();
+        this.hangCalendar();
       }
     });
     window.addEventListener('popstate', () => {
@@ -291,7 +299,7 @@ export class Game {
       el.innerHTML = bulbSvg(lighten(c, 0.5));
       el.style.boxShadow = bulbGlow(c);
     });
-    this.stage.setRoom({ wall: [wall[2], wall[3]], light: bulbs.length === 1 ? bulbs[0] : '#FFE2A0', items: d.items });
+    this.stage.setRoom({ wall: [wall[2], wall[3]], light: bulbs.length === 1 ? bulbs[0] : '#FFE2A0', items: d.items, view: viewOn(new Date()) });
     this.portraits.clear();
     // the notes on the mirror show the new wall too
     if (this.phase === 'book') this.centerBox.querySelectorAll<HTMLImageElement>('.appt-face').forEach((img, i) => (img.src = this.portraitOf(this.day[i])));
@@ -309,12 +317,16 @@ export class Game {
   }
 
   private loadDay(): void {
-    // which regulars come is decided once, when the day begins
-    if (this.save.plan?.day !== this.save.day) {
-      this.save = { ...this.save, plan: { day: this.save.day, visits: planDay(this.save.day, this.save.regulars, this.save.seedBase) } };
+    // which regulars come is decided once, when the day begins. The feast may still change until the first customer is done.
+    const plan = this.save.plan?.day === this.save.day ? this.save.plan : null;
+    const feast = this.save.day > 1 ? feastOn(new Date()) : undefined; // day 1 stays simple
+    if (!plan || (plan.feast !== feast && !this.save.today.length)) {
+      const visits = plan?.visits ?? planDay(this.save.day, this.save.regulars, this.save.seedBase);
+      // other customers need other tasks
+      this.save = { ...this.save, plan: { day: this.save.day, visits, ...(feast ? { feast } : {}) }, quests: { ...this.save.quests, day: 0 } };
       this.persist();
     }
-    const visits = this.save.plan!.visits;
+    const { visits, feast: guest } = this.save.plan!;
     const theirs = visits.map((v) => regularById(v.id)?.chapters[v.chapter]?.occasion).filter((o): o is string => !!o);
     const day = generateDay(this.save.day, this.save.dayOwned, this.save.seedBase, theirs);
     const taken = new Set<number>();
@@ -325,6 +337,12 @@ export class Game {
       const slot = day[v.slot].trait || taken.has(v.slot) ? ([0, 1, 2].find((i) => !taken.has(i) && !day[i].trait) ?? v.slot) : v.slot;
       taken.add(slot);
       day[slot] = regularCustomer(reg, this.save.regulars[v.id] ?? newRegularState(reg), v.chapter, this.save.day, this.save.dayOwned);
+    }
+    // while a feast is on, one guest a day gets ready for it. Regulars keep their place.
+    if (guest) {
+      const free = [1, 2, 0].filter((i) => !day[i].regular);
+      const slot = free.find((i) => !day[i].trait) ?? free[0];
+      day[slot] = feastCustomer(guest, this.save.day, this.save.dayOwned, this.save.seedBase, day.map((c) => c.name));
     }
     this.day = day;
     this.portraits.clear();
@@ -475,6 +493,7 @@ export class Game {
         h('p', { class: 'logo-sub' }, 'Salon für harte Fälle'),
       ),
     );
+    this.hangCalendar();
     clear(this.tableUi);
     const fresh = this.save.totals.customers === 0 && this.save.today.length === 0 && this.save.day === 1;
     this.tableUi.append(
@@ -492,6 +511,33 @@ export class Game {
         ),
       ),
     );
+  }
+
+  /** In December a small advent calendar hangs on the mirror. */
+  private hangCalendar(): void {
+    this.centerBox.querySelector('.advent-tag')?.remove();
+    const now = new Date();
+    const door = doorOn(now);
+    if (door) this.centerBox.append(calendarTag(door, waitingDoors(this.save, now), () => this.openAdvent(door)));
+  }
+
+  private openAdvent(today: number): void {
+    const open = (door: number) => {
+      const res = openDoor(this.save, door, new Date());
+      if (!res) return null;
+      // a new sticker is told when the calendar is closed
+      this.save = this.rewards(res.save);
+      this.persist();
+      if (decorById(res.gift.item ?? '')) this.applyDecor();
+      sfx.sfxPaper();
+      window.setTimeout(() => (res.got === 'money' ? sfx.sfxCoins(3) : sfx.sfxKiss()), reducedMotion() ? 0 : 420);
+      buzz(20);
+      return res;
+    };
+    this.openSheet('Adventskalender', calendar(today, openedDoors(this.save, new Date()), open), () => {
+      this.hangCalendar();
+      void this.showNews();
+    });
   }
 
   // ================================================================ appointment book
@@ -530,6 +576,7 @@ export class Game {
         ),
         c.trait && !done ? h('span', { class: 'trait-tape' }, traitById(c.trait)!.label) : null,
         c.regular && !done ? h('span', { class: 'trait-tape regular-tape' }, `Stammkundin ${c.regular.chapter + 1}/${c.regular.of}`) : null,
+        c.feast && !done ? h('span', { class: 'trait-tape feast-tape' }, 'Fest-Gast') : null,
         done ? h('span', { class: 'stamp', html: `Fertig<span class="stamp-kisses">${[0, 1, 2].map((k) => kissSvg(k < done.kisses)).join('')}</span>` }) : null,
       );
       if (!done) note.addEventListener('click', () => this.startCustomer(c));
@@ -650,7 +697,7 @@ export class Game {
     if (!c) return;
     const list = h('ul', { class: 'reqs' });
     c.reqs.forEach((r, i) => {
-      const li = h('li', { class: `req${this.doneReqs.has(i) ? ' done' : ''}` }, h('span', { class: 'box', 'aria-hidden': 'true' }), h('span', {}, reqLabel(r)));
+      const li = h('li', { class: `req${this.doneReqs.has(i) ? ' done' : ''}` }, h('span', { class: 'box', 'aria-hidden': 'true' }), h('span', {}, breakable(reqLabel(r))));
       this.reqEls.push(li);
       list.append(li);
     });
@@ -1143,6 +1190,7 @@ export class Game {
     const shade = p.shades[this.shadeOf[p.id] ?? 0];
     // the stencil has a shape, not a colour
     if (p.kind === 'stencil') return shade.family;
+    if (shade.family === 'stern') return STAR + shade.hex;
     return shade.family === 'regenbogen' ? RAINBOW : shade.hex;
   }
 
@@ -1252,6 +1300,7 @@ export class Game {
       steamed: sim.steamed ? 1 : 0,
       regulars: reg ? 1 : 0,
       difficult: trait ? 1 : 0,
+      feasts: c.feast ? 1 : 0,
       promi: c.trait === 'promi' ? 1 : 0,
       browshapes: this.analysis.browTypes.every((t) => t !== c.look.brow) ? 1 : 0,
       plucked: this.treat?.plucked,
@@ -1818,8 +1867,9 @@ export class Game {
 
   // ================================================================ sheets: shop, photos, settings
 
-  private openSheet(title: string, body: HTMLElement): void {
+  private openSheet(title: string, body: HTMLElement, onClose: (() => void) | null = null): void {
     const another = !this.sheet.hidden;
+    this.sheetClosed = onClose;
     clear(this.sheet);
     const panel = h(
       'div',
@@ -1857,6 +1907,9 @@ export class Game {
     }
     this.renderTop();
     if (this.phase === 'makeup') this.renderMakeupTable();
+    const done = this.sheetClosed;
+    this.sheetClosed = null;
+    done?.();
   }
 
   private openShop(tab = this.shopTab): void {
@@ -1906,7 +1959,7 @@ export class Game {
         }
       }
       body.append(h('h3', {}, 'Seltene Schätze'), h('p', { class: 'shop-note' }, 'Kann man nicht kaufen. Schaff alle 3 Tagesaufgaben, dann bekommst du eins geschenkt.'));
-      for (const p of RARE_PRODUCTS) {
+      for (const p of [...RARE_PRODUCTS, ...ADVENT_PRODUCTS.filter((x) => this.save.owned.includes(x.id))]) {
         const owned = this.save.owned.includes(p.id);
         body.append(row(art(productArt(p.drawing, colorsOf(p))), productText(p), h('span', { class: `tag ${owned ? 'owned' : 'reward'}` }, owned ? 'Hast du' : 'Geschenk'), owned));
       }
@@ -1931,7 +1984,7 @@ export class Game {
       ];
       for (const [slot, title] of groups) {
         body.append(h('h3', {}, title));
-        for (const item of DECOR.filter((x) => x.slot === slot)) {
+        for (const item of DECOR.filter((x) => x.slot === slot && (x.price >= 0 || d.owned.includes(x.id)))) {
           const owned = d.owned.includes(item.id);
           const inUse = slot === 'item' ? d.items.includes(item.id) : d[slot] === item.id;
           const pic =

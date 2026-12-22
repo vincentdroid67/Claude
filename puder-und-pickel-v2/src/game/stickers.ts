@@ -4,7 +4,7 @@ import { REGULARS } from '../data/regulars';
 import type { SaveData } from './save';
 import { genitive } from './words';
 
-export type Glyph = 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book' | 'mask' | 'strip' | 'brow' | 'face';
+export type Glyph = 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book' | 'mask' | 'strip' | 'brow' | 'face' | 'door' | 'rocket';
 
 export interface Sticker {
   id: string;
@@ -60,6 +60,8 @@ export const STICKERS: Sticker[] = [
   { id: 'promi', name: 'Promi-Glanz', hint: 'Schmink einen Promi.', glyph: 'crown', color: '#F3D58A', has: (s) => s.totals.promi >= 1 },
   { id: 'aufgaben', name: 'Fleißig', hint: 'Schaff 15 Tagesaufgaben.', glyph: 'list', color: '#C7E3A5', has: (s) => s.totals.questsDone >= 15 },
   { id: 'herzen', name: 'Lieblings-Salon', hint: 'Hol 5 Herzen bei einer Stammkundin.', glyph: 'heart', color: '#E05A7A', has: (s) => Object.values(s.regulars).some((r) => r.hearts >= 5) },
+  { id: 'feste', name: 'Feste feiern', hint: 'Schmink 5 Fest-Gäste.', glyph: 'rocket', color: '#8CB4E8', has: (s) => s.totals.feasts >= 5 },
+  { id: 'tuerchen', name: 'Türchen auf', hint: 'Mach im Dezember 12 Türchen auf.', glyph: 'door', color: '#E2687A', has: (s) => s.advent.opened.length >= 12 },
   // the stories
   story('lena', 'Lenas Hochzeit', '#F6C1D0'),
   story('mai', 'Mais Abschluss', '#A9CBFF'),

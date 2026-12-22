@@ -2,6 +2,7 @@
 
 import { SKIN_TONES, type Look } from '../render/face';
 import { HAIR, HAIR_STYLES } from '../render/hair';
+import { BANDS, BAND_IDS } from '../render/headband';
 import { BROW_TYPES } from '../data/brows';
 import { EYE_COLORS, HAIR_COLORS, SCARF_COLORS, TOP_COLORS, browColorFor } from './look';
 import { chance, hashString, makeRng, pick, type Rng } from './rng';
@@ -179,6 +180,7 @@ export const FACE_GROUPS: FaceGroup[] = [
           { id: 'tropfen', name: 'Tropfen', look: { earrings: 'tropfen' } },
         ],
       },
+      { id: 'haarreif', name: 'Haarreif', options: [{ id: 'keiner', name: 'Keiner', look: {} }, ...BAND_IDS.map((band) => ({ id: band, name: BANDS[band].name, look: { band } }))] },
     ],
   },
 ];
@@ -198,9 +200,10 @@ export function newFace(id: string): FaceDesign {
 
 const FREE_NAMES = ['Alex', 'Charlie', 'Jona', 'Kim', 'Luca', 'Mika', 'Nico', 'Noa', 'Robin', 'Sam', 'Sascha', 'Toni'];
 
-/** Any face at all. Beards and wrinkles are not that common. */
+/** Any face at all. Beards, wrinkles and headbands are not that common. */
+const SELDOM = ['bart', 'falten', 'haarreif'];
 export function randomParts(r: Rng): Record<string, string> {
-  return Object.fromEntries(PARTS.map((p) => [p.id, (p.id === 'bart' || p.id === 'falten') && chance(r, 0.7) ? p.options[0].id : pick(r, p.options).id]));
+  return Object.fromEntries(PARTS.map((p) => [p.id, SELDOM.includes(p.id) && chance(r, 0.7) ? p.options[0].id : pick(r, p.options).id]));
 }
 
 export function surpriseFace(seed: number): FaceDesign {

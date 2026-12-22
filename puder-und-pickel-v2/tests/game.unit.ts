@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { checkReq, evaluate, kissesFor, EMPTY_ANALYSIS, type Analysis } from '../src/game/evaluate';
-import { generateCustomer, generateDay } from '../src/game/customer';
+import { feastCustomer, generateCustomer, generateDay } from '../src/game/customer';
 import { TREATMENTS, cheapestFor, isTreatment, missingFor, reqLabel, type Req, type Treatment } from '../src/game/orders';
 import { deltaEHex, mix, contrast } from '../src/game/color';
-import { buy, defaultSave, loadSave, newCounters, normalize, placeDecor, writeSave, addPhoto, MAX_PHOTOS, OLD_SAVE_KEY, SAVE_KEY, type KeyValueStore, type RegularState } from '../src/game/save';
+import { buy, defaultSave, loadSave, newCounters, normalize, placeDecor, writeSave, addPhoto, MAX_PHOTOS, OLD_SAVE_KEY, SAVE_KEY, type KeyValueStore, type RegularState, type SaveData } from '../src/game/save';
 import { packSave, unpackSave } from '../src/game/backup';
 import { DECOR } from '../src/data/decor';
 import { tableTop } from '../src/ui/art';
-import { STARTER_PRODUCTS, PRODUCTS } from '../src/data/catalog';
+import { ADVENT_PRODUCTS, RARE_PRODUCTS, STARTER_PRODUCTS, PRODUCTS } from '../src/data/catalog';
 import { OCCASIONS } from '../src/data/occasions';
 import { TOOLS } from '../src/data/tools';
 import { PROMI_NAMES, PROMI_OCCASIONS, TRAITS, hurryTime } from '../src/data/traits';
@@ -18,9 +18,14 @@ import { STICKERS, newStickers } from '../src/game/stickers';
 import { photoFileName } from '../src/ui/photo-card';
 import { BROW_TYPES, browParts, browShape } from '../src/data/brows';
 import { FACE_GROUPS, MAX_FACES, designLook, faceList, newFace, randomParts, surpriseFace } from '../src/game/faces';
+import { FEASTS, GIFTS, doorOn, easter, feastOn, openDoor, openedDoors, viewOn, waitingDoors } from '../src/game/season';
+import { BAND_IDS } from '../src/render/headband';
 import { makeRng } from '../src/game/rng';
 
 const a = (patch: Partial<Analysis>): Analysis => ({ ...EMPTY_ANALYSIS, ...patch });
+
+/** What is left of a save after writing and reading it. */
+const loadSaveOf = (s: SaveData): SaveData => normalize(JSON.parse(JSON.stringify(s)));
 
 describe('requirements', () => {
   it('clean needs all pimples gone and marks covered', () => {
@@ -352,6 +357,122 @@ describe('daily tasks', () => {
   });
 });
 
+describe('feasts and seasons', () => {
+  const on = (day: string) => new Date(`${day}T12:00:00`);
+
+  it('know when Easter is', () => {
+    const date = (y: number) => new Date(easter(y) * 86_400_000).toISOString().slice(0, 10);
+    expect([2024, 2025, 2026, 2027].map(date)).toEqual(['2024-03-31', '2025-04-20', '2026-04-05', '2027-03-28']);
+  });
+
+  it('come on the right days', () => {
+    const days: Record<string, string | undefined> = {
+      '2026-11-30': undefined,
+      '2026-12-01': 'advent',
+      '2026-12-26': 'advent',
+      '2026-12-27': 'silvester',
+      '2026-12-31': 'silvester',
+      '2027-01-01': 'neujahr',
+      '2027-01-07': undefined,
+      '2027-02-09': 'fasching', // Shrove Tuesday
+      '2027-02-10': undefined,
+      '2027-02-14': 'valentin',
+      '2026-02-14': 'valentin', // in the middle of Fasching
+      '2026-02-17': 'fasching',
+      '2027-03-28': 'ostern',
+      '2027-03-30': undefined,
+      '2026-09-20': 'wiesn',
+      '2026-10-31': 'halloween',
+    };
+    for (const [day, feast] of Object.entries(days)) expect([day, feastOn(on(day))]).toEqual([day, feast]);
+  });
+
+  it('change the view from the window', () => {
+    const views = { '2026-12-22': 'winter', '2026-12-31': 'silvester', '2027-01-01': 'silvester', '2027-01-02': 'winter', '2027-04-10': 'fruehling', '2027-07-10': 'sommer', '2026-10-25': 'halloween', '2026-11-10': 'herbst' };
+    for (const [day, view] of Object.entries(views)) expect([day, viewOn(on(day))]).toEqual([day, view]);
+  });
+
+  it('bring a guest whose order you can always do', () => {
+    const ALL = PRODUCTS.map((p) => p.id);
+    for (const { id } of FEASTS)
+      for (let base = 1; base < 30; base++)
+        for (const owned of [STARTER_PRODUCTS, ALL]) {
+          const names = generateDay(2, owned, base).map((c) => c.name);
+          const c = feastCustomer(id, 2, owned, base, names);
+          expect(c.feast).toBe(id);
+          expect(BAND_IDS).toContain(c.look.band);
+          expect(names).not.toContain(c.name);
+          expect(missingFor(c.reqs, owned)).toEqual([]);
+          expect(c.reqs.length).toBeGreaterThanOrEqual(3);
+          expect(new Set(c.reqs.map((q) => q.kind)).size).toBe(c.reqs.length);
+          expect(feastCustomer(id, 2, owned, base, names)).toEqual(c); // the same after a restart
+        }
+  });
+
+  it('stay away on normal days', () => {
+    const feasts = OCCASIONS.filter((o) => o.feast).map((o) => o.id);
+    for (let base = 1; base < 40; base++) for (let day = 1; day <= 12; day++) for (const c of generateDay(day, PRODUCTS.map((p) => p.id), base)) expect(feasts).not.toContain(c.occasion);
+  });
+});
+
+describe('advent calendar', () => {
+  const on = (day: string) => new Date(`${day}T12:00:00`);
+  const save = defaultSave(1);
+
+  it('has 24 doors, and its things are nowhere else', () => {
+    expect(GIFTS).toHaveLength(24);
+    const items = GIFTS.flatMap((g) => g.item ?? []);
+    expect(new Set(items).size).toBe(items.length);
+    for (const p of ADVENT_PRODUCTS) expect(items).toContain(p.id);
+    for (const id of items) expect([...PRODUCTS, ...DECOR].find((x) => x.id === id)!.price).toBeLessThan(0);
+    for (const p of RARE_PRODUCTS) expect(items).not.toContain(p.id);
+    for (const g of GIFTS) expect(g.money).toBeGreaterThan(0);
+  });
+
+  it('opens a door only once and never too early', () => {
+    const day = on('2026-12-05');
+    expect(openDoor(save, 6, day)).toBeNull();
+    const first = openDoor(save, 5, day)!;
+    expect(first.save.money).toBe(save.money + 10);
+    expect(waitingDoors(first.save, day)).toBe(4);
+    expect(openDoor(first.save, 5, day)).toBeNull();
+    expect(openDoor(save, 0, day)).toBeNull();
+  });
+
+  it('is there in December only, and you can catch up until New Year', () => {
+    expect(doorOn(on('2026-11-30'))).toBeNull();
+    expect(doorOn(on('2026-12-31'))).toBe(24);
+    expect(doorOn(on('2027-01-01'))).toBeNull();
+    expect(openDoor(save, 3, on('2027-01-01'))).toBeNull();
+    expect(openDoor(save, 24, on('2026-12-31'))!.save.decor.items).toContain('christbaum');
+  });
+
+  it('puts things into the salon, and pays for what you have next year', () => {
+    const day = on('2026-12-24');
+    let s = save;
+    for (let n = 1; n <= 24; n++) s = openDoor(s, n, day)!.save;
+    expect(waitingDoors(s, day)).toBe(0);
+    for (const g of GIFTS) if (g.item) expect([...s.owned, ...s.decor.owned]).toContain(g.item);
+    expect(s.decor.bulbs).toBe('birnen-zucker');
+    expect(loadSaveOf(s)).toEqual(s);
+    expect(newStickers(s)).toContain('tuerchen');
+    const next = on('2027-12-24');
+    expect(openedDoors(s, next)).toEqual([]);
+    const again = openDoor(s, 4, next)!;
+    expect(again.got).toBe('money');
+    expect(again.save.money).toBe(s.money + 20);
+    expect(again.save.owned).toEqual(s.owned);
+  });
+
+  it('survives broken saves', () => {
+    const s = normalize({ advent: { year: 2026, opened: [1, 1, 99, 'x', 2.5] }, plan: { day: 3, visits: [], feast: 'quatsch' } });
+    expect(s.advent).toEqual({ year: 2026, opened: [1] });
+    expect(s.plan).toEqual({ day: 3, visits: [] });
+    expect(normalize({ plan: { day: 3, visits: [], feast: 'advent' } }).plan!.feast).toBe('advent');
+    expect(normalize({}).advent.opened).toEqual([]);
+  });
+});
+
 describe('stickers', () => {
   it('have unique ids and German hints', () => {
     expect(new Set(STICKERS.map((s) => s.id)).size).toBe(STICKERS.length);
@@ -527,7 +648,8 @@ describe('own faces', () => {
       for (const o of p.options) {
         const face = newFace('a');
         const look = designLook({ ...face, parts: { ...face.parts, [p.id]: o.id } });
-        expect(Object.keys(look).sort(), `${p.id} ${o.id}`).toEqual(keys);
+        // only a headband may be missing
+        expect(Object.keys(look).filter((k) => k !== 'band').sort(), `${p.id} ${o.id}`).toEqual(keys);
         for (const [k, v] of Object.entries(look)) expect(v, k).not.toBeUndefined();
         expect(look.browColor).toMatch(/^#[0-9a-f]{6}$/i);
       }

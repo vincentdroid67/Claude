@@ -10,6 +10,7 @@ import { strayHairs } from './strays';
 import type { Look } from '../render/face';
 import { BROW_TYPES } from '../data/brows';
 import type { Scar } from './save';
+import type { FeastId } from './season';
 
 export type PimpleKind = 'pustel' | 'mitesser' | 'beule' | 'riesig' | 'zyste' | 'haar';
 
@@ -70,6 +71,8 @@ export interface Customer {
   timeLimit?: number;
   /** a regular customer: which part of her story this is */
   regular?: { id: string; chapter: number; of: number };
+  /** gets ready for a feast */
+  feast?: FeastId;
 }
 
 /** Parts of a customer that stay the same, for regulars. */
@@ -127,7 +130,7 @@ export function placePimples(r: Rng, look: Look, skin: SkinType, wantBeule: bool
 
 export function generateCustomer(seed: number, day: number, owned: readonly string[], forceOccasion?: string, fixed?: Fixed): Customer {
   const r = makeRng(seed);
-  const candidates = OCCASIONS.filter((o) => o.minDay <= day);
+  const candidates = OCCASIONS.filter((o) => o.minDay <= day && !o.feast);
   const occasion = forceOccasion
     ? OCCASIONS.find((o) => o.id === forceOccasion)!
     : pickWeighted(r, candidates, (o) => {
@@ -234,6 +237,21 @@ export function addWishes(c: Customer, owned: readonly string[]): Customer {
   }
   const doable = wishes.filter((q) => missingFor([q], owned).length === 0);
   return { ...done, reqs: [...c.reqs, ...doable], pay: c.pay + doable.length * WISH_PAY };
+}
+
+/** Somebody on the way to a feast. Never wants something you cannot do yet. */
+export function feastCustomer(feast: FeastId, day: number, owned: readonly string[], seedBase: number, names: readonly string[] = []): Customer {
+  const looks = OCCASIONS.filter((o) => o.feast === feast);
+  // every day another look
+  const occasion = looks[(seedBase + day) % looks.length];
+  let seed = (seedBase * 6007 + day * 271) >>> 0;
+  let c = generateCustomer(seed, day, owned, occasion.id);
+  while (names.includes(c.name)) c = generateCustomer(++seed, day, owned, occasion.id);
+  const missing = missingFor(c.reqs, owned);
+  const reqs = c.reqs.filter((q) => !missing.includes(q));
+  // on the first days a lot is left out: then the basics count, so that three wishes remain
+  for (const kind of ['clean', 'mascara'] as const) if (reqs.length < 3 && !reqs.some((q) => q.kind === kind)) reqs.push({ kind });
+  return { ...c, id: `f${seed}`, feast, look: { ...c.look, band: occasion.band }, reqs };
 }
 
 /** The appointment book for one day. Day 1 starts gentle. `taken`: occasions the regulars bring today. */

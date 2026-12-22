@@ -49,12 +49,14 @@ export interface Product {
   name: string;
   kind: Kind;
   category: Category;
-  /** 0 = you start with it, -1 = only as a reward for the daily tasks */
+  /** 0 = you start with it, -1 = only as a present */
   price: number;
   drawing: Drawing;
   shades: Shade[];
   /** The colour comes from the customer's skin ("passt sich an"). */
   matchesSkin?: boolean;
+  /** only behind a door of the advent calendar */
+  advent?: boolean;
 }
 
 export const CATEGORIES: { id: Category; name: string }[] = [
@@ -399,9 +401,68 @@ export const PRODUCTS: Product[] = [
     drawing: 'gloss',
     shades: [s('g2', 'Goldglanz', '#F3D58A', 'klar')],
   },
+  // From the advent calendar
+  {
+    id: 'zimt-gloss',
+    name: 'Zimt-Gloss',
+    kind: 'gloss',
+    category: 'lippen',
+    price: -1,
+    advent: true,
+    drawing: 'gloss',
+    shades: [s('g3', 'Zimt', '#D08A5E', 'klar')],
+  },
+  {
+    id: 'lippen-gluehwein',
+    name: 'Lippenstift Glühwein',
+    kind: 'lipstick',
+    category: 'lippen',
+    price: -1,
+    advent: true,
+    drawing: 'tube',
+    shades: [s('p12', 'Glühwein', '#7D1433', 'beere'), s('p13', 'Zuckerstange', '#DB2B3F', 'rot')],
+  },
+  {
+    id: 'eis-glitzer',
+    name: 'Eis-Glitzer',
+    kind: 'glitter',
+    category: 'extras',
+    price: -1,
+    advent: true,
+    drawing: 'jar',
+    shades: [s('x4', 'Eis', '#BFE4FF', 'silber')],
+  },
+  {
+    id: 'stern-strass',
+    name: 'Stern-Strass',
+    kind: 'gems',
+    category: 'extras',
+    price: -1,
+    advent: true,
+    drawing: 'pot',
+    // "stern": small stars instead of round stones
+    shades: [s('y6', 'Goldstern', '#F3C94B', 'stern'), s('y7', 'Silberstern', '#E4ECF6', 'stern')],
+  },
+  {
+    id: 'palette-winter',
+    name: 'Lidschatten Winter',
+    kind: 'shadow',
+    category: 'augen',
+    price: -1,
+    advent: true,
+    drawing: 'palette',
+    shades: [
+      s('h1', 'Schneeflocke', '#E4EAF4', 'silber'),
+      s('h2', 'Eisblau', '#7FAEDB', 'blau'),
+      s('h3', 'Tanne', '#1F5A43', 'gruen'),
+      s('h4', 'Zimtstern', '#B56A35', 'kupfer'),
+    ],
+  },
 ];
 
-export const RARE_PRODUCTS = PRODUCTS.filter((p) => p.price < 0);
+/** Presents for doing all daily tasks. */
+export const RARE_PRODUCTS = PRODUCTS.filter((p) => p.price < 0 && !p.advent);
+export const ADVENT_PRODUCTS = PRODUCTS.filter((p) => p.advent);
 
 /** Shop tiers, shown as a small label on each product. */
 export function tierOf(p: Product): 'Basis' | 'Profi' | 'Luxus' | 'Selten' {

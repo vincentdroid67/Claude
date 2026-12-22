@@ -21,6 +21,7 @@ import { Steam } from './steam';
 import { Care } from './care';
 import { drawStrays } from './strays';
 import { DEFAULT_ROOM, drawRoomItems, type Room } from './room';
+import { Weather, drawStreet, drawWindow } from './window';
 import { rgba } from '../game/color';
 import type { Customer } from '../game/customer';
 import { clamp, lerp } from './geom';
@@ -29,6 +30,8 @@ const CACHE_X = -40;
 const CACHE_Y = -80;
 const CACHE_W = 480;
 const CACHE_H = 660;
+/** where a picture has to begin so that a headband fits in (face space) */
+const BAND_TOP = 22;
 
 function canvas(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -65,7 +68,14 @@ export class Stage implements Projector {
   calm = false;
   private cacheBack: HTMLCanvasElement | null = null;
   private cacheFront: HTMLCanvasElement | null = null;
+  private street: HTMLCanvasElement | null = null;
+  private weather: Weather | null = null;
+  private weatherDt = 0;
+  /** the wall with the window, and what hangs or stands in the salon */
   private bg: HTMLCanvasElement | null = null;
+  /** everything in front of the wall, kept while only the weather moves */
+  private front: HTMLCanvasElement | null = null;
+  private frontFresh = false;
   private room: Room = DEFAULT_ROOM;
   private glare: HTMLCanvasElement | null = null;
   private dirty = true;
@@ -123,7 +133,10 @@ export class Stage implements Projector {
   }
 
   homeCam(): { x: number; y: number; z: number } {
-    return { x: 200, y: 532 - this.h / (2 * this.base), z: 1 };
+    const tall = this.h / this.base;
+    // a headband needs some room at the top
+    const bottom = this.geo?.look.band ? Math.min(532, BAND_TOP + tall) : 532;
+    return { x: 200, y: bottom - tall / 2, z: 1 };
   }
 
   scale(): number {
@@ -179,10 +192,11 @@ export class Stage implements Projector {
     this.dirty = true;
   }
 
-  /** Another look for whoever sits there. The camera stays. */
+  /** Another look for whoever sits there. */
   setLook(look: Look): void {
     this.geo = buildFace(look);
     this.buildCaches();
+    if (!this.zoomed) this.zoomHome(0.25);
     this.dirty = true;
   }
 
@@ -239,6 +253,13 @@ export class Stage implements Projector {
 
   private buildBackground(): void {
     const { w, h, dpr } = this;
+    const st = canvas(w * dpr, h * dpr);
+    const out = st.getContext('2d')!;
+    out.scale(dpr, dpr);
+    drawStreet(out, w, h, this.room.view);
+    this.street = st;
+    this.weather = new Weather(w, h, this.room.view);
+
     const c = canvas(w * dpr, h * dpr);
     const ctx = c.getContext('2d')!;
     ctx.scale(dpr, dpr);
@@ -250,11 +271,12 @@ export class Stage implements Projector {
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = 'rgba(255,255,255,0.035)';
     for (let x = 0; x < w; x += 22) ctx.fillRect(x, 0, 9, h);
-    // a door frame at the side
+    // the door at the side, the shop window next to it
     ctx.fillStyle = 'rgba(10,25,24,0.35)';
     ctx.fillRect(w * 0.82, 0, w * 0.18, h);
     ctx.fillStyle = 'rgba(255,240,210,0.06)';
     ctx.fillRect(w * 0.82, 0, 4, h);
+    drawWindow(ctx, w, h, this.room.view, this.room.wall[0]);
     drawRoomItems(ctx, w, h, this.room.items);
     // warm light from the bulbs
     const warm = ctx.createRadialGradient(w * 0.5, -h * 0.1, 10, w * 0.5, -h * 0.1, h * 0.9);
@@ -263,6 +285,8 @@ export class Stage implements Projector {
     ctx.fillStyle = warm;
     ctx.fillRect(0, 0, w, h);
     this.bg = c;
+    this.front = null;
+    this.frontFresh = false;
 
     const gl = canvas(w * dpr, h * dpr);
     const g = gl.getContext('2d')!;
@@ -322,6 +346,13 @@ export class Stage implements Projector {
       }
     }
     this.clock += dt;
+    // 20 pictures a second are enough for snow. Up close nobody sees the window.
+    this.weatherDt += dt;
+    const snows = this.weather && this.weatherDt >= 1 / 20 && !this.calm && !this.zoomed;
+    if (snows) {
+      this.weather!.update(Math.min(0.2, this.weatherDt));
+      this.weatherDt = 0;
+    }
     if (this.paint?.shimmers && !this.calm) {
       // 12 pictures a second are enough for a twinkle and save battery
       this.shimmerIn -= dt;
@@ -343,7 +374,7 @@ export class Stage implements Projector {
     if (animating || this.dirty) {
       this.draw();
       this.dirty = false;
-    }
+    } else if (snows) this.drawWeather();
   }
 
   currentExpression(): Expression {
@@ -353,9 +384,36 @@ export class Stage implements Projector {
   }
 
   draw(): void {
+    this.drawRoom();
+    this.drawFront(this.ctx);
+    this.frontFresh = false;
+  }
+
+  /** Only the weather has moved. The customer is not painted again: that takes far longer. */
+  private drawWeather(): void {
+    const { ctx, w, h, dpr } = this;
+    this.front ??= canvas(w * dpr, h * dpr);
+    if (!this.frontFresh) {
+      const f = this.front.getContext('2d')!;
+      f.setTransform(1, 0, 0, 1, 0, 0);
+      f.clearRect(0, 0, this.front.width, this.front.height);
+      this.drawFront(f);
+      this.frontFresh = true;
+    }
+    this.drawRoom();
+    ctx.drawImage(this.front, 0, 0, w, h);
+  }
+
+  private drawRoom(): void {
     const { ctx, w, h, dpr } = this;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (this.street) ctx.drawImage(this.street, 0, 0, w, h);
+    this.weather?.draw(ctx);
     if (this.bg) ctx.drawImage(this.bg, 0, 0, w, h);
+  }
+
+  private drawFront(ctx: CanvasRenderingContext2D): void {
+    const { w, h, dpr } = this;
     const g = this.geo;
     if (g && this.cacheBack && this.cacheFront) {
       const s = this.scale();
@@ -393,9 +451,7 @@ export class Stage implements Projector {
     bg.addColorStop(1, this.room.wall[1]);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, size, size);
-    const k = size / 390;
-    ctx.setTransform(k, 0, 0, k, -5 * k, -46 * k);
-    setPixelScale(k);
+    frameHead(ctx, g, size);
     drawBack(ctx, g);
     drawSkin(ctx, g);
     const expr = this.paint ? { ...NEUTRAL, eyes: 'open' as const } : NEUTRAL;
@@ -410,6 +466,15 @@ export class Stage implements Projector {
   }
 }
 
+/** The whole head in a square picture: from the hair, or what sits on it, down to the chin. */
+function frameHead(ctx: CanvasRenderingContext2D, g: FaceGeo, size: number): void {
+  const top = g.look.band ? BAND_TOP : 46;
+  const tall = 436 - top;
+  const k = size / tall;
+  ctx.setTransform(k, 0, 0, k, (tall / 2 - 200) * k, -top * k);
+  setPixelScale(k);
+}
+
 /** Renders a customer's face without a stage. Close up for the small appointment notes, or the whole head. */
 export function quickPortrait(c: Customer, size: number, wall: [string, string] = DEFAULT_ROOM.wall, whole = false): HTMLCanvasElement {
   const out = canvas(size, size);
@@ -420,9 +485,12 @@ export function quickPortrait(c: Customer, size: number, wall: [string, string] 
   bg.addColorStop(1, wall[1]);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, size, size);
-  const k = size / (whole ? 390 : 330);
-  ctx.setTransform(k, 0, 0, k, (whole ? -5 : -35) * k, (whole ? -46 : -30) * k);
-  setPixelScale(k);
+  if (whole) frameHead(ctx, g, size);
+  else {
+    const k = size / 330;
+    ctx.setTransform(k, 0, 0, k, -35 * k, -30 * k);
+    setPixelScale(k);
+  }
   drawBack(ctx, g);
   drawSkin(ctx, g);
   // pimples as small red dots so you can see the skin is bad

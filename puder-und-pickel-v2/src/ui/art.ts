@@ -364,6 +364,8 @@ const GLYPHS: Record<Glyph, string> = {
   strip: `<path d="M50 48c7-6 16-8 25-5 7 3 7 19 0 22-9 3-18 1-25-4-7 5-16 7-25 4-7-3-7-19 0-22 9-3 18-1 25 5z" fill="#F7F7F2" stroke="${INK}" stroke-width="3"/>${[30, 40, 50, 60, 70].map((x, i) => `<path d="M${x - 3} ${54 + (i % 2) * 4}q1-14 3.5-20q2 7 2.5 20z" fill="#EBD991" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`).join('')}`,
   brow: `<path d="M22 52c8-14 28-22 56-8-20-6-40-2-52 14z" fill="${INK}"/><path d="M34 40l-3-7M44 36l0-8M56 35l4-7" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><path d="M34 66c10-7 22-7 32 0" stroke="${INK}" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M36 70l-4 5M46 72l-1 6M56 71l2 6M64 68l5 5" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`,
   face: `<path d="M29 46c0-14 9-22 21-22s21 8 21 22c0 16-9 29-21 29S29 62 29 46z" fill="#E7B496" stroke="${INK}" stroke-width="3"/><path d="M27 48c-2-18 8-28 23-28s25 10 23 28c-5-6-7-12-9-15-9 4-20 4-28 0-2 4-4 9-9 15z" fill="#5B3A2B" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><circle cx="42" cy="49" r="2.6" fill="${INK}"/><circle cx="58" cy="49" r="2.6" fill="${INK}"/><path d="M42 61c5 5 11 5 16 0" stroke="${CHERRY}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+  door: `<rect x="29" y="24" width="42" height="52" rx="3" fill="#FFE2A0" stroke="${INK}" stroke-width="3"/><path d="M29 24l-9 7v50l9-5z" fill="#2F5F59" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M50 64c-8-6-12-10-12-15a6 6 0 0 1 12-1 6 6 0 0 1 12 1c0 5-4 9-12 15z" fill="${CHERRY}"/>`,
+  rocket: `<path d="M50 20l4.6 13.4L68 38l-13.4 4.6L50 56l-4.6-13.4L32 38l13.4-4.6z" fill="#FFF6D6" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M50 62v17M30 52l-7 7M70 52l7 7M28 28l-6-5M72 28l6-5" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/><circle cx="50" cy="38" r="4" fill="${CHERRY}"/>`,
   book: `<path d="M50 34c-8-6-18-7-26-5v40c8-2 18-1 26 5 8-6 18-7 26-5V29c-8-2-18-1-26 5z" fill="#FFF6D6" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M50 34v40" stroke="${INK}" stroke-width="3"/><path d="M50 62c-5-4-7-6-7-9a3.5 3.5 0 0 1 7-1 3.5 3.5 0 0 1 7 1c0 3-2 5-7 9z" fill="${CHERRY}" transform="translate(-13 -6)"/>`,
 };
 
@@ -546,6 +548,19 @@ const ITEM_ART: Record<string, string> = {
     </g>
     <circle cx="50" cy="52" r="30" fill="none" stroke="${INK}" stroke-width="2.5"/>
     <path d="M80 18l3 7 7 3-7 3-3 7-3-7-7-3 7-3zM18 80l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#FFE7A8"/>`),
+  papierstern: wrap(`<path d="M50 2v14" stroke="${INK}" stroke-width="2.5"/>
+    ${Array.from({ length: 7 }, (_, i) => {
+      const at = (turn: number, r: number) => `${(50 + Math.sin(((i + turn) / 7) * Math.PI * 2) * r).toFixed(1)} ${(54 - Math.cos(((i + turn) / 7) * Math.PI * 2) * r).toFixed(1)}`;
+      return `<path d="M50 54L${at(0, 40)}L${at(-0.5, 19)}z" fill="#FFD58A"/><path d="M50 54L${at(0, 40)}L${at(0.5, 19)}z" fill="#E8874A"/>`;
+    }).join('')}
+    <circle cx="50" cy="54" r="9" fill="#FFF3D0" opacity=".7"/>`),
+  christbaum: wrap(`${shadow(50, 24)}
+    <rect x="45" y="78" width="10" height="10" fill="#5A3A26"/><path d="M36 82h28l-3 10H39z" fill="${CHERRY}"/>
+    <path d="M50 40c5 16 16 28 32 38-20 5-44 5-64 0 16-10 27-22 32-38z" fill="#26603D"/>
+    <path d="M50 26c4 14 13 24 25 32-15 4-35 4-50 0 12-8 21-18 25-32z" fill="#2F7049"/>
+    <path d="M50 13c3 11 10 19 18 25-11 3-25 3-36 0 8-6 15-14 18-25z" fill="#26603D"/>
+    ${[[36, 72, CHERRY], [52, 75, BRASS_L], [66, 71, '#A9CBFF'], [42, 54, BRASS_L], [58, 53, CHERRY], [50, 36, '#A9CBFF']].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="4.2" fill="${c}"/>`).join('')}
+    <path d="M50 3l3 7 7 .6-5.400 4.800 1.700 7.200-6.300-3.900-6.300 3.900 1.700-7.200-5.400-4.800 7-.6z" fill="#FFE08A" stroke="${BRASS_D}" stroke-width="1.500"/>`),
 };
 
 /** Random terrazzo chips as a tiling SVG background. */

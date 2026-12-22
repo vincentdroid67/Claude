@@ -3,7 +3,9 @@
 import { PRODUCTS, STARTER_PRODUCTS, productById } from '../data/catalog';
 import { TOOLS, toolById } from '../data/tools';
 import { DECOR, DEFAULT_DECOR, decorById, type DecorSlot } from '../data/decor';
+import { OCCASIONS } from '../data/occasions';
 import { faceList, type FaceDesign } from './faces';
+import type { FeastId } from './season';
 
 export interface Photo {
   id: string;
@@ -52,6 +54,7 @@ export const COUNTER_KEYS = [
   'plucked',
   'masks',
   'strips',
+  'feasts',
 ] as const;
 export type CounterKey = (typeof COUNTER_KEYS)[number];
 export type Counters = Record<CounterKey, number>;
@@ -101,12 +104,14 @@ export interface SaveData {
   settings: { sound: boolean; vibration: boolean };
   decor: { owned: string[]; wall: string; table: string; bulbs: string; items: string[] };
   regulars: Record<string, RegularState>;
-  /** Which regulars come today, fixed when the day begins. */
-  plan: { day: number; visits: { id: string; chapter: number; slot: number }[] } | null;
+  /** Which regulars come today and which feast it is, fixed when the day begins. */
+  plan: { day: number; visits: { id: string; chapter: number; slot: number }[]; feast?: FeastId } | null;
   quests: { day: number; list: Quest[]; bonus: boolean };
   stickers: string[];
   /** faces you built yourself, newest first */
   faces: FaceDesign[];
+  /** doors of the advent calendar, for one year */
+  advent: { year: number; opened: number[] };
 }
 
 export const SAVE_KEY = 'puder-und-pickel:v2';
@@ -143,6 +148,7 @@ export function defaultSave(seedBase = Math.floor(Math.random() * 1e9)): SaveDat
     quests: { day: 0, list: [], bonus: false },
     stickers: [],
     faces: [],
+    advent: { year: 0, opened: [] },
   };
 }
 
@@ -232,6 +238,12 @@ function regularState(raw: unknown): RegularState | null {
   };
 }
 
+function adventState(raw: unknown): SaveData['advent'] {
+  const r = obj(raw);
+  const opened = Array.isArray(r.opened) ? r.opened.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 24) : [];
+  return { year: num(r.year, 0), opened: [...new Set(opened)] };
+}
+
 /** Accepts anything (also a save of version 1) and returns a valid save, keeping what is usable. */
 export function normalize(raw: unknown): SaveData {
   const d = defaultSave();
@@ -279,6 +291,7 @@ export function normalize(raw: unknown): SaveData {
               .map(obj)
               .filter((v) => typeof v.id === 'string' && typeof v.chapter === 'number')
               .map((v) => ({ id: v.id as string, chapter: v.chapter as number, slot: typeof v.slot === 'number' && v.slot >= 0 && v.slot <= 2 ? Math.round(v.slot) : 1 })),
+            ...(OCCASIONS.some((o) => o.feast && o.feast === plan.feast) ? { feast: plan.feast as FeastId } : {}),
           }
         : null,
     quests: {
@@ -295,6 +308,7 @@ export function normalize(raw: unknown): SaveData {
     },
     stickers: strings(r.stickers),
     faces: faceList(r.faces),
+    advent: adventState(r.advent),
   };
 }
 

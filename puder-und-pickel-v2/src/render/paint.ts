@@ -12,6 +12,8 @@ import { GlossShine, PearlShimmer, type Box } from './shine';
 
 /** Colour name the game passes for the unicorn glitter: every speck gets its own colour. */
 export const RAINBOW = 'rainbow';
+/** Put in front of the colour: gems shaped like stars. */
+export const STAR = 'stern';
 const RAINBOW_COLORS = ['#FF8FC7', '#FFD966', '#8EE3B5', '#8CC8FF', '#C9A2FF', '#FFFFFF'];
 
 export interface DecoItem {
@@ -21,6 +23,7 @@ export interface DecoItem {
   s: number;
   color: string;
   rot: number;
+  star?: boolean;
 }
 
 interface Snapshot {
@@ -297,7 +300,8 @@ export class PaintLayers {
   private addGem(x: number, y: number): void {
     if (!this.inside(this.geo.head, x, y)) return;
     if (this.deco.some((o) => o.kind === 'gem' && Math.hypot(o.x - x, o.y - y) < 6)) return;
-    this.deco.push({ kind: 'gem', x, y, s: 3.6, color: this.color, rot: this.rng() * Math.PI });
+    const star = this.color.startsWith(STAR);
+    this.deco.push({ kind: 'gem', x, y, s: star ? 5.4 : 3.6, color: star ? this.color.slice(STAR.length) : this.color, rot: this.rng() * Math.PI, star });
   }
 
   // ------------------------------------------------------------ undo
@@ -427,13 +431,23 @@ export class PaintLayers {
         ctx.shadowBlur = px(2);
         ctx.fillStyle = d.color;
         ctx.beginPath();
-        for (let i = 0; i < 8; i++) {
-          const a = (i / 8) * Math.PI * 2;
-          ctx.lineTo(Math.cos(a) * s, Math.sin(a) * s);
+        const corners = d.star ? 10 : 8;
+        for (let i = 0; i < corners; i++) {
+          const a = (i / corners) * Math.PI * 2;
+          const k = d.star && i % 2 ? 0.5 : 1;
+          ctx.lineTo(Math.cos(a) * s * k, Math.sin(a) * s * k);
         }
         ctx.closePath();
         ctx.fill();
         ctx.shadowColor = 'transparent';
+        if (d.star) {
+          ctx.fillStyle = 'rgba(255,255,255,0.8)';
+          ctx.beginPath();
+          ctx.arc(-s * 0.1, -s * 0.12, s * 0.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          continue;
+        }
         ctx.fillStyle = 'rgba(255,255,255,0.75)';
         ctx.beginPath();
         ctx.moveTo(-s * 0.6, -s * 0.2);
