@@ -4,7 +4,7 @@ import { REGULARS } from '../data/regulars';
 import type { SaveData } from './save';
 import { genitive } from './words';
 
-export type Glyph = 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book';
+export type Glyph = 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book' | 'mask' | 'strip' | 'brow' | 'face' | 'door' | 'rocket';
 
 export interface Sticker {
   id: string;
@@ -35,6 +35,9 @@ export const STICKERS: Sticker[] = [
   { id: 'sauber-10', name: 'Saubere Finger', hint: 'Drück 10 Pickel nacheinander sauber aus.', glyph: 'star', color: '#9FD8B5', has: (s) => s.totals.bestCleanStreak >= 10 },
   { id: 'sauber-30', name: 'Chirurgin', hint: 'Drück 30 Pickel nacheinander sauber aus.', glyph: 'star', color: '#5FB98A', has: (s) => s.totals.bestCleanStreak >= 30 },
   { id: 'dampf', name: 'Dampfbad', hint: 'Benutz das Dampftuch bei 5 Kundinnen.', glyph: 'steam', color: '#A8D5E2', has: (s) => s.totals.steamed >= 5 },
+  { id: 'maske', name: 'Wellness-Tag', hint: 'Mach deine erste Gesichtsmaske.', glyph: 'mask', color: '#C7E3A5', has: (s) => s.totals.masks >= 1 },
+  { id: 'streifen', name: 'Nasen-Igel', hint: 'Zieh 5 Mitesser-Streifen ab.', glyph: 'strip', color: '#A9CBFF', has: (s) => s.totals.strips >= 5 },
+  { id: 'zupfen', name: 'Zupf-Profi', hint: 'Zupf 30 Härchen an den Brauen.', glyph: 'brow', color: '#D7C4B0', has: (s) => s.totals.plucked >= 30 },
   { id: 'sanft', name: 'Sanfte Hände', hint: 'Kein Aua bei 5 Kundinnen.', glyph: 'heart', color: '#F6C1D0', has: (s) => s.totals.noOuch >= 5 },
   // the make-up
   { id: 'erster-kuss', name: 'Erster Kuss', hint: 'Bekomm deinen ersten Kuss.', glyph: 'kiss', color: '#F7D2D9', has: (s) => s.totals.kisses >= 1 },
@@ -42,6 +45,9 @@ export const STICKERS: Sticker[] = [
   { id: 'perfekt-10', name: 'Zehnmal perfekt', hint: 'Hol 10-mal 3 Küsse.', glyph: 'star', color: '#F6E27F', has: (s) => s.totals.threeKiss >= 10 },
   { id: 'rot', name: 'Rote Lippen', hint: 'Schmink 10 Kundinnen rote Lippen.', glyph: 'kiss', color: '#E2687A', has: (s) => s.totals.lipsRed >= 10 },
   { id: 'glitzer', name: 'Glitzerfee', hint: 'Benutz Glitzer bei 10 Kundinnen.', glyph: 'sparkle', color: '#F3D58A', has: (s) => s.totals.glitter >= 10 },
+  { id: 'brauen', name: 'Brauen-Künstlerin', hint: 'Gib 5 Kundinnen neue Augenbrauen.', glyph: 'brow', color: '#F3B7D3', has: (s) => s.totals.browshapes >= 5 },
+  { id: 'gesicht', name: 'Das bin ich', hint: 'Bau ein eigenes Gesicht und schmink es.', glyph: 'face', color: '#A6E8C6', has: (s) => s.totals.free >= 1 },
+  { id: 'frei-5', name: 'Nur zum Spaß', hint: 'Schmink 5-mal frei, ohne Auftrag.', glyph: 'face', color: '#F6E27F', has: (s) => s.totals.free >= 5 },
   { id: 'spiegel', name: 'Blitzblank', hint: 'Lass den Spiegel 10-mal ganz sauber.', glyph: 'mirror', color: '#BFE0E8', has: (s) => s.totals.cleanMirror >= 10 },
   // the salon
   { id: 'kundinnen-25', name: '25 Kundinnen', hint: 'Schmink 25 Kundinnen.', glyph: 'heart', color: '#F4B6C2', has: (s) => s.totals.customers >= 25 },
@@ -54,6 +60,8 @@ export const STICKERS: Sticker[] = [
   { id: 'promi', name: 'Promi-Glanz', hint: 'Schmink einen Promi.', glyph: 'crown', color: '#F3D58A', has: (s) => s.totals.promi >= 1 },
   { id: 'aufgaben', name: 'Fleißig', hint: 'Schaff 15 Tagesaufgaben.', glyph: 'list', color: '#C7E3A5', has: (s) => s.totals.questsDone >= 15 },
   { id: 'herzen', name: 'Lieblings-Salon', hint: 'Hol 5 Herzen bei einer Stammkundin.', glyph: 'heart', color: '#E05A7A', has: (s) => Object.values(s.regulars).some((r) => r.hearts >= 5) },
+  { id: 'feste', name: 'Feste feiern', hint: 'Schmink 5 Fest-Gäste.', glyph: 'rocket', color: '#8CB4E8', has: (s) => s.totals.feasts >= 5 },
+  { id: 'tuerchen', name: 'Türchen auf', hint: 'Mach im Dezember 12 Türchen auf.', glyph: 'door', color: '#E2687A', has: (s) => s.advent.opened.length >= 12 },
   // the stories
   story('lena', 'Lenas Hochzeit', '#F6C1D0'),
   story('mai', 'Mais Abschluss', '#A9CBFF'),

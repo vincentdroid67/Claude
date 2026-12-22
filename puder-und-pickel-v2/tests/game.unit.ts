@@ -1,20 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import { checkReq, evaluate, kissesFor, EMPTY_ANALYSIS, type Analysis } from '../src/game/evaluate';
-import { generateCustomer, generateDay } from '../src/game/customer';
-import { cheapestFor, missingFor, reqLabel, type Req } from '../src/game/orders';
+import { feastCustomer, generateCustomer, generateDay } from '../src/game/customer';
+import { TREATMENTS, cheapestFor, isTreatment, missingFor, reqLabel, type Req, type Treatment } from '../src/game/orders';
 import { deltaEHex, mix, contrast } from '../src/game/color';
-import { buy, defaultSave, loadSave, newCounters, normalize, placeDecor, writeSave, addPhoto, MAX_PHOTOS, OLD_SAVE_KEY, SAVE_KEY, type KeyValueStore, type RegularState } from '../src/game/save';
+import { buy, defaultSave, loadSave, newCounters, normalize, placeDecor, writeSave, addPhoto, MAX_PHOTOS, OLD_SAVE_KEY, SAVE_KEY, type KeyValueStore, type RegularState, type SaveData } from '../src/game/save';
+import { packSave, unpackSave } from '../src/game/backup';
 import { DECOR } from '../src/data/decor';
 import { tableTop } from '../src/ui/art';
-import { STARTER_PRODUCTS, PRODUCTS } from '../src/data/catalog';
+import { ADVENT_PRODUCTS, RARE_PRODUCTS, STARTER_PRODUCTS, PRODUCTS } from '../src/data/catalog';
 import { OCCASIONS } from '../src/data/occasions';
+import { TOOLS } from '../src/data/tools';
 import { PROMI_NAMES, PROMI_OCCASIONS, TRAITS, hurryTime } from '../src/data/traits';
 import { REGULARS } from '../src/data/regulars';
 import { GAP, afterVisit, newRegularState, planDay, regularCustomer } from '../src/game/regulars';
 import { checkQuests, makeQuests, questDef } from '../src/game/quests';
 import { STICKERS, newStickers } from '../src/game/stickers';
+import { photoFileName } from '../src/ui/photo-card';
+import { BROW_TYPES, browParts, browShape } from '../src/data/brows';
+import { FACE_GROUPS, MAX_FACES, designLook, faceList, newFace, randomParts, surpriseFace } from '../src/game/faces';
+import { FEASTS, GIFTS, doorOn, easter, feastOn, openDoor, openedDoors, viewOn, waitingDoors } from '../src/game/season';
+import { BAND_IDS } from '../src/render/headband';
+import { makeRng } from '../src/game/rng';
 
 const a = (patch: Partial<Analysis>): Analysis => ({ ...EMPTY_ANALYSIS, ...patch });
+
+/** What is left of a save after writing and reading it. */
+const loadSaveOf = (s: SaveData): SaveData => normalize(JSON.parse(JSON.stringify(s)));
 
 describe('requirements', () => {
   it('clean needs all pimples gone and marks covered', () => {
@@ -113,8 +124,105 @@ describe('customers', () => {
   });
 });
 
+describe('brow types', () => {
+  it('are real shapes that never touch the eye', () => {
+    for (const { id } of BROW_TYPES)
+      for (const [w, thick, arch] of [[48, 0.75, 0], [52, 1, 0.7], [57, 1.25, 1.4]]) {
+        const { line, widths } = browShape(id, w, thick, arch);
+        for (let i = 0; i < line.length; i++) {
+          if (i > 0) expect(line[i][0], id).toBeGreaterThan(line[i - 1][0]);
+          expect(widths[i], id).toBeGreaterThan(0.5);
+          expect(line[i][1] + widths[i] / 2, id).toBeLessThan(-22);
+        }
+        expect(browParts(id, { line, widths })).toHaveLength(id === 'schlitz' ? 2 : 1);
+      }
+  });
+
+  it('all turn up on customers', () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed < 400; seed++) seen.add(generateCustomer(seed, 3, STARTER_PRODUCTS).look.brow);
+    expect([...seen].sort()).toEqual(BROW_TYPES.map((b) => b.id).sort());
+  });
+
+  it('can be ordered, but never the one the customer already has', () => {
+    let n = 0;
+    for (let base = 1; base < 60; base++)
+      for (const c of generateDay(2, STARTER_PRODUCTS, base))
+        for (const q of c.reqs)
+          if (q.kind === 'browshape') {
+            n++;
+            expect(q.shape).not.toBe(c.look.brow);
+          }
+    expect(n).toBeGreaterThan(15);
+    const without = STARTER_PRODUCTS.filter((id) => id !== 'brauen-schablone');
+    for (let base = 1; base < 60; base++) for (const c of generateDay(2, without, base)) expect(c.reqs.some((q) => q.kind === 'browshape')).toBe(false);
+  });
+
+  it('must be right on both sides', () => {
+    const req: Req = { kind: 'browshape', shape: 'bogen' };
+    expect(checkReq(req, a({ browTypes: ['bogen', 'bogen'] })).done).toBe(true);
+    expect(checkReq(req, a({ browTypes: ['bogen', 'natur'] })).hint).toBe('Beide Augenbrauen');
+    expect(checkReq(req, a({})).score).toBe(0);
+  });
+});
+
+describe('treatments', () => {
+  const make = PRODUCTS.map((p) => p.id);
+  const wishes = (owned: string[]) => {
+    const out: { kind: Treatment; c: ReturnType<typeof generateDay>[number] }[] = [];
+    for (let base = 1; base < 120; base++)
+      for (const c of generateDay(4, owned, base)) {
+        const own = c.reqs.filter(isTreatment);
+        expect(own.length).toBeLessThanOrEqual(1);
+        if (own.length) out.push({ kind: own[0].kind, c });
+        // only who asks for it has something to treat
+        expect(!!c.strays).toBe(own[0]?.kind === 'pluck');
+        expect(!!c.pores).toBe(own[0]?.kind === 'strip');
+      }
+    return out;
+  };
+
+  it('are only ordered when you own the tool', () => {
+    expect(wishes(make)).toEqual([]);
+    for (const [kind, tool] of Object.entries(TREATMENTS)) {
+      const list = wishes([...make, tool]);
+      expect(list.length).toBeGreaterThan(20);
+      expect(new Set(list.map((w) => w.kind))).toEqual(new Set([kind]));
+    }
+    expect(new Set(wishes([...make, ...TOOLS.map((t) => t.id)]).map((w) => w.kind)).size).toBe(3);
+  });
+
+  it('stray hairs sit at the brows, and a monobrow becomes two', () => {
+    let monos = 0;
+    for (const { c } of wishes([...make, 'pinzette'])) {
+      const s = c.strays!;
+      expect(s.length).toBeGreaterThanOrEqual(5);
+      expect(c.look.brow).not.toBe('zusammen');
+      for (const h of s) {
+        expect(Math.abs(h.x - 200)).toBeLessThan(105);
+        expect(h.y).toBeGreaterThan(190);
+        expect(h.y).toBeLessThan(236);
+        expect(h.len).toBeGreaterThan(5);
+      }
+      if (c.look.brow === 'buschig' && s.every((h) => Math.abs(h.x - 200) < 40)) monos++;
+    }
+    expect(monos).toBeGreaterThan(0);
+  });
+
+  it('are done when the work is done', () => {
+    const care = (patch: Partial<Analysis['care']>) => a({ care: { ...EMPTY_ANALYSIS.care, ...patch } });
+    expect(checkReq({ kind: 'mask' }, care({})).hint).toBe('Vergessen');
+    expect(checkReq({ kind: 'mask' }, care({ mask: true })).done).toBe(true);
+    expect(checkReq({ kind: 'strip' }, care({ strip: true })).done).toBe(true);
+    expect(checkReq({ kind: 'pluck' }, care({ strays: 8, straysLeft: 8 })).score).toBe(0);
+    expect(checkReq({ kind: 'pluck' }, care({ strays: 8, straysLeft: 2 })).hint).toBe('Noch 2 Härchen');
+    expect(checkReq({ kind: 'pluck' }, care({ strays: 8, straysLeft: 0 })).done).toBe(true);
+    for (const [kind, tool] of Object.entries(TREATMENTS)) expect(cheapestFor({ kind } as Req)).toBe(tool);
+  });
+});
+
 describe('difficult customers', () => {
-  const ALL = [...PRODUCTS.filter((p) => p.price >= 0).map((p) => p.id), 'pinzette', 'dampf'];
+  const ALL = [...PRODUCTS.filter((p) => p.price >= 0).map((p) => p.id), ...TOOLS.map((t) => t.id)];
 
   it('come from day 3, at most one a day, and every kind shows up', () => {
     const seen = new Set<string>();
@@ -214,7 +322,7 @@ describe('regulars', () => {
 });
 
 describe('daily tasks', () => {
-  const ALL = [...PRODUCTS.filter((p) => p.price >= 0).map((p) => p.id), 'pinzette', 'dampf'];
+  const ALL = [...PRODUCTS.filter((p) => p.price >= 0).map((p) => p.id), ...TOOLS.map((t) => t.id)];
 
   it('are three different ones a day, and today you can do all of them', () => {
     for (let base = 1; base < 40; base++)
@@ -232,6 +340,8 @@ describe('daily tasks', () => {
             if (q.id === 'zyste') expect(pimples(['zyste'])).toBeGreaterThan(0);
             if (q.id === 'glitzer') expect(owned).toContain('glitzer');
             if (q.id === 'dampf') expect(owned).toContain('dampf');
+            if (q.id === 'maske') expect(owned).toContain('maske');
+            if (q.id === 'zupfen') expect(q.target).toBeLessThanOrEqual(customers.reduce((n, c) => n + (c.strays?.length ?? 0), 0));
             expect(questDef(q.id)!.text(q.target).length).toBeGreaterThan(8);
           }
         }
@@ -244,6 +354,122 @@ describe('daily tasks', () => {
     const r = checkQuests(list, { ...day, mitesser: 2 });
     expect(r.fresh).toHaveLength(1);
     expect(checkQuests(r.list, { ...day, mitesser: 3 }).fresh).toEqual([]);
+  });
+});
+
+describe('feasts and seasons', () => {
+  const on = (day: string) => new Date(`${day}T12:00:00`);
+
+  it('know when Easter is', () => {
+    const date = (y: number) => new Date(easter(y) * 86_400_000).toISOString().slice(0, 10);
+    expect([2024, 2025, 2026, 2027].map(date)).toEqual(['2024-03-31', '2025-04-20', '2026-04-05', '2027-03-28']);
+  });
+
+  it('come on the right days', () => {
+    const days: Record<string, string | undefined> = {
+      '2026-11-30': undefined,
+      '2026-12-01': 'advent',
+      '2026-12-26': 'advent',
+      '2026-12-27': 'silvester',
+      '2026-12-31': 'silvester',
+      '2027-01-01': 'neujahr',
+      '2027-01-07': undefined,
+      '2027-02-09': 'fasching', // Shrove Tuesday
+      '2027-02-10': undefined,
+      '2027-02-14': 'valentin',
+      '2026-02-14': 'valentin', // in the middle of Fasching
+      '2026-02-17': 'fasching',
+      '2027-03-28': 'ostern',
+      '2027-03-30': undefined,
+      '2026-09-20': 'wiesn',
+      '2026-10-31': 'halloween',
+    };
+    for (const [day, feast] of Object.entries(days)) expect([day, feastOn(on(day))]).toEqual([day, feast]);
+  });
+
+  it('change the view from the window', () => {
+    const views = { '2026-12-22': 'winter', '2026-12-31': 'silvester', '2027-01-01': 'silvester', '2027-01-02': 'winter', '2027-04-10': 'fruehling', '2027-07-10': 'sommer', '2026-10-25': 'halloween', '2026-11-10': 'herbst' };
+    for (const [day, view] of Object.entries(views)) expect([day, viewOn(on(day))]).toEqual([day, view]);
+  });
+
+  it('bring a guest whose order you can always do', () => {
+    const ALL = PRODUCTS.map((p) => p.id);
+    for (const { id } of FEASTS)
+      for (let base = 1; base < 30; base++)
+        for (const owned of [STARTER_PRODUCTS, ALL]) {
+          const names = generateDay(2, owned, base).map((c) => c.name);
+          const c = feastCustomer(id, 2, owned, base, names);
+          expect(c.feast).toBe(id);
+          expect(BAND_IDS).toContain(c.look.band);
+          expect(names).not.toContain(c.name);
+          expect(missingFor(c.reqs, owned)).toEqual([]);
+          expect(c.reqs.length).toBeGreaterThanOrEqual(3);
+          expect(new Set(c.reqs.map((q) => q.kind)).size).toBe(c.reqs.length);
+          expect(feastCustomer(id, 2, owned, base, names)).toEqual(c); // the same after a restart
+        }
+  });
+
+  it('stay away on normal days', () => {
+    const feasts = OCCASIONS.filter((o) => o.feast).map((o) => o.id);
+    for (let base = 1; base < 40; base++) for (let day = 1; day <= 12; day++) for (const c of generateDay(day, PRODUCTS.map((p) => p.id), base)) expect(feasts).not.toContain(c.occasion);
+  });
+});
+
+describe('advent calendar', () => {
+  const on = (day: string) => new Date(`${day}T12:00:00`);
+  const save = defaultSave(1);
+
+  it('has 24 doors, and its things are nowhere else', () => {
+    expect(GIFTS).toHaveLength(24);
+    const items = GIFTS.flatMap((g) => g.item ?? []);
+    expect(new Set(items).size).toBe(items.length);
+    for (const p of ADVENT_PRODUCTS) expect(items).toContain(p.id);
+    for (const id of items) expect([...PRODUCTS, ...DECOR].find((x) => x.id === id)!.price).toBeLessThan(0);
+    for (const p of RARE_PRODUCTS) expect(items).not.toContain(p.id);
+    for (const g of GIFTS) expect(g.money).toBeGreaterThan(0);
+  });
+
+  it('opens a door only once and never too early', () => {
+    const day = on('2026-12-05');
+    expect(openDoor(save, 6, day)).toBeNull();
+    const first = openDoor(save, 5, day)!;
+    expect(first.save.money).toBe(save.money + 10);
+    expect(waitingDoors(first.save, day)).toBe(4);
+    expect(openDoor(first.save, 5, day)).toBeNull();
+    expect(openDoor(save, 0, day)).toBeNull();
+  });
+
+  it('is there in December only, and you can catch up until New Year', () => {
+    expect(doorOn(on('2026-11-30'))).toBeNull();
+    expect(doorOn(on('2026-12-31'))).toBe(24);
+    expect(doorOn(on('2027-01-01'))).toBeNull();
+    expect(openDoor(save, 3, on('2027-01-01'))).toBeNull();
+    expect(openDoor(save, 24, on('2026-12-31'))!.save.decor.items).toContain('christbaum');
+  });
+
+  it('puts things into the salon, and pays for what you have next year', () => {
+    const day = on('2026-12-24');
+    let s = save;
+    for (let n = 1; n <= 24; n++) s = openDoor(s, n, day)!.save;
+    expect(waitingDoors(s, day)).toBe(0);
+    for (const g of GIFTS) if (g.item) expect([...s.owned, ...s.decor.owned]).toContain(g.item);
+    expect(s.decor.bulbs).toBe('birnen-zucker');
+    expect(loadSaveOf(s)).toEqual(s);
+    expect(newStickers(s)).toContain('tuerchen');
+    const next = on('2027-12-24');
+    expect(openedDoors(s, next)).toEqual([]);
+    const again = openDoor(s, 4, next)!;
+    expect(again.got).toBe('money');
+    expect(again.save.money).toBe(s.money + 20);
+    expect(again.save.owned).toEqual(s.owned);
+  });
+
+  it('survives broken saves', () => {
+    const s = normalize({ advent: { year: 2026, opened: [1, 1, 99, 'x', 2.5] }, plan: { day: 3, visits: [], feast: 'quatsch' } });
+    expect(s.advent).toEqual({ year: 2026, opened: [1] });
+    expect(s.plan).toEqual({ day: 3, visits: [] });
+    expect(normalize({ plan: { day: 3, visits: [], feast: 'advent' } }).plan!.feast).toBe('advent');
+    expect(normalize({}).advent.opened).toEqual([]);
   });
 });
 
@@ -297,6 +523,34 @@ describe('save', () => {
     expect(s.owned).toContain('glitzer');
     expect(s.owned).not.toContain('quatsch');
     for (const id of STARTER_PRODUCTS) expect(s.owned).toContain(id);
+  });
+
+  it('goes into a file and comes back the same', () => {
+    let s = { ...defaultSave(42), day: 12, money: 340, stickers: ['mega'] };
+    s = addPhoto(s, { id: '12-c1', name: 'Aylin', title: 'Gala', kisses: 3, day: 12, img: 'data:image/jpeg;base64,AAAA' });
+    const file = packSave(s, new Date(2026, 11, 5));
+    expect(file.name).toBe('puder-und-pickel-tag-12-2026-12-05.json');
+    expect(unpackSave(file.text)).toEqual(s);
+  });
+
+  it('takes no other files', () => {
+    for (const bad of ['', 'hallo', '{}', '[]', 'null', '{"app":"anderes","save":{"day":3}}', '{"app":"puder-und-pickel"}', '{"app":"puder-und-pickel","save":"x"}']) expect(unpackSave(bad), bad).toBeNull();
+  });
+
+  it('only shows pictures that are inside the save', () => {
+    const photo = (img: unknown) => ({ id: 'a', name: 'A', title: 'B', kisses: 9, day: 1, img });
+    const s = normalize({ photos: [photo('https://example.com/x.jpg'), photo(5), photo('data:text/html,x'), photo('data:image/jpeg;base64,AAAA')] });
+    expect(s.photos).toHaveLength(1);
+    expect(s.photos[0].kisses).toBe(3);
+    const pair = normalize({ photos: [{ ...photo('data:image/webp;base64,AA'), before: 'data:image/webp;base64,BB' }, { ...photo('data:image/webp;base64,AA'), before: 'https://example.com/x.jpg' }] });
+    expect(pair.photos.map((p) => p.before)).toEqual(['data:image/webp;base64,BB', undefined]);
+  });
+
+  it('gives shared photos a name every app can read', () => {
+    const name = (n: string) => photoFileName({ id: '', name: n, title: '', kisses: 0, day: 1, img: '' });
+    expect(name('Gül')).toBe('puder-und-pickel-guel.jpg');
+    expect(name('Lucía Groß')).toBe('puder-und-pickel-lucia-gross.jpg');
+    expect(name('😀')).toBe('puder-und-pickel-foto.jpg');
   });
 
   it('buys only with enough money', () => {
@@ -382,5 +636,51 @@ describe('save', () => {
     for (let i = 0; i < MAX_PHOTOS + 5; i++) s = addPhoto(s, { id: `p${i}`, name: 'A', title: 'B', kisses: 2, day: 1, img: 'data:' });
     expect(s.photos).toHaveLength(MAX_PHOTOS);
     expect(s.photos[0].id).toBe(`p${MAX_PHOTOS + 4}`);
+  });
+});
+
+describe('own faces', () => {
+  const parts = FACE_GROUPS.flatMap((g) => g.parts);
+
+  it('every choice gives a complete look', () => {
+    const keys = Object.keys(designLook(newFace('a'))).sort();
+    for (const p of parts)
+      for (const o of p.options) {
+        const face = newFace('a');
+        const look = designLook({ ...face, parts: { ...face.parts, [p.id]: o.id } });
+        // only a headband may be missing
+        expect(Object.keys(look).filter((k) => k !== 'band').sort(), `${p.id} ${o.id}`).toEqual(keys);
+        for (const [k, v] of Object.entries(look)) expect(v, k).not.toBeUndefined();
+        expect(look.browColor).toMatch(/^#[0-9a-f]{6}$/i);
+      }
+  });
+
+  it('has no two options with the same id', () => {
+    for (const p of parts) expect(new Set(p.options.map((o) => o.id)).size, p.id).toBe(p.options.length);
+    expect(new Set(parts.map((p) => p.id)).size).toBe(parts.length);
+  });
+
+  it('a scarf has its own colour, the brows keep the colour of the hair', () => {
+    const face = newFace('a');
+    const blond = designLook({ ...face, parts: { ...face.parts, haarfarbe: 'blond' } });
+    const withScarf = designLook({ ...face, parts: { ...face.parts, haarfarbe: 'blond', frisur: 'kopftuch', tuch: 'olive' } });
+    expect(withScarf.hairColor).toBe('#7D8C53');
+    expect(withScarf.browColor).toBe(blond.browColor);
+  });
+
+  it('survives a save file and repairs broken faces', () => {
+    const face = { ...surpriseFace(5), name: 'Mika' };
+    const s = normalize({ faces: [face, face, null, 'x', { id: 'b', name: 'Ein viel zu langer Name', parts: { haut: 'lila' } }] });
+    expect(s.faces).toHaveLength(2);
+    expect(s.faces[0]).toEqual(face);
+    expect(s.faces[1].name).toHaveLength(14);
+    expect(s.faces[1].parts).toEqual(newFace('b').parts);
+    expect(faceList(Array.from({ length: 40 }, (_, i) => newFace(`f${i}`)))).toHaveLength(MAX_FACES);
+    expect(unpackSave(packSave({ ...defaultSave(1), faces: [face] }, new Date()).text)!.faces).toEqual([face]);
+  });
+
+  it('chance gives many different faces', () => {
+    const r = makeRng(3);
+    expect(new Set(Array.from({ length: 30 }, () => JSON.stringify(randomParts(r)))).size).toBe(30);
   });
 });

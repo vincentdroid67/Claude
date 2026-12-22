@@ -1,6 +1,16 @@
 // Checks a finished look against the order. Pure functions: easy to test.
 
 import { reqLabel, type Req } from './orders';
+import { browInfo, type BrowType } from '../data/brows';
+
+/** What was done to the skin before the make-up. */
+export interface CareState {
+  mask: boolean;
+  strip: boolean;
+  /** hairs around the brows: all of them, and still there */
+  strays: number;
+  straysLeft: number;
+}
 
 export interface Analysis {
   lips: { coverage: number; family: string | null };
@@ -15,12 +25,14 @@ export interface Analysis {
   contour: number;
   highlight: number;
   brows: [number, number];
+  browTypes: [BrowType, BrowType];
   glitter: number;
   gems: number;
   freckles: number;
   pimplesLeft: number;
   marksVisible: number;
   pimplesTotal: number;
+  care: CareState;
 }
 
 export interface SkinStats {
@@ -51,12 +63,14 @@ export const EMPTY_ANALYSIS: Analysis = {
   contour: 0,
   highlight: 0,
   brows: [0, 0],
+  browTypes: ['natur', 'natur'],
   glitter: 0,
   gems: 0,
   freckles: 0,
   pimplesLeft: 0,
   marksVisible: 0,
   pimplesTotal: 0,
+  care: { mask: false, strip: false, strays: 0, straysLeft: 0 },
 };
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -131,6 +145,18 @@ export function checkReq(req: Req, a: Analysis): ReqResult {
       return res(a.freckles / 12, 'Mehr Sommersprossen');
     case 'brows':
       return res(min2(a.brows) / 0.4, 'Brauen nachziehen');
+    case 'browshape': {
+      const right = a.browTypes.filter((t) => t === req.shape).length;
+      return res(right / 2, right === 1 ? 'Beide Augenbrauen' : `Schablone „${browInfo(req.shape).name}“ nehmen`);
+    }
+    case 'mask':
+      return res(a.care.mask ? 1 : 0, 'Vergessen');
+    case 'strip':
+      return res(a.care.strip ? 1 : 0, 'Vergessen');
+    case 'pluck': {
+      const { strays, straysLeft } = a.care;
+      return res(1 - straysLeft / Math.max(1, strays), straysLeft === strays ? 'Vergessen' : `Noch ${straysLeft} Härchen`);
+    }
     case 'subtle': {
       const problems: string[] = [];
       if (a.lips.coverage > 0.2 && a.lips.family && LOUD_LIPS.includes(a.lips.family)) problems.push('Lippen zu kräftig');

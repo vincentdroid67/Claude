@@ -3,6 +3,9 @@
 import { PRODUCTS, STARTER_PRODUCTS, productById } from '../data/catalog';
 import { TOOLS, toolById } from '../data/tools';
 import { DECOR, DEFAULT_DECOR, decorById, type DecorSlot } from '../data/decor';
+import { OCCASIONS } from '../data/occasions';
+import { faceList, type FaceDesign } from './faces';
+import type { FeastId } from './season';
 
 export interface Photo {
   id: string;
@@ -10,7 +13,11 @@ export interface Photo {
   title: string;
   kisses: number;
   day: number;
-  img: string; // small JPEG data URL
+  img: string; // small picture as data URL
+  /** the same face before you started */
+  before?: string;
+  /** made without an order: no kisses */
+  free?: boolean;
 }
 
 export interface DayResult {
@@ -42,6 +49,12 @@ export const COUNTER_KEYS = [
   'difficult',
   'promi',
   'questsDone',
+  'free',
+  'browshapes',
+  'plucked',
+  'masks',
+  'strips',
+  'feasts',
 ] as const;
 export type CounterKey = (typeof COUNTER_KEYS)[number];
 export type Counters = Record<CounterKey, number>;
@@ -91,10 +104,14 @@ export interface SaveData {
   settings: { sound: boolean; vibration: boolean };
   decor: { owned: string[]; wall: string; table: string; bulbs: string; items: string[] };
   regulars: Record<string, RegularState>;
-  /** Which regulars come today, fixed when the day begins. */
-  plan: { day: number; visits: { id: string; chapter: number; slot: number }[] } | null;
+  /** Which regulars come today and which feast it is, fixed when the day begins. */
+  plan: { day: number; visits: { id: string; chapter: number; slot: number }[]; feast?: FeastId } | null;
   quests: { day: number; list: Quest[]; bonus: boolean };
   stickers: string[];
+  /** faces you built yourself, newest first */
+  faces: FaceDesign[];
+  /** doors of the advent calendar, for one year */
+  advent: { year: number; opened: number[] };
 }
 
 export const SAVE_KEY = 'puder-und-pickel:v2';
@@ -130,12 +147,44 @@ export function defaultSave(seedBase = Math.floor(Math.random() * 1e9)): SaveDat
     plan: null,
     quests: { day: 0, list: [], bonus: false },
     stickers: [],
+    faces: [],
+    advent: { year: 0, opened: [] },
   };
 }
 
 const num = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+
+const text = (v: unknown) => (typeof v === 'string' ? v : '');
+const picture = (v: unknown): v is string => typeof v === 'string' && v.startsWith('data:image/');
+const kissCount = (v: unknown) => Math.min(3, Math.max(0, Math.round(num(v, 0))));
+
+function dayResults(raw: unknown): DayResult[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map(obj)
+    .filter((x) => typeof x.id === 'string')
+    .map((x) => ({ id: x.id as string, name: text(x.name), kisses: kissCount(x.kisses), earned: num(x.earned, 0) }));
+}
+
+function photoList(raw: unknown): Photo[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map(obj)
+    .filter((p) => picture(p.img))
+    .map((p) => ({
+      id: text(p.id),
+      name: text(p.name),
+      title: text(p.title),
+      kisses: kissCount(p.kisses),
+      day: num(p.day, 1),
+      img: p.img as string,
+      ...(picture(p.before) ? { before: p.before } : {}),
+      ...(p.free === true ? { free: true } : {}),
+    }))
+    .slice(0, MAX_PHOTOS);
+}
 
 function counters(raw: unknown): Counters {
   const r = obj(raw);
@@ -189,6 +238,12 @@ function regularState(raw: unknown): RegularState | null {
   };
 }
 
+function adventState(raw: unknown): SaveData['advent'] {
+  const r = obj(raw);
+  const opened = Array.isArray(r.opened) ? r.opened.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 24) : [];
+  return { year: num(r.year, 0), opened: [...new Set(opened)] };
+}
+
 /** Accepts anything (also a save of version 1) and returns a valid save, keeping what is usable. */
 export function normalize(raw: unknown): SaveData {
   const d = defaultSave();
@@ -214,8 +269,8 @@ export function normalize(raw: unknown): SaveData {
     owned: validOwned,
     dayOwned,
     seedBase: Math.floor(num(r.seedBase, d.seedBase)),
-    today: Array.isArray(r.today) ? (r.today as DayResult[]).filter((x) => x && typeof x.id === 'string') : [],
-    photos: Array.isArray(r.photos) ? (r.photos as Photo[]).filter((p) => p && typeof p.img === 'string').slice(0, MAX_PHOTOS) : [],
+    today: dayResults(r.today),
+    photos: photoList(r.photos),
     totals: {
       ...counters(totals),
       cleanStreak: Math.max(0, num(totals.cleanStreak, 0)),
@@ -236,6 +291,7 @@ export function normalize(raw: unknown): SaveData {
               .map(obj)
               .filter((v) => typeof v.id === 'string' && typeof v.chapter === 'number')
               .map((v) => ({ id: v.id as string, chapter: v.chapter as number, slot: typeof v.slot === 'number' && v.slot >= 0 && v.slot <= 2 ? Math.round(v.slot) : 1 })),
+            ...(OCCASIONS.some((o) => o.feast && o.feast === plan.feast) ? { feast: plan.feast as FeastId } : {}),
           }
         : null,
     quests: {
@@ -251,6 +307,8 @@ export function normalize(raw: unknown): SaveData {
       bonus: quests.bonus === true,
     },
     stickers: strings(r.stickers),
+    faces: faceList(r.faces),
+    advent: adventState(r.advent),
   };
 }
 

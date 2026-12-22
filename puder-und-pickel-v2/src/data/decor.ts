@@ -6,7 +6,7 @@ export interface Decor {
   id: string;
   slot: DecorSlot;
   name: string;
-  price: number; // 0 = you start with it
+  price: number; // 0 = you start with it, -1 = only from the advent calendar
   /** wall: [wall, wall dark, room top, room bottom]. bulbs: glow colour per bulb, repeating. */
   colors: string[];
 }
@@ -23,11 +23,14 @@ export const DECOR: Decor[] = [
   { id: 'birnen-warm', slot: 'bulbs', name: 'Warmweiß', price: 0, colors: ['#FFE7A8'] },
   { id: 'birnen-rosa', slot: 'bulbs', name: 'Rosa Birnen', price: 30, colors: ['#FFC9D8'] },
   { id: 'birnen-bunt', slot: 'bulbs', name: 'Bunte Birnen', price: 45, colors: ['#FF9DBB', '#FFE28A', '#A6E8C6', '#A9CBFF'] },
+  { id: 'birnen-zucker', slot: 'bulbs', name: 'Rot-weiße Birnen', price: -1, colors: ['#FF6F6F', '#FFF4D6'] },
   { id: 'pflanze', slot: 'item', name: 'Monstera', price: 30, colors: [] },
   { id: 'poster', slot: 'item', name: 'Lippen-Poster', price: 35, colors: [] },
   { id: 'lichterkette', slot: 'item', name: 'Lichterkette', price: 40, colors: [] },
   { id: 'neon', slot: 'item', name: 'Neon-Lippen', price: 60, colors: [] },
   { id: 'diskokugel', slot: 'item', name: 'Diskokugel', price: 70, colors: [] },
+  { id: 'papierstern', slot: 'item', name: 'Papierstern', price: -1, colors: [] },
+  { id: 'christbaum', slot: 'item', name: 'Christbaum', price: -1, colors: [] },
 ];
 
 export const DEFAULT_DECOR = { wall: 'wand-gruen', table: 'tisch-rosa', bulbs: 'birnen-warm' } as const;

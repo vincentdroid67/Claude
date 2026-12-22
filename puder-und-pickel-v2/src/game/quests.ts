@@ -33,12 +33,16 @@ export const QUESTS: QuestDef[] = [
   { id: 'kuesse', key: 'kisses', reward: 15, text: (t) => `Sammle ${t} Küsse.`, target: (c) => (c.day >= 2 ? 6 : 4) },
   { id: 'perfekt', key: 'threeKiss', reward: 15, text: () => 'Hol einmal 3 Küsse.', target: () => 1 },
   { id: 'rot', key: 'lipsRed', reward: 10, text: (t) => `Schmink ${t} Kundinnen rote Lippen.`, target: (c) => (c.day >= 2 ? 2 : null) },
-  { id: 'glitzer', key: 'glitter', reward: 10, text: (t) => `Benutz Glitzer bei ${t} Kundinnen.`, target: (c) => (ownsAny(c, ['glitzer', 'einhorn-glitzer']) ? 2 : null) },
+  { id: 'glitzer', key: 'glitter', reward: 10, text: (t) => `Benutz Glitzer bei ${t} Kundinnen.`, target: (c) => (ownsAny(c, ['glitzer', 'einhorn-glitzer', 'eis-glitzer']) ? 2 : null) },
   { id: 'spiegel', key: 'cleanMirror', reward: 10, text: (t) => `Lass den Spiegel ${t}-mal ganz sauber.`, target: () => 2 },
   { id: 'sanft', key: 'noOuch', reward: 15, text: (t) => `Kein Aua bei ${t} Kundinnen.`, target: (c) => (c.day >= 2 ? 2 : null) },
   { id: 'dampf', key: 'steamed', reward: 10, text: (t) => `Benutz das Dampftuch bei ${t} Kundinnen.`, target: (c) => (ownsAny(c, ['dampf']) ? 2 : null) },
+  { id: 'maske', key: 'masks', reward: 10, text: () => 'Mach eine Gesichtsmaske.', target: (c) => (ownsAny(c, ['maske']) ? 1 : null) },
+  { id: 'streifen', key: 'strips', reward: 10, text: (t) => `Zieh ${t} Mitesser-Streifen ab.`, target: (c) => (ownsAny(c, ['streifen']) ? 2 : null) },
+  { id: 'zupfen', key: 'plucked', reward: 10, text: (t) => `Zupf ${t} Härchen an den Brauen.`, target: (c) => Math.min(8, c.customers.reduce((n, x) => n + (x.strays?.length ?? 0), 0)) || null },
   { id: 'geld', key: 'earned', reward: 15, text: (t) => `Verdien heute ${t} €.`, target: (c) => Math.round(Math.min(120, 50 + c.day * 7) / 10) * 10 },
   { id: 'stamm', key: 'regulars', reward: 10, text: () => 'Schmink deine Stammkundin.', target: (c) => (c.customers.some((x) => x.regular) ? 1 : null) },
+  { id: 'fest', key: 'feasts', reward: 15, text: () => 'Mach deinen Fest-Gast hübsch.', target: (c) => (c.customers.some((x) => x.feast) ? 1 : null) },
   { id: 'schwierig', key: 'difficult', reward: 15, text: () => 'Schaff die schwierige Kundin.', target: (c) => (c.customers.some((x) => x.trait) ? 1 : null) },
 ];
 

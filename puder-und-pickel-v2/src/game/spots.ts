@@ -20,6 +20,9 @@ export function setHairTest(test: HairTest | null): void {
   hairHides = test;
 }
 
+/** Is this point under the front hair? Always false in tests. */
+export const underHair: HairTest = (look, x, y) => hairHides?.(look, x, y) ?? false;
+
 /** Places on the face where pimples may sit, with a zone name. Never under a fringe. */
 export function pimpleSpots(look: Look): { at: Spot; zone: 'stirn' | 'wange' | 'nase' | 'kinn' }[] {
   const all = allSpots(look);

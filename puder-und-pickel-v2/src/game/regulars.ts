@@ -44,6 +44,7 @@ export function regularLook(reg: Regular): Look {
     skin: SKIN_TONES[l.tone],
     hair: l.hair,
     hairColor: l.hairColor,
+    brow: l.brow,
     browColor: l.browColor,
     top: l.top,
     neckline: l.neckline,

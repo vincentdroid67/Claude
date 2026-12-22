@@ -34,13 +34,24 @@ Version 2 baut auf Version 1 auf. **Version 1 bleibt** im Ordner `puder-und-pick
 | **Stammkundinnen** | Ab Tag 2. Sechs Frauen mit eigener Geschichte. Sie kommen wieder. |
 | **Herzen und Narben** | Gute Arbeit gibt Herzen. Grob gedrückte Pickel werden zu Narben. Saubere Besuche heilen sie. |
 | **Tagesaufgaben** | Drei pro Tag. Schaffst du alle drei, gibt es ein Geschenk. |
-| **Album** | 35 Sticker, die Geschichten der Stammkundinnen und deine Fotos. |
+| **Album** | 43 Sticker, die Geschichten der Stammkundinnen und deine Fotos. |
+| **Augenbrauen** | Neun Typen, von dünn bis Monobraue. Mit der Schablone malst du eine neue Form. |
+| **Gesichtsmaske** | Aufstreichen, trocknen lassen, abziehen. Rote Stellen werden blasser. |
+| **Mitesser-Streifen** | Auf die Nase kleben, festreiben, abreißen. |
+| **Brauen zupfen** | Mit der Pinzette, Härchen für Härchen. |
+| **Frei schminken** | Ohne Auftrag und ohne Zeit. Bau dir dafür bis zu 12 eigene Gesichter. |
+| **Foto teilen** | Vorher und nachher auf einem Bild. Auf dem Zettel nach dem Schminken oder im Album. |
+| **Jahreszeiten** | Durch das Fenster siehst du Schnee, Blüten, Laub oder Feuerwerk. Es zählt das echte Datum. |
+| **Feste** | Neujahr, Valentinstag, Fasching, Ostern, Oktoberfest, Halloween, Advent, Silvester. Dann kommt jeden Spieltag ein Fest-Gast. |
+| **Adventskalender** | Im Dezember, unten rechts am Spiegel. 24 Türchen. Nachholen geht bis zum 31. Dezember. |
 
 ## Spielstand
 
 - Version 2 hat einen **eigenen Spielstand** im Browser.
 - Beim ersten Start übernimmt sie den Stand aus Version 1. Geld, Produkte und Fotos bleiben.
 - Version 1 wird dabei nur gelesen, nie verändert.
+- **Sichern:** Einstellungen, dann „In Datei sichern“.
+  Mit der Datei holst du den Stand auf ein anderes Handy.
 
 ## Auf dem Samsung-Handy
 
@@ -60,9 +71,9 @@ Kein Framework, nur TypeScript, Canvas und SVG.
 
 | Ordner | Inhalt |
 | --- | --- |
-| `src/render/` | Gesichter, Haare, Make-up-Ebenen, Pickel, Dampf, Deko im Spiegel |
-| `src/game/` | Kundinnen, Aufträge, Bewertung, Stammkundinnen, Aufgaben, Sticker, Speicherstand |
-| `src/data/` | Produkte, Werkzeug, Deko, Anlässe, Stammkundinnen, schwierige Kundinnen |
+| `src/render/` | Gesichter, Haare, Haarreifen, Make-up-Ebenen, Pickel, Behandlungen, Deko, Fenster und Wetter |
+| `src/game/` | Kundinnen, Aufträge, Bewertung, Stammkundinnen, Aufgaben, Sticker, Feste, eigene Gesichter, Speicherstand |
+| `src/data/` | Produkte, Werkzeug, Deko, Anlässe, Augenbrauen, Stammkundinnen, schwierige Kundinnen |
 | `src/ui/` | Alle Bildschirme und die Zeichnungen der Produkte |
 | `tests/` | Tests (`*.unit.ts`) |
 | `DESIGN.md` | Warum das Spiel so aussieht |

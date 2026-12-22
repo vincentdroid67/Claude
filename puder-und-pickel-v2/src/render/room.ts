@@ -1,15 +1,19 @@
 // Things you bought for the salon, seen in the mirror behind the customer.
 // Drawn once into the cached background, in screen pixels.
 
+import type { View } from './window';
+
 export interface Room {
   /** room top, room bottom */
   wall: [string, string];
   /** colour of the light from the mirror bulbs */
   light: string;
   items: readonly string[];
+  /** what the street outside looks like */
+  view: View;
 }
 
-export const DEFAULT_ROOM: Room = { wall: ['#2F5F59', '#1A3936'], light: '#FFE2A0', items: [] };
+export const DEFAULT_ROOM: Room = { wall: ['#2F5F59', '#1A3936'], light: '#FFE2A0', items: [], view: 'sommer' };
 
 const CHERRY = '#B3123B';
 const BRASS = '#B8862B';
@@ -20,6 +24,8 @@ export function drawRoomItems(ctx: CanvasRenderingContext2D, w: number, h: numbe
   if (items.includes('poster')) poster(ctx, w * 0.04, h * 0.06, u);
   if (items.includes('neon')) neon(ctx, w * 0.91, h * 0.09, u);
   if (items.includes('pflanze')) plant(ctx, w * 0.07, h, u);
+  if (items.includes('christbaum')) firTree(ctx, w * 0.93, h * 0.97, u);
+  if (items.includes('papierstern')) paperStar(ctx, w * 0.3, h, u);
   if (items.includes('diskokugel')) disco(ctx, w * 0.74, h, u);
   if (items.includes('lichterkette')) lights(ctx, w, u);
 }
@@ -206,6 +212,105 @@ function disco(ctx: CanvasRenderingContext2D, cx: number, h: number, u: number):
   // a sparkle
   ctx.fillStyle = '#FFF4D6';
   star(ctx, cx + r * 0.75, cy - r * 0.7, u * 1.6);
+  ctx.restore();
+}
+
+/** A paper star with a lamp inside. */
+function paperStar(ctx: CanvasRenderingContext2D, cx: number, h: number, u: number): void {
+  const r = 6.5 * u;
+  const cy = h * 0.17;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(20,12,16,0.7)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(cx, 0);
+  ctx.lineTo(cx, cy - r);
+  ctx.stroke();
+  const glow = ctx.createRadialGradient(cx, cy, r * 0.3, cx, cy, r * 2.4);
+  glow.addColorStop(0, 'rgba(255,190,100,0.55)');
+  glow.addColorStop(1, 'rgba(255,190,100,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(cx - r * 2.4, cy - r * 2.4, r * 4.8, r * 4.8);
+  ctx.translate(cx, cy);
+  // every point is folded paper: a light and a dark half
+  const n = 7;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = side < 0 ? '#FFD58A' : '#E8874A';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      ctx.lineTo(Math.cos(a + (side * Math.PI) / n) * r * 0.46, Math.sin(a + (side * Math.PI) / n) * r * 0.46);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  ctx.fillStyle = 'rgba(255,248,220,0.55)';
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** The Christmas tree from behind door 24. */
+function firTree(ctx: CanvasRenderingContext2D, cx: number, bottom: number, u: number): void {
+  ctx.save();
+  ctx.translate(cx, bottom);
+  ctx.scale(u, u);
+  ctx.fillStyle = '#5A3A26';
+  ctx.fillRect(-2.2, -9, 4.4, 9);
+  ctx.fillStyle = CHERRY;
+  ctx.fillRect(-6, -4.5, 12, 6);
+  const tiers: [number, number, number][] = [
+    [-7, 23, 24],
+    [-22, 18.5, 21],
+    [-36, 13.5, 18],
+    [-48, 8.5, 14],
+  ];
+  tiers.forEach(([y, half, tall], i) => {
+    ctx.fillStyle = i % 2 ? '#2F7049' : '#26603D';
+    ctx.beginPath();
+    ctx.moveTo(0, y - tall);
+    ctx.quadraticCurveTo(half * 0.35, y - tall * 0.4, half, y);
+    ctx.quadraticCurveTo(half * 0.5, y + 3.2, 0, y + 2);
+    ctx.quadraticCurveTo(-half * 0.5, y + 3.2, -half, y);
+    ctx.quadraticCurveTo(-half * 0.35, y - tall * 0.4, 0, y - tall);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(8,30,20,0.25)';
+    ctx.beginPath();
+    ctx.moveTo(0, y - tall);
+    ctx.quadraticCurveTo(half * 0.35, y - tall * 0.4, half, y);
+    ctx.quadraticCurveTo(half * 0.6, y + 3, half * 0.15, y + 2.2);
+    ctx.closePath();
+    ctx.fill();
+  });
+  // balls and candles
+  const balls: [number, number, string][] = [
+    [-15, -9, CHERRY], [-4, -12, '#E2B85A'], [8, -9, CHERRY], [17, -10, '#A9CBFF'],
+    [-11, -24, '#E2B85A'], [2, -27, CHERRY], [12, -24, '#E2B85A'],
+    [-7, -38, CHERRY], [6, -39, '#A9CBFF'], [-2, -50, '#E2B85A'],
+  ];
+  for (const [x, y, c] of balls) {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.arc(x, y, 1.9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.beginPath();
+    ctx.arc(x - 0.6, y - 0.7, 0.55, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (const [x, y] of [[-19, -11], [2, -8], [-6, -19], [7, -18], [15, -17], [-9, -31], [8, -31], [0, -44], [4, -56]]) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 4);
+    g.addColorStop(0, 'rgba(255,226,140,0.95)');
+    g.addColorStop(0.25, 'rgba(255,214,120,0.5)');
+    g.addColorStop(1, 'rgba(255,214,120,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - 4, y - 4, 8, 8);
+  }
+  ctx.fillStyle = '#FFE08A';
+  star(ctx, 0, -64, 5.5);
   ctx.restore();
 }
 

@@ -2,11 +2,11 @@
 
 import { Stage, quickPortrait } from '../render/stage';
 import { STEAM_NEEDED, type Pimple, type PimpleEvent } from '../render/pimples';
-import { RAINBOW } from '../render/paint';
+import { RAINBOW, STAR } from '../render/paint';
 import { drawPowderBrush } from '../render/brush';
 import type { PimpleKind } from '../game/customer';
-import { CATEGORIES, PRODUCTS, RARE_PRODUCTS, productById, tierOf, type Category, type Kind, type Product } from '../data/catalog';
-import { TOOLS } from '../data/tools';
+import { ADVENT_PRODUCTS, CATEGORIES, PRODUCTS, RARE_PRODUCTS, productById, tierOf, type Category, type Kind, type Product } from '../data/catalog';
+import { TOOLS, type ToolId } from '../data/tools';
 import { SENSITIVE_ZONE, traitById } from '../data/traits';
 import { regularById } from '../data/regulars';
 import { afterVisit, newRegularState, planDay, regularCustomer, MAX_HEARTS } from '../game/regulars';
@@ -14,20 +14,28 @@ import { BONUS_MONEY, checkQuests, makeQuests, questDef } from '../game/quests';
 import { STICKERS, newStickers } from '../game/stickers';
 import { REGULARS } from '../data/regulars';
 import { DECOR, decorById, type DecorSlot } from '../data/decor';
-import { generateDay, type Customer } from '../game/customer';
+import { isBrowType } from '../data/brows';
+import { feastCustomer, generateDay, type Customer } from '../game/customer';
 import { checkReq, evaluate, EMPTY_ANALYSIS, type Analysis, type SkinStats, type Verdict } from '../game/evaluate';
-import { reqLabel } from '../game/orders';
-import { addPhoto, buy, defaultSave, getStore, loadSave, newCounters, normalize, placeDecor, writeSave, COUNTER_KEYS, SAVE_KEY, type Counters, type SaveData } from '../game/save';
+import { TREATMENTS, isTreatment, reqLabel, type Treatment } from '../game/orders';
+import { doorOn, feastOn, openDoor, openedDoors, viewOn, waitingDoors } from '../game/season';
+import { addPhoto, buy, defaultSave, getStore, loadSave, newCounters, normalize, placeDecor, writeSave, COUNTER_KEYS, SAVE_KEY, type Counters, type Photo, type SaveData } from '../game/save';
 import { lighten, mix } from '../game/color';
-import { genitive } from '../game/words';
+import { breakable, genitive } from '../game/words';
 import { clamp } from '../render/geom';
-import { button, clear, euro, h, reducedMotion, wait } from './dom';
-import { BELL, ICONS, bulbGlow, bulbSvg, decorArt, heartSvg, kissSvg, productArt, stickerArt, tableTop } from './art';
+import { MAX_BACKUP_BYTES, packSave, unpackSave } from '../game/backup';
+import { MAX_FACES, designLook, faceCustomer, newFace, surpriseFace, type FaceDesign } from '../game/faces';
+import { button, clear, euro, h, reducedMotion, reveal, wait } from './dom';
+import { download, pickFile } from './files';
+import { photoCard, photoFileName } from './photo-card';
+import { calendar, calendarTag } from './advent';
+import { builderTable, nameNote } from './builder';
+import { Treatments, type SkinTool } from './treatments';
+import { BELL, ICONS, browArt, bulbGlow, bulbSvg, decorArt, heartSvg, kissSvg, productArt, stickerArt, tableTop } from './art';
 import * as sfx from '../audio';
 import { buzz, setVibrationEnabled } from '../haptics';
 
-type Phase = 'title' | 'book' | 'intro' | 'skin' | 'makeup' | 'result';
-type SkinTool = 'finger' | 'pinzette' | 'dampf' | 'tissue' | 'cloth';
+type Phase = 'title' | 'book' | 'intro' | 'skin' | 'makeup' | 'result' | 'faces' | 'builder';
 type MakeupTool = 'paint' | 'eraser' | 'cloth';
 type Focus = 'home' | 'face' | 'eyes' | 'lips';
 
@@ -43,6 +51,7 @@ const FOCUS_OF: Record<Kind, Focus> = {
   liner: 'eyes',
   mascara: 'eyes',
   brow: 'eyes',
+  stencil: 'eyes',
   lipstick: 'lips',
   gloss: 'lips',
   glitter: 'face',
@@ -61,6 +70,7 @@ const HOW_TO: Record<Kind, string> = {
   liner: 'Am Wimpernrand entlang.',
   mascara: 'Über die Wimpern streichen.',
   brow: 'Über die Augenbrauen.',
+  stencil: 'Wähle eine Form. Dann tippe auf jede Braue.',
   lipstick: 'Male die Lippen aus.',
   gloss: 'Über die Lippen.',
   glitter: 'Streu ihn mit dem Finger.',
@@ -83,8 +93,19 @@ const SKIN_HINT: Record<SkinTool, string> = {
   finger: 'Tippe auf einen Pickel.',
   pinzette: 'Tippe auf ein Haar.',
   dampf: 'Halt das Dampftuch aufs Gesicht.',
+  maske: 'Streich die Creme aufs Gesicht.',
+  streifen: 'Tippe auf die Nase.',
   tissue: 'Wisch über das Gesicht.',
   cloth: 'Wisch über den Spiegel.',
+};
+
+const TOOL_ART: Record<ToolId, string> = { pinzette: ICONS.tweezers, dampf: ICONS.steam, maske: ICONS.mask, streifen: ICONS.strip };
+
+/** She reminds you once before the make-up. */
+const FORGOTTEN: Record<Treatment, string> = {
+  mask: 'Und meine Gesichtsmaske? Die wollte ich doch!',
+  strip: 'Und meine Nase? Die ist voller Mitesser!',
+  pluck: 'Und wer zupft meine Augenbrauen?',
 };
 
 /** What one customer's skin gave you. */
@@ -108,6 +129,14 @@ function popLine(p: Pimple, clean: boolean): string {
   }
 }
 
+/** The face as a small picture that is good enough to share. */
+function photoOf(stage: Stage): string {
+  const c = stage.portrait(480);
+  const webp = c.toDataURL('image/webp', 0.82);
+  // Safari cannot write WebP and would hand out a huge PNG
+  return webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/jpeg', 0.75);
+}
+
 /** Rough outline of the head in face space: steam only works on the face. */
 const onFace = (fx: number, fy: number) => Math.hypot((fx - 200) / 115, (fy - 265) / 155) < 1;
 
@@ -119,6 +148,12 @@ export class Game {
   private day: Customer[] = [];
   private portraits = new Map<string, string>();
   private cur: Customer | null = null;
+  /** her face before you start, for the before-and-after picture */
+  private before = '';
+  /** make-up just for fun: no order, no clock, no money. The id its photo gets. */
+  private free: string | null = null;
+  /** the photo you tapped last among your own faces */
+  private faceKey = '';
 
   // elements
   private app: HTMLElement;
@@ -136,7 +171,7 @@ export class Game {
   // input
   private pointers = new Map<number, { x: number; y: number }>();
   private pinch0 = 0;
-  private cursor: { x: number; y: number; r: number; kind: 'soft' | 'ring' | 'brush' } | null = null;
+  private cursor: { x: number; y: number; r: number; kind: 'soft' | 'ring' | 'brush'; color?: string } | null = null;
   private lastWipe: [number, number] | null = null;
 
   // skin phase
@@ -149,12 +184,15 @@ export class Game {
   private gaugeShown = -1;
   private warnedResidue = false;
   private saidGlass = false;
+  private warnedWish = false;
+  private treat: Treatments | null = null;
 
   // make-up phase
   private mkTool: MakeupTool = 'paint';
   private category: Category = 'haut';
   private productId: string | null = null;
   private shadeOf: Record<string, number> = {};
+  private shelfShown: Category | null = null;
   private analysis: Analysis = EMPTY_ANALYSIS;
   private analysisTimer = 0;
   private zoomed = true;
@@ -169,6 +207,7 @@ export class Game {
   private streak = 0;
   /** news after a customer: tasks done, presents, stickers */
   private news: string[] = [];
+  private sheetClosed: (() => void) | null = null;
   private albumTab: 'sticker' | 'kundinnen' | 'fotos' = 'sticker';
   private toastBox!: HTMLElement;
   // customers in a hurry
@@ -226,6 +265,11 @@ export class Game {
       if (document.hidden) {
         sfx.sfxSquish(0);
         this.persist();
+      } else if (this.phase === 'title' && this.sheet.hidden) {
+        // the app may have slept for days: another season, another guest, another door
+        this.applyDecor();
+        this.loadDay();
+        this.hangCalendar();
       }
     });
     window.addEventListener('popstate', () => {
@@ -255,7 +299,7 @@ export class Game {
       el.innerHTML = bulbSvg(lighten(c, 0.5));
       el.style.boxShadow = bulbGlow(c);
     });
-    this.stage.setRoom({ wall: [wall[2], wall[3]], light: bulbs.length === 1 ? bulbs[0] : '#FFE2A0', items: d.items });
+    this.stage.setRoom({ wall: [wall[2], wall[3]], light: bulbs.length === 1 ? bulbs[0] : '#FFE2A0', items: d.items, view: viewOn(new Date()) });
     this.portraits.clear();
     // the notes on the mirror show the new wall too
     if (this.phase === 'book') this.centerBox.querySelectorAll<HTMLImageElement>('.appt-face').forEach((img, i) => (img.src = this.portraitOf(this.day[i])));
@@ -273,12 +317,16 @@ export class Game {
   }
 
   private loadDay(): void {
-    // which regulars come is decided once, when the day begins
-    if (this.save.plan?.day !== this.save.day) {
-      this.save = { ...this.save, plan: { day: this.save.day, visits: planDay(this.save.day, this.save.regulars, this.save.seedBase) } };
+    // which regulars come is decided once, when the day begins. The feast may still change until the first customer is done.
+    const plan = this.save.plan?.day === this.save.day ? this.save.plan : null;
+    const feast = this.save.day > 1 ? feastOn(new Date()) : undefined; // day 1 stays simple
+    if (!plan || (plan.feast !== feast && !this.save.today.length)) {
+      const visits = plan?.visits ?? planDay(this.save.day, this.save.regulars, this.save.seedBase);
+      // other customers need other tasks
+      this.save = { ...this.save, plan: { day: this.save.day, visits, ...(feast ? { feast } : {}) }, quests: { ...this.save.quests, day: 0 } };
       this.persist();
     }
-    const visits = this.save.plan!.visits;
+    const { visits, feast: guest } = this.save.plan!;
     const theirs = visits.map((v) => regularById(v.id)?.chapters[v.chapter]?.occasion).filter((o): o is string => !!o);
     const day = generateDay(this.save.day, this.save.dayOwned, this.save.seedBase, theirs);
     const taken = new Set<number>();
@@ -289,6 +337,12 @@ export class Game {
       const slot = day[v.slot].trait || taken.has(v.slot) ? ([0, 1, 2].find((i) => !taken.has(i) && !day[i].trait) ?? v.slot) : v.slot;
       taken.add(slot);
       day[slot] = regularCustomer(reg, this.save.regulars[v.id] ?? newRegularState(reg), v.chapter, this.save.day, this.save.dayOwned);
+    }
+    // while a feast is on, one guest a day gets ready for it. Regulars keep their place.
+    if (guest) {
+      const free = [1, 2, 0].filter((i) => !day[i].regular);
+      const slot = free.find((i) => !day[i].trait) ?? free[0];
+      day[slot] = feastCustomer(guest, this.save.day, this.save.dayOwned, this.save.seedBase, day.map((c) => c.name));
     }
     this.day = day;
     this.portraits.clear();
@@ -353,6 +407,10 @@ export class Game {
   private renderTop(): void {
     clear(this.top);
     if (this.phase === 'title') return;
+    if (this.free || this.phase === 'faces' || this.phase === 'builder') {
+      this.top.append(h('span', { class: 'plate' }, 'Frei schminken'));
+      return;
+    }
     const timer = this.cur?.timeLimit && (this.phase === 'skin' || this.phase === 'makeup') ? h('span', { class: 'plate timer', role: 'timer' }) : null;
     this.top.append(h('span', { class: 'plate' }, `Tag ${this.save.day}`));
     if (timer) this.top.append(timer);
@@ -417,6 +475,7 @@ export class Game {
   // ================================================================ title
 
   private showTitle(): void {
+    this.free = null;
     this.setPhase('title');
     this.stage.setCustomer(null);
     this.stage.markers = false;
@@ -434,6 +493,7 @@ export class Game {
         h('p', { class: 'logo-sub' }, 'Salon für harte Fälle'),
       ),
     );
+    this.hangCalendar();
     clear(this.tableUi);
     const fresh = this.save.totals.customers === 0 && this.save.today.length === 0 && this.save.day === 1;
     this.tableUi.append(
@@ -441,6 +501,7 @@ export class Game {
         'div',
         { class: 'title-table' },
         button(fresh ? 'Salon öffnen' : `Weiter mit Tag ${this.save.day}`, () => this.showBook(), { class: 'btn primary big' }),
+        button('Frei schminken', () => this.showFaces(), { class: 'btn' }),
         h(
           'div',
           { class: 'row' },
@@ -450,6 +511,33 @@ export class Game {
         ),
       ),
     );
+  }
+
+  /** In December a small advent calendar hangs on the mirror. */
+  private hangCalendar(): void {
+    this.centerBox.querySelector('.advent-tag')?.remove();
+    const now = new Date();
+    const door = doorOn(now);
+    if (door) this.centerBox.append(calendarTag(door, waitingDoors(this.save, now), () => this.openAdvent(door)));
+  }
+
+  private openAdvent(today: number): void {
+    const open = (door: number) => {
+      const res = openDoor(this.save, door, new Date());
+      if (!res) return null;
+      // a new sticker is told when the calendar is closed
+      this.save = this.rewards(res.save);
+      this.persist();
+      if (decorById(res.gift.item ?? '')) this.applyDecor();
+      sfx.sfxPaper();
+      window.setTimeout(() => (res.got === 'money' ? sfx.sfxCoins(3) : sfx.sfxKiss()), reducedMotion() ? 0 : 420);
+      buzz(20);
+      return res;
+    };
+    this.openSheet('Adventskalender', calendar(today, openedDoors(this.save, new Date()), open), () => {
+      this.hangCalendar();
+      void this.showNews();
+    });
   }
 
   // ================================================================ appointment book
@@ -488,6 +576,7 @@ export class Game {
         ),
         c.trait && !done ? h('span', { class: 'trait-tape' }, traitById(c.trait)!.label) : null,
         c.regular && !done ? h('span', { class: 'trait-tape regular-tape' }, `Stammkundin ${c.regular.chapter + 1}/${c.regular.of}`) : null,
+        c.feast && !done ? h('span', { class: 'trait-tape feast-tape' }, 'Fest-Gast') : null,
         done ? h('span', { class: 'stamp', html: `Fertig<span class="stamp-kisses">${[0, 1, 2].map((k) => kissSvg(k < done.kisses)).join('')}</span>` }) : null,
       );
       if (!done) note.addEventListener('click', () => this.startCustomer(c));
@@ -559,15 +648,24 @@ export class Game {
     this.doneReqs.clear();
     this.warnedResidue = false;
     this.saidGlass = false;
+    this.warnedWish = false;
     this.timeLeft = c.timeLimit ?? 0;
     this.timerShown = -1;
     this.late = false;
     this.stage.setCustomer(c);
     this.stage.startSkin();
+    this.treat = new Treatments({
+      stage: this.stage,
+      hint: (t) => this.hint(t),
+      say: (t, s) => this.say(t, s),
+      popped: (p) => this.countPop(p, true),
+      changed: () => this.treatmentStep(),
+    });
     if (c.trait === 'empfindlich' && this.stage.pimples) {
       this.stage.pimples.zoneSoft = SENSITIVE_ZONE.soft;
       this.stage.pimples.zoneHard = SENSITIVE_ZONE.hard;
     }
+    this.before = photoOf(this.stage);
     const home = this.stage.homeCam();
     if (!reducedMotion()) {
       this.stage.cam = { x: home.x, y: home.y + 320, z: 1 };
@@ -599,7 +697,7 @@ export class Game {
     if (!c) return;
     const list = h('ul', { class: 'reqs' });
     c.reqs.forEach((r, i) => {
-      const li = h('li', { class: `req${this.doneReqs.has(i) ? ' done' : ''}` }, h('span', { class: 'box', 'aria-hidden': 'true' }), h('span', {}, reqLabel(r)));
+      const li = h('li', { class: `req${this.doneReqs.has(i) ? ' done' : ''}` }, h('span', { class: 'box', 'aria-hidden': 'true' }), h('span', {}, breakable(reqLabel(r))));
       this.reqEls.push(li);
       list.append(li);
     });
@@ -608,7 +706,7 @@ export class Game {
       { type: 'button', class: `order${open ? '' : ' small'}`, 'aria-expanded': String(open), 'aria-label': 'Auftrag' },
       h('span', { class: 'tape-strip', 'aria-hidden': 'true' }),
       c.trait ? h('span', { class: 'trait-tape' }, traitById(c.trait)!.label) : null,
-      h('span', { class: 'order-head' }, c.title),
+      h('span', { class: 'order-head' }, breakable(c.title)),
       list,
       h('span', { class: 'order-count' }),
     );
@@ -642,30 +740,65 @@ export class Game {
     this.stage.invalidate();
   }
 
+  /** The first treatment on the order that is still to do. */
+  private openTreatment(): Treatment | null {
+    const i = this.cur?.reqs.findIndex((r, k) => isTreatment(r) && !this.doneReqs.has(k)) ?? -1;
+    return i < 0 ? null : (this.cur!.reqs[i].kind as Treatment);
+  }
+
+  /** A treatment got one step further. */
+  private treatmentStep(): void {
+    const care = this.stage.care;
+    const hairs = care?.strays.left || this.stage.pimples?.pimples.some((p) => p.kind === 'haar' && !p.popped);
+    if ((this.skinTool === 'maske' && care?.maskDone) || (this.skinTool === 'streifen' && care?.stripDone) || (this.skinTool === 'pinzette' && !hairs)) this.skinTool = 'finger';
+    this.runAnalysis();
+    this.hint(this.treat?.next ?? this.nextHint());
+    this.renderSkinTable();
+  }
+
+  private nextHint(): string {
+    if (this.stage.pimples?.left) return this.stats.popped ? 'Tippe auf den nächsten Pickel.' : 'Tippe auf einen Pickel.';
+    return this.openTreatment() ? this.todo() : 'Geschafft! Jetzt noch sauber wischen.';
+  }
+
+  /** What is left to do on the skin, in one short line. */
+  private todo(): string {
+    const left = this.stage.pimples?.left ?? 0;
+    const wish = this.openTreatment();
+    if (left > 0) return left === 1 ? 'Noch 1 Pickel.' : `Noch ${left} Pickel.`;
+    return wish ? `Jetzt noch: ${reqLabel({ kind: wish })}.` : 'Alle Pickel sind weg.';
+  }
+
   private renderSkinTable(): void {
     const sim = this.stage.pimples;
     if (!sim) return;
     clear(this.tableUi);
-    const tool = (id: SkinTool, icon: string, label: string) =>
+    const wish = this.openTreatment();
+    const tool = (id: SkinTool, icon: string, label: string, done = false) =>
       button([h('span', { class: 'tool-art', html: icon }), h('span', { class: 'tool-label' }, label)], () => this.setSkinTool(id), {
-        class: `tool${this.skinTool === id ? ' on' : ''}`,
+        class: `tool${this.skinTool === id ? ' on' : ''}${wish && TREATMENTS[wish] === id ? ' wanted' : ''}`,
         'aria-pressed': String(this.skinTool === id),
+        disabled: done,
       });
     const left = sim.left;
-    const focused = sim.active !== null;
-    const has = (id: string) => this.save.owned.includes(id);
-    const many = has('pinzette') || has('dampf');
+    const focused = sim.active !== null || !!this.treat?.canLeave;
+    const care = this.stage.care;
+    const has = (id: ToolId) => this.save.owned.includes(id);
+    const extra = TOOLS.filter((t) => has(t.id)).length;
+    const many = extra > 0;
     this.tableUi.append(
       h(
         'div',
         { class: 'skin-table' },
-        h('p', { class: 'table-text' }, left === 0 ? 'Alle Pickel sind weg.' : left === 1 ? 'Noch 1 Pickel.' : `Noch ${left} Pickel.`),
+        h('p', { class: 'table-text' }, this.todo()),
         h(
           'div',
-          { class: `tools${many ? ' many' : ''}` },
+          { class: `tools${many ? ' many' : ''}${extra > 2 ? ' two-rows' : ''}` },
           tool('finger', ICONS.finger, many ? 'Drücken' : 'Ausdrücken'),
           has('pinzette') ? tool('pinzette', ICONS.tweezers, 'Pinzette') : null,
           has('dampf') ? tool('dampf', ICONS.steam, 'Dampf') : null,
+          has('maske') ? tool('maske', ICONS.mask, 'Maske', care?.maskDone) : null,
+          has('streifen') ? tool('streifen', ICONS.strip, 'Streifen', care?.stripDone) : null,
           tool('tissue', ICONS.tissue, many ? 'Abwischen' : 'Haut abwischen'),
           tool('cloth', ICONS.cloth, many ? 'Spiegel' : 'Spiegel putzen'),
         ),
@@ -673,7 +806,7 @@ export class Game {
           'div',
           { class: 'row' },
           focused ? button('Ganzes Gesicht', () => this.unfocus(), { class: 'btn' }) : null,
-          button('Weiter zum Schminken', () => this.leaveSkin(), { class: `btn${left === 0 ? ' primary' : ''}` }),
+          button('Weiter zum Schminken', () => this.leaveSkin(), { class: `btn${left === 0 && !wish ? ' primary' : ''}` }),
         ),
       ),
     );
@@ -684,7 +817,8 @@ export class Game {
     this.skinTool = t;
     const active = this.stage.pimples?.active;
     if (active && !(t === 'finger' && active.kind !== 'haar') && !(t === 'pinzette' && active.kind === 'haar')) this.unfocus();
-    this.hint(SKIN_HINT[t]);
+    if (t !== 'pinzette' && t !== 'cloth' && this.treat?.canLeave) this.treat.leave();
+    this.hint(this.treat?.next ?? (t === 'pinzette' && this.stage.care?.strays.left ? 'Tippe auf die Augenbrauen.' : SKIN_HINT[t]));
     this.renderSkinTable();
   }
 
@@ -692,6 +826,7 @@ export class Game {
     const sim = this.stage.pimples;
     if (!sim) return;
     const p = sim.pimples[id];
+    this.treat?.leave(false);
     sim.active = p;
     sim.pressure = 0;
     sim.holding = false;
@@ -724,12 +859,12 @@ export class Game {
     }
     this.unfocusAt = 0;
     sfx.sfxSquish(0);
+    this.treat?.leave();
     this.stage.zoomHome(0.5);
     this.gauge(null);
     this.stage.expr = { ...this.stage.expr, eyes: 'open' };
     if (this.phase === 'skin') {
-      const left = sim?.left ?? 0;
-      this.hint(left > 0 ? 'Tippe auf den nächsten Pickel.' : 'Geschafft! Jetzt noch sauber wischen.');
+      this.hint(this.nextHint());
       this.renderSkinTable();
     }
   }
@@ -829,6 +964,21 @@ export class Game {
   private leaveSkin(): void {
     const sim = this.stage.pimples;
     if (!sim) return;
+    const complaint = this.treat?.complaint;
+    if (complaint) {
+      this.say(complaint, 2.6);
+      this.hint(this.treat!.next);
+      buzz(30);
+      return;
+    }
+    const wish = this.openTreatment();
+    if (wish && !this.warnedWish) {
+      this.warnedWish = true;
+      this.say(FORGOTTEN[wish], 3.4);
+      this.setSkinTool(TREATMENTS[wish]);
+      buzz(30);
+      return;
+    }
     const sticky = sim.pimples.some((p) => p.popped && p.residue > 0.25);
     if (sticky && !this.warnedResidue) {
       this.warnedResidue = true;
@@ -838,13 +988,14 @@ export class Game {
       return;
     }
     if (sim.active) this.unfocus();
+    this.treat?.leave();
     this.startMakeup();
   }
 
   // ================================================================ make-up
 
   private ownedIn(cat: Category): Product[] {
-    return PRODUCTS.filter((p) => p.category === cat && this.save.owned.includes(p.id));
+    return PRODUCTS.filter((p) => p.category === cat && (this.free || this.save.owned.includes(p.id)));
   }
 
   private startMakeup(): void {
@@ -871,6 +1022,10 @@ export class Game {
   }
 
   private renderMakeupTable(): void {
+    // a long shelf or shade row stays where the finger left it
+    const rows = ['.shelf', '.shades'].map((sel) => [sel, this.tableUi.querySelector(sel)?.scrollLeft ?? 0] as const);
+    const sameShelf = this.shelfShown === this.category;
+    this.shelfShown = this.category;
     clear(this.tableUi);
     const tabs = h(
       'div',
@@ -896,7 +1051,7 @@ export class Game {
         }),
       );
     }
-    const missing = PRODUCTS.filter((p) => p.category === this.category && p.price >= 0 && !this.save.owned.includes(p.id)).length;
+    const missing = this.free ? 0 : PRODUCTS.filter((p) => p.category === this.category && p.price >= 0 && !this.save.owned.includes(p.id)).length;
     if (missing > 0) shelf.append(button(`${missing} mehr im Laden`, () => this.openShop(), { class: 'shelf-more' }));
 
     const p = this.product();
@@ -907,7 +1062,7 @@ export class Game {
         p.shades.forEach((s, i) => {
           const on = (this.shadeOf[p.id] ?? 0) === i;
           shades.append(
-            button([h('span', { class: 'swatch', style: { background: s.family === 'regenbogen' ? RAINBOW_SWATCH : s.hex } }), h('span', { class: 'shade-name' }, s.name)], () => this.selectShade(p.id, i), {
+            button([isBrowType(s.family) ? h('span', { class: 'swatch brow', html: browArt(s.family) }) : h('span', { class: 'swatch', style: { background: s.family === 'regenbogen' ? RAINBOW_SWATCH : s.hex } }), h('span', { class: 'shade-name' }, s.name)], () => this.selectShade(p.id, i), {
               class: `shade${on ? ' on' : ''}`,
               'aria-pressed': String(on),
             }),
@@ -951,6 +1106,8 @@ export class Game {
         ),
       ),
     );
+    if (sameShelf) for (const [sel, left] of rows) this.tableUi.querySelector(sel)!.scrollLeft = left;
+    for (const sel of ['.prod.on', '.shade.on']) reveal(this.tableUi.querySelector<HTMLElement>(sel));
   }
 
   private setCategory(c: Category): void {
@@ -1031,6 +1188,9 @@ export class Game {
   private paintColor(p: Product): string {
     if (p.matchesSkin) return this.skinColorFor(p);
     const shade = p.shades[this.shadeOf[p.id] ?? 0];
+    // the stencil has a shape, not a colour
+    if (p.kind === 'stencil') return shade.family;
+    if (shade.family === 'stern') return STAR + shade.hex;
     return shade.family === 'regenbogen' ? RAINBOW : shade.hex;
   }
 
@@ -1039,14 +1199,20 @@ export class Game {
     this.analysisTimer = window.setTimeout(() => this.runAnalysis(), delay);
   }
 
+  private analyze(c: Customer): Analysis {
+    const { paint, pimples, care } = this.stage;
+    const painted = paint && pimples ? paint.analyze(pimples.pimples, c.look.skin.base, c.scars) : EMPTY_ANALYSIS;
+    return { ...painted, care: care?.state ?? EMPTY_ANALYSIS.care };
+  }
+
   private runAnalysis(): void {
     const c = this.cur;
-    const paint = this.stage.paint;
-    const sim = this.stage.pimples;
-    if (!c || !paint || !sim) return;
-    this.analysis = paint.analyze(sim.pimples, c.look.skin.base, c.scars);
+    if (!c) return;
+    this.analysis = this.analyze(c);
     let newly = false;
     c.reqs.forEach((r, i) => {
+      // before the make-up only the treatments count
+      if (!this.stage.paint && !isTreatment(r)) return;
       const res = checkReq(r, this.analysis);
       const el = this.reqEls[i];
       if (res.done && !this.doneReqs.has(i)) {
@@ -1077,7 +1243,8 @@ export class Game {
     buzz(20);
     const bell = this.tableUi.querySelector('.bell');
     bell?.classList.add('ring');
-    this.analysis = paint.analyze(sim.pimples, c.look.skin.base, c.scars);
+    if (this.free) return this.finishFree(c, this.free);
+    this.analysis = this.analyze(c);
     const skin: SkinStats = {
       total: sim.pimples.length,
       popped: this.stats.popped,
@@ -1113,7 +1280,7 @@ export class Game {
     const earned = v.pay + v.tip;
     this.stage.zoomHome(0.5);
     this.stage.expr = { eyes: v.kisses >= 2 ? 'happy' : 'open', browLift: v.kisses === 3 ? 0.6 : 0, look: [0, 0] };
-    const photo = this.stage.portrait(240).toDataURL('image/jpeg', 0.8);
+    const photo: Photo = { id: `${this.save.day}-${c.id}`, name: c.name, title: c.title, kisses: v.kisses, day: this.save.day, img: photoOf(this.stage), before: this.before };
     const counted: Partial<Counters> = {
       customers: 1,
       pimples: this.stats.popped,
@@ -1133,7 +1300,12 @@ export class Game {
       steamed: sim.steamed ? 1 : 0,
       regulars: reg ? 1 : 0,
       difficult: trait ? 1 : 0,
+      feasts: c.feast ? 1 : 0,
       promi: c.trait === 'promi' ? 1 : 0,
+      browshapes: this.analysis.browTypes.every((t) => t !== c.look.brow) ? 1 : 0,
+      plucked: this.treat?.plucked,
+      masks: this.treat?.masks,
+      strips: this.treat?.strips,
     };
     const add = <T extends Counters>(base: T): T => ({ ...base, ...Object.fromEntries(COUNTER_KEYS.map((k) => [k, base[k] + (counted[k] ?? 0)])) });
     let save: SaveData = {
@@ -1145,7 +1317,7 @@ export class Game {
       totals: { ...add(this.save.totals), cleanStreak: this.streak, bestCleanStreak: Math.max(this.save.totals.bestCleanStreak, this.streak) },
     };
     save = this.rewards(save);
-    save = addPhoto(save, { id: `${this.save.day}-${c.id}`, name: c.name, title: c.title, kisses: v.kisses, day: this.save.day, img: photo });
+    save = addPhoto(save, photo);
     this.save = save;
     this.persist();
     window.setTimeout(() => this.showResult(c, v, photo), 450);
@@ -1187,7 +1359,7 @@ export class Game {
     return next;
   }
 
-  private async showResult(c: Customer, v: Verdict, photo: string): Promise<void> {
+  private async showResult(c: Customer, v: Verdict, photo: Photo): Promise<void> {
     this.setPhase('result');
     this.hint(null);
     clear(this.noteBox);
@@ -1197,7 +1369,7 @@ export class Game {
     const polaroid = h(
       'figure',
       { class: 'polaroid drop' },
-      h('img', { src: photo, alt: `Foto von ${c.name}` }),
+      h('img', { src: photo.img, alt: `Foto von ${c.name}` }),
       h('figcaption', {}, h('span', { class: 'polaroid-name' }, `${c.name}: ${c.title}`), kisses),
     );
     this.centerBox.append(h('div', { class: 'result-photo' }, polaroid));
@@ -1238,7 +1410,12 @@ export class Game {
         'div',
         { class: 'result-table' },
         receipt,
-        button(open.length ? 'Nächste Kundin' : 'Feierabend', () => this.leaveCustomer(), { class: 'btn primary big' }),
+        h(
+          'div',
+          { class: 'row' },
+          button('Foto teilen', () => this.openPhoto(photo), { class: 'btn' }),
+          button(open.length ? 'Nächste Kundin' : 'Feierabend', () => this.leaveCustomer(), { class: 'btn primary wide' }),
+        ),
       ),
     );
 
@@ -1255,6 +1432,163 @@ export class Game {
     sfx.sfxCoins(3);
     this.renderTop();
     void this.showNews();
+  }
+
+  // ================================================================ make-up just for fun
+
+  /** Your faces as photos on the mirror. */
+  private showFaces(): void {
+    sfx.sfxPaper();
+    this.free = null;
+    this.cur = null;
+    this.setPhase('faces');
+    this.stage.setCustomer(null);
+    clear(this.noteBox);
+    clear(this.centerBox);
+    this.quiet();
+    const faces = this.save.faces;
+    const chosen = faces.find((f) => f.id === this.faceKey) ?? faces[0];
+    this.hint(faces.length ? null : 'Bau dir ein Gesicht. Dich selbst oder wen du magst.');
+    this.centerBox.append(
+      h(
+        'div',
+        { class: 'faces' },
+        ...faces.map((f, i) =>
+          button(
+            [h('img', { src: this.facePicture(f), alt: '' }), h('span', { class: 'polaroid-name' }, f.name)],
+            () => {
+              this.faceKey = f.id;
+              this.showFaces();
+            },
+            {
+              class: `polaroid face${f === chosen ? ' on' : ''}`,
+              style: { '--tilt': `${((i * 37) % 7) - 3}deg` } as unknown as Partial<CSSStyleDeclaration>,
+              'aria-pressed': String(f === chosen),
+            },
+          ),
+        ),
+      ),
+    );
+    this.centerBox.querySelector('.face.on')?.scrollIntoView({ block: 'nearest' });
+
+    const room = faces.length < MAX_FACES;
+    const fresh = button('Neues Gesicht', () => this.showBuilder(newFace(`g${Date.now()}`)), { class: `btn${chosen ? '' : ' primary big'}`, disabled: !room });
+    const surprise = button('Überrasch mich', () => this.startFree(surpriseFace(Math.floor(Math.random() * 1e9))), { class: 'btn' });
+    const menu = button('Menü', () => this.showTitle(), { class: 'btn' });
+    clear(this.tableUi);
+    const table = h('div', { class: 'title-table faces-table' });
+    if (chosen) {
+      const remove = button('Löschen', () => {
+        sfx.sfxClick();
+        if (!remove.dataset.armed) {
+          remove.dataset.armed = '1';
+          remove.textContent = 'Wirklich?';
+          remove.classList.add('danger');
+          return;
+        }
+        this.save = { ...this.save, faces: faces.filter((f) => f !== chosen) };
+        this.persist();
+        this.showFaces();
+      }, { class: 'btn' });
+      const edit = button('Ändern', () => this.showBuilder({ ...chosen, parts: { ...chosen.parts } }), { class: 'btn' });
+      table.append(
+        button(`${chosen.name} schminken`, () => this.startFree(chosen), { class: 'btn primary big' }),
+        h('div', { class: 'row' }, edit, remove, fresh),
+        h('div', { class: 'row' }, surprise, menu),
+      );
+    } else table.append(fresh, h('div', { class: 'row' }, surprise, menu));
+    this.tableUi.append(table);
+  }
+
+  private facePicture(f: FaceDesign): string {
+    const key = JSON.stringify(f.parts);
+    let url = this.portraits.get(key);
+    if (!url) {
+      const wall = decorById(this.save.decor.wall)!.colors;
+      url = quickPortrait(faceCustomer(f), 200, [wall[2], wall[3]], true).toDataURL('image/jpeg', 0.85);
+      this.portraits.set(key, url);
+    }
+    return url;
+  }
+
+  private showBuilder(face: FaceDesign): void {
+    sfx.sfxClick();
+    this.setPhase('builder');
+    this.hint(null);
+    clear(this.centerBox);
+    this.stage.setCustomer(faceCustomer(face));
+    clear(this.noteBox);
+    this.noteBox.append(nameNote(face));
+    clear(this.tableUi);
+    this.tableUi.append(
+      builderTable(face, {
+        change: () => this.stage.setLook(designLook(face)),
+        cancel: () => this.showFaces(),
+        done: () => {
+          const old = this.save.faces;
+          const free = Array.from({ length: MAX_FACES + 1 }, (_, i) => `Gesicht ${i + 1}`).find((n) => !old.some((f) => f.name === n))!;
+          const done = { ...face, name: face.name || free };
+          this.save = { ...this.save, faces: old.some((f) => f.id === face.id) ? old.map((f) => (f.id === face.id ? done : f)) : [done, ...old] };
+          this.persist();
+          this.faceKey = face.id;
+          this.showFaces();
+        },
+      }),
+    );
+  }
+
+  private startFree(face: FaceDesign): void {
+    const c = faceCustomer(face);
+    this.free = `frei-${Date.now()}`;
+    this.cur = c;
+    this.stage.setCustomer(c);
+    this.stage.startSkin();
+    this.before = photoOf(this.stage);
+    this.hint(null);
+    clear(this.centerBox);
+    clear(this.noteBox);
+    this.startMakeup();
+  }
+
+  private finishFree(c: Customer, id: string): void {
+    this.stage.zoomHome(0.5);
+    this.stage.expr = { eyes: 'happy', browLift: 0.4, look: [0, 0] };
+    const photo: Photo = { id, name: c.name, title: '', kisses: 0, day: this.save.day, img: photoOf(this.stage), before: this.before, free: true };
+    const again = this.save.photos.some((p) => p.id === id);
+    const totals = { ...this.save.totals, free: this.save.totals.free + (again ? 0 : 1) };
+    this.save = addPhoto(this.rewards({ ...this.save, totals }), photo);
+    this.persist();
+    window.setTimeout(() => {
+      this.setPhase('result');
+      this.hint(null);
+      this.say(pick(['Oh, wow!', 'Gefällt mir!', 'Mutig! Ich mag das.', 'Das ist mal was anderes!']), 4);
+      clear(this.centerBox);
+      this.centerBox.append(
+        h('div', { class: 'result-photo' }, h('figure', { class: 'polaroid drop' }, h('img', { src: photo.img, alt: `Foto von ${c.name}` }), h('figcaption', {}, h('span', { class: 'polaroid-name' }, c.name)))),
+      );
+      clear(this.tableUi);
+      this.tableUi.append(
+        h(
+          'div',
+          { class: 'title-table' },
+          h('p', { class: 'table-text' }, 'Das Foto ist jetzt in deinem Album.'),
+          button('Foto teilen', () => this.openPhoto(photo), { class: 'btn' }),
+          h('div', { class: 'row' }, button('Weiter schminken', () => this.backToMakeup(), { class: 'btn' }), button('Fertig', () => this.showFaces(), { class: 'btn primary' })),
+        ),
+      );
+      void this.showNews();
+    }, 450);
+  }
+
+  /** After the photo: go on with the same face. */
+  private backToMakeup(): void {
+    sfx.sfxClick();
+    this.quiet();
+    clear(this.centerBox);
+    this.stage.expr = { eyes: 'open', browLift: 0, look: [0, 0] };
+    this.stage.invalidate();
+    this.setPhase('makeup');
+    this.renderMakeupTable();
   }
 
   private leaveCustomer(): void {
@@ -1292,6 +1626,7 @@ export class Game {
     if (this.phase === 'skin') {
       const sim = this.stage.pimples;
       if (!sim) return;
+      if (this.treat?.down(this.skinTool, fx, fy, e.pointerId)) return this.holdTool(pt);
       if (this.skinTool === 'finger' || this.skinTool === 'pinzette') {
         const act = sim.active;
         if (act?.kind === 'haar') {
@@ -1345,6 +1680,7 @@ export class Game {
     if (this.phase === 'skin') {
       const sim = this.stage.pimples;
       if (!sim) return;
+      if (this.treat?.move(fx, fy, e.pointerId)) return this.holdTool(pt);
       if (this.skinTool === 'finger' || this.skinTool === 'pinzette') {
         if (sim.active?.kind === 'haar' && sim.active.grip) {
           for (const ev of sim.pull(fx, fy, performance.now())) this.onPimpleEvent(ev);
@@ -1379,6 +1715,7 @@ export class Game {
     if (this.phase === 'skin') {
       const sim = this.stage.pimples;
       if (!sim) return;
+      this.treat?.up(e.pointerId);
       if (this.pointers.size === 0) {
         sim.holding = false;
         sim.pinchTarget = null;
@@ -1397,6 +1734,13 @@ export class Game {
       if (undoBtn) undoBtn.disabled = !(this.stage.paint?.canUndo ?? false);
     }
     if (this.pointers.size === 0) window.setTimeout(() => this.lookAt(null, null), 900);
+  }
+
+  /** The brush or tissue of a treatment follows the finger. */
+  private holdTool(pt: { x: number; y: number }): void {
+    const t = this.treat?.inHand;
+    this.cursor = t ? { x: pt.x, y: pt.y, r: t.r * this.stage.scale(), kind: t.color ? 'brush' : 'soft', color: t.color } : null;
+    this.stage.invalidate();
   }
 
   private wipeAt(pt: { x: number; y: number }, fx: number, fy: number, first: boolean): void {
@@ -1420,7 +1764,7 @@ export class Game {
 
   private updateCursor(pt: { x: number; y: number }): void {
     const p = this.product();
-    const sizes: Record<Kind, number> = { foundation: 26, concealer: 7, contour: 13, blush: 18, highlight: 14, shadow: 9, liner: 2.1, mascara: 6, brow: 3.2, lipstick: 6.5, gloss: 5.5, glitter: 9, gems: 4, freckles: 10, lashes: 8 };
+    const sizes: Record<Kind, number> = { foundation: 26, concealer: 7, contour: 13, blush: 18, highlight: 14, shadow: 9, liner: 2.1, mascara: 6, brow: 3.2, stencil: 14, lipstick: 6.5, gloss: 5.5, glitter: 9, gems: 4, freckles: 10, lashes: 8 };
     const r = this.mkTool === 'eraser' ? 12 : p ? sizes[p.kind] : 8;
     const brush = this.mkTool === 'paint' && !!p && BRUSHED.includes(p.kind);
     this.cursor = { x: pt.x, y: pt.y, r: Math.max(6, r * this.stage.scale()), kind: brush ? 'brush' : 'ring' };
@@ -1440,7 +1784,7 @@ export class Game {
       ctx.stroke();
     } else if (c.kind === 'brush') {
       const p = this.product();
-      drawPowderBrush(ctx, c.x, c.y, c.r, p ? this.paintColor(p) : '#F6ECDF');
+      drawPowderBrush(ctx, c.x, c.y, c.r, c.color ?? (p ? this.paintColor(p) : '#F6ECDF'));
     } else {
       ctx.strokeStyle = 'rgba(255,255,255,0.85)';
       ctx.lineWidth = 1.5;
@@ -1484,7 +1828,8 @@ export class Game {
         if (squeezing) this.gauge(pr);
         sfx.sfxSquish(squeezing && (sim.holding || sim.pinchTarget !== null) ? pr : 0);
         if (this.steaming) this.steamTick(_dt);
-        const eyes = pr > sim.zoneHard ? 'squeeze' : pr > 0.5 || this.steaming ? 'closed' : 'open';
+        this.treat?.tick(_dt);
+        const eyes = this.treat?.eyesShut ? 'closed' : pr > sim.zoneHard ? 'squeeze' : pr > 0.5 || this.steaming ? 'closed' : 'open';
         if (eyes !== this.stage.expr.eyes) {
           this.stage.expr = { ...this.stage.expr, eyes };
           this.stage.invalidate();
@@ -1522,7 +1867,9 @@ export class Game {
 
   // ================================================================ sheets: shop, photos, settings
 
-  private openSheet(title: string, body: HTMLElement): void {
+  private openSheet(title: string, body: HTMLElement, onClose: (() => void) | null = null): void {
+    const another = !this.sheet.hidden;
+    this.sheetClosed = onClose;
     clear(this.sheet);
     const panel = h(
       'div',
@@ -1536,7 +1883,7 @@ export class Game {
       if (e.target === this.sheet) this.closeSheet();
     };
     // The phone's back button closes the sheet (only when we own the whole page).
-    if (!this.embedded) {
+    if (!this.embedded && !another) {
       try {
         history.pushState({ sheet: true }, '');
       } catch {
@@ -1560,6 +1907,9 @@ export class Game {
     }
     this.renderTop();
     if (this.phase === 'makeup') this.renderMakeupTable();
+    const done = this.sheetClosed;
+    this.sheetClosed = null;
+    done?.();
   }
 
   private openShop(tab = this.shopTab): void {
@@ -1609,7 +1959,7 @@ export class Game {
         }
       }
       body.append(h('h3', {}, 'Seltene Schätze'), h('p', { class: 'shop-note' }, 'Kann man nicht kaufen. Schaff alle 3 Tagesaufgaben, dann bekommst du eins geschenkt.'));
-      for (const p of RARE_PRODUCTS) {
+      for (const p of [...RARE_PRODUCTS, ...ADVENT_PRODUCTS.filter((x) => this.save.owned.includes(x.id))]) {
         const owned = this.save.owned.includes(p.id);
         body.append(row(art(productArt(p.drawing, colorsOf(p))), productText(p), h('span', { class: `tag ${owned ? 'owned' : 'reward'}` }, owned ? 'Hast du' : 'Geschenk'), owned));
       }
@@ -1620,7 +1970,7 @@ export class Game {
       for (const t of TOOLS) {
         const owned = this.save.owned.includes(t.id);
         const text = h('span', { class: 'shop-text' }, h('b', {}, t.name), h('span', { class: 'shop-shade-names' }, t.text));
-        body.append(row(art(t.id === 'pinzette' ? ICONS.tweezers : ICONS.steam), text, owned ? h('span', { class: 'tag owned' }, 'Hast du') : priceTag(t.id, t.price), owned));
+        body.append(row(art(TOOL_ART[t.id]), text, owned ? h('span', { class: 'tag owned' }, 'Hast du') : priceTag(t.id, t.price), owned));
       }
     };
 
@@ -1634,7 +1984,7 @@ export class Game {
       ];
       for (const [slot, title] of groups) {
         body.append(h('h3', {}, title));
-        for (const item of DECOR.filter((x) => x.slot === slot)) {
+        for (const item of DECOR.filter((x) => x.slot === slot && (x.price >= 0 || d.owned.includes(x.id)))) {
           const owned = d.owned.includes(item.id);
           const inUse = slot === 'item' ? d.items.includes(item.id) : d[slot] === item.id;
           const pic =
@@ -1688,6 +2038,51 @@ export class Game {
     };
     render();
     this.openSheet('Laden', body);
+  }
+
+  /** Before and after as one picture, to send it to somebody. */
+  private openPhoto(p: Photo, back?: () => void): void {
+    sfx.sfxClick();
+    const body = h('div', { class: 'photo-sheet' }, h('p', { class: 'shop-note' }, 'Moment, das Bild wird gemacht.'));
+    this.openSheet('Dein Foto', body);
+    const say = (text: string) => {
+      body.querySelector('.backup-note')?.remove();
+      body.append(h('p', { class: 'backup-note', role: 'status' }, text));
+    };
+    const build = async () => {
+      const card = await photoCard(p, this.save.decor.table);
+      const blob = await new Promise<Blob | null>((r) => card.toBlob(r, 'image/jpeg', 0.9));
+      if (!blob) throw new Error('no picture');
+      const file = new File([blob], photoFileName(p), { type: 'image/jpeg' });
+      const canShare = !!navigator.canShare?.({ files: [file] });
+      const send = () => {
+        sfx.sfxClick();
+        navigator.share({ files: [file] }).catch((e: unknown) => {
+          // closing the phone's share window is not a mistake
+          if ((e as { name?: string })?.name !== 'AbortError') say('Teilen geht hier nicht. Speichere das Bild und schick es dann.');
+        });
+      };
+      const keep = () => {
+        sfx.sfxClick();
+        download(file.name, file);
+        say('Gespeichert! Das Bild liegt bei deinen Downloads.');
+      };
+      clear(body);
+      body.append(
+        h('img', { class: 'photo-card', src: card.toDataURL('image/jpeg', 0.85), alt: `Foto von ${p.name}, ${p.before ? 'vorher und nachher' : 'fertig geschminkt'}` }),
+        h(
+          'div',
+          { class: 'row' },
+          back ? button('Zurück', back, { class: 'btn' }) : null,
+          button('Speichern', keep, { class: `btn${canShare ? '' : ' primary'}` }),
+          canShare ? button('Teilen', send, { class: 'btn primary' }) : null,
+        ),
+      );
+    };
+    build().catch(() => {
+      clear(body);
+      say('Das Foto lässt sich nicht öffnen.');
+    });
   }
 
   /** Stickers, regulars and photos. */
@@ -1757,8 +2152,8 @@ export class Game {
           h(
             'figure',
             { class: 'polaroid', style: { '--tilt': `${((i * 37) % 7) - 3}deg` } as unknown as Partial<CSSStyleDeclaration> },
-            h('img', { src: p.img, alt: `Foto von ${p.name}`, loading: 'lazy' }),
-            h('figcaption', {}, h('span', { class: 'polaroid-name' }, `${p.name}: ${p.title}`), h('span', { class: 'polaroid-kisses', html: [0, 1, 2].map((k) => kissSvg(k < p.kisses)).join('') })),
+            button(h('img', { src: p.img, alt: '', loading: 'lazy' }), () => this.openPhoto(p, () => this.openAlbum('fotos')), { class: 'photo-open', 'aria-label': `Foto von ${p.name} ansehen` }),
+            h('figcaption', {}, h('span', { class: 'polaroid-name' }, p.title ? `${p.name}: ${p.title}` : p.name), p.free ? null : h('span', { class: 'polaroid-kisses', html: [0, 1, 2].map((k) => kissSvg(k < p.kisses)).join('') })),
           ),
         ),
       );
@@ -1796,6 +2191,57 @@ export class Game {
     this.openSheet('Album', body);
   }
 
+  /** Save everything to a file, or go on from one. */
+  private backupBox(): HTMLElement {
+    const box = h('div', { class: 'backup' });
+    const show = (...extra: (HTMLElement | null)[]) => {
+      clear(box);
+      box.append(
+        h('h3', {}, 'Spielstand'),
+        h('p', { class: 'note-small' }, 'Sichere alles in einer Datei. Damit geht es auch auf einem neuen Handy weiter.'),
+        h('div', { class: 'row' }, button('In Datei sichern', keep, { class: 'btn' }), button('Aus Datei holen', () => pickFile((f) => void read(f)), { class: 'btn' })),
+        ...extra.filter((x) => x !== null),
+      );
+    };
+    const note = (text: string) => h('p', { class: 'backup-note', role: 'status' }, text);
+    const keep = () => {
+      sfx.sfxClick();
+      const file = packSave(this.save, new Date());
+      download(file.name, new Blob([file.text], { type: 'application/json' }));
+      // asks the browser not to clear the game when the phone is full
+      void navigator.storage?.persist?.().catch(() => undefined);
+      show(note(`Gesichert! Die Datei liegt bei deinen Downloads: ${file.name}`));
+    };
+    const read = async (file: File) => {
+      const save = file.size <= MAX_BACKUP_BYTES ? unpackSave(await file.text().catch(() => '')) : null;
+      if (!save) {
+        show(note('Das ist kein Spielstand. Nimm die Datei, die mit „puder-und-pickel“ anfängt.'));
+        return;
+      }
+      show(
+        note(`In der Datei: Tag ${save.day} und ${euro(save.money)}. Jetzt hast du: Tag ${this.save.day} und ${euro(this.save.money)}. Der jetzige Stand geht dann weg.`),
+        h('div', { class: 'row' }, button('Abbrechen', () => show(), { class: 'btn' }), button('Diesen Stand nehmen', () => this.takeSave(save, `Spielstand geladen: Tag ${save.day}`), { class: 'btn primary' })),
+      );
+    };
+    show();
+    return box;
+  }
+
+  /** Goes on with another save, as if the game had just been opened. */
+  private takeSave(save: SaveData, news: string): void {
+    this.save = save;
+    this.persist();
+    sfx.setSoundEnabled(save.settings.sound);
+    setVibrationEnabled(save.settings.vibration);
+    this.streak = save.totals.cleanStreak;
+    this.applyDecor();
+    this.loadDay();
+    this.closeSheet();
+    this.showTitle();
+    this.news = [news];
+    void this.showNews();
+  }
+
   private openSettings(): void {
     const body = h('div', { class: 'settings' });
     const render = () => {
@@ -1824,18 +2270,14 @@ export class Game {
       );
       const reset = button('Spiel neu starten', () => {
         if (reset.dataset.armed) {
-          this.save = defaultSave();
-          this.persist();
-          this.loadDay();
-          this.closeSheet();
-          this.showTitle();
+          this.takeSave(defaultSave(), 'Alles neu. Viel Spaß!');
         } else {
           reset.dataset.armed = '1';
           reset.textContent = 'Wirklich? Alles wird gelöscht.';
           reset.classList.add('danger');
         }
       }, { class: 'btn' });
-      body.append(h('div', { class: 'reset' }, reset));
+      body.append(this.backupBox(), h('div', { class: 'reset' }, reset));
       if (!this.store) body.append(h('p', { class: 'note-small' }, 'Hier kann das Spiel nicht speichern. Dein Fortschritt geht beim Schließen verloren.'));
       body.append(h('p', { class: 'note-small' }, 'Schriften: Shantell Sans und Atkinson Hyperlegible Next (SIL Open Font License).'));
     };

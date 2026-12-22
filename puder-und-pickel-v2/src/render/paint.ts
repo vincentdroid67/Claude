@@ -1,7 +1,8 @@
 // Make-up layers: painting with the finger, erasing, undo, and measuring what is on the face.
 
 import { BRUSHES, LAYER_BLEND, LAYER_ORDER, PRODUCTS, type Kind, type LayerId } from '../data/catalog';
-import { px, type FaceGeo } from './face';
+import { px, setBrow, type FaceGeo } from './face';
+import { isBrowType, type BrowType } from '../data/brows';
 import type { Pimple } from './pimples';
 import { deltaE, hexToRgb, rgba, type RGB } from '../game/color';
 import type { Analysis } from '../game/evaluate';
@@ -11,6 +12,8 @@ import { GlossShine, PearlShimmer, type Box } from './shine';
 
 /** Colour name the game passes for the unicorn glitter: every speck gets its own colour. */
 export const RAINBOW = 'rainbow';
+/** Put in front of the colour: gems shaped like stars. */
+export const STAR = 'stern';
 const RAINBOW_COLORS = ['#FF8FC7', '#FFD966', '#8EE3B5', '#8CC8FF', '#C9A2FF', '#FFFFFF'];
 
 export interface DecoItem {
@@ -20,6 +23,7 @@ export interface DecoItem {
   s: number;
   color: string;
   rot: number;
+  star?: boolean;
 }
 
 interface Snapshot {
@@ -28,9 +32,13 @@ interface Snapshot {
   mascara: [number, number];
   mascaraColor: string;
   lashes: [boolean, boolean];
+  brows: [BrowType, BrowType];
 }
 
 export type Tool = Kind | 'eraser';
+
+/** One tap, one thing: nothing happens while the finger moves on. */
+const TAP: Tool[] = ['gems', 'lashes', 'stencil'];
 
 const Q = 2;
 const W = 400;
@@ -46,6 +54,8 @@ function union(...paths: Path2D[]): Path2D {
   for (const q of paths) p.addPath(q);
   return p;
 }
+
+const browClip = (g: FaceGeo): { path: Path2D; rule: CanvasFillRule } => ({ path: union(g.eyes[0].brow.zone, g.eyes[1].brow.zone), rule: 'nonzero' });
 
 function makeCanvas(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -89,7 +99,7 @@ export class PaintLayers {
       blush: skin,
       highlight: skin,
       shadow: { path: union(geo.eyes[0].lid, geo.eyes[1].lid), rule: 'nonzero' },
-      brow: { path: union(geo.eyes[0].browZone, geo.eyes[1].browZone), rule: 'nonzero' },
+      brow: browClip(geo),
       liner: { path: union(geo.eyes[0].liner, geo.eyes[1].liner), rule: 'nonzero' },
       lips: { path: geo.lips.all, rule: 'nonzero' },
       gloss: { path: geo.lips.all, rule: 'nonzero' },
@@ -132,17 +142,18 @@ export class PaintLayers {
     const layers: LayerId[] =
       tool === 'eraser'
         ? [...this.used]
-        : tool === 'mascara' || tool === 'glitter' || tool === 'gems' || tool === 'freckles' || tool === 'lashes'
+        : tool === 'mascara' || tool === 'glitter' || tool === 'freckles' || TAP.includes(tool)
           ? []
           : [BRUSHES[tool].layer];
     this.pushHistory(layers);
     if (tool === 'gems') this.addGem(x, y);
     else if (tool === 'lashes') this.addLashes(x, y);
+    else if (tool === 'stencil') this.stencilAt(x, y);
     else this.stampRun([[x, y]]);
   }
 
   move(x: number, y: number): void {
-    if (!this.last || !this.tool || this.tool === 'gems' || this.tool === 'lashes') return;
+    if (!this.last || !this.tool || TAP.includes(this.tool)) return;
     const [lx, ly] = this.last;
     const d = Math.hypot(x - lx, y - ly);
     const radius = this.tool === 'eraser' ? 12 : BRUSHES[this.tool].radius;
@@ -269,10 +280,28 @@ export class PaintLayers {
     });
   }
 
+  /** Gives the brow that was tapped the shape of the stencil. Between the brows: both. */
+  private stencilAt(x: number, y: number): void {
+    const type = this.color;
+    if (!isBrowType(type)) return;
+    this.geo.eyes.forEach((e, i) => {
+      const near = Math.max(e.w * 0.95, Math.abs(W / 2 - e.cx) + 5);
+      if (Math.abs(x - e.cx) < near && y > e.cy - 90 && y < e.cy + e.h) this.shapeBrow(i as 0 | 1, type);
+    });
+  }
+
+  private shapeBrow(eye: 0 | 1, type: BrowType): void {
+    if (this.geo.eyes[eye].brow.type === type) return;
+    setBrow(this.geo, eye, type);
+    this.clips.brow = browClip(this.geo);
+    this.masks = null;
+  }
+
   private addGem(x: number, y: number): void {
     if (!this.inside(this.geo.head, x, y)) return;
     if (this.deco.some((o) => o.kind === 'gem' && Math.hypot(o.x - x, o.y - y) < 6)) return;
-    this.deco.push({ kind: 'gem', x, y, s: 3.6, color: this.color, rot: this.rng() * Math.PI });
+    const star = this.color.startsWith(STAR);
+    this.deco.push({ kind: 'gem', x, y, s: star ? 5.4 : 3.6, color: star ? this.color.slice(STAR.length) : this.color, rot: this.rng() * Math.PI, star });
   }
 
   // ------------------------------------------------------------ undo
@@ -289,6 +318,7 @@ export class PaintLayers {
       mascara: [...this.mascara] as [number, number],
       mascaraColor: this.mascaraColor,
       lashes: [...this.lashes] as [boolean, boolean],
+      brows: [this.geo.eyes[0].brow.type, this.geo.eyes[1].brow.type],
     };
     this.history.push(snap);
     // keep memory in check: at most 10 steps and 16 stored layers
@@ -309,6 +339,7 @@ export class PaintLayers {
     this.mascara = snap.mascara;
     this.mascaraColor = snap.mascaraColor;
     this.lashes = snap.lashes;
+    snap.brows.forEach((type, i) => this.shapeBrow(i as 0 | 1, type));
     this.version++;
     return true;
   }
@@ -400,13 +431,23 @@ export class PaintLayers {
         ctx.shadowBlur = px(2);
         ctx.fillStyle = d.color;
         ctx.beginPath();
-        for (let i = 0; i < 8; i++) {
-          const a = (i / 8) * Math.PI * 2;
-          ctx.lineTo(Math.cos(a) * s, Math.sin(a) * s);
+        const corners = d.star ? 10 : 8;
+        for (let i = 0; i < corners; i++) {
+          const a = (i / corners) * Math.PI * 2;
+          const k = d.star && i % 2 ? 0.5 : 1;
+          ctx.lineTo(Math.cos(a) * s * k, Math.sin(a) * s * k);
         }
         ctx.closePath();
         ctx.fill();
         ctx.shadowColor = 'transparent';
+        if (d.star) {
+          ctx.fillStyle = 'rgba(255,255,255,0.8)';
+          ctx.beginPath();
+          ctx.arc(-s * 0.1, -s * 0.12, s * 0.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          continue;
+        }
         ctx.fillStyle = 'rgba(255,255,255,0.75)';
         ctx.beginPath();
         ctx.moveTo(-s * 0.6, -s * 0.2);
@@ -438,8 +479,8 @@ export class PaintLayers {
       bandR: [g.eyes[1].lineBand, 'nonzero'],
       wingL: [g.eyes[0].wing, 'nonzero'],
       wingR: [g.eyes[1].wing, 'nonzero'],
-      browL: [g.eyes[0].brow, 'nonzero'],
-      browR: [g.eyes[1].brow, 'nonzero'],
+      browL: [g.eyes[0].brow.shape, 'nonzero'],
+      browR: [g.eyes[1].brow.shape, 'nonzero'],
       cheekL: [circlePath(g.cheeks[0].x, g.cheeks[0].y, g.cheeks[0].r), 'nonzero'],
       cheekR: [circlePath(g.cheeks[1].x, g.cheeks[1].y, g.cheeks[1].r), 'nonzero'],
       face: [g.skin, 'evenodd'],
@@ -519,7 +560,7 @@ export class PaintLayers {
     return best;
   }
 
-  analyze(pimples: Pimple[], skinBase: string, scars: Scar[] = []): Analysis {
+  analyze(pimples: Pimple[], skinBase: string, scars: Scar[] = []): Omit<Analysis, 'care'> {
     if (!this.masks) this.buildMasks();
     const lips = this.read('lips');
     const gloss = this.read('gloss');
@@ -584,6 +625,7 @@ export class PaintLayers {
       contour: this.coverage(contour, 'face', 40),
       highlight: this.coverage(high, 'face', 40),
       brows: [this.coverage(brow, 'browL', 50), this.coverage(brow, 'browR', 50)],
+      browTypes: [this.geo.eyes[0].brow.type, this.geo.eyes[1].brow.type],
       glitter: this.deco.filter((d) => d.kind === 'glitter').length,
       gems: this.deco.filter((d) => d.kind === 'gem').length,
       freckles: this.deco.filter((d) => d.kind === 'freckle').length,

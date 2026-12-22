@@ -4,6 +4,7 @@ import type { Drawing } from '../data/catalog';
 import type { Decor } from '../data/decor';
 import type { Glyph } from '../game/stickers';
 import { darken, lighten, mix, rgba } from '../game/color';
+import { browParts, browShape, type BrowType } from '../data/brows';
 
 const INK = '#2A1A24';
 const BRASS = '#B8862B';
@@ -75,7 +76,7 @@ function palette(c: string[]): string {
     <rect x="11" y="25" width="78" height="66" rx="8" fill="${darken(INK, 0.2)}"/>
     <rect x="11" y="23" width="78" height="66" rx="8" fill="${INK}"/>
     ${pans
-      .map(([col], i) => {
+      .map((col, i) => {
         const [x, y] = pos[i];
         return `<rect x="${x}" y="${y}" width="26" height="22" rx="4" fill="${darken(c[i], 0.25)}"/>
           <rect x="${x + 1.5}" y="${y + 1.5}" width="23" height="19" rx="3" fill="${col}"/>
@@ -178,6 +179,41 @@ function lashes(c: string[]): string {
     ${fringe(32, -1)}${fringe(68, 1)}`);
 }
 
+/** One brow as an SVG path, seen from the front, inner end on the left. */
+function browPath(type: BrowType): string {
+  return browParts(type, browShape(type, 52, 1.1, 0.8))
+    .map(({ line, widths }) => {
+      const side = (k: 1 | -1) =>
+        line.map(([x, y], i) => {
+          const [ax, ay] = line[Math.max(0, i - 1)];
+          const [bx, by] = line[Math.min(line.length - 1, i + 1)];
+          const len = Math.hypot(bx - ax, by - ay) || 1;
+          const w = (widths[i] / 2) * k;
+          return `${(x + (-(by - ay) / len) * w).toFixed(1)} ${(y + ((bx - ax) / len) * w).toFixed(1)}`;
+        });
+      return `M${[...side(1), ...side(-1).reverse()].join('L')}Z`;
+    })
+    .join('');
+}
+
+/** A brow type for the buttons. The monobrow needs both sides to be recognised. */
+export function browArt(type: BrowType, color = '#3B2417'): string {
+  const d = browPath(type);
+  if (type !== 'zusammen') return `<svg viewBox="-36 -58 82 36" aria-hidden="true" focusable="false"><path d="${d}" fill="${color}" stroke="${color}" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+  return `<svg viewBox="-92 -76 184 80" aria-hidden="true" focusable="false"><g fill="${color}" stroke="${color}" stroke-width="3" stroke-linejoin="round"><path d="${d}" transform="translate(46 0)"/><path d="${d}" transform="translate(-46 0) scale(-1 1)"/><path d="M-13-32h26" stroke-width="7"/></g></svg>`;
+}
+
+/** A see-through card with two brows cut out. */
+function stencil(c: string[]): string {
+  const cut = (y: number, type: BrowType) => `<path d="${browPath(type)}" transform="translate(47 ${y}) scale(.78)" fill="${c[0]}"/>`;
+  return wrap(`${shadow(50, 34)}
+    <rect x="12" y="30" width="76" height="60" rx="8" fill="#7FB3C4"/>
+    <rect x="12" y="27" width="76" height="60" rx="8" fill="#BFE3EA"/>
+    <path d="M20 79L62 31h12L32 79z" fill="#fff" opacity=".4"/>
+    ${cut(80, 'bogen')}${cut(106, 'gerade')}
+    <circle cx="50" cy="33" r="3" fill="#5E94A6"/>`);
+}
+
 const DRAW: Record<Drawing, (c: string[]) => string> = {
   bottle,
   stick,
@@ -190,6 +226,7 @@ const DRAW: Record<Drawing, (c: string[]) => string> = {
   jar,
   pot,
   lashes,
+  stencil,
 };
 
 export function productArt(d: Drawing, colors: string[]): string {
@@ -258,6 +295,25 @@ export const ICONS = {
     <ellipse cx="68" cy="66" rx="12" ry="16" fill="#E2D4C8"/>
     <path d="M68 54c-6 0-8 6-8 12s3 11 8 11" stroke="#C9B9AE" stroke-width="3" fill="none"/>
     <path d="M26 60h30M26 70h30" stroke="#8CC7A1" stroke-width="3" stroke-linecap="round"/>`),
+  /** an open jar of green cream with a flat brush in it */
+  mask: wrap(`${shadow(50, 32)}
+    <path d="M20 52h56l-4 34a5 5 0 0 1-5 4H29a5 5 0 0 1-5-4z" fill="#DDE9E2"/>
+    <path d="M23 60h50l-3 25a4 4 0 0 1-4 3H30a4 4 0 0 1-4-3z" fill="#9ACB66"/>
+    <path d="M28 64l2 20" stroke="#D3EDA8" stroke-width="4" stroke-linecap="round"/>
+    <ellipse cx="48" cy="52" rx="29" ry="9" fill="#F7FBF8"/>
+    <ellipse cx="48" cy="52" rx="24" ry="6.5" fill="#83B457"/>
+    <path d="M30 51c6-5 13 3 19-1s11-1 16 1" stroke="#D3EDA8" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <g transform="rotate(32 62 40)">
+      <rect x="57" y="4" width="10" height="26" rx="4" fill="${CHERRY}"/>
+      <rect x="55" y="28" width="14" height="8" rx="2" fill="${BRASS}"/>
+      <path d="M55 36h14l1 10c-4 5-12 5-16 0z" fill="#F0DCC0"/>
+      <path d="M54.5 42h15l.5 5c-4 5-12 5-16 0z" fill="#9ACB66"/>
+    </g>`),
+  /** a nose strip, seen from the side that sticks: full of blackheads */
+  strip: wrap(`${shadow(50, 34)}
+    <path d="M50 46c8-7 20-9 31-5 6 2 8 7 8 13s-3 11-9 13c-10 3-21 1-30-5-9 6-20 8-30 5-6-2-9-7-9-13s2-11 8-13c11-4 23-2 31 5z" fill="#C6D2CB" transform="translate(0 4)"/>
+    <path d="M50 46c8-7 20-9 31-5 6 2 8 7 8 13s-3 11-9 13c-10 3-21 1-30-5-9 6-20 8-30 5-6-2-9-7-9-13s2-11 8-13c11-4 23-2 31 5z" fill="#F7F7F2" stroke="#8CC7A1" stroke-width="3"/>
+    ${[[24, 52], [33, 58], [40, 50], [50, 56], [59, 50], [67, 58], [76, 52], [29, 46], [71, 46]].map(([x, y]) => `<path d="M${x - 2.6} ${y}q1-9 3.4-13q1.6 5 1.8 13z" fill="#E4D18F" stroke="#A9975A" stroke-width="1"/><ellipse cx="${x}" cy="${y}" rx="2.8" ry="1.6" fill="#4A3524"/>`).join('')}`),
   zoomOut: wrap(`
     <circle cx="42" cy="42" r="23" fill="#CFE3E2" stroke="${INK}" stroke-width="8"/>
     <path d="M31 42h22" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>
@@ -304,6 +360,12 @@ const GLYPHS: Record<Glyph, string> = {
   clock: `<circle cx="50" cy="52" r="22" fill="#FFF6D6" stroke="${INK}" stroke-width="4"/><path d="M50 52V38M50 52l10 6" stroke="${INK}" stroke-width="4" stroke-linecap="round"/><path d="M44 24h12" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`,
   house: `<path d="M26 50l24-22 24 22v24H26z" fill="#FFF6D6" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M50 66c-7-5-10-8-10-12a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 4-3 7-10 12z" fill="${CHERRY}"/>`,
   list: `<rect x="30" y="24" width="40" height="52" rx="4" fill="#FFF6D6" stroke="${INK}" stroke-width="3"/><path d="M37 40l4 4 7-8M37 54l4 4 7-8M53 42h10M53 56h10" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  mask: `<path d="M27 40c0-14 10-20 23-20s23 6 23 20c0 18-10 36-23 36S27 58 27 40z" fill="#9ACB66" stroke="${INK}" stroke-width="3"/><path d="M41 63c5 4 13 4 18 0-5-3-13-3-18 0z" fill="#E88A9A" stroke="${INK}" stroke-width="2"/>${[39, 61].map((x) => `<circle cx="${x}" cy="44" r="9" fill="#CFE8A6" stroke="#3F7A34" stroke-width="3"/><circle cx="${x}" cy="44" r="3" fill="#F7FBE6"/>`).join('')}`,
+  strip: `<path d="M50 48c7-6 16-8 25-5 7 3 7 19 0 22-9 3-18 1-25-4-7 5-16 7-25 4-7-3-7-19 0-22 9-3 18-1 25 5z" fill="#F7F7F2" stroke="${INK}" stroke-width="3"/>${[30, 40, 50, 60, 70].map((x, i) => `<path d="M${x - 3} ${54 + (i % 2) * 4}q1-14 3.5-20q2 7 2.5 20z" fill="#EBD991" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`).join('')}`,
+  brow: `<path d="M22 52c8-14 28-22 56-8-20-6-40-2-52 14z" fill="${INK}"/><path d="M34 40l-3-7M44 36l0-8M56 35l4-7" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><path d="M34 66c10-7 22-7 32 0" stroke="${INK}" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M36 70l-4 5M46 72l-1 6M56 71l2 6M64 68l5 5" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`,
+  face: `<path d="M29 46c0-14 9-22 21-22s21 8 21 22c0 16-9 29-21 29S29 62 29 46z" fill="#E7B496" stroke="${INK}" stroke-width="3"/><path d="M27 48c-2-18 8-28 23-28s25 10 23 28c-5-6-7-12-9-15-9 4-20 4-28 0-2 4-4 9-9 15z" fill="#5B3A2B" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><circle cx="42" cy="49" r="2.6" fill="${INK}"/><circle cx="58" cy="49" r="2.6" fill="${INK}"/><path d="M42 61c5 5 11 5 16 0" stroke="${CHERRY}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+  door: `<rect x="29" y="24" width="42" height="52" rx="3" fill="#FFE2A0" stroke="${INK}" stroke-width="3"/><path d="M29 24l-9 7v50l9-5z" fill="#2F5F59" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M50 64c-8-6-12-10-12-15a6 6 0 0 1 12-1 6 6 0 0 1 12 1c0 5-4 9-12 15z" fill="${CHERRY}"/>`,
+  rocket: `<path d="M50 20l4.6 13.4L68 38l-13.4 4.6L50 56l-4.6-13.4L32 38l13.4-4.6z" fill="#FFF6D6" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M50 62v17M30 52l-7 7M70 52l7 7M28 28l-6-5M72 28l6-5" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/><circle cx="50" cy="38" r="4" fill="${CHERRY}"/>`,
   book: `<path d="M50 34c-8-6-18-7-26-5v40c8-2 18-1 26 5 8-6 18-7 26-5V29c-8-2-18-1-26 5z" fill="#FFF6D6" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M50 34v40" stroke="${INK}" stroke-width="3"/><path d="M50 62c-5-4-7-6-7-9a3.5 3.5 0 0 1 7-1 3.5 3.5 0 0 1 7 1c0 3-2 5-7 9z" fill="${CHERRY}" transform="translate(-13 -6)"/>`,
 };
 
@@ -486,6 +548,19 @@ const ITEM_ART: Record<string, string> = {
     </g>
     <circle cx="50" cy="52" r="30" fill="none" stroke="${INK}" stroke-width="2.5"/>
     <path d="M80 18l3 7 7 3-7 3-3 7-3-7-7-3 7-3zM18 80l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#FFE7A8"/>`),
+  papierstern: wrap(`<path d="M50 2v14" stroke="${INK}" stroke-width="2.5"/>
+    ${Array.from({ length: 7 }, (_, i) => {
+      const at = (turn: number, r: number) => `${(50 + Math.sin(((i + turn) / 7) * Math.PI * 2) * r).toFixed(1)} ${(54 - Math.cos(((i + turn) / 7) * Math.PI * 2) * r).toFixed(1)}`;
+      return `<path d="M50 54L${at(0, 40)}L${at(-0.5, 19)}z" fill="#FFD58A"/><path d="M50 54L${at(0, 40)}L${at(0.5, 19)}z" fill="#E8874A"/>`;
+    }).join('')}
+    <circle cx="50" cy="54" r="9" fill="#FFF3D0" opacity=".7"/>`),
+  christbaum: wrap(`${shadow(50, 24)}
+    <rect x="45" y="78" width="10" height="10" fill="#5A3A26"/><path d="M36 82h28l-3 10H39z" fill="${CHERRY}"/>
+    <path d="M50 40c5 16 16 28 32 38-20 5-44 5-64 0 16-10 27-22 32-38z" fill="#26603D"/>
+    <path d="M50 26c4 14 13 24 25 32-15 4-35 4-50 0 12-8 21-18 25-32z" fill="#2F7049"/>
+    <path d="M50 13c3 11 10 19 18 25-11 3-25 3-36 0 8-6 15-14 18-25z" fill="#26603D"/>
+    ${[[36, 72, CHERRY], [52, 75, BRASS_L], [66, 71, '#A9CBFF'], [42, 54, BRASS_L], [58, 53, CHERRY], [50, 36, '#A9CBFF']].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="4.2" fill="${c}"/>`).join('')}
+    <path d="M50 3l3 7 7 .6-5.400 4.800 1.700 7.200-6.300-3.900-6.300 3.900 1.700-7.200-5.400-4.800 7-.6z" fill="#FFE08A" stroke="${BRASS_D}" stroke-width="1.500"/>`),
 };
 
 /** Random terrazzo chips as a tiling SVG background. */

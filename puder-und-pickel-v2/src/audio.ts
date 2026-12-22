@@ -239,3 +239,36 @@ export function sfxPluck(snapped = false): void {
   noiseBurst(c, t, { type: 'highpass', freq: 3000, q: 1, peak: 0.08, attack: 0.002, decay: 0.05 });
   tone(c, t, snapped ? 300 : 700, { peak: 0.08, attack: 0.002, decay: 0.12, to: snapped ? 140 : 1500 });
 }
+
+let lastPeel = 0;
+
+/** A mask or a strip comes loose bit by bit: small sticky crackles. */
+export function sfxPeel(): void {
+  const c = ready();
+  if (!c) return;
+  const now = performance.now();
+  if (now - lastPeel < 55) return;
+  lastPeel = now;
+  noiseBurst(c, c.currentTime, { type: 'bandpass', freq: 1800 + Math.random() * 1600, q: 2.2, peak: 0.16, attack: 0.002, decay: 0.045 });
+}
+
+/** The last bit comes off: rrratsch. */
+export function sfxRip(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  noiseBurst(c, t, { type: 'bandpass', freq: 1300, q: 0.9, peak: 0.5, attack: 0.01, decay: 0.24, sweepTo: 4600 });
+  for (let i = 0; i < 5; i++) noiseBurst(c, t + i * 0.035, { type: 'highpass', freq: 3200, q: 1, peak: 0.14, attack: 0.001, decay: 0.03 });
+}
+
+let lastCream = 0;
+
+/** Cold cream under a soft brush. */
+export function sfxCream(): void {
+  const c = ready();
+  if (!c) return;
+  const now = performance.now();
+  if (now - lastCream < 150) return;
+  lastCream = now;
+  noiseBurst(c, c.currentTime, { type: 'lowpass', freq: 700, q: 2.5, peak: 0.16, attack: 0.05, decay: 0.14, sweepTo: 420 });
+}

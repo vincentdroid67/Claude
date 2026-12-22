@@ -1,5 +1,7 @@
 // Everything that can lie on the table: products, their shades and how they paint.
 
+import { BROW_TYPES } from './brows';
+
 export type Kind =
   | 'foundation'
   | 'concealer'
@@ -10,6 +12,7 @@ export type Kind =
   | 'liner'
   | 'mascara'
   | 'brow'
+  | 'stencil'
   | 'lipstick'
   | 'gloss'
   | 'glitter'
@@ -32,7 +35,7 @@ export type LayerId =
   | 'gloss'
   | 'deco';
 
-export type Drawing = 'bottle' | 'stick' | 'compact' | 'palette' | 'pencil' | 'wand' | 'tube' | 'gloss' | 'jar' | 'pot' | 'lashes';
+export type Drawing = 'bottle' | 'stick' | 'compact' | 'palette' | 'pencil' | 'wand' | 'tube' | 'gloss' | 'jar' | 'pot' | 'lashes' | 'stencil';
 
 export interface Shade {
   id: string;
@@ -46,12 +49,14 @@ export interface Product {
   name: string;
   kind: Kind;
   category: Category;
-  /** 0 = you start with it, -1 = only as a reward for the daily tasks */
+  /** 0 = you start with it, -1 = only as a present */
   price: number;
   drawing: Drawing;
   shades: Shade[];
   /** The colour comes from the customer's skin ("passt sich an"). */
   matchesSkin?: boolean;
+  /** only behind a door of the advent calendar */
+  advent?: boolean;
 }
 
 export const CATEGORIES: { id: Category; name: string }[] = [
@@ -256,6 +261,16 @@ export const PRODUCTS: Product[] = [
     drawing: 'pencil',
     shades: [s('w1', 'Dunkel', '#33211A', 'dunkel'), s('w2', 'Hell', '#8A6A4A', 'braun')],
   },
+  {
+    // gives the brows another shape: here the "family" is the brow type
+    id: 'brauen-schablone',
+    name: 'Brauen-Schablone',
+    kind: 'stencil',
+    category: 'augen',
+    price: 0,
+    drawing: 'stencil',
+    shades: BROW_TYPES.map((b) => s(`sch-${b.id}`, b.name, '#4A2E20', b.id)),
+  },
   // Wangen
   {
     id: 'rouge',
@@ -386,9 +401,68 @@ export const PRODUCTS: Product[] = [
     drawing: 'gloss',
     shades: [s('g2', 'Goldglanz', '#F3D58A', 'klar')],
   },
+  // From the advent calendar
+  {
+    id: 'zimt-gloss',
+    name: 'Zimt-Gloss',
+    kind: 'gloss',
+    category: 'lippen',
+    price: -1,
+    advent: true,
+    drawing: 'gloss',
+    shades: [s('g3', 'Zimt', '#D08A5E', 'klar')],
+  },
+  {
+    id: 'lippen-gluehwein',
+    name: 'Lippenstift Glühwein',
+    kind: 'lipstick',
+    category: 'lippen',
+    price: -1,
+    advent: true,
+    drawing: 'tube',
+    shades: [s('p12', 'Glühwein', '#7D1433', 'beere'), s('p13', 'Zuckerstange', '#DB2B3F', 'rot')],
+  },
+  {
+    id: 'eis-glitzer',
+    name: 'Eis-Glitzer',
+    kind: 'glitter',
+    category: 'extras',
+    price: -1,
+    advent: true,
+    drawing: 'jar',
+    shades: [s('x4', 'Eis', '#BFE4FF', 'silber')],
+  },
+  {
+    id: 'stern-strass',
+    name: 'Stern-Strass',
+    kind: 'gems',
+    category: 'extras',
+    price: -1,
+    advent: true,
+    drawing: 'pot',
+    // "stern": small stars instead of round stones
+    shades: [s('y6', 'Goldstern', '#F3C94B', 'stern'), s('y7', 'Silberstern', '#E4ECF6', 'stern')],
+  },
+  {
+    id: 'palette-winter',
+    name: 'Lidschatten Winter',
+    kind: 'shadow',
+    category: 'augen',
+    price: -1,
+    advent: true,
+    drawing: 'palette',
+    shades: [
+      s('h1', 'Schneeflocke', '#E4EAF4', 'silber'),
+      s('h2', 'Eisblau', '#7FAEDB', 'blau'),
+      s('h3', 'Tanne', '#1F5A43', 'gruen'),
+      s('h4', 'Zimtstern', '#B56A35', 'kupfer'),
+    ],
+  },
 ];
 
-export const RARE_PRODUCTS = PRODUCTS.filter((p) => p.price < 0);
+/** Presents for doing all daily tasks. */
+export const RARE_PRODUCTS = PRODUCTS.filter((p) => p.price < 0 && !p.advent);
+export const ADVENT_PRODUCTS = PRODUCTS.filter((p) => p.advent);
 
 /** Shop tiers, shown as a small label on each product. */
 export function tierOf(p: Product): 'Basis' | 'Profi' | 'Luxus' | 'Selten' {
@@ -423,6 +497,7 @@ export const BRUSHES: Record<Kind, Brush> = {
   liner: { layer: 'liner', radius: 2.1, alpha: 0.95, soft: 0.15, spacing: 0.3 },
   mascara: { layer: 'liner', radius: 6, alpha: 0, soft: 0, spacing: 0.5 },
   brow: { layer: 'brow', radius: 3.2, alpha: 0.3, soft: 0.4, spacing: 0.3 },
+  stencil: { layer: 'brow', radius: 14, alpha: 1, soft: 0, spacing: 99 },
   lipstick: { layer: 'lips', radius: 6.5, alpha: 0.45, soft: 0.35, spacing: 0.25 },
   gloss: { layer: 'gloss', radius: 5.5, alpha: 0.3, soft: 0.8, spacing: 0.3 },
   glitter: { layer: 'deco', radius: 9, alpha: 1, soft: 0, spacing: 1.2 },

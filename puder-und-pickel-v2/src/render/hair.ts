@@ -7,7 +7,7 @@ import { makeRng } from '../game/rng';
 import type { FaceGeo } from './face';
 import { CX, px } from './face';
 
-export type HairStyle = 'dutt' | 'afro' | 'bob' | 'lang' | 'zoepfe' | 'kopftuch' | 'pixie' | 'wellen';
+export type HairStyle = 'dutt' | 'afro' | 'bob' | 'lang' | 'zoepfe' | 'kopftuch' | 'pixie' | 'wellen' | 'zopf' | 'kurz' | 'locken' | 'glatze';
 
 export interface HairDef {
   name: string;
@@ -542,7 +542,7 @@ const kopftuch: HairDef = {
 // --- pixie ---------------------------------------------------------------------
 
 const pixie: HairDef = {
-  name: 'Kurzhaar',
+  name: 'Pixie',
   back(ctx, g) {
     const c = tones(g);
     const { T, hwT } = g;
@@ -702,5 +702,181 @@ const wellen: HairDef = {
   },
 };
 
-export const HAIR: Record<HairStyle, HairDef> = { dutt, afro, bob, lang, zoepfe, kopftuch, pixie, wellen };
+// --- zopf ----------------------------------------------------------------------
+
+/** A ponytail: smooth in front like the bun, the tail falls over one shoulder. */
+const zopf: HairDef = {
+  name: 'Pferdeschwanz',
+  back(ctx, g) {
+    const c = tones(g);
+    const { T, hwC } = g;
+    const tail = smoothClosed([
+      [CX + 14, T - 26],
+      [CX + 74, T - 40],
+      [CX + 140, T + 14],
+      [CX + hwC + 50, 230],
+      [CX + hwC + 52, 330],
+      [CX + hwC + 38, 420],
+      [CX + hwC + 14, 490],
+      [CX + hwC - 8, 430],
+      [CX + hwC + 2, 330],
+      [CX + hwC - 6, 220],
+      [CX + 70, T + 30],
+    ]);
+    paperFill(ctx, tail, c.base, c.dark, -6, -5);
+    ctx.save();
+    ctx.clip(tail);
+    const lines: Pt[][] = [];
+    for (let k = 0; k < 4; k++) lines.push([[CX + 60 + k * 14, T - 30 + k * 6], [CX + 116 + k * 9, T + 60], [CX + hwC + 8 + k * 10, 300], [CX + hwC + 4 + k * 8, 470]]);
+    strokeStrands(ctx, lines, rgba(c.dark, 0.5), 1.6);
+    ctx.restore();
+    const cap = smoothClosed([...skullTop(g, 7), [CX, 262]]);
+    paperFill(ctx, cap, c.base, c.dark, -6, -4);
+  },
+  front(ctx, g) {
+    dutt.front!(ctx, g);
+  },
+};
+
+// --- kurz ----------------------------------------------------------------------
+
+/** Longer on top and brushed up, the sides fade out towards the ears. */
+const kurz: HairDef = {
+  name: 'Kurz',
+  front(ctx, g) {
+    const c = tones(g);
+    const { T, hwT } = g;
+    for (const side of [-1, 1]) {
+      const X = (dx: number) => CX + side * dx;
+      const fade = ctx.createLinearGradient(0, T + 40, 0, 244);
+      fade.addColorStop(0, rgba(c.base, 1));
+      fade.addColorStop(0.5, rgba(c.dark, 0.7));
+      fade.addColorStop(1, rgba(c.dark, 0.12));
+      ctx.fillStyle = fade;
+      ctx.fill(
+        smoothClosed(
+          [
+            [X(hwT * 0.9), T + 16],
+            [X(hwT + 3), T + 48],
+            [X(hwT + 3), 190],
+            [X(hwT + 5), 226],
+            [X(hwT + 4), 246],
+            [X(hwT - 4), 244],
+            [X(hwT - 8), 200],
+            [X(hwT - 20), T + 62],
+            [X(hwT - 32), T + 40],
+          ],
+          0.8,
+        ),
+      );
+    }
+    const p = new Path2D();
+    smoothOpenInto(p, [
+      [CX - hwT + 7, T + 56],
+      [CX - hwT + 2, T + 26],
+      [CX - hwT * 0.8, T - 12],
+      [CX - 42, T - 34],
+      [CX + 18, T - 43],
+      [CX + hwT * 0.64, T - 29],
+      [CX + hwT * 0.9, T],
+      [CX + hwT - 1, T + 30],
+      [CX + hwT - 7, T + 56],
+    ]);
+    smoothOpenInto(
+      p,
+      [
+        [CX + hwT - 19, T + 60],
+        [CX + hwT - 34, T + 40],
+        [CX + 40, T + 29],
+        [CX + 2, T + 31],
+        [CX - 38, T + 30],
+        [CX - hwT + 32, T + 42],
+        [CX - hwT + 19, T + 60],
+      ],
+      true,
+    );
+    p.closePath();
+    withShadow(ctx, () => {
+      ctx.fillStyle = c.base;
+      ctx.fill(p);
+    });
+    ctx.save();
+    ctx.clip(p);
+    const lines: Pt[][] = [];
+    for (let i = -7; i <= 7; i++) lines.push([[CX + i * 12.5 - 3, T + 46], [CX + i * 12.5 - 7, T + 14], [CX + i * 12 + 4, T - 16], [CX + i * 10 + 22, T - 42]]);
+    strokeStrands(ctx, lines, rgba(c.dark, 0.55), 1.7);
+    strokeStrands(ctx, [lines[4], lines[6]].map((l) => l.map(([x, y]) => [x + 5, y] as Pt)), rgba(c.light, 0.4), 3);
+    ctx.restore();
+  },
+};
+
+// --- locken --------------------------------------------------------------------
+
+/** Every curl is a ball: position, size. Same ones for the outline and the shine. */
+function curls(g: FaceGeo, rows: [number, number, number][]): [number, number, number][] {
+  const r = makeRng(g.look.seed ^ 0x10c4);
+  const out: [number, number, number][] = [];
+  for (const [lift, n, size] of rows)
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI * (1.03 + (0.94 * (i + 0.5)) / n);
+      const rx = g.hwT + 2 + lift;
+      out.push([CX + Math.cos(a) * rx + (r() - 0.5) * 7, g.T + 66 + Math.sin(a) * (78 + lift) + (r() - 0.5) * 7, size * (0.85 + r() * 0.3)]);
+    }
+  // down to the ears
+  for (const side of [-1, 1]) for (let i = 0; i < 4; i++) out.unshift([CX + side * (g.hwT + 5 - (i % 2) * 5 + r() * 4), g.T + 72 + i * 19, 14 - i * 1.6 + r() * 2]);
+  return out;
+}
+
+const locken: HairDef = {
+  name: 'Locken',
+  back(ctx, g) {
+    const c = tones(g);
+    ctx.fillStyle = c.dark;
+    for (const [x, y, r] of curls(g, [[12, 13, 20]])) ctx.fill(circle(x + 3, y + 5, r + 1));
+  },
+  front(ctx, g) {
+    const c = tones(g);
+    const balls = curls(g, [[12, 13, 20], [-12, 11, 19], [-34, 8, 17]]);
+    withShadow(ctx, () => {
+      ctx.fillStyle = c.base;
+      const p = new Path2D();
+      for (const [x, y, r] of balls) p.addPath(circle(x, y, r));
+      ctx.fill(p);
+    });
+    ctx.lineCap = 'round';
+    balls.forEach(([x, y, r], i) => {
+      ctx.strokeStyle = rgba(c.dark, 0.6);
+      ctx.lineWidth = 1.7;
+      for (const k of [0.78, 0.44]) {
+        ctx.beginPath();
+        ctx.arc(x, y, r * k, i * 1.7, i * 1.7 + Math.PI * 1.35);
+        ctx.stroke();
+      }
+      if (x < CX + 20 && i % 2) {
+        ctx.strokeStyle = rgba(c.light, 0.5);
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(x, y, r * 0.62, Math.PI * 1.1, Math.PI * 1.6);
+        ctx.stroke();
+      }
+    });
+  },
+};
+
+// --- glatze --------------------------------------------------------------------
+
+const glatze: HairDef = {
+  name: 'Glatze',
+  front(ctx, g) {
+    // only the shine
+    ctx.strokeStyle = rgba(g.look.skin.light, 0.7);
+    ctx.lineWidth = 9;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.ellipse(CX - 14, g.T + 58, 66, 40, -0.1, Math.PI * 1.14, Math.PI * 1.5);
+    ctx.stroke();
+  },
+};
+
+export const HAIR: Record<HairStyle, HairDef> = { dutt, zopf, bob, lang, wellen, zoepfe, afro, locken, pixie, kurz, kopftuch, glatze };
 export const HAIR_STYLES = Object.keys(HAIR) as HairStyle[];

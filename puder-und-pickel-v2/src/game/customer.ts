@@ -5,9 +5,12 @@ import { randomLook } from './look';
 import { pimpleSpots } from './spots';
 import { OCCASIONS, NAMES, type Occasion } from '../data/occasions';
 import { TRAITS, PROMI_NAMES, PROMI_OCCASIONS, PROMI_WISHES, hurryTime, type Trait } from '../data/traits';
-import { missingFor, type Req } from './orders';
+import { TREATMENTS, missingFor, type Req, type Treatment } from './orders';
+import { strayHairs } from './strays';
 import type { Look } from '../render/face';
+import { BROW_TYPES } from '../data/brows';
 import type { Scar } from './save';
+import type { FeastId } from './season';
 
 export type PimpleKind = 'pustel' | 'mitesser' | 'beule' | 'riesig' | 'zyste' | 'haar';
 
@@ -19,6 +22,15 @@ export interface PimpleSpec {
   /** hairs only: length, and false for a plain chin hair without a bump */
   len?: number;
   bump?: boolean;
+}
+
+/** One hair next to a brow. */
+export interface Stray {
+  x: number;
+  y: number;
+  angle: number;
+  len: number;
+  width: number;
 }
 
 /** The rare ones, added on top of the normal pimples. */
@@ -51,10 +63,16 @@ export interface Customer {
   scars: Scar[];
   /** difficult customers */
   trait?: Trait;
+  /** hairs around the brows that should go */
+  strays?: Stray[];
+  /** the nose is full of tiny blackheads */
+  pores?: boolean;
   /** in a hurry: seconds you have */
   timeLimit?: number;
   /** a regular customer: which part of her story this is */
   regular?: { id: string; chapter: number; of: number };
+  /** gets ready for a feast */
+  feast?: FeastId;
 }
 
 /** Parts of a customer that stay the same, for regulars. */
@@ -112,7 +130,7 @@ export function placePimples(r: Rng, look: Look, skin: SkinType, wantBeule: bool
 
 export function generateCustomer(seed: number, day: number, owned: readonly string[], forceOccasion?: string, fixed?: Fixed): Customer {
   const r = makeRng(seed);
-  const candidates = OCCASIONS.filter((o) => o.minDay <= day);
+  const candidates = OCCASIONS.filter((o) => o.minDay <= day && !o.feast);
   const occasion = forceOccasion
     ? OCCASIONS.find((o) => o.id === forceOccasion)!
     : pickWeighted(r, candidates, (o) => {
@@ -197,6 +215,45 @@ export function makeDifficult(c: Customer, trait: Trait, r: Rng, owned: readonly
   }
 }
 
+/** Money for a wish that comes on top of the occasion. */
+const WISH_PAY = 6;
+
+/** Some want something done to the face itself. Own dice, so everything else about the day stays the same. */
+export function addWishes(c: Customer, owned: readonly string[]): Customer {
+  const r = makeRng((c.seed ^ 0x5eed1) >>> 0);
+  const wishes: Req[] = [];
+  if (chance(r, 0.25)) {
+    const shapes = BROW_TYPES.filter((b) => b.id !== c.look.brow && b.id !== 'zusammen');
+    wishes.push({ kind: 'browshape', shape: pick(r, shapes).id });
+  }
+  let done = c;
+  const treatments = (Object.keys(TREATMENTS) as Treatment[]).filter((t) => owned.includes(TREATMENTS[t]));
+  if (treatments.length && chance(r, 0.45)) {
+    const kind = pick(r, treatments);
+    const hairs = kind === 'pluck' ? strayHairs(c.look, r) : null;
+    if (hairs) done = { ...c, ...hairs };
+    if (kind === 'strip') done = { ...c, pores: true };
+    if (kind !== 'pluck' || hairs) wishes.push({ kind });
+  }
+  const doable = wishes.filter((q) => missingFor([q], owned).length === 0);
+  return { ...done, reqs: [...c.reqs, ...doable], pay: c.pay + doable.length * WISH_PAY };
+}
+
+/** Somebody on the way to a feast. Never wants something you cannot do yet. */
+export function feastCustomer(feast: FeastId, day: number, owned: readonly string[], seedBase: number, names: readonly string[] = []): Customer {
+  const looks = OCCASIONS.filter((o) => o.feast === feast);
+  // every day another look
+  const occasion = looks[(seedBase + day) % looks.length];
+  let seed = (seedBase * 6007 + day * 271) >>> 0;
+  let c = generateCustomer(seed, day, owned, occasion.id);
+  while (names.includes(c.name)) c = generateCustomer(++seed, day, owned, occasion.id);
+  const missing = missingFor(c.reqs, owned);
+  const reqs = c.reqs.filter((q) => !missing.includes(q));
+  // on the first days a lot is left out: then the basics count, so that three wishes remain
+  for (const kind of ['clean', 'mascara'] as const) if (reqs.length < 3 && !reqs.some((q) => q.kind === kind)) reqs.push({ kind });
+  return { ...c, id: `f${seed}`, feast, look: { ...c.look, band: occasion.band }, reqs };
+}
+
 /** The appointment book for one day. Day 1 starts gentle. `taken`: occasions the regulars bring today. */
 export function generateDay(day: number, owned: readonly string[], seedBase: number, taken: readonly string[] = []): Customer[] {
   const out: Customer[] = [];
@@ -219,6 +276,8 @@ export function generateDay(day: number, owned: readonly string[], seedBase: num
     used.add(c.occasion);
     out.push(c);
   }
+  // day 1 stays simple
+  if (day >= 2) out.forEach((c, i) => (out[i] = addWishes(c, owned)));
   // from day 3 one customer a day can be difficult
   const tr = makeRng((seedBase * 131 + day * 977) >>> 0);
   if (day >= 3 && chance(tr, day >= 5 ? 0.85 : 0.6)) {

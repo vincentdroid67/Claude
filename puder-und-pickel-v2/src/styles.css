@@ -180,6 +180,9 @@ button:disabled {
 .regular-tape {
   background: #1f6b63;
 }
+.feast-tape {
+  background: #2b3a6e;
+}
 .line.hearts {
   align-items: center;
 }
@@ -554,6 +557,178 @@ button:disabled {
   }
 }
 
+/* ------------------------------------------------------------------ advent calendar: the salon as a paper house */
+
+.advent-tag {
+  pointer-events: auto;
+  position: absolute;
+  right: 10px;
+  bottom: 1.2dvh;
+  /* below the name of the salon, also on short phones */
+  width: clamp(56px, 9dvh, 78px);
+  padding: 6px 0 2px;
+  background: none;
+  border: 0;
+  transform: rotate(4deg);
+}
+.advent-tag .tape-strip {
+  top: 0;
+  width: 56%;
+  height: 14px;
+  margin-left: -28%;
+  z-index: 1;
+}
+.tag-house svg {
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.45));
+}
+.tag-house text {
+  font: 800 21px/1 var(--hand);
+}
+/* somebody is home: today's door still waits */
+.advent-tag.ready .tag-house {
+  display: block;
+  filter: drop-shadow(0 0 9px rgba(255, 214, 120, 0.85));
+  animation: nudge 2.4s 1s ease-in-out;
+}
+
+.advent {
+  max-width: 420px;
+  margin: 0 auto;
+}
+.advent-street {
+  padding: 14px 10px 0;
+  background:
+    radial-gradient(circle at 12% 18%, #fff 0 1.6px, transparent 2px),
+    radial-gradient(circle at 31% 7%, #fff 0 1.2px, transparent 1.6px),
+    radial-gradient(circle at 88% 11%, #fff 0 1.8px, transparent 2.2px),
+    radial-gradient(circle at 64% 4%, #fff 0 1.3px, transparent 1.7px),
+    radial-gradient(circle at 96% 34%, #fff 0 1.4px, transparent 1.8px),
+    radial-gradient(circle at 3% 46%, #fff 0 1.4px, transparent 1.8px),
+    linear-gradient(#16213f, #3a4c78 78%, #e3ecf8 78% 100%);
+  border-radius: 6px;
+}
+.advent-roof {
+  position: relative;
+  display: block;
+  margin: 0 -2px -9px;
+  z-index: 1;
+}
+.advent-roof > svg {
+  display: block;
+  width: 100%;
+}
+.advent-sign {
+  position: absolute;
+  left: 50%;
+  top: 57.3%;
+  width: 6%;
+  transform: translate(-50%, -50%);
+}
+.advent-sign svg {
+  display: block;
+  width: 100%;
+}
+.advent-front {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 13px 10px;
+  margin: 0 10px;
+  padding: 16px 10px 0;
+  background: repeating-linear-gradient(#e8c4b6 0 11px, #dfb7a8 11px 12px);
+}
+.door {
+  position: relative;
+  aspect-ratio: 1 / 1.05;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: #7a4b3e;
+  /* a sill with snow on it */
+  box-shadow: 0 4px 0 #f4f8fd;
+  perspective: 900px;
+}
+.door.front-door {
+  grid-column: 3;
+  grid-row: 4 / span 2;
+  aspect-ratio: auto;
+  margin-bottom: 4px;
+}
+.advent-front::after {
+  content: '';
+  height: 8px;
+}
+.flap {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 800 21px/1 var(--hand);
+  color: #fff4e2;
+  background: repeating-linear-gradient(#2f5f59 0 6px, #28524d 6px 8px);
+  border: 2px solid #1c3f3b;
+  border-radius: 2px;
+  transform-origin: left;
+  transition: transform 0.55s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.front-door .flap {
+  font-size: 27px;
+  background: linear-gradient(90deg, #b3123b 48%, #8f0e2f 48% 52%, #b3123b 52%);
+  border-color: #6d0a24;
+}
+/* light behind it: you may open this one */
+.door.ready {
+  background: #ffe2a0;
+  box-shadow: 0 4px 0 #f4f8fd, 0 0 0 2.5px #ffe2a0, 0 0 12px 5px rgba(255, 220, 130, 0.9);
+}
+.door.open {
+  background: radial-gradient(circle, #fff6d8, #ffdf98);
+  box-shadow: 0 4px 0 #f4f8fd, 0 0 8px 2px rgba(255, 220, 130, 0.55);
+}
+.door.open .flap {
+  color: transparent;
+  transform: rotateY(-99deg);
+}
+.door.stuck .flap {
+  animation: stuck 0.3s ease-in-out;
+}
+@keyframes stuck {
+  25% {
+    transform: rotateY(-9deg);
+  }
+  50% {
+    transform: none;
+  }
+  75% {
+    transform: rotateY(-6deg);
+  }
+}
+.gift {
+  position: absolute;
+  inset: 3px;
+  display: grid;
+  place-items: center;
+  visibility: hidden;
+}
+.door.open .gift {
+  visibility: visible;
+}
+.gift svg {
+  width: 100%;
+  max-height: 100%;
+}
+.gift.money {
+  font: 800 17px/1 var(--ui);
+  color: #6d4a10;
+}
+.advent-note {
+  min-height: 46px;
+  margin: 12px 0 0;
+  font: 700 17px/1.35 var(--ui);
+  text-align: center;
+}
+
 /* ------------------------------------------------------------------ appointment notes */
 
 .book {
@@ -631,6 +806,33 @@ button:disabled {
   .quest {
     font-size: 14px;
     padding: 2px 0;
+  }
+}
+@media (max-height: 730px) {
+  .book {
+    inset: 16px 12px 8px;
+    gap: 11px;
+  }
+  .appt {
+    padding: 6px 10px;
+  }
+  .appt-face {
+    width: 56px;
+    height: 56px;
+  }
+  /* the time stands in front of the name */
+  .appt-text {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: baseline;
+    column-gap: 7px;
+  }
+  .appt-title,
+  .appt-pay {
+    grid-column: 1 / -1;
+  }
+  .appt .trait-tape {
+    top: -14px;
   }
 }
 .appt-pay {
@@ -784,7 +986,7 @@ button:disabled {
   color: var(--cherry);
 }
 .order.small {
-  width: 118px;
+  width: 126px;
 }
 .order.small .reqs {
   display: none;
@@ -994,6 +1196,34 @@ button:disabled {
 .tools.many .tool-label {
   font-size: 12px;
 }
+/* six or seven tools: two rows */
+.tools.two-rows {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px 3px;
+}
+.tools.two-rows .tool {
+  padding: 3px 2px;
+}
+.tools.two-rows .tool-art svg {
+  width: clamp(38px, 5.9dvh, 54px);
+  height: clamp(38px, 5.9dvh, 54px);
+}
+/* a yellow flag: this one is on the order */
+.tool.wanted {
+  position: relative;
+}
+.tool.wanted::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 14%;
+  width: 11px;
+  height: 17px;
+  background: var(--note);
+  box-shadow: 0 1px 2px rgba(42, 26, 36, 0.4);
+  transform: rotate(8deg);
+}
 
 /* ------------------------------------------------------------------ make-up table */
 
@@ -1102,6 +1332,18 @@ button:disabled {
   box-shadow:
     inset 0 -4px 0 rgba(0, 0, 0, 0.16),
     0 0 0 2px rgba(255, 255, 255, 0.8);
+}
+/* a brow shape instead of a colour */
+.swatch.brow {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  border-radius: 999px;
+  background: #f0c7ab;
+}
+.swatch.brow svg {
+  width: 40px;
+  height: 20px;
 }
 .shade.on {
   background: var(--paper);
@@ -1268,6 +1510,120 @@ button:disabled {
   color: var(--cherry);
 }
 
+/* the way on is the bigger button */
+.row > .wide {
+  flex-grow: 1.6;
+}
+
+/* ------------------------------------------------------------------ make-up just for fun: your faces, the face builder */
+
+.faces {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-content: center;
+  gap: 16px 12px;
+  padding: 16px 14px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.faces::-webkit-scrollbar {
+  display: none;
+}
+.face {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 6px 7px;
+  border: 0;
+  font: 700 15px/1.1 var(--hand);
+}
+.face .polaroid-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* the chosen photo: taped on, straight and with a lipstick frame */
+.face.on {
+  transform: scale(1.06);
+  box-shadow:
+    0 0 0 4px var(--cherry),
+    0 12px 20px rgba(0, 0, 0, 0.4);
+}
+.faces-table {
+  gap: 10px;
+}
+
+.name-note {
+  max-width: 146px;
+  cursor: text;
+}
+.name-note input {
+  width: 100%;
+  padding: 2px 0 1px;
+  font: 700 19px/1.2 var(--hand);
+  color: var(--cherry);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid rgba(42, 26, 36, 0.5);
+  border-radius: 0;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.name-note input:focus {
+  border-color: var(--cherry);
+}
+.name-note input::placeholder {
+  color: rgba(42, 26, 36, 0.55);
+}
+
+.builder-table {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 5px;
+}
+.builder-table .tab {
+  flex: 1 1 auto;
+  padding: 6px;
+}
+.builder-table .btn {
+  padding: 10px 6px;
+}
+.parts {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+}
+.part {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  align-items: center;
+}
+.part-name {
+  font: 700 14px/1.1 var(--ui);
+}
+.part .shades {
+  min-height: 42px;
+}
+.shade.word {
+  padding: 3px 13px;
+  background: rgba(251, 246, 238, 0.75);
+}
+.shade.word.on {
+  background: var(--paper);
+}
+.shade.dot-only {
+  padding: 3px;
+}
+
 /* ------------------------------------------------------------------ sheets: shop, photos, settings */
 
 .sheet {
@@ -1307,7 +1663,7 @@ button:disabled {
 }
 .sheet-head h2 {
   margin: 0;
-  font: 800 26px/1 var(--hand);
+  font: 800 min(26px, 6.4vw) / 1 var(--hand);
 }
 .sheet-body {
   overflow: auto;
@@ -1539,6 +1895,30 @@ button:disabled {
   width: 30px;
   height: 20px;
 }
+/* the whole picture opens the photo */
+.photo-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.photo-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.photo-card {
+  display: block;
+  align-self: center;
+  max-width: 100%;
+  max-height: 62dvh;
+  border-radius: 4px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+}
+.photo-sheet .backup-note {
+  margin: 0;
+}
 .empty,
 .stats {
   margin: 0 0 10px;
@@ -1593,6 +1973,25 @@ button:disabled {
 .switch.on::after {
   transform: translateX(24px);
 }
+/* save to a file, load from a file */
+.backup {
+  padding: 16px 0 4px;
+}
+.backup h3 {
+  margin: 0;
+  font: 800 19px/1.2 var(--hand);
+}
+.backup .note-small {
+  margin: 4px 0 10px;
+}
+.backup-note {
+  margin: 12px 0 10px;
+  padding: 10px 12px;
+  font: 600 15px/1.4 var(--ui);
+  overflow-wrap: anywhere;
+  background: var(--note);
+  border-radius: 2px 2px 10px 2px;
+}
 .reset {
   margin: 22px 0 6px;
 }
@@ -1646,6 +2045,9 @@ button:disabled {
     font-size: 11.5px;
   }
   .tab {
+    font-size: 13px;
+  }
+  .face {
     font-size: 13px;
   }
 }

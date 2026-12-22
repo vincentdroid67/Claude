@@ -2,6 +2,8 @@
 
 import { type Rng, pick, chance } from '../game/rng';
 import type { Req } from '../game/orders';
+import type { FeastId } from '../game/season';
+import type { BandId } from '../render/headband';
 
 export interface Occasion {
   id: string;
@@ -11,6 +13,10 @@ export interface Occasion {
   ages: [number, number];
   minDay: number;
   build: (r: Rng) => Req[];
+  /** only while this feast is on */
+  feast?: FeastId;
+  /** what they wear on their head */
+  band?: BandId;
 }
 
 export const OCCASIONS: Occasion[] = [
@@ -67,8 +73,8 @@ export const OCCASIONS: Occasion[] = [
   },
   {
     id: 'halloween',
-    title: 'Halloween-Party',
-    wishes: ['Halloween! Ich will gruselig aussehen. Die Pickel dürfen bleiben.', 'Ich gehe als Vampirin. Ganz dunkel, bitte!'],
+    title: 'Grusel-Party',
+    wishes: ['Grusel-Party! Ich will zum Fürchten aussehen. Die Pickel dürfen bleiben.', 'Ich gehe als Vampirin. Ganz dunkel, bitte!'],
     pay: 35,
     ages: [18, 40],
     minDay: 2,
@@ -112,8 +118,8 @@ export const OCCASIONS: Occasion[] = [
   },
   {
     id: 'fasching',
-    title: 'Fasching',
-    wishes: ['Fasching! Ich will Sommersprossen und rote Bäckchen.', 'Ich verkleide mich als Bauernmädchen. Mit Sommersprossen!'],
+    title: 'Kostüm-Party',
+    wishes: ['Kostüm-Party! Ich will Sommersprossen und rote Bäckchen.', 'Ich verkleide mich als Bauernmädchen. Mit Sommersprossen!'],
     pay: 30,
     ages: [18, 50],
     minDay: 3,
@@ -148,8 +154,8 @@ export const OCCASIONS: Occasion[] = [
   },
   {
     id: 'weihnachten',
-    title: 'Weihnachtsfeier',
-    wishes: ['Weihnachtsfeier im Büro! Rot und Gold, bitte.', 'Heute ist unsere Weihnachtsfeier. Ich will funkeln wie der Baum.'],
+    title: 'Firmenfeier',
+    wishes: ['Feier im Büro! Rot und Gold, bitte.', 'Heute feiert die ganze Firma. Ich will funkeln wie ein Kronleuchter.'],
     pay: 40,
     ages: [20, 65],
     minDay: 2,
@@ -208,6 +214,161 @@ export const OCCASIONS: Occasion[] = [
     ages: [22, 45],
     minDay: 5,
     build: (r) => [{ kind: 'clean' }, { kind: 'even' }, { kind: 'lips', family: pick(r, ['rosa', 'rot']) }, { kind: 'lashes' }, { kind: 'highlight' }, { kind: 'cheeks', family: 'rosa' }],
+  },
+  // Feasts: one guest a day while the feast is on. Wishes you cannot fulfil yet are left out.
+  {
+    id: 'silvester',
+    feast: 'silvester',
+    band: 'sterne',
+    title: 'Silvester-Party',
+    wishes: ['Heute ist Silvester! Ich will funkeln wie das Feuerwerk.', 'Um Mitternacht sollen alle nur mich anschauen!'],
+    pay: 55,
+    ages: [18, 60],
+    minDay: 1,
+    build: (r) => [{ kind: 'clean' }, { kind: 'eyes', family: pick(r, ['gold', 'silber']) }, { kind: 'glitter' }, { kind: 'lips', family: 'rot' }, { kind: 'mascara' }],
+  },
+  {
+    id: 'rakete',
+    feast: 'silvester',
+    band: 'sterne',
+    title: 'Raketen-Look',
+    wishes: ['Mein Gesicht soll knallen wie eine Rakete. Bunt, bitte!', 'Heute Nacht wird es laut. Mein Make-up auch!'],
+    pay: 55,
+    ages: [18, 35],
+    minDay: 1,
+    build: (r) => [{ kind: 'eyes', family: pick(r, ['blau', 'lila', 'pink']) }, { kind: 'liner', wing: true }, { kind: 'glitter' }, { kind: 'gems' }, { kind: 'gloss' }],
+  },
+  {
+    id: 'ball',
+    feast: 'silvester',
+    band: 'krone',
+    title: 'Silvester-Ball',
+    wishes: ['Ich tanze heute in das neue Jahr. Ganz edel, bitte!', 'Zehn, neun, acht … Beeil dich, der Ball fängt an!'],
+    pay: 60,
+    ages: [25, 70],
+    minDay: 1,
+    build: (r) => [{ kind: 'clean' }, { kind: 'even' }, { kind: 'highlight' }, { kind: 'lashes' }, { kind: 'gems' }, { kind: 'lips', family: pick(r, ['beere', 'rot']) }],
+  },
+  {
+    id: 'neujahr',
+    feast: 'neujahr',
+    band: 'sterne',
+    title: 'Neujahrs-Brunch',
+    wishes: ['Frohes neues Jahr! Ich habe drei Stunden geschlafen. Rette mich!', 'Neues Jahr, neues Gesicht. Fang mit den Pickeln an!'],
+    pay: 45,
+    ages: [18, 60],
+    minDay: 1,
+    build: (r) => [{ kind: 'clean' }, { kind: 'even' }, { kind: 'subtle' }, { kind: 'cheeks', family: pick(r, ['rosa', 'pfirsich']) }, { kind: 'mascara' }],
+  },
+  {
+    id: 'valentin',
+    feast: 'valentin',
+    band: 'herzen',
+    title: 'Valentinstag',
+    wishes: ['Zum Valentinstag brauche ich einen Kussmund!', 'Wir gehen heute schick essen. Mach mich zum Verlieben!'],
+    pay: 50,
+    ages: [18, 60],
+    minDay: 1,
+    build: (r) => [{ kind: 'clean' }, { kind: 'lips', family: pick(r, ['rot', 'pink']) }, { kind: 'cheeks', family: 'rosa' }, { kind: 'lashes' }, { kind: 'mascara' }],
+  },
+  {
+    id: 'katze',
+    feast: 'fasching',
+    band: 'katze',
+    title: 'Fasching als Katze',
+    wishes: ['Ich gehe als Katze. Miau! Mit Katzenaugen, bitte.', 'Ich will heute schnurren. Mach mich zur Katze!'],
+    pay: 45,
+    ages: [18, 45],
+    minDay: 1,
+    build: (r) => [{ kind: 'liner', wing: true }, { kind: 'eyes', family: pick(r, ['gold', 'dunkel']) }, { kind: 'freckles' }, { kind: 'lips', family: pick(r, ['rosa', 'schwarz']) }],
+  },
+  {
+    id: 'prinzessin',
+    feast: 'fasching',
+    band: 'krone',
+    title: 'Fasching als Prinzessin',
+    wishes: ['Ich gehe als Prinzessin. Rosa und Glitzer, ganz viel!', 'Heute bin ich Prinzessin. Verbeug dich und schmink mich!'],
+    pay: 45,
+    ages: [18, 50],
+    minDay: 1,
+    build: () => [{ kind: 'eyes', family: 'rose' }, { kind: 'cheeks', family: 'rosa' }, { kind: 'lips', family: 'rosa' }, { kind: 'glitter' }, { kind: 'gems' }],
+  },
+  {
+    id: 'ostern',
+    feast: 'ostern',
+    band: 'hase',
+    title: 'Oster-Brunch',
+    wishes: ['Oster-Brunch bei Oma! Frisch wie der Frühling, bitte.', 'Ich verstecke heute die Eier. Mach mich zum Osterhasen!'],
+    pay: 45,
+    ages: [18, 60],
+    minDay: 1,
+    build: (r) => [{ kind: 'clean' }, { kind: 'eyes', family: pick(r, ['rose', 'gruen']) }, { kind: 'cheeks', family: 'pfirsich' }, { kind: 'freckles' }, { kind: 'gloss' }],
+  },
+  {
+    id: 'wiesn',
+    feast: 'wiesn',
+    band: 'blumen',
+    title: 'Oktoberfest',
+    wishes: ['Ab aufs Oktoberfest! Zum Dirndl brauche ich rote Backen.', 'Heute Riesenrad und Brezn. Das Make-up muss halten!'],
+    pay: 50,
+    ages: [18, 60],
+    minDay: 1,
+    build: (r) => [{ kind: 'clean' }, { kind: 'even' }, { kind: 'cheeks', family: pick(r, ['rosa', 'koralle']) }, { kind: 'lips', family: 'rot' }, { kind: 'mascara' }],
+  },
+  {
+    id: 'hexe',
+    feast: 'halloween',
+    band: 'hexe',
+    title: 'Halloween als Hexe',
+    wishes: ['Ich gehe als Hexe. Giftig, bitte!', 'Hihihi! Mach mich zur bösesten Hexe der Stadt.'],
+    pay: 45,
+    ages: [18, 65],
+    minDay: 1,
+    build: (r) => [{ kind: 'eyes', family: pick(r, ['gruen', 'lila']) }, { kind: 'lips', family: pick(r, ['schwarz', 'beere']) }, { kind: 'liner', wing: true }, { kind: 'brows' }],
+  },
+  {
+    id: 'teufel',
+    feast: 'halloween',
+    band: 'teufel',
+    title: 'Halloween als Teufel',
+    wishes: ['Ich gehe als Teufel. Feuerrote Lippen, bitte!', 'Heute bin ich richtig böse. Das soll man sehen!'],
+    pay: 45,
+    ages: [18, 45],
+    minDay: 1,
+    build: () => [{ kind: 'lips', family: 'rot' }, { kind: 'eyes', family: 'dunkel' }, { kind: 'liner', wing: true }, { kind: 'contour' }, { kind: 'brows' }],
+  },
+  {
+    id: 'markt',
+    feast: 'advent',
+    band: 'muetze',
+    title: 'Weihnachtsmarkt',
+    wishes: ['Ab auf den Weihnachtsmarkt! Rote Bäckchen, bitte.', 'Heute gibt es Punsch und Mandeln. Mach mich schön dafür!'],
+    pay: 45,
+    ages: [18, 65],
+    minDay: 1,
+    build: (r) => [{ kind: 'clean' }, { kind: 'cheeks', family: pick(r, ['rosa', 'koralle']) }, { kind: 'lips', family: 'rot' }, { kind: 'mascara' }, { kind: 'highlight' }],
+  },
+  {
+    id: 'engel',
+    feast: 'advent',
+    band: 'schein',
+    title: 'Krippenspiel',
+    wishes: ['Ich bin der Engel im Krippenspiel! Ich will leuchten.', 'Mein Auftritt als Engel! Alles soll schimmern.'],
+    pay: 45,
+    ages: [18, 40],
+    minDay: 1,
+    build: (r) => [{ kind: 'highlight' }, { kind: 'eyes', family: pick(r, ['gold', 'silber']) }, { kind: 'glitter' }, { kind: 'cheeks', family: 'rosa' }, { kind: 'gloss' }],
+  },
+  {
+    id: 'wichteln',
+    feast: 'advent',
+    band: 'geweih',
+    title: 'Wichtel-Party',
+    wishes: ['Heute wird gewichtelt. Ich will das schönste Geschenk sein!', 'Wir wichteln heute. Und ich bin das Rentier!'],
+    pay: 45,
+    ages: [18, 60],
+    minDay: 1,
+    build: () => [{ kind: 'clean' }, { kind: 'lips', family: 'rot' }, { kind: 'eyes', family: 'gold' }, { kind: 'lashes' }, { kind: 'brows' }],
   },
 ];
 

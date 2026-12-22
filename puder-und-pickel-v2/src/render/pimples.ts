@@ -351,6 +351,25 @@ export class PimpleSim {
     return pts;
   }
 
+  /** Pulls blackheads out in one go (nose strip). Clean, without any squeezing. */
+  pullOut(hits: (p: Pimple) => boolean): Pimple[] {
+    const out = this.pimples.filter((p) => !p.popped && p.kind === 'mitesser' && hits(p));
+    for (const p of out) {
+      p.popped = true;
+      p.progress = 1;
+      p.redness = 0.15;
+    }
+    return out;
+  }
+
+  /** The skin calms down (face mask): less red, nothing sticky left. */
+  soothe(): void {
+    for (const p of this.pimples) {
+      p.redness *= 0.35;
+      p.residue = 0;
+    }
+  }
+
   /** Wipe goo off the skin with the tissue (face space). */
   wipe(x: number, y: number, r: number): boolean {
     let any = false;
@@ -737,7 +756,7 @@ function drawScar(ctx: CanvasRenderingContext2D, s: Scar, skin: string): void {
 }
 
 /** Steel tweezers holding the hair at `tip`, coming in from the lower right. */
-function drawTweezers(ctx: CanvasRenderingContext2D, tip: Pt): void {
+export function drawTweezers(ctx: CanvasRenderingContext2D, tip: Pt): void {
   const [x, y] = tip;
   ctx.save();
   ctx.translate(x, y);
