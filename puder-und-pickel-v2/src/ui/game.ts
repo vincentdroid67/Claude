@@ -1844,6 +1844,8 @@ export class Game {
 
   private wipeAt(pt: { x: number; y: number }, fx: number, fy: number, first: boolean): void {
     const tool = this.phase === 'skin' ? this.skinTool : this.phase === 'teeth' ? 'cloth' : this.mkTool;
+    const from = first || !this.lastWipe ? [pt.x, pt.y] : this.lastWipe;
+    this.lastWipe = [pt.x, pt.y];
     if (tool === 'tissue') {
       const got = this.stage.pimples?.wipe(fx, fy, TISSUE) ?? [];
       if (got.length) {
@@ -1851,12 +1853,13 @@ export class Game {
         sfx.sfxSlime();
         buzz(8, 120);
       }
-      this.cursor = { x: pt.x, y: pt.y, r: Math.max(24, TISSUE * 1.2 * this.stage.scale()), kind: 'tissue' };
+      const r = Math.max(24, TISSUE * 1.2 * this.stage.scale());
+      // splashes on the glass look like they are on the face: they go with it. Only Helga wants to keep them
+      if (!this.lovesGoo()) this.stage.goo.wipe(from[0], from[1], pt.x, pt.y, r);
+      this.cursor = { x: pt.x, y: pt.y, r, kind: 'tissue' };
     } else if (tool === 'cloth') {
-      const from = first || !this.lastWipe ? [pt.x, pt.y] : this.lastWipe;
       this.stage.goo.wipe(from[0], from[1], pt.x, pt.y, 28);
       this.stage.steam.wipe(from[0], from[1], pt.x, pt.y, 28);
-      this.lastWipe = [pt.x, pt.y];
       if (!first) sfx.sfxWipe();
       this.cursor = { x: pt.x, y: pt.y, r: 28, kind: 'soft' };
     }

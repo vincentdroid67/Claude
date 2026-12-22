@@ -15,7 +15,7 @@ Version 2 baut auf Version 1 auf. **Version 1 bleibt** im Ordner `puder-und-pick
 1. **Termin wählen:** Tippe auf einen gelben Zettel am Spiegel.
 2. **Pickel ausdrücken:** Tippe auf einen Pickel. Halte dann den Finger auf dem Glas.
    Bleib im grünen Bereich. Zu fest tut weh und blutet. Mit zwei Fingern kneifen geht auch.
-3. **Sauber machen:** „Abwischen“ nimmt Eiter und Blut von der Haut. „Spiegel“ putzt das Glas.
+3. **Sauber machen:** „Abwischen“ nimmt Eiter und Blut vom Gesicht. „Spiegel“ putzt das Glas.
 4. **Zähne:** Manche Kundinnen kommen mit ekligen Zähnen. Dann putzt du sie, bis sie weiß sind.
 5. **Schminken:** Produkt wählen, Farbe wählen, mit dem Finger malen.
    Der Zettel hakt erledigte Wünsche ab.
