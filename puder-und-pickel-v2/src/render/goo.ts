@@ -3,10 +3,11 @@
 import { makeRng } from '../game/rng';
 import { rgba } from '../game/color';
 
-export type GooKind = 'pus' | 'blood' | 'sebum';
+export type GooKind = 'pus' | 'gruen' | 'blood' | 'sebum';
 
 export const GOO_COLORS: Record<GooKind, { base: string; light: string; dark: string }> = {
   pus: { base: '#E4D27E', light: '#FAF1C8', dark: '#A99645' },
+  gruen: { base: '#C6C75F', light: '#F0F2B9', dark: '#82882F' },
   sebum: { base: '#EDE0B2', light: '#FFF8E2', dark: '#B9A877' },
   blood: { base: '#8C1120', light: '#D0434B', dark: '#4E0710' },
 };

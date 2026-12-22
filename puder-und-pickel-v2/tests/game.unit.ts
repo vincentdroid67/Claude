@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { checkReq, evaluate, kissesFor, EMPTY_ANALYSIS, type Analysis } from '../src/game/evaluate';
-import { feastCustomer, generateCustomer, generateDay } from '../src/game/customer';
+import { feastCustomer, generateCustomer, generateDay, type PimpleSpec } from '../src/game/customer';
 import { TREATMENTS, cheapestFor, isTreatment, missingFor, reqLabel, type Req, type Treatment } from '../src/game/orders';
-import { deltaEHex, mix, contrast } from '../src/game/color';
+import { deltaEHex, hexToRgb, mix, contrast, rgbToHex, type RGB } from '../src/game/color';
 import { buy, defaultSave, loadSave, newCounters, normalize, placeDecor, writeSave, addPhoto, MAX_PHOTOS, OLD_SAVE_KEY, SAVE_KEY, type KeyValueStore, type RegularState, type SaveData } from '../src/game/save';
 import { packSave, unpackSave } from '../src/game/backup';
 import { DECOR } from '../src/data/decor';
 import { tableTop } from '../src/ui/art';
-import { ADVENT_PRODUCTS, RARE_PRODUCTS, STARTER_PRODUCTS, PRODUCTS } from '../src/data/catalog';
+import { ADVENT_PRODUCTS, BRUSHES, LAYER_BLEND, RARE_PRODUCTS, STARTER_PRODUCTS, PRODUCTS } from '../src/data/catalog';
 import { OCCASIONS } from '../src/data/occasions';
 import { TOOLS } from '../src/data/tools';
 import { PROMI_NAMES, PROMI_OCCASIONS, TRAITS, hurryTime } from '../src/data/traits';
@@ -20,6 +20,9 @@ import { BROW_TYPES, browParts, browShape } from '../src/data/brows';
 import { FACE_GROUPS, MAX_FACES, designLook, faceList, newFace, randomParts, surpriseFace } from '../src/game/faces';
 import { FEASTS, GIFTS, doorOn, easter, feastOn, openDoor, openedDoors, viewOn, waitingDoors } from '../src/game/season';
 import { BAND_IDS } from '../src/render/headband';
+import { SKIN_TONES } from '../src/render/face';
+import { PimpleSim } from '../src/render/pimples';
+import type { Goo } from '../src/render/goo';
 import { makeRng } from '../src/game/rng';
 
 const a = (patch: Partial<Analysis>): Analysis => ({ ...EMPTY_ANALYSIS, ...patch });
@@ -87,6 +90,61 @@ describe('verdict', () => {
     expect(good.pay).toBe(40);
     expect(bad.pay).toBeLessThan(good.pay);
     expect(good.tip).toBeGreaterThan(bad.tip);
+  });
+});
+
+describe('squeezing and wiping', () => {
+  const squeezed = (kind: PimpleSpec['kind']) => {
+    const sim = new PimpleSim([{ kind, x: 100, y: 100, size: 10 }], { spurt: () => {} } as unknown as Goo);
+    sim.active = sim.pimples[0];
+    sim.holding = true;
+    for (let i = 0; i < 900 && !sim.pimples[0].popped; i++) sim.update(1 / 30);
+    for (let i = 0; i < 300; i++) sim.update(1 / 30);
+    return sim;
+  };
+
+  it('a burst boil leaves pus and blood that run down, the tissue takes both away', () => {
+    const sim = squeezed('beule');
+    const [p] = sim.pimples;
+    expect(p.popped).toBe(true);
+    expect(p.blood).toBe(1);
+    expect(p.runs.map((r) => r.kind)).toContain('blood');
+    expect(sim.sticky).toBe('pus');
+    const got = new Set<string>();
+    for (let y = 90; y < 180; y += 4) for (const x of [90, 100, 110]) for (const g of sim.wipe(x, y, 16)) got.add(g);
+    expect([...got].sort()).toEqual(['blood', 'pus']);
+    expect([p.blood, p.residue, p.runs.length, p.dots.length]).toEqual([0, 0, 0, 0]);
+    expect(sim.sticky).toBe(null);
+  });
+
+  it('nothing keeps moving once the make-up begins', () => {
+    const sim = squeezed('riesig');
+    sim.pimples[0].runs.forEach((r) => (r.len = 1));
+    expect(sim.busy).toBe(true);
+    sim.clearFalling();
+    expect(sim.busy).toBe(false);
+  });
+});
+
+describe('contour', () => {
+  /** One stroke of the brush, multiplied onto the skin. */
+  const stroke = (skin: string, brown: string) => {
+    const b = BRUSHES.contour;
+    let bare = 1;
+    for (let d = -b.radius; d <= b.radius; d += b.radius * b.spacing) bare *= 1 - b.alpha * (1 - Math.abs(d) / b.radius);
+    const [s, c] = [hexToRgb(skin), hexToRgb(brown)];
+    return rgbToHex(s.map((v, i) => v * bare + ((v * c[i]) / 255) * (1 - bare)) as RGB);
+  };
+
+  it('has several browns, and one stroke shows on every skin', () => {
+    expect(LAYER_BLEND.contour).toBe('multiply');
+    const { shades } = PRODUCTS.find((p) => p.id === 'contour')!;
+    expect(shades.length).toBeGreaterThanOrEqual(4);
+    for (const skin of SKIN_TONES) {
+      for (const s of shades) expect(deltaEHex(skin.base, stroke(skin.base, s.hex)), `${s.name} on ${skin.id}`).toBeGreaterThan(8);
+      // the one that is chosen first
+      expect(deltaEHex(skin.base, stroke(skin.base, shades[0].hex)), skin.id).toBeGreaterThan(14);
+    }
   });
 });
 

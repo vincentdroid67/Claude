@@ -423,7 +423,7 @@ export class Stage implements Projector {
       ctx.drawImage(this.cacheBack, CACHE_X, CACHE_Y, CACHE_W, CACHE_H);
       drawEyes(ctx, g, expr);
       drawBrows(ctx, g, expr);
-      this.pimples?.draw(ctx, g.look.skin.base, this.markers && !this.care?.mask);
+      this.pimples?.draw(ctx, g.look.skin.base, this.markers && !this.care?.mask, g.head);
       this.care?.draw(ctx, expr.browLift);
       this.paint?.composite(ctx, this.clock);
       drawAllLashes(ctx, g, expr, this.paint?.mascara ?? [0, 0], this.paint?.mascaraColor ?? '#141012', this.paint?.lashes);
@@ -457,7 +457,7 @@ export class Stage implements Projector {
     const expr = this.paint ? { ...NEUTRAL, eyes: 'open' as const } : NEUTRAL;
     drawEyes(ctx, g, expr);
     drawBrows(ctx, g, expr);
-    this.pimples?.draw(ctx, g.look.skin.base, false);
+    this.pimples?.draw(ctx, g.look.skin.base, false, g.head);
     this.care?.draw(ctx);
     this.paint?.composite(ctx);
     drawAllLashes(ctx, g, expr, this.paint?.mascara ?? [0, 0], this.paint?.mascaraColor ?? '#141012', this.paint?.lashes);

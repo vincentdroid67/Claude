@@ -3,10 +3,10 @@
 import type { PimpleSpec, PimpleKind } from '../game/customer';
 import type { Scar } from '../game/save';
 import { rgba, mix, darken } from '../game/color';
-import { type Pt, clamp, lerp } from './geom';
+import { type Pt, circle, clamp, ellipse, lerp } from './geom';
 import { ribbon, px } from './face';
 import { makeRng } from '../game/rng';
-import { GOO_COLORS, type Goo } from './goo';
+import { GOO_COLORS, type Goo, type GooKind } from './goo';
 
 export interface Pimple {
   id: number;
@@ -21,12 +21,27 @@ export interface Pimple {
   redness: number; // after popping
   residue: number; // goo left on the skin, wipe with the tissue
   messy: boolean;
-  blood: boolean;
+  blood: number; // 1 fresh .. 0 wiped off
+  /** goo that runs down the face, and splashes around the pimple */
+  runs: Run[];
+  dots: { x: number; y: number; r: number; kind: GooKind }[];
   wormAngle: number;
   /** hairs: length, whether it grows under a bump (ingrown) and where the tweezers hold it */
   len: number;
   bump: boolean;
   grip: Pt | null;
+}
+
+/** x and y are measured from the pimple. */
+interface Run {
+  kind: GooKind;
+  x: number;
+  y: number;
+  len: number;
+  max: number;
+  w: number;
+  bend: number;
+  left: number; // 1 fresh .. 0 wiped off
 }
 
 interface WormColors {
@@ -65,6 +80,12 @@ const SNAP_SPEED = 230;
 const RATE: Record<PimpleKind, number> = { pustel: 0.6, mitesser: 0.42, beule: 0.3, riesig: 0.19, zyste: 0.27, haar: 0 };
 const SPURTS: Record<PimpleKind, number> = { pustel: 1, mitesser: 0, beule: 3, riesig: 5, zyste: 0, haar: 0 };
 const isBig = (k: PimpleKind) => k === 'beule' || k === 'riesig';
+/** how many streams of pus run down the face */
+const RUNS: Record<PimpleKind, number> = { pustel: 1, mitesser: 0, beule: 2, riesig: 3, zyste: 1, haar: 0 };
+/** splashes on the skin around it */
+const DOTS: Record<PimpleKind, number> = { pustel: 5, mitesser: 0, beule: 11, riesig: 18, zyste: 6, haar: 0 };
+/** the giant ones are green inside */
+const pusOf = (k: PimpleKind): GooKind => (k === 'riesig' ? 'gruen' : 'pus');
 
 const SEBUM: WormColors = { ...GOO_COLORS.sebum, tip: '#3B2A1C' };
 /** What comes out of a cyst: thick, white and cheesy. */
@@ -84,6 +105,10 @@ export class PimpleSim {
   zoneSoft = ZONE_SOFT;
   zoneHard = ZONE_HARD;
   private worms: FallingWorm[] = [];
+  /** slime between the skin and the tissue */
+  private strings: { from: Pt; color: string; life: number }[] = [];
+  /** where the tissue is */
+  private tissue: Pt = [0, 0];
   private t = 0;
   private hardTime = 0;
   private deepWait = 0;
@@ -110,7 +135,9 @@ export class PimpleSim {
       redness: 0,
       residue: 0,
       messy: false,
-      blood: false,
+      blood: 0,
+      runs: [],
+      dots: [],
       wormAngle: s.kind === 'haar' ? Math.PI / 2 + (r() - 0.5) * 1.6 : -Math.PI / 2 + (r() - 0.5) * 1.6,
       len: s.len ?? 0,
       bump: s.bump ?? true,
@@ -123,12 +150,21 @@ export class PimpleSim {
   }
 
   get busy(): boolean {
-    return this.worms.length > 0 || (this.active !== null && (this.holding || this.pressure > 0.01 || this.active.grip !== null));
+    return this.worms.length > 0 || this.strings.length > 0 || this.pimples.some((p) => p.runs.some((r) => r.len < r.max)) || (this.active !== null && (this.holding || this.pressure > 0.01 || this.active.grip !== null));
   }
 
   /** The skin step is over: worms and hairs still falling are gone (else they freeze on the face). */
   clearFalling(): void {
     this.worms = [];
+    this.strings = [];
+    for (const p of this.pimples) for (const r of p.runs) r.max = r.len;
+  }
+
+  /** What still sticks to the skin and should be wiped off. */
+  get sticky(): 'pus' | 'blood' | null {
+    const on = (kind: 'pus' | 'blood') =>
+      this.pimples.some((p) => (kind === 'blood' ? p.blood : p.residue) > 0.25 || p.runs.some((r) => (r.kind === 'blood') === (kind === 'blood')));
+    return on('pus') ? 'pus' : on('blood') ? 'blood' : null;
   }
 
   hit(x: number, y: number, slop = 16): Pimple | null {
@@ -199,7 +235,7 @@ export class PimpleSim {
         const due = Math.floor(p.progress * need + 1e-6);
         while (p.spurtsDone < Math.min(due, need - 1)) {
           p.spurtsDone++;
-          this.goo.spurt(p.x, p.y, 'pus', p.kind === 'riesig' ? 7 : 5, p.kind === 'riesig' ? 1.1 : 0.9, 0.45);
+          this.goo.spurt(p.x, p.y, pusOf(p.kind), p.kind === 'riesig' ? 7 : 5, p.kind === 'riesig' ? 1.1 : 0.9, 0.45);
           events.push({ type: 'spurt', pimple: p, big: true });
         }
       }
@@ -219,6 +255,9 @@ export class PimpleSim {
       w.rot += dt * 2;
       return w.life < 1.8;
     });
+    // slower and slower down the cheek
+    for (const q of this.pimples) for (const r of q.runs) r.len = Math.min(r.max, r.len + dt * (3 + 17 * (1 - r.len / r.max)));
+    this.strings = this.strings.filter((x) => (x.life -= dt) > 0 && Math.hypot(x.from[0] - this.tissue[0], x.from[1] - this.tissue[1]) < 70);
     return events;
   }
 
@@ -284,7 +323,7 @@ export class PimpleSim {
     p.popped = true;
     p.progress = 1;
     p.messy = p.damage > 0.4;
-    p.blood = p.damage > 0.7 || isBig(p.kind);
+    p.blood = p.damage > 0.7 || isBig(p.kind) ? 1 : 0;
     p.redness = clamp((p.kind === 'haar' ? 0.25 : 0.35) + p.damage * 0.6 + (isBig(p.kind) ? 0.3 : 0), 0, 1);
     p.residue = p.kind === 'mitesser' ? 0.4 : p.kind === 'haar' ? 0 : p.kind === 'riesig' ? 1.6 : p.kind === 'zyste' ? 1.2 : 1;
     if (p.kind === 'mitesser' || p.kind === 'zyste') {
@@ -300,27 +339,43 @@ export class PimpleSim {
     } else if (p.kind === 'pustel') {
       this.goo.spurt(p.x, p.y, 'pus', 3 + Math.round(p.size * 0.6), 0.8, 0.5);
     } else if (p.kind === 'riesig') {
-      this.goo.spurt(p.x, p.y, 'pus', 12, 1.25, 0.6);
+      this.goo.spurt(p.x, p.y, 'gruen', 9, 1.25, 0.6);
+      this.goo.spurt(p.x, p.y, 'pus', 4, 1.25, 0.6);
     } else {
       this.goo.spurt(p.x, p.y, 'pus', 7, 1, 0.55);
     }
     if (p.blood) this.goo.spurt(p.x, p.y, 'blood', p.kind === 'riesig' ? 5 : p.kind === 'beule' ? 3 : 2, 0.7, 0.5);
+    this.spill(p);
     this.active = null;
     this.pressure = Math.min(this.pressure, 0.5);
     this.lastPull = null;
   }
 
+  /** Pus and blood run down the face and splash around. All of it comes off with the tissue. */
+  private spill(p: Pimple): void {
+    const r = Math.random;
+    const run = (kind: GooKind, len: number, w: number) =>
+      p.runs.push({ kind, x: (r() - 0.5) * p.size * 1.1, y: p.size * 0.3, len: 0, max: len * (0.7 + r() * 0.6), w: w * (0.8 + r() * 0.4), bend: r() * 6, left: 1 });
+    for (let i = 0; i < RUNS[p.kind]; i++) run(pusOf(p.kind), 8 + p.size * 2.6, 1.6 + p.size * 0.12);
+    if (p.blood) for (let i = 0; i < (p.kind === 'riesig' ? 2 : 1); i++) run('blood', 10 + p.size * 2.4, 1.3 + p.size * 0.07);
+    for (let i = 0; i < DOTS[p.kind]; i++) {
+      const a = r() * Math.PI * 2;
+      const d = p.size * (1.3 + r() * 1.9);
+      p.dots.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, r: 0.5 + r() * r() * 2, kind: p.blood && r() < 0.3 ? 'blood' : pusOf(p.kind) });
+    }
+  }
+
   /** Centre line of the sebum worm, curling as it grows. */
   private wormPoints(p: Pimple, grow: number): Pt[] {
-    const n = 12;
-    const len = (p.kind === 'zyste' ? 22 + p.size * 3 : 14 + p.size * 4) * grow;
+    const n = 18;
+    const len = (p.kind === 'zyste' ? 28 + p.size * 3.4 : 24 + p.size * 7) * grow;
     const pts: Pt[] = [];
     let a = p.wormAngle;
     let x = p.x;
     let y = p.y;
     for (let i = 0; i <= n; i++) {
       pts.push([x, y]);
-      a += (p.kind === 'zyste' ? 0.3 : 0.18) * Math.sin(i * 0.9 + p.id);
+      a += (p.kind === 'zyste' ? 0.32 : 0.46) * Math.sin(i * 0.8 + p.id);
       x += Math.cos(a) * (len / n);
       y += Math.sin(a) * (len / n);
     }
@@ -328,7 +383,7 @@ export class PimpleSim {
   }
 
   private wormWidths(p: Pimple, n: number): number[] {
-    const w = p.kind === 'zyste' ? p.size * 0.9 : p.size;
+    const w = p.kind === 'zyste' ? p.size : p.size * 1.15;
     return Array.from({ length: n }, (_, i) => w * lerp(0.9, 0.55, i / (n - 1)));
   }
 
@@ -367,28 +422,58 @@ export class PimpleSim {
     for (const p of this.pimples) {
       p.redness *= 0.35;
       p.residue = 0;
+      p.blood = 0;
+      p.runs = [];
+      p.dots = [];
     }
   }
 
-  /** Wipe goo off the skin with the tissue (face space). */
-  wipe(x: number, y: number, r: number): boolean {
-    let any = false;
+  /** Wipe pus and blood off the skin with the tissue (face space). Returns what sticks to the tissue now. */
+  wipe(x: number, y: number, r: number): GooKind[] {
+    const got: GooKind[] = [];
+    this.tissue = [x, y];
     for (const p of this.pimples) {
-      if (p.popped && p.residue > 0 && Math.hypot(p.x - x, p.y - y) < r + p.size * 2) {
+      if (!p.popped) continue;
+      if ((p.residue > 0 || p.blood > 0) && Math.hypot(p.x - x, p.y - y) < r + p.size * 2) {
+        if (p.residue > 0) {
+          got.push(pusOf(p.kind));
+          this.strings.push({ from: [p.x + (Math.random() - 0.5) * p.size, p.y + (Math.random() - 0.5) * p.size], color: this.colors(p).base, life: 1 });
+        }
+        if (p.blood > 0) got.push('blood');
         p.residue = Math.max(0, p.residue - 0.34);
-        any = true;
+        p.blood = Math.max(0, p.blood - 0.34);
+        // clean skin is still sore, but no longer dark red
+        p.redness = Math.min(p.redness, Math.max(0.55, p.redness - 0.12));
       }
+      for (const run of p.runs) {
+        const top = p.y + run.y;
+        if (Math.hypot(p.x + run.x - x, clamp(y, top, top + run.len) - y) > r + run.w) continue;
+        run.left -= 0.34;
+        got.push(run.kind);
+      }
+      p.runs = p.runs.filter((run) => run.left > 0);
+      p.dots = p.dots.filter((d) => {
+        const hit = Math.hypot(p.x + d.x - x, p.y + d.y - y) < r + d.r;
+        if (hit) got.push(d.kind);
+        return !hit;
+      });
+      // nobody has to hunt for the last tiny splash
+      if (p.residue <= 0 && p.blood <= 0 && !p.runs.length) p.dots = [];
     }
-    return any;
+    return got;
+  }
+
+  private colors(p: Pimple): { base: string; light: string; dark: string } {
+    return p.kind === 'zyste' ? KERATIN : GOO_COLORS[pusOf(p.kind)];
   }
 
   // ------------------------------------------------------------------ drawing
 
-  /** Draws scars and pimples in face space (under the make-up). */
-  draw(ctx: CanvasRenderingContext2D, skinBase: string, markers: boolean): void {
+  /** Draws scars and pimples in face space (under the make-up). `head`: nothing runs over its edge. */
+  draw(ctx: CanvasRenderingContext2D, skinBase: string, markers: boolean, head: Path2D): void {
     for (const s of this.scars) drawScar(ctx, s, skinBase);
     for (const p of this.pimples) {
-      if (p.popped) this.drawPopped(ctx, p, skinBase);
+      if (p.popped) this.drawPopped(ctx, p, skinBase, head);
       else if (p.kind === 'haar') this.drawHair(ctx, p, skinBase, markers);
       else this.drawRipe(ctx, p, skinBase, p === this.active ? this.pressure : 0, markers);
     }
@@ -415,6 +500,17 @@ export class PimpleSim {
       ctx.arc(p.x, p.y, p.size * 2.2 + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(p.progress, 0, 1));
       ctx.stroke();
     }
+    const [tx, ty] = this.tissue;
+    this.strings.forEach(({ from: [x, y], color, life }, i) => {
+      const d = Math.hypot(tx - x, ty - y);
+      ctx.strokeStyle = rgba(color, clamp(life * 3, 0, 0.9));
+      ctx.lineWidth = clamp(1.7 - d / 34, 0.35, 1.5);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo((x + tx) / 2 + (i % 3) * 2 - 2, (y + ty) / 2 + 4 + (1 - life) * 9, tx, ty);
+      ctx.stroke();
+    });
     for (const w of this.worms) {
       ctx.save();
       ctx.translate(w.x, w.y);
@@ -588,7 +684,7 @@ export class PimpleSim {
     ctx.stroke();
   }
 
-  private drawPopped(ctx: CanvasRenderingContext2D, p: Pimple, skin: string): void {
+  private drawPopped(ctx: CanvasRenderingContext2D, p: Pimple, skin: string, head: Path2D): void {
     const s = p.size;
     if (p.redness > 0.01) {
       const halo = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, s * (2 + p.redness * 1.5));
@@ -599,39 +695,98 @@ export class PimpleSim {
       ctx.arc(p.x, p.y, s * (2 + p.redness * 1.5), 0, Math.PI * 2);
       ctx.fill();
     }
-    // crater
-    ctx.fillStyle = mix(skin, '#7a1f22', 0.55);
+    // crater, paler once it is wiped
+    const wet = clamp(Math.max(p.residue, p.blood), 0, 1);
+    ctx.fillStyle = mix(skin, '#7a1f22', 0.3 + 0.25 * wet);
     ctx.beginPath();
     ctx.ellipse(p.x, p.y, s * 0.42, s * 0.34, 0, 0, Math.PI * 2);
     ctx.fill();
-    if (p.blood) {
-      ctx.fillStyle = GOO_COLORS.blood.base;
-      ctx.beginPath();
-      ctx.ellipse(p.x + 0.3, p.y + s * 0.5, s * 0.32, s * 0.42, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.5)';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y + s * 0.35, s * 0.1, 0, Math.PI * 2);
-      ctx.fill();
+    if (p.runs.length) {
+      ctx.save();
+      ctx.clip(head);
+      for (const run of p.runs) this.drawRun(ctx, p, run);
+      ctx.restore();
+    }
+    for (const d of p.dots) {
+      const c = d.kind === 'blood' ? GOO_COLORS.blood : this.colors(p);
+      ctx.fillStyle = c.dark;
+      ctx.fill(circle(p.x + d.x + 0.25, p.y + d.y + 0.35, d.r));
+      ctx.fillStyle = c.base;
+      ctx.fill(circle(p.x + d.x, p.y + d.y, d.r));
+    }
+    if (p.blood > 0.02) {
+      ctx.globalAlpha = clamp(p.blood, 0, 1);
+      this.puddle(ctx, p.x - s * 0.1, p.y + s * 0.42, s * 0.62, GOO_COLORS.blood, p.id + 3);
     }
     if (p.residue > 0.02) {
-      const c = p.kind === 'zyste' ? KERATIN : GOO_COLORS.pus;
       ctx.globalAlpha = clamp(p.residue, 0, 1);
-      ctx.fillStyle = c.dark;
-      ctx.beginPath();
-      ctx.ellipse(p.x + s * 0.5, p.y + s * 0.2, s * 0.85, s * 0.55, 0.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = c.base;
-      ctx.beginPath();
-      ctx.ellipse(p.x + s * 0.4, p.y, s * 0.8, s * 0.5, 0.5, 0, Math.PI * 2);
-      ctx.ellipse(p.x + s * 0.95, p.y + s * 0.9, s * 0.32, s * 0.45, 0.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = c.light;
-      ctx.beginPath();
-      ctx.ellipse(p.x + s * 0.2, p.y - s * 0.15, s * 0.3, s * 0.14, 0.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
+      this.puddle(ctx, p.x + s * 0.25, p.y - s * 0.05, s * 0.95, this.colors(p), p.id);
+      // pus and blood mix
+      if (p.blood > 0.02) {
+        ctx.strokeStyle = rgba(GOO_COLORS.blood.light, 0.7);
+        ctx.lineWidth = s * 0.09;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p.x - s * 0.35, p.y + s * 0.15);
+        ctx.bezierCurveTo(p.x, p.y - s * 0.3, p.x + s * 0.3, p.y + s * 0.5, p.x + s * 0.75, p.y);
+        ctx.stroke();
+      }
     }
+    ctx.globalAlpha = 1;
+  }
+
+  /** A slimy heap with lumps in it. */
+  private puddle(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, c: { base: string; light: string; dark: string }, id: number): void {
+    const heap = (dx: number, dy: number, k: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = i * 2.4 + id * 2.1;
+        const d = s * (0.15 + 0.6 * (((i * 37 + id * 13) % 10) / 10));
+        const r = s * (0.28 + 0.26 * (((i * 53 + id * 7) % 10) / 10)) * k;
+        const cx = x + Math.cos(a) * d + dx;
+        const cy = y + Math.sin(a) * d * 0.75 + dy;
+        ctx.moveTo(cx + r, cy);
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    };
+    ctx.fillStyle = c.dark;
+    heap(s * 0.05, s * 0.12, 1.06);
+    ctx.fillStyle = c.base;
+    heap(0, 0, 1);
+    ctx.fillStyle = rgba(c.dark, 0.55);
+    for (let i = 0; i < 4; i++) ctx.fill(ellipse(x + Math.cos(i * 2.2 + id) * s * 0.45, y + Math.sin(i * 2.2 + id) * s * 0.35, s * 0.13, s * 0.08, i));
+    ctx.fillStyle = c.light;
+    ctx.fill(ellipse(x - s * 0.22, y - s * 0.3, s * 0.32, s * 0.13, -0.4));
+    ctx.fill(ellipse(x + s * 0.4, y - s * 0.02, s * 0.14, s * 0.07, -0.4));
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fill(ellipse(x - s * 0.3, y - s * 0.33, s * 0.1, s * 0.05, -0.4));
+  }
+
+  /** One stream down the skin, with a fat drop at its end. */
+  private drawRun(ctx: CanvasRenderingContext2D, p: Pimple, run: Run): void {
+    if (run.len < 1) return;
+    const c = run.kind === 'blood' ? GOO_COLORS.blood : this.colors(p);
+    const x = p.x + run.x;
+    const y = p.y + run.y;
+    const n = 8;
+    const pts = Array.from({ length: n + 1 }, (_, i): Pt => [x + Math.sin(run.bend + (i / n) * run.len * 0.12) * 1.5 - Math.sin(run.bend) * 1.5, y + (i / n) * run.len]);
+    const widths = pts.map((_, i) => run.w * (i < 2 ? 1.1 - i * 0.25 : 0.5 + (i / n) * 0.35));
+    const [ex, ey] = pts[n];
+    const body = (dx: number, dy: number, color: string, k: number) => {
+      ctx.fillStyle = color;
+      ctx.save();
+      ctx.translate(dx, dy);
+      ctx.fill(ribbon(pts, widths.map((w) => w * k)));
+      ctx.fill(ellipse(ex, ey - run.w * 0.1, run.w * 0.68 * k, run.w * 0.95 * k));
+      ctx.restore();
+    };
+    ctx.globalAlpha = clamp(run.left, 0, 1);
+    body(0.4, 0.5, c.dark, 1.08);
+    body(0, 0, c.base, 1);
+    ctx.fillStyle = c.light;
+    ctx.fill(ellipse(ex - run.w * 0.2, ey - run.w * 0.35, run.w * 0.2, run.w * 0.32));
+    ctx.globalAlpha = 1;
   }
 
   private drawWormOut(ctx: CanvasRenderingContext2D, p: Pimple): void {
@@ -646,7 +801,7 @@ export class PimpleSim {
     } else {
       // a pus droplet bulging out of the head
       const r = p.size * (0.35 + grow * (p.kind === 'riesig' ? 0.75 : 0.55));
-      const c = GOO_COLORS.pus;
+      const c = this.colors(p);
       ctx.fillStyle = c.dark;
       ctx.beginPath();
       ctx.ellipse(p.x + 0.4, p.y - r * 0.55, r * 0.95, r * 1.15, 0, 0, Math.PI * 2);
@@ -676,6 +831,18 @@ export class PimpleSim {
     ctx.lineCap = 'round';
     ctx.beginPath();
     pts.forEach(([x, y], i) => (i ? ctx.lineTo(x - 0.5, y - 0.6) : ctx.moveTo(x - 0.5, y - 0.6)));
+    ctx.stroke();
+    // fine rings, like dough out of a press
+    ctx.strokeStyle = rgba(c.dark, 0.55);
+    ctx.lineWidth = 0.4;
+    ctx.beginPath();
+    for (let i = 1; i < pts.length - 1; i++) {
+      const [ax, ay] = pts[i - 1];
+      const [bx, by] = pts[i + 1];
+      const k = (widths[i] * 0.42) / (Math.hypot(bx - ax, by - ay) || 1);
+      ctx.moveTo(pts[i][0] - (by - ay) * k, pts[i][1] + (bx - ax) * k);
+      ctx.lineTo(pts[i][0] + (by - ay) * k, pts[i][1] - (bx - ax) * k);
+    }
     ctx.stroke();
     // the dark tip of a blackhead
     if (c.tip) {

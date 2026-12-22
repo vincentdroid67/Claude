@@ -703,6 +703,15 @@ function drawNose(ctx: CanvasRenderingContext2D, g: FaceGeo): void {
   ctx.fill(ellipse(CX - 2, bridgeY + 30, 1.6, 6));
 }
 
+/** The gap between the lips once more, on top of the lipstick. The light edge below shows it even on black. */
+export function drawMouthOnTop(ctx: CanvasRenderingContext2D, g: FaceGeo): void {
+  const { line } = g.lips;
+  ctx.fillStyle = 'rgba(255,225,220,0.5)';
+  ctx.fill(ribbon(line.slice(1, -1).map(([x, y]) => [x, y + 1.7]), [0.4, 1.6, 0.4]));
+  ctx.fillStyle = '#2A0B12';
+  ctx.fill(ribbon(line, [0.8, 1.9, 2.4, 1.9, 0.8]));
+}
+
 function drawLips(ctx: CanvasRenderingContext2D, g: FaceGeo): void {
   const s = g.look.skin;
   const L = g.lips;

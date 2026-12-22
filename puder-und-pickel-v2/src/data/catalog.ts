@@ -128,8 +128,13 @@ export const PRODUCTS: Product[] = [
     category: 'haut',
     price: 30,
     drawing: 'compact',
-    matchesSkin: true,
-    shades: [s('k1', 'Passt sich an', '#9A6448', 'bronze')],
+    shades: [
+      s('k1', 'Dunkelbraun', '#4F3020', 'braun'),
+      s('k2', 'Espresso', '#2A1812', 'braun'),
+      s('k3', 'Graubraun', '#6B5A50', 'braun'),
+      s('k4', 'Karamell', '#8F5A2C', 'braun'),
+      s('k5', 'Rotbraun', '#7A3B26', 'braun'),
+    ],
   },
   {
     id: 'highlight',
@@ -490,7 +495,7 @@ export interface Brush {
 export const BRUSHES: Record<Kind, Brush> = {
   foundation: { layer: 'foundation', radius: 26, alpha: 0.16, soft: 0.7, spacing: 0.3 },
   concealer: { layer: 'concealer', radius: 7, alpha: 0.5, soft: 0.55, spacing: 0.25 },
-  contour: { layer: 'contour', radius: 13, alpha: 0.2, soft: 0.95, spacing: 0.3 },
+  contour: { layer: 'contour', radius: 13, alpha: 0.34, soft: 0.95, spacing: 0.3 },
   blush: { layer: 'blush', radius: 18, alpha: 0.11, soft: 1, spacing: 0.3 },
   highlight: { layer: 'highlight', radius: 14, alpha: 0.17, soft: 1, spacing: 0.3 },
   shadow: { layer: 'shadow', radius: 9, alpha: 0.2, soft: 0.8, spacing: 0.25 },

@@ -1,7 +1,7 @@
 // Make-up layers: painting with the finger, erasing, undo, and measuring what is on the face.
 
 import { BRUSHES, LAYER_BLEND, LAYER_ORDER, PRODUCTS, type Kind, type LayerId } from '../data/catalog';
-import { px, setBrow, type FaceGeo } from './face';
+import { drawMouthOnTop, px, setBrow, type FaceGeo } from './face';
 import { isBrowType, type BrowType } from '../data/brows';
 import type { Pimple } from './pimples';
 import { deltaE, hexToRgb, rgba, type RGB } from '../game/color';
@@ -363,6 +363,7 @@ export class PaintLayers {
       }
       ctx.restore();
     }
+    if (this.used.has('lips') || this.used.has('gloss')) drawMouthOnTop(ctx, this.geo);
     this.drawDeco(ctx);
   }
 

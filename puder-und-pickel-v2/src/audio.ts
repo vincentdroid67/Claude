@@ -174,6 +174,18 @@ export function sfxWipe(): void {
   noiseBurst(c, c.currentTime, { type: 'highpass', freq: 2200, q: 0.7, peak: 0.07, attack: 0.03, decay: 0.12 });
 }
 
+let lastSlime = 0;
+
+/** Something slimy sticks to the tissue and comes off the skin. */
+export function sfxSlime(): void {
+  const c = ready();
+  if (!c) return;
+  const now = performance.now();
+  if (now - lastSlime < 110) return;
+  lastSlime = now;
+  noiseBurst(c, c.currentTime, { type: 'bandpass', freq: 420 + Math.random() * 380, q: 5, peak: 0.34, attack: 0.025, decay: 0.12, sweepTo: 1500 });
+}
+
 export function sfxOuch(): void {
   const c = ready();
   if (!c) return;

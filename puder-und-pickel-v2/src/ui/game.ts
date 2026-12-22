@@ -4,6 +4,7 @@ import { Stage, quickPortrait } from '../render/stage';
 import { STEAM_NEEDED, type Pimple, type PimpleEvent } from '../render/pimples';
 import { RAINBOW, STAR } from '../render/paint';
 import { drawPowderBrush } from '../render/brush';
+import { TISSUE, Tissue } from '../render/tissue';
 import type { PimpleKind } from '../game/customer';
 import { ADVENT_PRODUCTS, CATEGORIES, PRODUCTS, RARE_PRODUCTS, productById, tierOf, type Category, type Kind, type Product } from '../data/catalog';
 import { TOOLS, type ToolId } from '../data/tools';
@@ -171,7 +172,8 @@ export class Game {
   // input
   private pointers = new Map<number, { x: number; y: number }>();
   private pinch0 = 0;
-  private cursor: { x: number; y: number; r: number; kind: 'soft' | 'ring' | 'brush'; color?: string } | null = null;
+  private cursor: { x: number; y: number; r: number; kind: 'soft' | 'ring' | 'brush' | 'tissue'; color?: string } | null = null;
+  private tissue = new Tissue();
   private lastWipe: [number, number] | null = null;
 
   // skin phase
@@ -815,6 +817,7 @@ export class Game {
   private setSkinTool(t: SkinTool): void {
     sfx.sfxClick();
     this.skinTool = t;
+    if (t === 'tissue') this.tissue.fresh();
     const active = this.stage.pimples?.active;
     if (active && !(t === 'finger' && active.kind !== 'haar') && !(t === 'pinzette' && active.kind === 'haar')) this.unfocus();
     if (t !== 'pinzette' && t !== 'cloth' && this.treat?.canLeave) this.treat.leave();
@@ -979,10 +982,10 @@ export class Game {
       buzz(30);
       return;
     }
-    const sticky = sim.pimples.some((p) => p.popped && p.residue > 0.25);
+    const { sticky } = sim;
     if (sticky && !this.warnedResidue) {
       this.warnedResidue = true;
-      this.say('Da klebt noch Eiter! Wisch das bitte ab.', 3.4);
+      this.say(sticky === 'pus' ? 'Da klebt noch Eiter! Wisch das bitte ab.' : 'Da ist noch Blut! Wisch das bitte ab.', 3.4);
       this.setSkinTool('tissue');
       buzz(30);
       return;
@@ -1180,7 +1183,6 @@ export class Game {
     const s = this.cur?.look.skin;
     if (!s) return p.shades[0].hex;
     if (p.kind === 'concealer') return mix(s.base, s.light, 0.3);
-    if (p.kind === 'contour') return mix(s.shade, '#7E5240', 0.45);
     if (p.kind === 'foundation') return s.base;
     return p.shades[0].hex;
   }
@@ -1746,11 +1748,13 @@ export class Game {
   private wipeAt(pt: { x: number; y: number }, fx: number, fy: number, first: boolean): void {
     const tool = this.phase === 'skin' ? this.skinTool : this.mkTool;
     if (tool === 'tissue') {
-      if (this.stage.pimples?.wipe(fx, fy, 12)) {
-        sfx.sfxWipe();
+      const got = this.stage.pimples?.wipe(fx, fy, TISSUE) ?? [];
+      if (got.length) {
+        this.tissue.soak(got);
+        sfx.sfxSlime();
         buzz(8, 120);
       }
-      this.cursor = { x: pt.x, y: pt.y, r: 12 * this.stage.scale(), kind: 'soft' };
+      this.cursor = { x: pt.x, y: pt.y, r: Math.max(24, TISSUE * 1.2 * this.stage.scale()), kind: 'tissue' };
     } else if (tool === 'cloth') {
       const from = first || !this.lastWipe ? [pt.x, pt.y] : this.lastWipe;
       this.stage.goo.wipe(from[0], from[1], pt.x, pt.y, 28);
@@ -1774,7 +1778,8 @@ export class Game {
     const c = this.cursor;
     if (!c) return;
     ctx.save();
-    if (c.kind === 'soft') {
+    if (c.kind === 'tissue') this.tissue.draw(ctx, c.x, c.y, c.r);
+    else if (c.kind === 'soft') {
       ctx.fillStyle = 'rgba(255,255,255,0.28)';
       ctx.strokeStyle = 'rgba(255,255,255,0.7)';
       ctx.lineWidth = 2;
