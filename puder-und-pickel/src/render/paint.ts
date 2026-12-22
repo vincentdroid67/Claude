@@ -6,6 +6,7 @@ import type { Pimple } from './pimples';
 import { deltaE, hexToRgb, rgba, type RGB } from '../game/color';
 import type { Analysis } from '../game/evaluate';
 import { makeRng } from '../game/rng';
+import { GlossShine, PearlShimmer, type Box } from './shine';
 
 export interface DecoItem {
   kind: 'glitter' | 'gem' | 'freckle';
@@ -63,6 +64,12 @@ export class PaintLayers {
   private rng = makeRng(7);
   private masks: Record<Zone, Uint8Array> | null = null;
   private zoneCounts = {} as Record<Zone, number>;
+  private glossShine: GlossShine | null = null;
+  private pearl: PearlShimmer | null = null;
+  /** everything highlighter ever touched on this face */
+  private pearlBox: Box | null = null;
+  /** layers whose shine must be worked out again */
+  private stale = new Set<LayerId>();
   version = 0;
 
   constructor(private geo: FaceGeo) {
@@ -101,6 +108,11 @@ export class PaintLayers {
 
   get isEmpty(): boolean {
     return this.used.size === 0 && this.deco.length === 0 && this.mascara[0] + this.mascara[1] === 0;
+  }
+
+  /** Highlighter twinkles, so the mirror has to be redrawn from time to time. */
+  get shimmers(): boolean {
+    return this.used.has('highlight');
   }
 
   // ------------------------------------------------------------ strokes
@@ -164,11 +176,25 @@ export class PaintLayers {
     }
     ctx.restore();
     this.used.add(id);
+    this.stale.add(id);
+    if (id === 'highlight') for (const [x, y] of pts) this.growPearlBox(x, y, b.radius + 12);
+  }
+
+  private growPearlBox(x: number, y: number, r: number): void {
+    const o = this.pearlBox;
+    // even numbers, because the blended copy has half the pixels
+    const even = (v: number, max: number) => Math.max(0, Math.min(max, Math.round(v / 2) * 2));
+    const x0 = Math.min(o?.x ?? W, even(x - r, W));
+    const y0 = Math.min(o?.y ?? H, Math.max(even(this.geo.T, H), even(y - r, H)));
+    const x1 = Math.max(o ? o.x + o.w : 0, even(x + r, W));
+    const y1 = Math.max(o ? o.y + o.h : 0, even(Math.min(y + r, this.geo.chinY), H));
+    this.pearlBox = { x: x0, y: y0, w: Math.max(2, x1 - x0), h: Math.max(2, y1 - y0) };
   }
 
   private eraseRun(pts: [number, number][]): void {
     const r = 12;
     for (const id of this.used) {
+      this.stale.add(id);
       const ctx = this.ctxOf(id);
       ctx.save();
       ctx.setTransform(Q, 0, 0, Q, 0, 0);
@@ -255,6 +281,7 @@ export class PaintLayers {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, W * Q, H * Q);
       ctx.drawImage(c, 0, 0);
+      this.stale.add(id);
     }
     this.deco = snap.deco;
     this.mascara = snap.mascara;
@@ -266,19 +293,49 @@ export class PaintLayers {
   // ------------------------------------------------------------ drawing
 
   /** Draws the make-up onto ctx, which is set up in face space. */
-  composite(ctx: CanvasRenderingContext2D): void {
+  composite(ctx: CanvasRenderingContext2D, time = 0.6): void {
     for (const id of LAYER_ORDER) {
       const layer = this.layers[id];
       if (id === 'deco' || !layer || !this.used.has(id)) continue;
       const clip = this.clips[id];
       ctx.save();
       ctx.clip(clip.path, clip.rule);
-      ctx.globalCompositeOperation = LAYER_BLEND[id];
-      ctx.globalAlpha = id === 'foundation' ? 0.92 : 1;
-      ctx.drawImage(layer, 0, 0, W, H);
+      if (id === 'highlight') this.drawHighlight(ctx, layer, time);
+      else if (id === 'gloss') this.drawGloss(ctx, layer);
+      else {
+        ctx.globalCompositeOperation = LAYER_BLEND[id];
+        ctx.globalAlpha = id === 'foundation' ? 0.92 : 1;
+        ctx.drawImage(layer, 0, 0, W, H);
+      }
       ctx.restore();
     }
     this.drawDeco(ctx);
+  }
+
+  /** Lights up the skin's own colour instead of covering it with white, then adds the pearl dust. */
+  private drawHighlight(ctx: CanvasRenderingContext2D, layer: HTMLCanvasElement, time: number): void {
+    this.pearl ??= new PearlShimmer(this.geo);
+    if (this.stale.delete('highlight')) this.pearl.update(layer, this.pearlBox!);
+    ctx.globalCompositeOperation = 'overlay';
+    ctx.globalAlpha = 0.6;
+    this.pearl.drawGlow(ctx);
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = 0.45;
+    this.pearl.drawGlow(ctx);
+    ctx.globalCompositeOperation = 'source-over';
+    this.pearl.drawDust(ctx, time);
+  }
+
+  /** Keeps the lip colour below and lays wet light on top. */
+  private drawGloss(ctx: CanvasRenderingContext2D, layer: HTMLCanvasElement): void {
+    this.glossShine ??= new GlossShine(this.geo);
+    if (this.stale.delete('gloss')) this.glossShine.update(layer);
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = 0.1;
+    ctx.drawImage(layer, 0, 0, W, H);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    this.glossShine.draw(ctx);
   }
 
   private drawDeco(ctx: CanvasRenderingContext2D): void {
