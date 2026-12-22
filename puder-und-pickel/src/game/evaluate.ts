@@ -115,7 +115,7 @@ export function checkReq(req: Req, a: Analysis): ReqResult {
       return res(cov, 'Beide Wangen');
     }
     case 'contour':
-      return res(a.contour / 0.05, 'Unter den Wangenknochen schattieren');
+      return res(a.contour / 0.03, 'Unter den Wangenknochen schattieren');
     case 'highlight':
       return res(a.highlight / 0.02, 'Wangenknochen betonen');
     case 'glitter':

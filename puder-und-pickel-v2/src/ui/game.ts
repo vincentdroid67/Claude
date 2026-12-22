@@ -69,6 +69,9 @@ const HOW_TO: Record<Kind, string> = {
   lashes: 'Tippe auf ein Auge.',
 };
 
+/** Powders: a brush follows the finger. */
+const BRUSHED: Kind[] = ['contour', 'blush', 'highlight', 'shadow'];
+
 /** What a customer pays at most, bonus included. */
 const maxPay = (c: Customer) => Math.round(c.pay * (traitById(c.trait)?.payFactor ?? 1));
 
@@ -1419,7 +1422,7 @@ export class Game {
     const p = this.product();
     const sizes: Record<Kind, number> = { foundation: 26, concealer: 7, contour: 13, blush: 18, highlight: 14, shadow: 9, liner: 2.1, mascara: 6, brow: 3.2, lipstick: 6.5, gloss: 5.5, glitter: 9, gems: 4, freckles: 10, lashes: 8 };
     const r = this.mkTool === 'eraser' ? 12 : p ? sizes[p.kind] : 8;
-    const brush = this.mkTool === 'paint' && p?.kind === 'highlight';
+    const brush = this.mkTool === 'paint' && !!p && BRUSHED.includes(p.kind);
     this.cursor = { x: pt.x, y: pt.y, r: Math.max(6, r * this.stage.scale()), kind: brush ? 'brush' : 'ring' };
   }
 

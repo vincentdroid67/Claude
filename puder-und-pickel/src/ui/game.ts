@@ -3,6 +3,7 @@
 import { Stage, quickPortrait } from '../render/stage';
 import { ZONE_HARD, ZONE_SOFT, type PimpleEvent } from '../render/pimples';
 import { CATEGORIES, PRODUCTS, productById, type Category, type Kind, type Product } from '../data/catalog';
+import { drawPowderBrush } from '../render/brush';
 import { generateDay, type Customer } from '../game/customer';
 import { checkReq, evaluate, EMPTY_ANALYSIS, type Analysis, type SkinStats, type Verdict } from '../game/evaluate';
 import { reqLabel } from '../game/orders';
@@ -43,7 +44,7 @@ const HOW_TO: Record<Kind, string> = {
   concealer: 'Tupf auf rote Stellen.',
   contour: 'Unter die Wangenknochen.',
   blush: 'Auf die Wangen.',
-  highlight: 'Oben auf die Wangenknochen.',
+  highlight: 'Pinsel oben über die Wangenknochen.',
   shadow: 'Auf das Augenlid.',
   liner: 'Am Wimpernrand entlang.',
   mascara: 'Über die Wimpern streichen.',
@@ -54,6 +55,9 @@ const HOW_TO: Record<Kind, string> = {
   gems: 'Tippe, wo ein Stein hin soll.',
   freckles: 'Tupf über Nase und Wangen.',
 };
+
+/** Powders: a brush follows the finger. */
+const BRUSHED: Kind[] = ['contour', 'blush', 'highlight', 'shadow'];
 
 const pick = <T>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
@@ -82,7 +86,7 @@ export class Game {
   // input
   private pointers = new Map<number, { x: number; y: number }>();
   private pinch0 = 0;
-  private cursor: { x: number; y: number; r: number; kind: 'soft' | 'ring' } | null = null;
+  private cursor: { x: number; y: number; r: number; kind: 'soft' | 'ring' | 'brush' } | null = null;
   private lastWipe: [number, number] | null = null;
 
   // skin phase
@@ -139,6 +143,7 @@ export class Game {
     this.stage = new Stage(canvas);
     this.stage.onTick = (dt) => this.tick(dt);
     this.stage.overlay = (ctx) => this.drawCursor(ctx);
+    this.stage.calm = reducedMotion();
     this.stage.goo.onSplat = (kind, size) => this.onSplat(kind, size);
 
     canvas.addEventListener('pointerdown', (e) => this.onDown(e));
@@ -785,7 +790,7 @@ export class Game {
     const s = this.cur?.look.skin;
     if (!s) return p.shades[0].hex;
     if (p.kind === 'concealer') return mix(s.base, s.light, 0.3);
-    if (p.kind === 'contour') return mix(s.shade, '#ffffff', 0.2);
+    if (p.kind === 'contour') return mix(s.shade, '#7E5240', 0.45);
     return p.shades[0].hex;
   }
 
@@ -1065,8 +1070,9 @@ export class Game {
 
   private updateCursor(pt: { x: number; y: number }): void {
     const p = this.product();
-    const r = this.mkTool === 'eraser' ? 12 : p ? { foundation: 26, concealer: 7, contour: 13, blush: 18, highlight: 8, shadow: 9, liner: 2.1, mascara: 6, brow: 3.2, lipstick: 6.5, gloss: 5.5, glitter: 9, gems: 4, freckles: 10 }[p.kind] : 8;
-    this.cursor = { x: pt.x, y: pt.y, r: Math.max(6, r * this.stage.scale()), kind: 'ring' };
+    const r = this.mkTool === 'eraser' ? 12 : p ? { foundation: 26, concealer: 7, contour: 13, blush: 18, highlight: 14, shadow: 9, liner: 2.1, mascara: 6, brow: 3.2, lipstick: 6.5, gloss: 5.5, glitter: 9, gems: 4, freckles: 10 }[p.kind] : 8;
+    const brush = this.mkTool === 'paint' && !!p && BRUSHED.includes(p.kind);
+    this.cursor = { x: pt.x, y: pt.y, r: Math.max(6, r * this.stage.scale()), kind: brush ? 'brush' : 'ring' };
   }
 
   private drawCursor(ctx: CanvasRenderingContext2D): void {
@@ -1081,6 +1087,9 @@ export class Game {
       ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+    } else if (c.kind === 'brush') {
+      const p = this.product();
+      drawPowderBrush(ctx, c.x, c.y, c.r, p ? this.paintColor(p) : '#F6ECDF');
     } else {
       ctx.strokeStyle = 'rgba(255,255,255,0.85)';
       ctx.lineWidth = 1.5;

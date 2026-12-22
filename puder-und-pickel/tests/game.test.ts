@@ -55,6 +55,11 @@ describe('verdict', () => {
     expect(kissesFor(0.2)).toBe(0);
   });
 
+  it('accepts one clearly visible contour stroke per cheek', () => {
+    expect(checkReq({ kind: 'contour' }, a({ contour: 0.035 })).done).toBe(true);
+    expect(checkReq({ kind: 'contour' }, a({ contour: 0.01 })).done).toBe(false);
+  });
+
   it('pays more for better work', () => {
     const reqs: Req[] = [{ kind: 'clean' }, { kind: 'gloss' }];
     const skin = { total: 3, popped: 3, cleanPops: 3, messyPops: 0, mirrorGoo: 0 };
