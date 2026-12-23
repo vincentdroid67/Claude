@@ -1,7 +1,10 @@
-// What you hold in your hand at the mouth. The tip is where the finger is, the handle points down to the hand.
+// What you hold in your hand at the mouth and at the ear. The tip is where the finger is, the handle points down to the hand.
 
 import { ellipse, type Pt } from './geom';
 import type { Step } from './dental';
+import type { EarStep } from './ear';
+import { waxColor } from './wax';
+import { mix } from '../game/color';
 
 const steelOf = (ctx: CanvasRenderingContext2D, w: number) => {
   const g = ctx.createLinearGradient(-w, 0, w, 0);
@@ -16,8 +19,8 @@ const BOX = { x: -17, y: -17, w: 60, h: 78 };
 /** the one in your hand is painted once, with its soft shadow */
 let ready: { key: string; canvas: HTMLCanvasElement } | null = null;
 
-/** s: css pixels per face unit, t: seconds, for what moves by itself */
-export function drawInstrument(ctx: CanvasRenderingContext2D, tool: Step, x: number, y: number, s: number, t: number): void {
+/** s: css pixels per face unit, t: seconds, for what moves by itself. dirty: 0 .. 1, only for the cotton swab */
+export function drawInstrument(ctx: CanvasRenderingContext2D, tool: Step | EarStep, x: number, y: number, s: number, t: number, dirty = 0): void {
   if (tool === 'wasser') return;
   if (tool === 'licht') {
     // the light lies on the teeth, so you see where it works
@@ -32,7 +35,8 @@ export function drawInstrument(ctx: CanvasRenderingContext2D, tool: Step, x: num
     ctx.restore();
   }
   const scale = s * ctx.getTransform().a;
-  const key = `${tool} ${scale}`;
+  const brown = Math.round(dirty * 5) / 5;
+  const key = `${tool} ${scale} ${brown}`;
   if (ready?.key !== key) {
     const canvas = document.createElement('canvas');
     canvas.width = Math.ceil(BOX.w * scale);
@@ -40,7 +44,7 @@ export function drawInstrument(ctx: CanvasRenderingContext2D, tool: Step, x: num
     const c = canvas.getContext('2d')!;
     c.scale(scale, scale);
     c.translate(-BOX.x, -BOX.y);
-    paint(c, tool);
+    paint(c, tool, brown);
     ready = { key, canvas };
   }
   const shake = tool === 'buerste' ? Math.sin(t * 46) * 0.35 * s : 0;
@@ -48,7 +52,7 @@ export function drawInstrument(ctx: CanvasRenderingContext2D, tool: Step, x: num
 }
 
 /** The tip is at (0, 0). */
-function paint(ctx: CanvasRenderingContext2D, tool: Step): void {
+function paint(ctx: CanvasRenderingContext2D, tool: Step | EarStep, dirty: number): void {
   ctx.rotate(-0.62);
   ctx.shadowColor = 'rgba(30,10,20,0.4)';
   ctx.shadowBlur = 7;
@@ -139,6 +143,64 @@ function paint(ctx: CanvasRenderingContext2D, tool: Step): void {
       ctx.beginPath();
       ctx.roundRect(-0.9, 28, 1.8, 14, 0.9);
       ctx.fill();
+      break;
+    }
+    case 'haken': {
+      // a tiny steel spoon with a sharp rim, bent at the neck
+      ctx.lineCap = 'round';
+      for (const [color, w, dx] of [['#6C757F', 2.1, 0], ['#D9DFE5', 1.2, -0.3]] as const) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        ctx.ellipse(dx, 0, 2.6, 3.8, 0, 0, Math.PI * 2);
+        ctx.moveTo(dx, 3.8);
+        ctx.bezierCurveTo(1.4 + dx, 9, -1 + dx, 13, dx, 21);
+        ctx.stroke();
+        ctx.shadowColor = 'transparent';
+      }
+      ctx.shadowColor = 'rgba(30,10,20,0.4)';
+      shape([[-1, 19.5], [1, 19.5], [2.5, 24], [2.5, 60], [-2.5, 60], [-2.5, 24]], steelOf(ctx, 2.5));
+      ctx.shadowColor = 'transparent';
+      ctx.fillStyle = 'rgba(60,68,78,0.55)';
+      for (let v = 26; v < 40; v += 2) ctx.fillRect(-2.5, v, 5, 0.7);
+      ctx.fillStyle = '#B8862B';
+      ctx.fillRect(-2.5, 42, 5, 2.2);
+      break;
+    }
+    case 'staebchen': {
+      const stick = ctx.createLinearGradient(-1.1, 0, 1.1, 0);
+      stick.addColorStop(0, '#FFFFFF');
+      stick.addColorStop(0.5, '#F7C9D6');
+      stick.addColorStop(1, '#D98BA4');
+      round(-1.1, 4, 2.2, 52, 1.1, stick);
+      const cotton = (color: string, w: number, h: number, dy: number) => {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.ellipse(0, dy, w, h, 0, 0, Math.PI * 2);
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2;
+          const [px0, py0] = [Math.cos(a) * w * 0.93, dy + Math.sin(a) * h * 0.95];
+          ctx.moveTo(px0 + 0.8, py0);
+          ctx.arc(px0, py0, 0.8, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      };
+      cotton(mix('#D9CFC4', waxColor(0.8), dirty), 4.3, 7.4, 0.3);
+      ctx.shadowColor = 'transparent';
+      cotton(mix('#FFFFFF', waxColor(0.3), dirty), 3.8, 6.9, 0);
+      ctx.fillStyle = mix('#FFFFFF', waxColor(0), dirty * 0.7);
+      ctx.fill(ellipse(-1.2, -1.6, 1.4, 3.4, 0.1));
+      // what stuck to it
+      ctx.fillStyle = waxColor(0.9);
+      for (let i = 0; i < dirty * 14; i++) ctx.fill(ellipse(Math.sin(i * 2.4) * 3, Math.cos(i * 1.7) * 5.4, 0.5 + (i % 3) * 0.28, 0.45, i));
+      ctx.strokeStyle = 'rgba(150,130,115,0.35)';
+      ctx.lineWidth = 0.35;
+      for (const v of [-3.6, 0, 3.6]) {
+        ctx.beginPath();
+        ctx.moveTo(-3.4, v + 0.8);
+        ctx.quadraticCurveTo(0, v - 0.9, 3.4, v + 0.5);
+        ctx.stroke();
+      }
       break;
     }
     case 'licht': {

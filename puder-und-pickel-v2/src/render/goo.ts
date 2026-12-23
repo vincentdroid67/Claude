@@ -2,7 +2,7 @@
 
 import { makeRng } from '../game/rng';
 import { rgba } from '../game/color';
-import { Crawler } from './maggot';
+import { Crawler, type Critter } from './maggot';
 
 export type GooKind = 'pus' | 'gruen' | 'blood' | 'sebum' | 'spucke' | 'rotz';
 
@@ -55,12 +55,12 @@ export class Goo {
   private dpr = 1;
   private rng = makeRng(99);
   /** a maggot that is about to fly, and the one on the glass */
-  private flung: { x: number; y: number; len: number } | null = null;
+  private flung: { x: number; y: number; len: number; kind: Critter } | null = null;
   private maggot: Crawler | null = null;
   /** Called when a blob hits the glass (for sound). */
   onSplat?: (kind: GooKind, size: number) => void;
-  /** Called when the maggot is squashed. */
-  onSquash?: () => void;
+  /** Called when the maggot or the earwig is squashed. */
+  onSquash?: (kind: Critter) => void;
 
   constructor() {
     this.glass = document.createElement('canvas');
@@ -89,9 +89,9 @@ export class Goo {
     return this.blobs.length > 0 || this.drips.length > 0 || this.flung !== null || this.maggot !== null;
   }
 
-  /** A maggot is on the loose. */
+  /** A maggot or an earwig is on the loose. */
   get crawling(): boolean {
-    return this.maggot !== null;
+    return this.maggot !== null || this.flung !== null;
   }
 
   clearAll(): void {
@@ -126,8 +126,8 @@ export class Goo {
   }
 
   /** Throws a maggot from the face onto the glass. It crawls away by itself. */
-  fling(x: number, y: number, len: number): void {
-    this.flung = { x, y, len };
+  fling(x: number, y: number, len: number, kind: Critter = 'made'): void {
+    this.flung = { x, y, len, kind };
   }
 
   /** Somebody touches the glass: is the maggot under it? Then it is flat now. */
@@ -138,17 +138,17 @@ export class Goo {
     const [mx, my] = m.at;
     this.splat(mx, my, m.len * 0.3, 'pus');
     this.splat(mx + 5, my + 3, m.len * 0.16, 'gruen');
-    this.onSquash?.();
+    this.onSquash?.(m.kind);
     return true;
   }
 
   update(dt: number, proj: Projector): void {
     if (this.flung) {
-      const { x, y, len } = this.flung;
+      const { x, y, len, kind } = this.flung;
       const from = proj.toScreen(x, y);
       // lands a little higher, where you can watch it
       const to: [number, number] = [this.w * (0.3 + this.rng() * 0.4), this.h * (0.38 + this.rng() * 0.12)];
-      this.maggot = new Crawler(from, to, len * proj.scale(), Math.min(this.w, this.h) * 0.2, this.rng);
+      this.maggot = new Crawler(from, to, len * proj.scale(), Math.min(this.w, this.h) * (kind === 'made' ? 0.2 : 0.3), this.rng, kind);
       this.flung = null;
     }
     if (this.maggot) {

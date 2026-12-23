@@ -404,3 +404,21 @@ export function sfxPling(): void {
     tone(c, c.currentTime + i * 0.075, f * 2, { peak: 0.05, attack: 0.002, decay: 0.3 });
   });
 }
+
+// ------------------------------------------------------------------ in the ear
+
+/** The plug comes out: plopp! */
+export function sfxCork(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  tone(c, t, 160, { peak: 0.75, attack: 0.004, decay: 0.13, to: 720 });
+  noiseBurst(c, t + 0.02, { type: 'lowpass', freq: 900, q: 4, peak: 0.5, attack: 0.004, decay: 0.22, sweepTo: 240 });
+}
+
+/** Six little legs on glass. */
+export function sfxSkitter(): void {
+  const c = often('skitter', 150);
+  if (!c) return;
+  for (let i = 0; i < 4; i++) tone(c, c.currentTime + i * 0.034 + Math.random() * 0.01, 2600 + Math.random() * 1900, { type: 'square', peak: 0.03, attack: 0.001, decay: 0.012 });
+}

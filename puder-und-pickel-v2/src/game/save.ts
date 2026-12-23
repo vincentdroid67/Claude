@@ -62,6 +62,9 @@ export const COUNTER_KEYS = [
   'maden',
   'popel',
   'eiter',
+  'ohren',
+  'schmalz',
+  'kneifer',
 ] as const;
 export type CounterKey = (typeof COUNTER_KEYS)[number];
 export type Counters = Record<CounterKey, number>;
@@ -69,6 +72,8 @@ export type Counters = Record<CounterKey, number>;
 export interface Totals extends Counters {
   cleanStreak: number;
   bestCleanStreak: number;
+  /** only squeezing: the most millilitres in one go */
+  bestSqueeze: number;
 }
 
 export interface Scar {
@@ -146,7 +151,7 @@ export function defaultSave(seedBase = Math.floor(Math.random() * 1e9), lang: La
     seedBase,
     today: [],
     photos: [],
-    totals: { ...newCounters(), cleanStreak: 0, bestCleanStreak: 0 },
+    totals: { ...newCounters(), cleanStreak: 0, bestCleanStreak: 0, bestSqueeze: 0 },
     dayStats: newCounters(),
     settings: { sound: true, vibration: true, lang },
     decor: { owned: [DEFAULT_DECOR.wall, DEFAULT_DECOR.table, DEFAULT_DECOR.bulbs], ...DEFAULT_DECOR, items: [] },
@@ -282,6 +287,7 @@ export function normalize(raw: unknown): SaveData {
       ...counters(totals),
       cleanStreak: Math.max(0, num(totals.cleanStreak, 0)),
       bestCleanStreak: Math.max(0, num(totals.bestCleanStreak, 0)),
+      bestSqueeze: Math.max(0, num(totals.bestSqueeze, 0)),
     },
     dayStats: counters(r.dayStats),
     settings: {

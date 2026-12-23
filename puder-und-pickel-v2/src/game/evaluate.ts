@@ -36,6 +36,8 @@ export interface Analysis {
   care: CareState;
   /** dirty 0 .. 1 clean and white */
   teeth: number;
+  /** blocked 0 .. 1 clean */
+  ear: number;
 }
 
 export interface SkinStats {
@@ -75,6 +77,7 @@ export const EMPTY_ANALYSIS: Analysis = {
   pimplesTotal: 0,
   care: { mask: false, strip: false, strays: 0, straysLeft: 0 },
   teeth: 0,
+  ear: 0,
 };
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -163,6 +166,8 @@ export function checkReq(req: Req, a: Analysis): ReqResult {
     }
     case 'teeth':
       return res(a.teeth, a.teeth === 0 ? 'Vergessen' : a.teeth < 0.7 ? 'Noch nicht sauber' : 'Noch zu gelb');
+    case 'ear':
+      return res(a.ear, a.ear === 0 ? 'Vergessen' : 'Noch nicht sauber');
     case 'subtle': {
       const problems: Text[] = [];
       if (a.lips.coverage > 0.2 && a.lips.family && LOUD_LIPS.includes(a.lips.family)) problems.push('Lippen zu kräftig');
@@ -202,7 +207,7 @@ const LINES: Record<0 | 1 | 2 | 3, Text[]> = {
 
 export function evaluate(reqs: Req[], a: Analysis, skin: SkinStats, basePay: number, pickLine = 0, strict = false): Verdict {
   const results = reqs.map((r) => checkReq(r, a));
-  const weights = results.map((r) => (r.req.kind === 'clean' || r.req.kind === 'teeth' ? 1.5 : 1));
+  const weights = results.map((r) => (['clean', 'teeth', 'ear'].includes(r.req.kind) ? 1.5 : 1));
   const total = weights.reduce((s, w) => s + w, 0) || 1;
   const score = results.reduce((s, r, i) => s + r.score * weights[i], 0) / total;
   const kisses = kissesFor(score, strict);

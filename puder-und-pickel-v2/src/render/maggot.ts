@@ -3,6 +3,7 @@
 import { rgba } from '../game/color';
 import { circle, clamp, ellipse, lerp, type Pt } from './geom';
 import { ribbon } from './face';
+import { drawEarwig } from './earwig';
 
 const RINGS = 11;
 
@@ -103,7 +104,9 @@ export function wriggle(x: number, y: number, out: number, dir: number, t: numbe
 
 const FLIGHT = 0.42;
 
-/** After it was squeezed out: it flies onto the glass and crawls away. Everything in css px. */
+export type Critter = 'made' | 'kneifer';
+
+/** After it came out: it flies onto the glass and crawls away. Everything in css px. */
 export class Crawler {
   private t = 0;
   /** where the head was, newest first */
@@ -118,12 +121,18 @@ export class Crawler {
     private fromLen: number,
     readonly len: number,
     private rng: () => number,
+    readonly kind: Critter,
   ) {
     this.heading = (rng() < 0.5 ? 0 : Math.PI) + (rng() - 0.5) * 0.9;
   }
 
   get thick(): number {
-    return this.len * 0.23;
+    return this.len * (this.kind === 'made' ? 0.23 : 0.17);
+  }
+
+  /** The earwig stops now and then. */
+  private get runs(): boolean {
+    return Math.sin(this.t * 2.6) > -0.45;
   }
 
   get landed(): boolean {
@@ -144,7 +153,7 @@ export class Crawler {
       });
     }
     // stretches, then pulls the rest behind it
-    const speed = this.len * (0.06 + 0.62 * Math.max(0, Math.sin(this.t * 5)));
+    const speed = this.len * (this.kind === 'made' ? 0.06 + 0.62 * Math.max(0, Math.sin(this.t * 5)) : this.runs ? 1.25 : 0);
     this.heading += (Math.sin(this.t * 1.3) * 0.5 + (this.rng() - 0.5) * 2) * dt;
     this.x += Math.cos(this.heading) * speed * dt;
     this.y += Math.sin(this.heading) * speed * dt;
@@ -158,7 +167,7 @@ export class Crawler {
   /** The body: follows the way the head took. */
   private body(): Pt[] {
     const n = 22;
-    const len = this.len * (1 + 0.1 * Math.sin(this.t * 5 + 1.2));
+    const len = this.kind === 'made' ? this.len * (1 + 0.1 * Math.sin(this.t * 5 + 1.2)) : this.len;
     const out: Pt[] = [[this.x, this.y]];
     let need = len / n;
     let [ax, ay] = [this.x, this.y];
@@ -181,7 +190,7 @@ export class Crawler {
 
   /** Slime where it was. So thin that the mirror still counts as clean. */
   smear(g: CanvasRenderingContext2D): void {
-    if (!this.landed) return;
+    if (!this.landed || this.kind !== 'made') return;
     const [x, y] = this.path[Math.min(this.path.length - 1, 12)];
     g.fillStyle = 'rgba(240,236,190,0.035)';
     g.fill(circle(x, y, this.thick * 0.5));
@@ -197,13 +206,14 @@ export class Crawler {
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
+    const paint = (pts: Pt[], w: number, t: number) => (this.kind === 'made' ? drawMaggot(ctx, pts, w, t) : drawEarwig(ctx, pts, w, t, this.runs ? 1 : 0));
     if (this.landed) {
       // a soft shadow on the glass
       ctx.save();
       ctx.shadowColor = 'rgba(30,10,10,0.35)';
       ctx.shadowBlur = 6;
       ctx.shadowOffsetY = 3;
-      drawMaggot(ctx, this.body(), this.thick, this.t);
+      paint(this.body(), this.thick, this.t);
       ctx.restore();
       return;
     }
@@ -218,6 +228,6 @@ export class Crawler {
       a += 0.13;
       pts.push([pts[i - 1][0] + (Math.cos(a) * len) / n, pts[i - 1][1] + (Math.sin(a) * len) / n]);
     }
-    drawMaggot(ctx, pts, len * 0.23, this.t * 2);
+    paint(pts, len * (this.thick / this.len), this.t * 2);
   }
 }

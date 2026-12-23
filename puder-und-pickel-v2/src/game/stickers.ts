@@ -5,7 +5,7 @@ import { JAR } from './jar';
 import type { SaveData } from './save';
 import type { Text } from '../i18n';
 
-export type Glyph = 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book' | 'mask' | 'strip' | 'brow' | 'face' | 'door' | 'rocket' | 'tooth' | 'leaf' | 'sieve' | 'maggot' | 'nose' | 'jar';
+export type Glyph = 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book' | 'mask' | 'strip' | 'brow' | 'face' | 'door' | 'rocket' | 'tooth' | 'leaf' | 'sieve' | 'maggot' | 'nose' | 'jar' | 'ear' | 'candle' | 'bug';
 
 export interface Sticker {
   id: string;
@@ -48,6 +48,10 @@ export const STICKERS: Sticker[] = [
   { id: 'popel', name: 'Nasenbohrerin', hint: 'Zieh 5 Popel raus, ohne dass jemand niest.', glyph: 'nose', color: '#A9CBFF', has: (s) => s.totals.popel >= 5 },
   { id: 'glas', name: 'Volles Glas', hint: 'Mach ein ganzes Eiter-Glas voll.', glyph: 'jar', color: '#F4B6C2', has: (s) => s.totals.eiter >= JAR },
   { id: 'glas-10', name: 'Eiter-Königin', hint: 'Mach 10 Eiter-Gläser voll.', glyph: 'jar', color: '#C9A2E0', has: (s) => s.totals.eiter >= JAR * 10 },
+  { id: 'druecken', name: 'Fass ohne Boden', hint: 'Drück in einer Runde 300 ml aus.', glyph: 'drop', color: '#F59E8B', has: (s) => s.totals.bestSqueeze >= 300 },
+  { id: 'ohr', name: 'Hör mal!', hint: 'Putz ein dreckiges Ohr ganz sauber.', glyph: 'ear', color: '#A6E8C6', has: (s) => s.totals.ohren >= 1 },
+  { id: 'schmalz', name: 'Kerzen-Fabrik', hint: 'Hol 30 Klumpen Ohrenschmalz raus.', glyph: 'candle', color: '#B9AFC9', has: (s) => s.totals.schmalz >= 30 },
+  { id: 'kneifer', name: 'Ohrwurm', hint: 'Finde einen Ohrenkneifer.', glyph: 'bug', color: '#C7E3A5', has: (s) => s.totals.kneifer >= 1 },
   // the make-up
   { id: 'erster-kuss', name: 'Erster Kuss', hint: 'Bekomm deinen ersten Kuss.', glyph: 'kiss', color: '#F7D2D9', has: (s) => s.totals.kisses >= 1 },
   { id: 'kuesse-100', name: '100 Küsse', hint: 'Sammle 100 Küsse.', glyph: 'kiss', color: '#E87A93', has: (s) => s.totals.kisses >= 100 },

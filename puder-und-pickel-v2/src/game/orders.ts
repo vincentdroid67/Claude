@@ -26,6 +26,7 @@ export type Req =
   | { kind: 'strip' }
   | { kind: 'pluck' }
   | { kind: 'teeth' }
+  | { kind: 'ear' }
   | { kind: 'subtle' };
 
 /** Wishes for the skin, before the make-up: what tool each of them needs. */
@@ -77,6 +78,8 @@ export function reqLabel(r: Req): string {
       return tr('Brauen zupfen');
     case 'teeth':
       return tr('Weiße Zähne');
+    case 'ear':
+      return tr('Sauberes Ohr');
     case 'subtle':
       return tr('Nicht zu viel');
   }
@@ -124,6 +127,7 @@ export function productsFor(r: Req): string[] {
     case 'pluck':
       return [TREATMENTS[r.kind]];
     case 'teeth': // everything for it comes with the salon
+    case 'ear':
     case 'subtle':
       return [];
   }

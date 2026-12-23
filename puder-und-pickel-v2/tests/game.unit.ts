@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { checkReq, evaluate, kissesFor, EMPTY_ANALYSIS, type Analysis } from '../src/game/evaluate';
-import { atMouth, dirtyTeeth, feastCustomer, generateCustomer, generateDay, isSpot, runnyNose, withGross, withTeeth, type Customer, type PimpleSpec } from '../src/game/customer';
+import { atMouth, dirtyTeeth, feastCustomer, generateCustomer, generateDay, isSpot, runnyNose, withEar, withGross, withTeeth, type Customer, type PimpleSpec } from '../src/game/customer';
+import { squeezeFace } from '../src/game/squeeze';
 import { TREATMENTS, cheapestFor, isTreatment, missingFor, reqLabel, type Req, type Treatment } from '../src/game/orders';
 import { deltaEHex, hexToRgb, mix, contrast, rgbToHex, type RGB } from '../src/game/color';
 import { buy, defaultSave, loadSave, newCounters, normalize, placeDecor, writeSave, addPhoto, MAX_PHOTOS, OLD_SAVE_KEY, SAVE_KEY, type KeyValueStore, type RegularState, type SaveData } from '../src/game/save';
@@ -268,7 +269,7 @@ describe('sieves, maggots and snotty noses', () => {
   });
 
   it('a maggot on the mirror crawls out of the picture by itself', () => {
-    const m = new Crawler([100, 100], [150, 200], 20, 60, makeRng(5));
+    const m = new Crawler([100, 100], [150, 200], 20, 60, makeRng(5), 'made');
     let t = 0;
     while (m.update(1 / 30, 360, 460) && t < 90) t += 1 / 30;
     expect(m.landed).toBe(true);
@@ -754,6 +755,78 @@ describe('dirty teeth', () => {
     const c = generateDay(3, STARTER_PRODUCTS, 5)[0];
     const y = 372;
     expect(dirtyTeeth({ ...c, pimples: [{ kind: 'pustel', x: 200, y, size: 6 }, { kind: 'pustel', x: 150, y: 160, size: 6 }] }).pimples).toHaveLength(1);
+  });
+});
+
+describe('blocked ears', () => {
+  const owned = PRODUCTS.map((p) => p.id);
+  const days: { day: number; before: Customer[]; after: Customer[] }[] = [];
+  for (let base = 1; base < 25; base++)
+    for (let day = 1; day < 20; day++) {
+      const before = withGross(day, withTeeth(day, generateDay(day, owned, base), base), base);
+      days.push({ day, before, after: withEar(day, before, base) });
+    }
+
+  it('count when everything is out and clean', () => {
+    expect(checkReq({ kind: 'ear' }, a({ ear: 1 })).done).toBe(true);
+    expect(checkReq({ kind: 'ear' }, a({ ear: 0 })).hint).toBe('Vergessen');
+    expect(checkReq({ kind: 'ear' }, a({ ear: 0.6 })).done).toBe(false);
+  });
+
+  it('come on most days from day 2 on, one at a time, and change nothing else', () => {
+    for (const { day, before, after } of days) {
+      const ears = after.filter((c) => c.ear);
+      expect(ears.length).toBeLessThanOrEqual(day < 2 ? 0 : 1);
+      after.forEach((c, i) => {
+        if (!c.ear) return expect(c).toEqual(before[i]);
+        expect(c.reqs).toEqual([...before[i].reqs, { kind: 'ear' }]);
+        expect(c.pay).toBeGreaterThan(before[i].pay);
+        expect({ ...c, ear: undefined, reqs: [], pay: 0 }).toEqual({ ...before[i], ear: undefined, reqs: [], pay: 0 });
+      });
+    }
+    const late = days.filter((d) => d.day > 2);
+    const share = late.filter((d) => d.after.some((c) => c.ear)).length / late.length;
+    expect(share).toBeGreaterThan(0.6);
+    expect(share).toBeLessThan(0.9);
+  });
+
+  it('are fair: never in a hurry, not with the teeth, not under a headscarf', () => {
+    for (const c of days.flatMap((d) => d.after).filter((x) => x.ear)) {
+      expect(c.trait).not.toBe('eilig');
+      expect(c.look.smile).toBeUndefined();
+      expect(c.look.hair).not.toBe('kopftuch');
+    }
+  });
+});
+
+describe('only squeezing', () => {
+  const rounds = Array.from({ length: 12 }, (_, round) => Array.from({ length: 60 }, (_, seed) => squeezeFace(seed * 977 + round, round)));
+
+  it('every face is a disaster that a finger can handle', () => {
+    for (const [round, faces] of rounds.entries())
+      for (const c of faces) {
+        const worst = c.pimples.filter((p) => ['riesig', 'sieb', 'made', 'popel'].includes(p.kind));
+        expect(worst.length).toBeGreaterThanOrEqual(Math.min(4, 2 + Math.floor(round / 2)));
+        // no tweezers and no steam on this table
+        expect(c.pimples.some((p) => p.kind === 'haar' || p.kind === 'zyste')).toBe(false);
+        const spots = c.pimples.filter(isSpot);
+        for (const p of spots) for (const q of spots) if (p !== q) expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(p.size + q.size);
+      }
+  });
+
+  it('gets worse from face to face', () => {
+    const ml = rounds.map((faces) => faces.reduce((n, c) => n + c.pimples.reduce((m, p) => m + ML[p.kind], 0), 0) / faces.length);
+    expect(ml[0]).toBeGreaterThan(20);
+    expect(ml[4]).toBeGreaterThan(ml[0] * 1.3);
+  });
+
+  it('the record survives, and old saves start at 0', () => {
+    const d = defaultSave(5);
+    d.totals.bestSqueeze = 412;
+    expect(loadSaveOf(d).totals.bestSqueeze).toBe(412);
+    const old = JSON.parse(JSON.stringify(defaultSave(5)));
+    for (const k of ['bestSqueeze', 'ohren', 'schmalz', 'kneifer']) delete old.totals[k];
+    expect(normalize(old).totals).toMatchObject({ bestSqueeze: 0, ohren: 0, schmalz: 0, kneifer: 0 });
   });
 });
 

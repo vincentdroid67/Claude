@@ -363,6 +363,32 @@ button:disabled {
 .logo.write .logo-sub {
   animation: fade 0.5s 1.5s both;
 }
+/* only squeezing: the number above, the jars stand on the windowsill */
+.score {
+  inset: 0 24% 42.5% 6%;
+  justify-content: flex-end;
+  transform: none;
+}
+.score .logo-text {
+  flex: 1;
+  justify-content: center;
+  font-size: clamp(38px, min(16vw, 10dvh), 70px);
+  white-space: nowrap;
+  transform: rotate(-6deg);
+}
+/* five next to each other, the next ones on top of them */
+.jars {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: center;
+  width: 100%;
+  margin-bottom: -5px;
+}
+.jars svg {
+  flex: 0 0 20%;
+  margin-top: -6px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+}
 @keyframes write {
   from {
     clip-path: inset(0 100% 0 0);
