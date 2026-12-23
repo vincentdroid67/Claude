@@ -228,11 +228,14 @@ export class PimpleSim {
     return this.worms.length > 0 || this.strings.length > 0 || this.pimples.some((p) => (p.popped && p.strands.length > 0 && p.residue > 0 && p.sag < 1) || p.runs.some((r) => r.len < r.max)) || (this.active !== null && (this.holding || this.pressure > 0.01 || this.active.grip !== null));
   }
 
-  /** The skin step is over: worms and hairs still falling are gone (else they freeze on the face). */
+  /** The skin step is over: worms and hairs still falling are gone, and what runs or sags stays where it is. */
   clearFalling(): void {
     this.worms = [];
     this.strings = [];
-    for (const p of this.pimples) for (const r of p.runs) r.max = r.len;
+    for (const p of this.pimples) {
+      if (p.popped) p.sag = 1;
+      for (const r of p.runs) r.max = r.len;
+    }
   }
 
   /** What still sticks to the skin and should be wiped off. */

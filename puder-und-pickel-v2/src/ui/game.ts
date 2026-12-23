@@ -112,7 +112,7 @@ const TOOL_ART: Record<ToolId, string> = { pinzette: ICONS.tweezers, dampf: ICON
 const FORGOTTEN: Record<Treatment, string> = {
   mask: 'Und meine Gesichtsmaske? Die wollte ich doch!',
   strip: 'Und meine Nase? Die ist voller Mitesser!',
-  pluck: 'Und wer zupft meine Augenbrauen?',
+  pluck: 'Und wer zupft meine Brauen?',
 };
 
 const STICKS = { pus: 'Da klebt noch Eiter! Wisch das bitte ab.', blood: 'Da ist noch Blut! Wisch das bitte ab.', rotz: 'Ich habe noch Rotz im Gesicht! Wisch das bitte ab.' };
@@ -175,6 +175,8 @@ export class Game {
   private free: string | null = null;
   /** the photo you tapped last among your own faces */
   private faceKey = '';
+  /** Buttons work again from this moment on. The second tap of a double tap must not hit what lies there next. */
+  private tapsFrom = 0;
 
   // elements
   private app: HTMLElement;
@@ -200,6 +202,8 @@ export class Game {
   private skinTool: SkinTool = 'finger';
   private stats = newStats();
   private steaming: { x: number; y: number } | null = null;
+  /** the finger that holds the hair or the booger */
+  private gripId = -1;
   private puffIn = 0;
   private steamShown = -1;
   private unfocusAt = 0;
@@ -241,6 +245,7 @@ export class Game {
   private streak = 0;
   /** news after a customer: tasks done, presents, stickers */
   private news: string[] = [];
+  private telling = false;
   private sheetClosed: (() => void) | null = null;
   private albumTab: 'sticker' | 'kundinnen' | 'fotos' = 'sticker';
   private toastBox!: HTMLElement;
@@ -294,6 +299,7 @@ export class Game {
     canvas.addEventListener('pointerup', (e) => this.onUp(e));
     canvas.addEventListener('pointercancel', (e) => this.onUp(e));
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.app.addEventListener('click', (e) => performance.now() < this.tapsFrom && e.stopPropagation(), { capture: true });
     // sound may only start after a touch
     window.addEventListener('pointerdown', () => sfx.unlockAudio(), { capture: true });
     document.addEventListener('visibilitychange', () => {
@@ -413,6 +419,8 @@ export class Game {
 
   /** Small notes that slide in at the top of the mirror, one after another. */
   private async showNews(): Promise<void> {
+    if (this.telling) return;
+    this.telling = true;
     while (this.news.length) {
       const text = this.news.shift()!;
       clear(this.toastBox);
@@ -421,6 +429,7 @@ export class Game {
       await wait(2300);
     }
     clear(this.toastBox);
+    this.telling = false;
   }
 
   private portraitOf(c: Customer): string {
@@ -481,9 +490,20 @@ export class Game {
   }
 
   private setPhase(p: Phase): void {
+    if (this.app.dataset.phase !== p) this.pauseTaps();
     this.phase = p;
     this.app.dataset.phase = p;
     this.renderTop();
+  }
+
+  private pauseTaps(ms = 350): void {
+    this.tapsFrom = performance.now() + ms;
+  }
+
+  /** The next screen comes in a moment. Until then nothing on the table counts. */
+  private soon(ms: number, next: () => void): void {
+    this.pauseTaps(ms + 350);
+    window.setTimeout(next, ms);
   }
 
   private hint(text: string | null): void {
@@ -496,6 +516,11 @@ export class Game {
     window.clearTimeout(this.bubbleTimer);
     const b = h('p', { class: 'bubble' }, text);
     this.bubbleBox.append(b);
+    // hyphens only when a word is too long for the bubble: whole words are easier to read
+    if (b.scrollWidth > b.clientWidth) {
+      b.textContent = breakable(text);
+      b.style.overflowWrap = 'break-word';
+    }
     this.bubbleTimer = window.setTimeout(() => {
       b.classList.add('out');
       window.setTimeout(() => b.remove(), 300);
@@ -670,6 +695,7 @@ export class Game {
     this.persist();
     this.loadDay();
     this.showBook();
+    this.pauseTaps();
   }
 
   // ================================================================ a customer arrives
@@ -715,7 +741,7 @@ export class Game {
     clear(this.centerBox);
     this.hint(null);
     this.renderNote(true);
-    window.setTimeout(() => this.say(c.wish, 6), reducedMotion() ? 0 : 700);
+    window.setTimeout(() => this.phase === 'intro' && this.cur === c && this.say(c.wish, 6), reducedMotion() ? 0 : 700);
     clear(this.tableUi);
     this.tableUi.append(
       h(
@@ -1063,7 +1089,7 @@ export class Game {
   private onSquash(): void {
     sfx.sfxSquash();
     buzz([30, 30, 60]);
-    this.say(this.lovesGoo() ? pick(['Wundervoll! Mach das nochmal!', 'Dieses Geräusch! Herrlich!']) : pick(['Du hast sie ZERQUETSCHT?!', 'Iiih! Die ist geplatzt!', 'Matsch! Bäh!']), 2.2);
+    this.say(this.lovesGoo() ? pick(['Wundervoll! Mach das nochmal!', 'Dieses Geräusch! Herrlich!']) : pick(['Du hast sie ZERDRÜCKT?!', 'Iiih! Die ist geplatzt!', 'Matsch! Bäh!']), 2.2);
     if (this.phase === 'skin' && !this.stage.pimples?.active) this.hint(this.nextHint());
   }
 
@@ -1098,7 +1124,9 @@ export class Game {
       return;
     }
     const { sticky } = sim;
-    if (sticky && !this.warnedResidue) {
+    // Helga only minds when she asked for clean skin
+    const minds = !this.lovesGoo() || this.cur?.reqs.some((r) => r.kind === 'clean');
+    if (sticky && minds && !this.warnedResidue) {
       this.warnedResidue = true;
       this.say(STICKS[sticky], 3.4);
       this.setSkinTool('tissue');
@@ -1107,6 +1135,10 @@ export class Game {
     }
     if (sim.active) this.unfocus();
     this.treat?.leave();
+    // a finger may still be on the skin
+    this.steaming = null;
+    this.cursor = null;
+    this.stage.expr = { ...this.stage.expr, eyes: 'open' };
     if (this.stage.teeth) this.startTeeth();
     else this.startMakeup();
   }
@@ -1119,7 +1151,7 @@ export class Game {
     this.quiet();
     this.gauge(null);
     this.stage.markers = false;
-    this.stage.pimples?.clearFalling();
+    this.stage.clearFalling();
     this.dentist = new Dentist({
       stage: this.stage,
       hint: (t) => this.hint(t),
@@ -1287,6 +1319,8 @@ export class Game {
           }),
           button([h('span', { class: 'tool-art', html: this.zoomed ? ICONS.zoomOut : ICONS.zoom }), h('span', { class: 'tool-label' }, this.zoomed ? 'Weit' : 'Nah')], () => this.toggleZoom(), {
             class: 'tool small',
+            // for these there is only one view
+            disabled: !p || FOCUS_OF[p.kind] === 'home',
           }),
           tool('cloth', ICONS.cloth, 'Spiegel'),
           bell,
@@ -1424,7 +1458,10 @@ export class Game {
     const c = this.cur;
     const paint = this.stage.paint;
     const sim = this.stage.pimples;
-    if (!c || !paint || !sim) return;
+    if (!c || !paint || !sim || this.phase !== 'makeup') return;
+    // once is enough: she must not pay twice
+    this.phase = 'result';
+    this.painting = false;
     sfx.sfxBell();
     buzz(20);
     const bell = this.tableUi.querySelector('.bell');
@@ -1518,7 +1555,7 @@ export class Game {
     save = addPhoto(save, photo);
     this.save = save;
     this.persist();
-    window.setTimeout(() => this.showResult(c, v, photo), 450);
+    this.soon(450, () => this.showResult(c, v, photo));
   }
 
   /** Tasks that are done now, the present for all three, new stickers. */
@@ -1682,6 +1719,7 @@ export class Game {
           remove.dataset.armed = '1';
           remove.textContent = 'Wirklich?';
           remove.classList.add('danger');
+          this.pauseTaps(700);
           return;
         }
         this.save = { ...this.save, faces: faces.filter((f) => f !== chosen) };
@@ -1721,6 +1759,7 @@ export class Game {
     this.tableUi.append(
       builderTable(face, {
         change: () => this.stage.setLook(designLook(face)),
+        asks: () => this.pauseTaps(700),
         cancel: () => this.showFaces(),
         done: () => {
           const old = this.save.faces;
@@ -1756,7 +1795,7 @@ export class Game {
     const totals = { ...this.save.totals, free: this.save.totals.free + (again ? 0 : 1) };
     this.save = addPhoto(this.rewards({ ...this.save, totals }), photo);
     this.persist();
-    window.setTimeout(() => {
+    this.soon(450, () => {
       this.setPhase('result');
       this.hint(null);
       this.say(pick(['Oh, wow!', 'Gefällt mir!', 'Mutig! Ich mag das.', 'Das ist mal was anderes!']), 4);
@@ -1775,7 +1814,7 @@ export class Game {
         ),
       );
       void this.showNews();
-    }, 450);
+    });
   }
 
   /** After the photo: go on with the same face. */
@@ -1786,6 +1825,9 @@ export class Game {
     this.stage.expr = { eyes: 'open', browLift: 0, look: [0, 0] };
     this.stage.invalidate();
     this.setPhase('makeup');
+    // the picture was taken from far away
+    const p = this.product();
+    if (this.zoomed && p) this.focusOn(FOCUS_OF[p.kind]);
     this.renderMakeupTable();
   }
 
@@ -1797,7 +1839,7 @@ export class Game {
     if (reducedMotion()) this.showBook();
     else {
       this.stage.zoomTo(home.x, home.y + 360, 1, 0.55);
-      window.setTimeout(() => this.showBook(), 560);
+      this.soon(560, () => this.showBook());
     }
   }
 
@@ -1831,8 +1873,9 @@ export class Game {
       if (this.skinTool === 'finger' || this.skinTool === 'pinzette') {
         const act = sim.active;
         if (act && isPulled(act.kind)) {
-          if (this.pointers.size > 1) return;
+          if (act.grip) return;
           if (sim.grab(fx, fy, performance.now())) {
+            this.gripId = e.pointerId;
             if (act.kind === 'haar') this.stage.react({ eyes: 'squeeze', browLift: 0 }, 0.5);
             else {
               sfx.sfxSlime();
@@ -1864,10 +1907,9 @@ export class Game {
       const paint = this.stage.paint;
       if (!paint) return;
       if (this.mkTool === 'cloth') return this.wipeAt(pt, fx, fy, true);
-      if (this.pointers.size > 1) return;
       const p = this.product();
-      if (this.mkTool === 'eraser') paint.begin('eraser', '#000000', fx, fy);
-      else if (p) paint.begin(p.kind, this.paintColor(p), fx, fy);
+      if (this.mkTool === 'eraser') paint.begin('eraser', '#000000', fx, fy, e.pointerId);
+      else if (p) paint.begin(p.kind, this.paintColor(p), fx, fy, e.pointerId);
       else {
         this.hint('Wähle zuerst ein Produkt auf dem Tisch.');
         return;
@@ -1892,6 +1934,7 @@ export class Game {
       if (this.treat?.move(fx, fy, e.pointerId)) return this.holdTool(pt);
       if (this.skinTool === 'finger' || this.skinTool === 'pinzette') {
         if (sim.active?.grip) {
+          if (e.pointerId !== this.gripId) return;
           for (const ev of sim.pull(fx, fy, performance.now())) this.onPimpleEvent(ev);
           this.stage.invalidate();
         } else if (sim.active && this.pointers.size >= 2 && sim.pinchTarget !== null) {
@@ -1911,7 +1954,7 @@ export class Game {
     } else if (this.phase === 'makeup') {
       if (this.mkTool === 'cloth') return this.wipeAt(pt, fx, fy, false);
       if (!this.painting) return;
-      this.stage.paint?.move(fx, fy);
+      this.stage.paint?.move(fx, fy, e.pointerId);
       this.updateCursor(pt);
       this.stage.invalidate();
     }
@@ -1935,14 +1978,16 @@ export class Game {
         sim.release();
         this.steaming = null;
         this.stage.invalidate();
+      } else if (sim.active?.grip) {
+        if (e.pointerId === this.gripId) sim.release();
       } else if (this.pointers.size === 1 && sim.pinchTarget !== null) {
         sim.pinchTarget = null;
         sim.holding = true;
       }
     } else if (this.phase === 'teeth') this.dentist?.up(e.pointerId);
-    else if (this.phase === 'makeup' && this.painting && this.pointers.size === 0) {
-      this.painting = false;
-      this.stage.paint?.end();
+    else if (this.phase === 'makeup' && this.painting) {
+      this.painting = this.pointers.size > 0;
+      this.stage.paint?.end(e.pointerId);
       this.scheduleAnalysis();
       const undoBtn = this.tableUi.querySelector<HTMLButtonElement>('[data-undo]');
       if (undoBtn) undoBtn.disabled = !(this.stage.paint?.canUndo ?? false);
@@ -2122,6 +2167,7 @@ export class Game {
     );
     this.sheet.append(panel);
     this.sheet.hidden = false;
+    this.pauseTaps();
     this.sheet.onclick = (e) => {
       if (e.target === this.sheet) this.closeSheet();
     };
@@ -2139,6 +2185,7 @@ export class Game {
   private closeSheet(viaButton = true): void {
     if (this.sheet.hidden) return;
     this.sheet.hidden = true;
+    this.pauseTaps();
     clear(this.sheet);
     sfx.sfxPaper();
     if (viaButton && !this.embedded) {
@@ -2171,6 +2218,7 @@ export class Game {
       sfx.sfxCoins(4);
       buzz(25);
       render();
+      this.pauseTaps();
       this.renderTop();
     };
     const priceTag = (id: string, price: number) => {
@@ -2301,8 +2349,8 @@ export class Game {
       const send = () => {
         sfx.sfxClick();
         navigator.share({ files: [file] }).catch((e: unknown) => {
-          // closing the phone's share window is not a mistake
-          if ((e as { name?: string })?.name !== 'AbortError') say('Teilen geht hier nicht. Speichere das Bild und schick es dann.');
+          // closing the phone's share window is not a mistake, and neither is a second tap while it opens
+          if (!['AbortError', 'InvalidStateError'].includes((e as { name?: string })?.name ?? '')) say('Teilen geht hier nicht. Speichere das Bild und schick es dann.');
         });
       };
       const keep = () => {
@@ -2518,6 +2566,7 @@ export class Game {
           reset.dataset.armed = '1';
           reset.textContent = 'Wirklich? Alles wird gelöscht.';
           reset.classList.add('danger');
+          this.pauseTaps(700);
         }
       }, { class: 'btn' });
       body.append(this.backupBox(), h('div', { class: 'reset' }, reset));

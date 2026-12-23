@@ -23,9 +23,11 @@ import { FEASTS, GIFTS, doorOn, easter, feastOn, openDoor, openedDoors, viewOn, 
 import { BAND_IDS } from '../src/render/headband';
 import { SKIN_TONES } from '../src/render/face';
 import { PimpleSim } from '../src/render/pimples';
+import { StrayHairs } from '../src/render/strays';
 import { Crawler } from '../src/render/maggot';
 import type { Goo } from '../src/render/goo';
 import { makeRng } from '../src/game/rng';
+import { breakable } from '../src/game/words';
 
 const a = (patch: Partial<Analysis>): Analysis => ({ ...EMPTY_ANALYSIS, ...patch });
 
@@ -63,6 +65,13 @@ describe('requirements', () => {
     expect(checkReq({ kind: 'subtle' }, a({})).done).toBe(true);
     expect(checkReq({ kind: 'subtle' }, a({ lips: { coverage: 0.8, family: 'schwarz' } })).done).toBe(false);
     expect(checkReq({ kind: 'subtle' }, a({ glitter: 3 })).hint).toBe('Kein Glitzer');
+    for (const p of PRODUCTS.filter((x) => x.kind === 'lipstick'))
+      for (const { family } of p.shades) expect(checkReq({ kind: 'subtle' }, a({ lips: { coverage: 0.8, family } })).done, family).toBe(['nude', 'rosa'].includes(family));
+  });
+
+  it('what customers say fits every age', () => {
+    // "Ich werde heute 70!" is wrong for somebody who is 58
+    for (const o of OCCASIONS) for (const text of [o.title, ...o.wishes]) expect(text).not.toMatch(/\d/);
   });
 
   it('every requirement has a German label', () => {
@@ -125,6 +134,19 @@ describe('squeezing and wiping', () => {
     expect(sim.busy).toBe(true);
     sim.clearFalling();
     expect(sim.busy).toBe(false);
+  });
+});
+
+describe('plucking', () => {
+  it('no hair hangs in the air once the make-up begins', () => {
+    const hairs = new StrayHairs([{ x: 160, y: 200, angle: 0, len: 8, width: 1 }], '#000000');
+    expect(hairs.grab(164, 200)).toBe(true);
+    expect(hairs.pull(200, 200)).toBe(true);
+    hairs.update(0.1);
+    expect(hairs.busy).toBe(true);
+    hairs.clearFalling();
+    expect(hairs.busy).toBe(false);
+    expect(hairs.left).toBe(0);
   });
 });
 
@@ -348,6 +370,22 @@ describe('brow types', () => {
     expect(n).toBeGreaterThan(15);
     const without = STARTER_PRODUCTS.filter((id) => id !== 'brauen-schablone');
     for (let base = 1; base < 60; base++) for (const c of generateDay(2, without, base)) expect(c.reqs.some((q) => q.kind === 'browshape')).toBe(false);
+  });
+
+  it('nobody wants thin and strong brows at once', () => {
+    const ALL = [...PRODUCTS.map((p) => p.id), ...TOOLS.map((t) => t.id)];
+    let strong = 0;
+    let thin = 0;
+    for (let base = 1; base < 120; base++)
+      for (const day of [2, 5, 9])
+        for (const c of generateDay(day, ALL, base)) {
+          const [s, t] = [c.reqs.some((q) => q.kind === 'brows'), c.reqs.some((q) => q.kind === 'browshape' && q.shape === 'schmal')];
+          expect(s && t).toBe(false);
+          strong += Number(s);
+          thin += Number(t);
+        }
+    expect(strong).toBeGreaterThan(20);
+    expect(thin).toBeGreaterThan(20);
   });
 
   it('must be right on both sides', () => {
@@ -633,6 +671,10 @@ describe('advent calendar', () => {
     expect(waitingDoors(first.save, day)).toBe(4);
     expect(openDoor(first.save, 5, day)).toBeNull();
     expect(openDoor(save, 0, day)).toBeNull();
+    // the phone was set back in time
+    const late = openDoor(first.save, 20, on('2026-12-20'))!.save;
+    expect(waitingDoors(late, day)).toBe(4);
+    expect(waitingDoors(late, on('2026-12-03'))).toBe(3);
   });
 
   it('is there in December only, and you can catch up until New Year', () => {
@@ -726,6 +768,15 @@ describe('stickers', () => {
     const t = { ...s, totals: { ...s.totals, pimples: 1, riesig: 1 }, regulars: { mai: { visits: 3, lastDay: 9, hearts: 2, skin: 0.5, scars: [], lastKisses: 2 } } };
     expect(newStickers(t).sort()).toEqual(['erster-pickel', 'mega', 'story-mai']);
     expect(newStickers({ ...t, stickers: ['erster-pickel', 'mega', 'story-mai'] })).toEqual([]);
+  });
+});
+
+describe('long words', () => {
+  it('may break where you would write a hyphen, and nowhere else', () => {
+    const at = (s: string) => breakable(s).replaceAll('\u00AD', '-');
+    expect(at('Morgen ist mein Vorstellungsgespräch!')).toBe('Morgen ist mein Vorstellungs-gespräch!');
+    expect(at('Bewerbungsfotos, Gesichtsmaske, Stammkundinnen')).toBe('Bewerbungs-fotos, Gesichts-maske, Stamm-kundinnen');
+    expect(at('Montag, Ball, aussehen, Feierabend')).toBe('Montag, Ball, aussehen, Feierabend');
   });
 });
 

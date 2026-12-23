@@ -56,7 +56,7 @@ export const OCCASIONS: Occasion[] = [
   {
     id: 'hochzeit',
     title: 'Hochzeit',
-    wishes: ['Meine beste Freundin heiratet. Ich bin Trauzeugin!', 'Heute heiratet meine Tochter. Ich will strahlen.'],
+    wishes: ['Meine beste Freundin heiratet. Ich bin Trauzeugin!', 'Heute heiratet meine Schwester. Ich will strahlen.'],
     pay: 45,
     ages: [22, 68],
     minDay: 1,
@@ -64,8 +64,8 @@ export const OCCASIONS: Occasion[] = [
   },
   {
     id: 'geburtstag',
-    title: 'Runder Geburtstag',
-    wishes: ['Ich werde heute 70! Mach mich frisch.', 'Mein Geburtstag. Die ganze Familie kommt. Bitte hübsch machen.'],
+    title: 'Geburtstag',
+    wishes: ['Ich habe heute Geburtstag! Mach mich frisch.', 'Mein Geburtstag. Die ganze Familie kommt. Bitte hübsch machen.'],
     pay: 35,
     ages: [55, 72],
     minDay: 1,
@@ -128,7 +128,7 @@ export const OCCASIONS: Occasion[] = [
   {
     id: 'klassentreffen',
     title: 'Klassentreffen',
-    wishes: ['Klassentreffen nach 20 Jahren. Alle sollen staunen!', 'Ich sehe heute meine Ex-Klasse wieder. Hilfe!'],
+    wishes: ['Klassentreffen nach so vielen Jahren. Alle sollen staunen!', 'Ich sehe heute meine Ex-Klasse wieder. Hilfe!'],
     pay: 40,
     ages: [35, 58],
     minDay: 2,
@@ -298,7 +298,7 @@ export const OCCASIONS: Occasion[] = [
     feast: 'ostern',
     band: 'hase',
     title: 'Oster-Brunch',
-    wishes: ['Oster-Brunch bei Oma! Frisch wie der Frühling, bitte.', 'Ich verstecke heute die Eier. Mach mich zum Osterhasen!'],
+    wishes: ['Oster-Brunch mit der Familie! Frisch wie der Frühling, bitte.', 'Ich verstecke heute die Eier. Mach mich zum Osterhasen!'],
     pay: 45,
     ages: [18, 60],
     minDay: 1,

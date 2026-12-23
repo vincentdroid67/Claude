@@ -58,6 +58,8 @@ export class Stage implements Projector {
   private camTo = { x: 200, y: 260, z: 1 };
   private camT = 1;
   private camDur = 0.45;
+  /** at the whole face, or on the way there: it stays in the middle when the mirror changes its size */
+  private atHome = true;
   customer: Customer | null = null;
   geo: FaceGeo | null = null;
   expr: Expression = { ...NEUTRAL };
@@ -131,9 +133,9 @@ export class Stage implements Projector {
     this.steam.resize(w, h, dpr);
     this.buildBackground();
     this.buildCaches();
-    if (this.camT >= 1 && this.cam.z === 1) {
+    if (this.atHome) {
       const home = this.homeCam();
-      this.cam = { ...home };
+      if (this.camT >= 1) this.cam = { ...home };
       this.camTo = { ...home };
     }
     this.dirty = true;
@@ -169,11 +171,13 @@ export class Stage implements Projector {
     this.camTo = { x, y, z };
     this.camT = 0;
     this.camDur = dur;
+    this.atHome = false;
   }
 
   zoomHome(dur = 0.45): void {
     const h = this.homeCam();
     this.zoomTo(h.x, h.y, h.z, dur);
+    this.atHome = true;
   }
 
   get zoomed(): boolean {
@@ -197,6 +201,7 @@ export class Stage implements Projector {
     this.cam = { ...home };
     this.camTo = { ...home };
     this.camT = 1;
+    this.atHome = true;
     this.dirty = true;
   }
 
@@ -215,9 +220,15 @@ export class Stage implements Projector {
     this.teeth = this.customer.look.smile ? new Dental(this.geo, this.goo, this.calm) : null;
   }
 
+  /** The skin step is over: what still falls or is held up is gone (else it freezes in the mirror). */
+  clearFalling(): void {
+    this.pimples?.clearFalling();
+    this.care?.clearFalling();
+  }
+
   startMakeup(): void {
     if (!this.geo) return;
-    this.pimples?.clearFalling();
+    this.clearFalling();
     this.paint = new PaintLayers(this.geo);
   }
 

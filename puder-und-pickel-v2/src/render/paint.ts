@@ -75,7 +75,8 @@ export class PaintLayers {
   lashes: [boolean, boolean] = [false, false];
   private used = new Set<LayerId>();
   private history: Snapshot[] = [];
-  private last: [number, number] | null = null;
+  /** where each finger painted last */
+  private strokes = new Map<number, [number, number]>();
   private tool: Tool | null = null;
   private color = '#000000';
   private hit: CanvasRenderingContext2D;
@@ -135,10 +136,10 @@ export class PaintLayers {
 
   // ------------------------------------------------------------ strokes
 
-  begin(tool: Tool, color: string, x: number, y: number): void {
+  begin(tool: Tool, color: string, x: number, y: number, finger = 0): void {
     this.tool = tool;
     this.color = color;
-    this.last = [x, y];
+    this.strokes.set(finger, [x, y]);
     const layers: LayerId[] =
       tool === 'eraser'
         ? [...this.used]
@@ -152,9 +153,10 @@ export class PaintLayers {
     else this.stampRun([[x, y]]);
   }
 
-  move(x: number, y: number): void {
-    if (!this.last || !this.tool || TAP.includes(this.tool)) return;
-    const [lx, ly] = this.last;
+  move(x: number, y: number, finger = 0): void {
+    const last = this.strokes.get(finger);
+    if (!last || !this.tool || TAP.includes(this.tool)) return;
+    const [lx, ly] = last;
     const d = Math.hypot(x - lx, y - ly);
     const radius = this.tool === 'eraser' ? 12 : BRUSHES[this.tool].radius;
     const spacing = Math.max(0.6, radius * (this.tool === 'eraser' ? 0.3 : BRUSHES[this.tool].spacing));
@@ -163,12 +165,12 @@ export class PaintLayers {
     const pts: [number, number][] = [];
     for (let i = 1; i <= steps; i++) pts.push([lx + ((x - lx) * i) / steps, ly + ((y - ly) * i) / steps]);
     this.stampRun(pts);
-    this.last = pts[pts.length - 1];
+    this.strokes.set(finger, pts[pts.length - 1]);
   }
 
-  end(): void {
-    this.last = null;
-    this.tool = null;
+  end(finger = 0): void {
+    this.strokes.delete(finger);
+    if (!this.strokes.size) this.tool = null;
     this.version++;
   }
 

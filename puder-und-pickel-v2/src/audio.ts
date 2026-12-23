@@ -38,7 +38,8 @@ export function unlockAudio(): void {
         d[i] = last * 3.2 + w * 0.12;
       }
     }
-    if (ctx.state === 'suspended') void ctx.resume();
+    // after a phone call it can also be "interrupted"
+    if (ctx.state !== 'running') ctx.resume().catch(() => undefined);
   } catch {
     ctx = null;
   }
