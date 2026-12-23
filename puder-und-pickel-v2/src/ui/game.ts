@@ -273,6 +273,8 @@ export class Game {
   private timerShown = -1;
   private late = false;
   private tableEl!: HTMLElement;
+  /** What the wall says when there is no room for the mirror. */
+  private tooLow = h('span', {});
 
   private embedded: boolean;
 
@@ -303,7 +305,8 @@ export class Game {
     const glass = h('div', { class: 'glass' }, canvas, this.glassUi);
     const mirror = h('div', { class: 'mirror' }, bulbs(6, 'top'), bulbs(4, 'left'), bulbs(4, 'right'), glass);
     this.tableEl = h('div', { class: 'table' }, this.tableUi);
-    this.app = h('div', { class: 'app' }, h('div', { class: 'wall' }, this.top, mirror), this.tableEl, this.sheet);
+    const tooLow = h('div', { class: 'too-low' }, h('p', {}, h('span', { class: 'tape-strip', 'aria-hidden': 'true' }), this.tooLow));
+    this.app = h('div', { class: 'app' }, h('div', { class: 'wall' }, this.top, mirror), this.tableEl, tooLow, this.sheet);
     root.append(this.app);
 
     this.stage = new Stage(canvas);
@@ -315,14 +318,16 @@ export class Game {
 
     canvas.addEventListener('pointerdown', (e) => this.onDown(e));
     canvas.addEventListener('pointermove', (e) => this.onMove(e));
-    canvas.addEventListener('pointerup', (e) => this.onUp(e));
-    canvas.addEventListener('pointercancel', (e) => this.onUp(e));
+    canvas.addEventListener('pointerup', (e) => this.onUp(e.pointerId));
+    canvas.addEventListener('pointercancel', (e) => this.onUp(e.pointerId));
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     this.app.addEventListener('click', (e) => performance.now() < this.tapsFrom && e.stopPropagation(), { capture: true });
     // sound may only start after a touch
     window.addEventListener('pointerdown', () => sfx.unlockAudio(), { capture: true });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
+        // a call came in: not every phone says that the finger is gone
+        for (const id of [...this.pointers.keys()]) this.onUp(id);
         sfx.sfxSquish(0);
         this.persist();
       } else if (this.phase === 'title' && this.sheet.hidden) {
@@ -349,6 +354,7 @@ export class Game {
     document.documentElement.lang = lang;
     document.title = tr('Puder & Pickel 2');
     this.stage.canvas.setAttribute('aria-label', tr('Spiegel'));
+    this.tooLow.textContent = tr('Zu wenig Platz! Dreh dein Handy oder mach das Fenster größer.');
   }
 
   /** Who has an appointment now: the customers of the day, or the monsters of the night. */
@@ -714,6 +720,9 @@ export class Game {
       notes.append(note);
     });
     this.centerBox.append(notes);
+    // on very short phones the notes scroll: the next one has to be in sight
+    const next = notes.querySelector<HTMLElement>('.next');
+    if (next) notes.scrollTop = next.offsetTop + next.offsetHeight + 4 - notes.clientHeight;
 
     clear(this.tableUi);
     if (open.length > 0) {
@@ -1182,7 +1191,8 @@ export class Game {
     if (!this.saidGlass && this.phase === 'skin' && kind !== 'blood') {
       this.saidGlass = true;
       const lines: Text[] = this.lovesGoo() ? ['Herrlich! Lass das ruhig dran.', 'Schön eklig!'] : ['Ihh! Der ganze Spiegel!', 'Bäh! Das klebt am Spiegel!'];
-      window.setTimeout(() => this.say(tr(pick(lines)), 2.2), 900);
+      const c = this.cur;
+      window.setTimeout(() => this.phase === 'skin' && this.cur === c && this.say(tr(pick(lines)), 2.2), 900);
     }
   }
 
@@ -1894,14 +1904,15 @@ export class Game {
     // stamp the kisses, one after another
     const slots = [...kisses.querySelectorAll<HTMLElement>('.kiss-slot')];
     await wait(reducedMotion() ? 0 : 700);
-    for (let i = 0; i < v.kisses; i++) {
+    // whoever goes on at once does not hear kisses from the last page
+    for (let i = 0; i < v.kisses && kisses.isConnected; i++) {
       slots[i].innerHTML = kissSvg(true);
       slots[i].classList.add('stamped');
       sfx.sfxKiss();
       buzz(20);
       await wait(reducedMotion() ? 0 : 420);
     }
-    sfx.sfxCoins(3);
+    if (kisses.isConnected) sfx.sfxCoins(3);
     this.renderTop();
     void this.showNews();
   }
@@ -2192,9 +2203,9 @@ export class Game {
     }
   }
 
-  private onUp(e: PointerEvent): void {
-    if (!this.pointers.has(e.pointerId)) return;
-    this.pointers.delete(e.pointerId);
+  private onUp(id: number): void {
+    if (!this.pointers.has(id)) return;
+    this.pointers.delete(id);
     this.lastWipe = null;
     if (this.cursor) {
       this.cursor = null;
@@ -2203,7 +2214,7 @@ export class Game {
     if (this.phase === 'skin') {
       const sim = this.stage.pimples;
       if (!sim) return;
-      this.treat?.up(e.pointerId);
+      this.treat?.up(id);
       if (this.pointers.size === 0) {
         sim.holding = false;
         sim.pinchTarget = null;
@@ -2211,15 +2222,15 @@ export class Game {
         this.steaming = null;
         this.stage.invalidate();
       } else if (sim.active?.grip) {
-        if (e.pointerId === this.gripId) sim.release();
+        if (id === this.gripId) sim.release();
       } else if (this.pointers.size === 1 && sim.pinchTarget !== null) {
         sim.pinchTarget = null;
         sim.holding = true;
       }
-    } else if (this.closeUp) this.closeUp.up(e.pointerId);
+    } else if (this.closeUp) this.closeUp.up(id);
     else if (this.phase === 'makeup' && this.painting) {
       this.painting = this.pointers.size > 0;
-      this.stage.paint?.end(e.pointerId);
+      this.stage.paint?.end(id);
       this.scheduleAnalysis();
       const undoBtn = this.tableUi.querySelector<HTMLButtonElement>('[data-undo]');
       if (undoBtn) undoBtn.disabled = !(this.stage.paint?.canUndo ?? false);

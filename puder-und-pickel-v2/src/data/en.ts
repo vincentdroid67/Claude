@@ -27,6 +27,7 @@ export const EN = {
   'Spiel neu starten': 'Start over',
   'Wirklich? Alles wird gelöscht.': 'Really? Everything will be deleted.',
   'Alles neu. Viel Spaß!': 'All new. Have fun!',
+  'Zu wenig Platz! Dreh dein Handy oder mach das Fenster größer.': 'Not enough room! Turn your phone or make the window bigger.',
   'Hier kann das Spiel nicht speichern. Dein Fortschritt geht beim Schließen verloren.': 'The game can’t save here. Your progress is lost when you close it.',
   'Schriften: Shantell Sans und Atkinson Hyperlegible Next (SIL Open Font License).': 'Fonts: Shantell Sans and Atkinson Hyperlegible Next (SIL Open Font License).',
   Spielstand: 'Saved game',

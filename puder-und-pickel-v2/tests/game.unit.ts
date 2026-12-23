@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { checkReq, evaluate, kissesFor, EMPTY_ANALYSIS, type Analysis } from '../src/game/evaluate';
 import { atMouth, dirtyTeeth, feastCustomer, generateCustomer, generateDay, isSpot, runnyNose, withEar, withGross, withTeeth, type Customer, type PimpleSpec } from '../src/game/customer';
 import { squeezeFace } from '../src/game/squeeze';
@@ -6,7 +6,7 @@ import { nightShift } from '../src/game/monsters';
 import { MONSTERS, NIGHT } from '../src/data/monsters';
 import { TREATMENTS, cheapestFor, isTreatment, missingFor, reqLabel, type Req, type Treatment } from '../src/game/orders';
 import { deltaEHex, hexToRgb, mix, contrast, rgbToHex, type RGB } from '../src/game/color';
-import { buy, defaultSave, loadSave, newCounters, normalize, placeDecor, writeSave, addPhoto, MAX_PHOTOS, OLD_SAVE_KEY, SAVE_KEY, type KeyValueStore, type RegularState, type SaveData } from '../src/game/save';
+import { buy, defaultSave, getStore, loadSave, newCounters, normalize, placeDecor, writeSave, addPhoto, MAX_PHOTOS, OLD_SAVE_KEY, SAVE_KEY, type KeyValueStore, type RegularState, type SaveData } from '../src/game/save';
 import { packSave, unpackSave } from '../src/game/backup';
 import { DECOR } from '../src/data/decor';
 import { tableTop } from '../src/ui/art';
@@ -28,6 +28,7 @@ import { SKIN_TONES } from '../src/render/face';
 import { PimpleSim } from '../src/render/pimples';
 import { StrayHairs } from '../src/render/strays';
 import { Crawler } from '../src/render/maggot';
+import { Ear } from '../src/render/ear';
 import type { Goo } from '../src/render/goo';
 import { makeRng } from '../src/game/rng';
 import { breakable, genitive } from '../src/game/words';
@@ -775,6 +776,10 @@ describe('blocked ears', () => {
     expect(checkReq({ kind: 'ear' }, a({ ear: 0.6 })).done).toBe(false);
   });
 
+  it('are the right way up in every mirror, however low it is', () => {
+    for (const height of [60, 119, 126, 180, 256, 420]) expect(Ear.camera(300, height).s, `${height} px`).toBeGreaterThan(0.05);
+  });
+
   it('come on most days from day 2 on, one at a time, and change nothing else', () => {
     for (const { day, before, after } of days) {
       const ears = after.filter((c) => c.ear);
@@ -977,6 +982,27 @@ describe('save', () => {
     const rich = buy({ ...s, money: 100 }, 'glitzer');
     expect(rich.ok && rich.save.money).toBe(100 - glitter.price);
     expect(buy(s, 'foundation')).toEqual({ ok: false, reason: 'owned' });
+  });
+
+  it('is found when the phone has no room left', () => {
+    const full = (kept: Record<string, string>): KeyValueStore => ({
+      getItem: (key) => kept[key] ?? null,
+      setItem: () => {
+        throw new Error('full');
+      },
+      removeItem: () => undefined,
+    });
+    try {
+      for (const key of [SAVE_KEY, OLD_SAVE_KEY]) {
+        vi.stubGlobal('window', { localStorage: full({ [key]: JSON.stringify({ ...defaultSave(1), day: 12 }) }) });
+        expect(loadSave(getStore()).day, key).toBe(12);
+      }
+      // nothing to lose and nowhere to write: the settings say so
+      vi.stubGlobal('window', { localStorage: full({}) });
+      expect(getStore()).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('takes over the progress of version 1 once, without touching it', () => {
