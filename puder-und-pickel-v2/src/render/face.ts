@@ -7,6 +7,7 @@ import { makeRng } from '../game/rng';
 import { HAIR, type HairStyle } from './hair';
 import { drawBeard, drawStubble, type BeardType } from './beard';
 import { drawHeadband, type BandId } from './headband';
+import { edgeOfGap, paintLips, smileLips, type Lips } from './mouth';
 import { SLIT, browParts, browShape, isBushy, type BrowType } from '../data/brows';
 
 export const FACE_W = 400;
@@ -67,6 +68,8 @@ export interface Look {
   mole: Pt | null;
   beard?: BeardType;
   band?: BandId;
+  /** smiles and shows her teeth */
+  smile?: boolean;
   age: number;
 }
 
@@ -123,7 +126,7 @@ export interface FaceGeo {
   earLobes: [Pt, Pt];
   eyes: [EyeGeo, EyeGeo];
   nose: { tipY: number; w: number; bridgeY: number };
-  lips: { upper: Path2D; lower: Path2D; all: Path2D; line: Pt[]; y: number; w: number; top: number; bottom: number };
+  lips: Lips;
   cheeks: [Circle, Circle];
   freckles: Circle[];
 }
@@ -319,7 +322,7 @@ function browHairs(line: Pt[], widths: number[], type: BrowType, seed: number): 
   return p;
 }
 
-function buildLips(look: Look, y: number) {
+function buildLips(look: Look, y: number): Lips {
   const w = 31 * look.lipW;
   const top = 9.5 * look.lipTop;
   const bottom = 12.5 * look.lipBottom;
@@ -357,7 +360,7 @@ function buildLips(look: Look, y: number) {
   lowerBottom(all);
   all.closePath();
 
-  return { upper, lower, all, line, y, w, top, bottom };
+  return { upper, lower, all, outer: all, gap: null, line, y, w, top, bottom, lit: bottom * 0.55 };
 }
 
 export function buildFace(look: Look): FaceGeo {
@@ -375,12 +378,12 @@ export function buildFace(look: Look): FaceGeo {
   const eyes: [EyeGeo, EyeGeo] = [buildEye(look, -1, ey), buildEye(look, 1, ey)];
   const tipY = 304 + 9 * look.noseLen;
   const lipY = 350 + (look.chin - 1) * 24;
-  const lips = buildLips(look, lipY);
+  const lips = look.smile ? smileLips(look, lipY, 0) : buildLips(look, lipY);
 
   const skin = headPath(dims);
   skin.addPath(eyes[0].opening);
   skin.addPath(eyes[1].opening);
-  skin.addPath(lips.all);
+  skin.addPath(lips.outer);
 
   // Neck and shoulders.
   const body = new Path2D();
@@ -703,23 +706,23 @@ function drawNose(ctx: CanvasRenderingContext2D, g: FaceGeo): void {
   ctx.fill(ellipse(CX - 2, bridgeY + 30, 1.6, 6));
 }
 
+/** The gap between the lips once more, on top of the lipstick. The light edge below shows it even on black. */
+export function drawMouthOnTop(ctx: CanvasRenderingContext2D, g: FaceGeo): void {
+  const { line, gap } = g.lips;
+  if (gap) return edgeOfGap(ctx, gap, '#2A0B12');
+  ctx.fillStyle = 'rgba(255,225,220,0.5)';
+  ctx.fill(ribbon(line.slice(1, -1).map(([x, y]) => [x, y + 1.7]), [0.4, 1.6, 0.4]));
+  ctx.fillStyle = '#2A0B12';
+  ctx.fill(ribbon(line, [0.8, 1.9, 2.4, 1.9, 0.8]));
+}
+
 function drawLips(ctx: CanvasRenderingContext2D, g: FaceGeo): void {
   const s = g.look.skin;
   const L = g.lips;
   // soft shadow under the lower lip
   ctx.fillStyle = rgba(s.shade, 0.5);
   ctx.fill(ellipse(CX, L.y + L.bottom * 1.08 + 5, L.w * 0.5, 3.4));
-  ctx.fillStyle = darken(s.lip, 0.1);
-  ctx.fill(L.upper);
-  ctx.fillStyle = s.lip;
-  ctx.fill(L.lower);
-  ctx.strokeStyle = darken(s.lip, 0.48);
-  ctx.lineWidth = 1.7;
-  ctx.lineCap = 'round';
-  ctx.stroke(smoothOpen(L.line));
-  // highlights
-  ctx.fillStyle = rgba(lighten(s.lip, 0.5), 0.35);
-  ctx.fill(ellipse(CX - 4, L.y + L.bottom * 0.55, L.w * 0.32, 2.6));
+  paintLips(ctx, L, s);
   ctx.fillStyle = rgba(s.light, 0.5);
   ctx.fill(ellipse(CX, L.y - L.top - 2.5, 4, 1.4));
 }

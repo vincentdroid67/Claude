@@ -2,7 +2,7 @@
 
 import { makeRng, pick, int, range, chance, shuffle, pickWeighted, type Rng } from './rng';
 import { randomLook } from './look';
-import { pimpleSpots } from './spots';
+import { faceMetrics, pimpleSpots } from './spots';
 import { OCCASIONS, NAMES, type Occasion } from '../data/occasions';
 import { TRAITS, PROMI_NAMES, PROMI_OCCASIONS, PROMI_WISHES, hurryTime, type Trait } from '../data/traits';
 import { TREATMENTS, missingFor, type Req, type Treatment } from './orders';
@@ -12,16 +12,18 @@ import { BROW_TYPES } from '../data/brows';
 import type { Scar } from './save';
 import type { FeastId } from './season';
 
-export type PimpleKind = 'pustel' | 'mitesser' | 'beule' | 'riesig' | 'zyste' | 'haar';
+export type PimpleKind = 'pustel' | 'mitesser' | 'beule' | 'riesig' | 'zyste' | 'haar' | 'sieb' | 'made' | 'popel';
 
 export interface PimpleSpec {
   kind: PimpleKind;
   x: number;
   y: number;
   size: number;
-  /** hairs only: length, and false for a plain chin hair without a bump */
+  /** hairs and boogers: length. False for a plain chin hair without a bump */
   len?: number;
   bump?: boolean;
+  /** boogers only: how far it is from the nostril to the lip */
+  lip?: number;
 }
 
 /** One hair next to a brow. */
@@ -237,6 +239,81 @@ export function addWishes(c: Customer, owned: readonly string[]): Customer {
   }
   const doable = wishes.filter((q) => missingFor([q], owned).length === 0);
   return { ...done, reqs: [...c.reqs, ...doable], pay: c.pay + doable.length * WISH_PAY };
+}
+
+/** Money for a whole mouth of clean teeth. */
+const TEETH_PAY = 12;
+
+/** Would a pimple here be under the open mouth? */
+export const atMouth = (look: Look, p: { x: number; y: number; size: number }): boolean => {
+  const { lipY } = faceMetrics(look);
+  return Math.abs(p.x - 200) < 46 + p.size && p.y > lipY - 14 - p.size && p.y < lipY + 22 + p.size;
+};
+
+/** She smiles, and her teeth are disgusting. */
+export function dirtyTeeth(c: Customer): Customer {
+  return {
+    ...c,
+    look: { ...c.look, smile: true },
+    pimples: c.pimples.filter((p) => !atMouth(c.look, p)),
+    scars: c.scars.filter((s) => !atMouth(c.look, s)),
+    reqs: [...c.reqs, { kind: 'teeth' }],
+    pay: c.pay + TEETH_PAY,
+  };
+}
+
+/** From day 2 on somebody with dirty teeth comes every day, now and then two. Never in a hurry: this takes time. */
+export function withTeeth(day: number, customers: Customer[], seedBase: number): Customer[] {
+  if (day < 2) return customers;
+  const r = makeRng((seedBase * 211 + day * 4003) >>> 0);
+  const able = shuffle(r, customers.map((_, i) => i)).filter((i) => customers[i].trait !== 'eilig' && dirtyTeeth(customers[i]).pimples.length > 0);
+  // if possible somebody without a long list
+  able.sort((a, b) => Number(customers[a].reqs.length > 5) - Number(customers[b].reqs.length > 5));
+  const chosen = able.slice(0, chance(r, 0.35) ? 2 : 1);
+  return customers.map((c, i) => (chosen.includes(i) ? dirtyTeeth(c) : c));
+}
+
+/** Boogers are not pimples. */
+export const isSpot = (p: { kind: PimpleKind }): boolean => p.kind !== 'popel';
+
+/** Turns a pimple into something worse, or finds a free place for it. Not where the mouth opens. */
+function plant(c: Customer, r: Rng, kind: PimpleKind, size: number): Customer {
+  const room = size * 1.2 + 14;
+  const spots = shuffle(r, pimpleSpots(c.look))
+    .filter((s) => s.zone === 'wange' || s.zone === 'stirn')
+    .map((s) => ({ x: s.at[0], y: s.at[1], size }))
+    .filter((p) => !c.look.smile || !atMouth(c.look, p));
+  if (!spots.length) return c;
+  // the place where the fewest others have to go
+  const near = (p: PimpleSpec, s: { x: number; y: number }) => Math.hypot(p.x - s.x, p.y - s.y) < room + p.size;
+  const crowd = (s: { x: number; y: number }) => c.pimples.filter((p) => near(p, s)).length;
+  const at = spots.reduce((best, s) => (crowd(s) < crowd(best) ? s : best));
+  return { ...c, pimples: [...c.pimples.filter((p) => !near(p, at)), { kind, ...at }] };
+}
+
+/** Something hangs out of the nose. */
+export function runnyNose(c: Customer, r: Rng): Customer {
+  const { tipY, lipY } = faceMetrics(c.look);
+  const side = chance(r, 0.5) ? 1 : -1;
+  const y = tipY + 3;
+  const lip = lipY - 9.5 * c.look.lipTop + 1 - y;
+  return { ...c, pimples: [...c.pimples, { kind: 'popel', x: 200 + side * 6.75 * c.look.noseW, y, size: 4, len: range(r, 46, 58), lip }] };
+}
+
+/** From day 2 on it gets really disgusting: a snotty nose every day, often a sieve, from day 3 a maggot. Never for somebody in a hurry. */
+export function withGross(day: number, customers: Customer[], seedBase: number): Customer[] {
+  if (day < 2) return customers;
+  const r = makeRng((seedBase * 337 + day * 5009) >>> 0);
+  const out = [...customers];
+  const able = shuffle(r, out.map((_, i) => i).filter((i) => out[i].trait !== 'eilig'));
+  const sieve = chance(r, 0.6);
+  const maggot = day >= 3 && chance(r, 0.6);
+  if (sieve) out[able[0]] = plant(out[able[0]], r, 'sieb', range(r, 12.5, 14.5));
+  // a maggot needs a steady hand: not for sensitive skin
+  const host = [...able].reverse().find((i) => out[i].trait !== 'empfindlich');
+  if (maggot && host !== undefined) out[host] = plant(out[host], r, 'made', range(r, 9, 10.5));
+  for (const i of shuffle(r, able).slice(0, chance(r, 0.4) ? 2 : 1)) out[i] = runnyNose(out[i], r);
+  return out;
 }
 
 /** Somebody on the way to a feast. Never wants something you cannot do yet. */

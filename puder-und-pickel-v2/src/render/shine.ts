@@ -66,7 +66,7 @@ export class GlossShine {
     // wet lips look deeper at the mouth line
     this.streak(L.line, '60,10,20', [[5, 0.1], [2.6, 0.16], [1.1, 0.35]]);
     // lower lip: one long reflex, a bit left because the light comes from there
-    const ly = L.y + L.bottom * 0.46;
+    const ly = L.y + (L.gap ? L.lit - 0.8 : L.bottom * 0.46);
     const low = (a: number, b: number, dy: number): Pt[] =>
       [0, 0.25, 0.5, 0.75, 1].map((t) => {
         const u = a + (b - a) * t;

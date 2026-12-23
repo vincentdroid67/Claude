@@ -1072,7 +1072,7 @@ button:disabled {
   position: absolute;
   left: 16px;
   right: 16px;
-  bottom: 60px;
+  bottom: 78px; /* above a hint of two lines */
   z-index: 2;
 }
 .gauge {
@@ -1139,6 +1139,41 @@ button:disabled {
 }
 .skin-table .table-text {
   font-size: 18px;
+}
+/* what is left to do, and the jar next to it */
+.skin-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.jar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: -8px 0 -6px;
+  font: 700 14px/1 var(--ui);
+}
+.jar svg {
+  display: block;
+  width: 46px;
+  height: 46px;
+}
+/* a paper label: the specks of the table are not commas */
+.jar span {
+  padding: 4px 6px;
+  border-radius: 3px;
+  background: var(--paper);
+}
+.jar-fill {
+  transform: translateY(var(--to));
+  animation: jar-fill 0.8s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+@keyframes jar-fill {
+  from {
+    transform: translateY(var(--from));
+  }
 }
 .tools {
   display: flex;
@@ -1208,6 +1243,10 @@ button:disabled {
 .tools.two-rows .tool-art svg {
   width: clamp(38px, 5.9dvh, 54px);
   height: clamp(38px, 5.9dvh, 54px);
+}
+/* the dentist has six: two rows of three */
+.tools.teeth {
+  grid-template-columns: repeat(3, 1fr);
 }
 /* a yellow flag: this one is on the order */
 .tool.wanted {

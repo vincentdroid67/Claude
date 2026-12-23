@@ -19,6 +19,8 @@ import { PimpleSim } from './pimples';
 import { Goo, type Projector } from './goo';
 import { Steam } from './steam';
 import { Care } from './care';
+import { Dental } from './dental';
+import { drawRunnyNose } from './snot';
 import { drawStrays } from './strays';
 import { DEFAULT_ROOM, drawRoomItems, type Room } from './room';
 import { Weather, drawStreet, drawWindow } from './window';
@@ -30,6 +32,8 @@ const CACHE_X = -40;
 const CACHE_Y = -80;
 const CACHE_W = 480;
 const CACHE_H = 660;
+/** below this line in face space there are no eyes and lashes */
+const EYES_END = 276;
 /** where a picture has to begin so that a headband fits in (face space) */
 const BAND_TOP = 22;
 
@@ -61,6 +65,8 @@ export class Stage implements Projector {
   pimples: PimpleSim | null = null;
   /** face mask, nose strip, stray brow hairs */
   care: Care | null = null;
+  /** dirty teeth, for customers who show them */
+  teeth: Dental | null = null;
   readonly goo = new Goo();
   readonly steam = new Steam();
   markers = false;
@@ -85,6 +91,7 @@ export class Stage implements Projector {
   private holdLeft = 0;
   private clock = 0;
   private shimmerIn = 0;
+  private aliveIn = 0;
   private held: Expression | null = null;
   onTick: ((dt: number) => void) | null = null;
   overlay: ((ctx: CanvasRenderingContext2D) => void) | null = null;
@@ -181,6 +188,7 @@ export class Stage implements Projector {
     this.paint = null;
     this.pimples = null;
     this.care = null;
+    this.teeth = null;
     this.expr = { ...NEUTRAL };
     this.goo.clearAll();
     this.steam.clear();
@@ -202,8 +210,9 @@ export class Stage implements Projector {
 
   startSkin(): void {
     if (!this.customer || !this.geo) return;
-    this.pimples = new PimpleSim(this.customer.pimples, this.goo, this.customer.scars);
+    this.pimples = new PimpleSim(this.customer.pimples, this.goo, this.customer.scars, this.calm);
     this.care = new Care(this.geo, this.customer, this.calm);
+    this.teeth = this.customer.look.smile ? new Dental(this.geo, this.goo, this.calm) : null;
   }
 
   startMakeup(): void {
@@ -361,8 +370,16 @@ export class Stage implements Projector {
         this.dirty = true;
       }
     }
+    if (this.markers && this.pimples?.alive && !this.calm) {
+      // something in the skin moves: 20 pictures a second do, up close it gets all of them
+      this.aliveIn -= dt;
+      if (this.aliveIn <= 0 || this.zoomed) {
+        this.aliveIn = 1 / 20;
+        this.dirty = true;
+      }
+    }
     this.onTick?.(dt);
-    if (this.pimples?.busy || this.care?.busy) animating = true;
+    if (this.pimples?.busy || this.care?.busy || this.teeth?.busy) animating = true;
     if (this.goo.busy) {
       this.goo.update(dt, this);
       animating = true;
@@ -421,15 +438,22 @@ export class Stage implements Projector {
       setPixelScale(dpr * s);
       const expr = this.currentExpression();
       ctx.drawImage(this.cacheBack, CACHE_X, CACHE_Y, CACHE_W, CACHE_H);
-      drawEyes(ctx, g, expr);
-      drawBrows(ctx, g, expr);
-      this.pimples?.draw(ctx, g.look.skin.base, this.markers && !this.care?.mask);
+      // close to the mouth you do not see them, that saves time
+      const eyes = this.cam.y - h / 2 / s < EYES_END;
+      if (eyes) {
+        drawEyes(ctx, g, expr);
+        drawBrows(ctx, g, expr);
+      }
+      this.pimples?.draw(ctx, g.look.skin.base, this.markers && !this.care?.mask, g.head);
       this.care?.draw(ctx, expr.browLift);
+      this.teeth?.draw(ctx);
       this.paint?.composite(ctx, this.clock);
-      drawAllLashes(ctx, g, expr, this.paint?.mascara ?? [0, 0], this.paint?.mascaraColor ?? '#141012', this.paint?.lashes);
+      this.pimples?.drawNose(ctx);
+      if (eyes) drawAllLashes(ctx, g, expr, this.paint?.mascara ?? [0, 0], this.paint?.mascaraColor ?? '#141012', this.paint?.lashes);
       ctx.drawImage(this.cacheFront, CACHE_X, CACHE_Y, CACHE_W, CACHE_H);
       this.pimples?.drawOver(ctx);
       this.care?.drawOver(ctx);
+      this.teeth?.drawOver(ctx);
       this.goo.drawFace(ctx);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -437,6 +461,7 @@ export class Stage implements Projector {
     this.goo.drawGlass(ctx, this);
     this.steam.draw(ctx);
     this.care?.drawGlass(ctx, w, h);
+    this.teeth?.bowl?.draw(ctx, w, h);
     this.overlay?.(ctx);
   }
 
@@ -457,9 +482,11 @@ export class Stage implements Projector {
     const expr = this.paint ? { ...NEUTRAL, eyes: 'open' as const } : NEUTRAL;
     drawEyes(ctx, g, expr);
     drawBrows(ctx, g, expr);
-    this.pimples?.draw(ctx, g.look.skin.base, false);
+    this.pimples?.draw(ctx, g.look.skin.base, false, g.head);
     this.care?.draw(ctx);
+    this.teeth?.draw(ctx);
     this.paint?.composite(ctx);
+    this.pimples?.drawNose(ctx);
     drawAllLashes(ctx, g, expr, this.paint?.mascara ?? [0, 0], this.paint?.mascaraColor ?? '#141012', this.paint?.lashes);
     drawHairFront(ctx, g);
     return c;
@@ -493,9 +520,14 @@ export function quickPortrait(c: Customer, size: number, wall: [string, string] 
   }
   drawBack(ctx, g);
   drawSkin(ctx, g);
+  if (c.look.smile) new Dental(g, null, true).draw(ctx);
   // pimples as small red dots so you can see the skin is bad
   for (const p of c.pimples) {
     if (p.kind === 'haar' && !p.bump) continue;
+    if (p.kind === 'popel') {
+      drawRunnyNose(ctx, p.x, p.y, Math.sign(p.x - 200), p.lip ?? 0, 1.2, true);
+      continue;
+    }
     const gr = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 2.2);
     gr.addColorStop(0, p.kind === 'mitesser' ? 'rgba(60,40,28,0.9)' : p.kind === 'zyste' ? 'rgba(140,45,75,0.85)' : 'rgba(200,60,58,0.85)');
     gr.addColorStop(1, 'rgba(200,60,58,0)');

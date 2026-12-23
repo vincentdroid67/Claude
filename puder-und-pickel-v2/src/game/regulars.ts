@@ -95,7 +95,7 @@ export function afterVisit(
       x: Math.round(p.x),
       y: Math.round(p.y),
       size: Math.round(p.size * 9) / 10,
-      depth: p.kind === 'riesig' || p.kind === 'zyste' || p.kind === 'beule' ? 3 : 2,
+      depth: p.kind === 'riesig' || p.kind === 'zyste' || p.kind === 'beule' || p.kind === 'sieb' ? 3 : 2,
     }));
     scars = [...st.scars, ...fresh].slice(-MAX_SCARS);
   }

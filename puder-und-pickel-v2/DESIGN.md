@@ -111,3 +111,38 @@ die Zyste braucht erst Dampf, das Haar zieht man mit der Pinzette.
 | Adventskalender | Ein Papierhaus: die Front des Salons. Die Fensterläden sind die Türchen | Licht heißt: Das darfst du aufmachen |
 
 Wer am Handy „weniger Bewegung“ einstellt, sieht den Schnee als stilles Bild.
+
+## Das Zähne-Update
+
+Von dreckig und eklig zu schön: Der Weg dahin ist das Spiel.
+
+| Neu | Wie es aussieht | Warum so |
+|---|---|---|
+| Eklige Zähne | Gelb und braun, mit Belag, Zahnstein und Essensresten. Beim „Aaah“ kommt grüner Atem raus | Man sieht das Lachen schon im Terminbuch |
+| Werkzeug für die Zähne | Zahnstocher, Kratzer, Bürste, Wasserglas, blaues Licht. Fünf Schritte. Das nächste Werkzeug springt von selbst in die Hand | Nach jedem Schritt sieht man einen Unterschied |
+| Schaum | Eine Wolke mit Rand. Erst bräunlich, dann weiß, rosa bei Blut | Am Schaum sieht man, wie sauber es ist |
+| Spuckschale | Aus Stahl. Darin schwimmt alles, was im Mund war | Man will sehen, was rauskam |
+| Weiße Zähne | Sie funkeln, dann schließt sich der Mund zum Lächeln | Das ist die Belohnung, auch auf dem Foto |
+| Mundspalt | Liegt immer über Lippenstift und Gloss | Sonst sehen die Lippen aus wie ein Fleck |
+| Kontur | Fünf dunkle Brauntöne, weicher Rand vom Pinsel | Sie ist ein Schatten, kein Rouge |
+| Taschentuch | Nimmt Eiter und Blut mit und wird selbst dreckig | Man sieht, dass es wirkt |
+
+Der Mund ist beim Zahnarzt-Schritt ganz nah. Darum wird er scharf gezeichnet und zwischengespeichert:
+Neu gemalt wird nur, was sich geändert hat.
+
+## Das Ekel-Update
+
+Je ekliger, desto besser. Aber gezeichnet, nie wie auf einem Foto.
+
+| Neu | Wie es aussieht | Warum so |
+|---|---|---|
+| Eiter-Wurst | Kommt wie Zahnpasta aus der Tube, legt sich in Schlingen und rutscht langsam runter. Das letzte Stück ist blutig | Man sieht, wie viel drin war |
+| Eiter-Sieb | Zehn Löcher, aus jedem ein Wurm. Danach bleiben die leeren Löcher | Viele kleine Löcher sind schlimmer als ein großes |
+| Made | Schaut aus dem Loch und wackelt. Draußen krabbelt sie über den Spiegel und zieht eine Schleimspur | Etwas, das lebt, ist am ekligsten |
+| Rotznase | Der Popel hängt bis zur Lippe, am anderen Nasenloch geht eine Rotzblase auf und zu | Man sieht es schon beim Hinsetzen |
+| Niesen | Erst kitzelt es, dann ist der ganze Spiegel voll | Wer zu schnell zieht, lacht trotzdem |
+| Eiter-Glas | Steht neben den Werkzeugen und füllt sich | Man will sehen, was rauskam |
+| Guckloch | Ist der Spiegel voll, reibt eine Hand beim nächsten Pickel ein Loch frei | Das Eklige soll nie die Sicht nehmen |
+
+Liegt der Eiter still, macht das Spiel ein Bild davon. So muss es ihn nicht jedes Mal neu malen.
+Wer am Handy „weniger Bewegung“ einstellt: Bei ihm fällt die Made einfach runter.

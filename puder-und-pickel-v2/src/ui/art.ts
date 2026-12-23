@@ -314,11 +314,75 @@ export const ICONS = {
     <path d="M50 46c8-7 20-9 31-5 6 2 8 7 8 13s-3 11-9 13c-10 3-21 1-30-5-9 6-20 8-30 5-6-2-9-7-9-13s2-11 8-13c11-4 23-2 31 5z" fill="#C6D2CB" transform="translate(0 4)"/>
     <path d="M50 46c8-7 20-9 31-5 6 2 8 7 8 13s-3 11-9 13c-10 3-21 1-30-5-9 6-20 8-30 5-6-2-9-7-9-13s2-11 8-13c11-4 23-2 31 5z" fill="#F7F7F2" stroke="#8CC7A1" stroke-width="3"/>
     ${[[24, 52], [33, 58], [40, 50], [50, 56], [59, 50], [67, 58], [76, 52], [29, 46], [71, 46]].map(([x, y]) => `<path d="M${x - 2.6} ${y}q1-9 3.4-13q1.6 5 1.8 13z" fill="#E4D18F" stroke="#A9975A" stroke-width="1"/><ellipse cx="${x}" cy="${y}" rx="2.8" ry="1.6" fill="#4A3524"/>`).join('')}`),
+  /** a wooden toothpick with a bit of spinach on it */
+  toothpick: wrap(`${shadow(50, 26)}
+    <path d="M27 83l52-61 4 3-50 62z" fill="#A8793F"/>
+    <path d="M22 88L79 20l3 3-54 63z" fill="#EAC68C"/>
+    <path d="M71 34l4 3M67 39l4 3M75 29l4 3" stroke="#A8793F" stroke-width="2" stroke-linecap="round"/>
+    <path d="M20 74c4-7 9-4 12-9 3-5 9-3 12 1 4 4-1 8-1 12 0 5-7 4-10 7-4 4-8 0-10-2-4-3-5-6-3-9z" fill="#2B5A1E"/>
+    <path d="M20 72c4-7 9-4 12-9 3-5 9-3 12 1 4 4-1 8-1 12 0 5-7 4-10 7-4 4-8 0-10-2-4-3-5-6-3-9z" fill="#4C8F34"/>
+    <path d="M22 80c6-3 13-8 19-15M31 74l-3-7M34 72l5 3" stroke="#A9CF76" stroke-width="2" fill="none" stroke-linecap="round"/>`),
+  /** the steel hook of a dentist */
+  scaler: wrap(`${shadow(50, 26)}
+    <path d="M24 88c-9-7-3-15 5-15 5 0 8-3 11-7" stroke="#6F7580" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+    <path d="M24 87c-8-7-3-14 5-14 5 0 8-3 11-7" stroke="#D9DCE2" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M36 66l6 6 41-46-9-9z" fill="#7C828C"/>
+    <path d="M36 66l3 3 41-49-6-3z" fill="#DCE0E6"/>
+    <path d="M47 57l6 6M51 52l6 6M55 47l6 6" stroke="#7C828C" stroke-width="2.4"/>
+    <path d="M61 39l7 7 5-5-7-7z" fill="${CHERRY}"/>`),
+  toothbrush: wrap(`${shadow(50, 30)}
+    <path d="M42 62l40-40a5 5 0 0 1 7 7L48 69z" fill="#7C0A28"/>
+    <path d="M40 60l40-40a5 5 0 0 1 7 6L46 67z" fill="${CHERRY}"/>
+    <path d="M60 46l16-16" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".75"/>
+    <g transform="rotate(-45 32 72)">
+      <rect x="12" y="55" width="38" height="13" rx="3" fill="#DDEFF4"/>
+      <path d="M17 55v12M23 55v12M29 55v12M35 55v12M41 55v12" stroke="#8FBBCB" stroke-width="2"/>
+      <rect x="10" y="66" width="44" height="11" rx="5.5" fill="${CHERRY}"/>
+      <path d="M14 56c-1-8 8-9 11-5 2-6 11-5 12 0 6-3 10 1 8 6-9 3-22 3-31-1z" fill="#fff" stroke="#BFD9DF" stroke-width="1.5"/>
+      <path d="M19 54c7 2 14 2 21 0" stroke="#7FC7C0" stroke-width="3" fill="none" stroke-linecap="round"/>
+    </g>`),
+  water: wrap(`${shadow(50, 24)}
+    <path d="M28 20h44l-6 66a5 5 0 0 1-5 4H39a5 5 0 0 1-5-4z" fill="rgba(255,255,255,.55)" stroke="#8FB4BC" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M31.5 38h37l-4.5 46a4 4 0 0 1-4 3H40a4 4 0 0 1-4-3z" fill="#9ED3DE"/>
+    <ellipse cx="50" cy="38" rx="18.5" ry="4" fill="#C9EBF1"/>
+    <path d="M37 46l2.5 28" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/>
+    <circle cx="56" cy="60" r="3" fill="#E7F7FA"/><circle cx="50" cy="72" r="2.2" fill="#E7F7FA"/><circle cx="58" cy="76" r="1.8" fill="#E7F7FA"/>`),
+  /** a ring of blue light for whiter teeth */
+  lamp: wrap(`${shadow(56, 24)}
+    <circle cx="40" cy="42" r="31" fill="#7FB4FF" opacity=".35"/>
+    <path d="M57 60l24 26a6 6 0 0 0 9-8L65 53z" fill="#B9B2AB"/>
+    <path d="M56 58l24 26a6 6 0 0 0 9-7L64 51z" fill="#F7F4F0"/>
+    <circle cx="74" cy="71" r="2.8" fill="${CHERRY}"/>
+    <circle cx="40" cy="42" r="21" fill="#DCEBFF"/>
+    <circle cx="40" cy="42" r="21" fill="none" stroke="#C4BDB6" stroke-width="11"/>
+    <circle cx="40" cy="41" r="21" fill="none" stroke="#FBF9F6" stroke-width="9"/>
+    ${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<circle cx="${(40 + Math.cos(i * 0.785) * 21).toFixed(1)}" cy="${(41 + Math.sin(i * 0.785) * 21).toFixed(1)}" r="3" fill="#4C8DFF"/>`).join('')}`),
   zoomOut: wrap(`
     <circle cx="42" cy="42" r="23" fill="#CFE3E2" stroke="${INK}" stroke-width="8"/>
     <path d="M31 42h22" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>
     <path d="M59 59l20 20" stroke="${BRASS}" stroke-width="12" stroke-linecap="round"/>`),
 };
+
+/** The jar for everything you squeeze out. Levels from 0 to 1: before and now. */
+export function jarArt(before: number, now: number): string {
+  const y = (level: number) => `${((1 - level) * 53).toFixed(1)}px`;
+  return `<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+    ${shadow(50, 27)}
+    <clipPath id="jar-inside"><path d="M31 24h38c5 3 8 7 8 13v44a9 9 0 0 1-9 9H32a9 9 0 0 1-9-9V37c0-6 3-10 8-13z"/></clipPath>
+    <path d="M30 22h40c6 3 9 8 9 14v45a11 11 0 0 1-11 11H32a11 11 0 0 1-11-11V36c0-6 3-11 9-14z" fill="rgba(255,255,255,.62)"/>
+    <g clip-path="url(#jar-inside)"><g class="jar-fill" style="--from:${y(before)};--to:${y(now)}">
+      <path d="M15 40c10-6 16 4 26 0s16-5 25 0 12 3 20 0v110H15z" fill="#A99645"/>
+      <path d="M15 43c10-6 16 4 26 0s16-5 25 0 12 3 20 0v110H15z" fill="#E4D27E"/>
+      <path d="M24 56c9-6 14 5 24 0s14 6 25-1M27 74c8 5 14-5 22 0s13-4 22 1" stroke="#8C1120" stroke-width="3.4" fill="none" stroke-linecap="round" opacity=".8"/>
+      <path d="M30 63c7-3 11 3 18 0" stroke="#B4BC4C" stroke-width="6" fill="none" stroke-linecap="round"/>
+      ${[[33, 50, 3.4], [58, 52, 2.6], [66, 66, 4], [40, 82, 4.2], [57, 80, 3], [30, 72, 2.4]].map(([cx, cy, r]) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#A99645"/><circle cx="${cx - r * 0.3}" cy="${cy - r * 0.35}" r="${(r * 0.32).toFixed(1)}" fill="#FAF1C8"/>`).join('')}
+    </g></g>
+    <path d="M30 22h40c6 3 9 8 9 14v45a11 11 0 0 1-11 11H32a11 11 0 0 1-11-11V36c0-6 3-11 9-14z" fill="none" stroke="#7FA5AC" stroke-width="3.4" stroke-linejoin="round"/>
+    <rect x="27" y="10" width="46" height="13" rx="4" fill="rgba(255,255,255,.7)" stroke="#7FA5AC" stroke-width="3"/>
+    <path d="M30 17h40" stroke="#7FA5AC" stroke-width="2"/>
+    <path d="M29 41v36" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".85"/>
+  </svg>`;
+}
 
 /** The brass desk bell: ring it when you are done. */
 export const BELL = `<svg viewBox="0 0 120 100" aria-hidden="true" focusable="false">
@@ -362,6 +426,12 @@ const GLYPHS: Record<Glyph, string> = {
   list: `<rect x="30" y="24" width="40" height="52" rx="4" fill="#FFF6D6" stroke="${INK}" stroke-width="3"/><path d="M37 40l4 4 7-8M37 54l4 4 7-8M53 42h10M53 56h10" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
   mask: `<path d="M27 40c0-14 10-20 23-20s23 6 23 20c0 18-10 36-23 36S27 58 27 40z" fill="#9ACB66" stroke="${INK}" stroke-width="3"/><path d="M41 63c5 4 13 4 18 0-5-3-13-3-18 0z" fill="#E88A9A" stroke="${INK}" stroke-width="2"/>${[39, 61].map((x) => `<circle cx="${x}" cy="44" r="9" fill="#CFE8A6" stroke="#3F7A34" stroke-width="3"/><circle cx="${x}" cy="44" r="3" fill="#F7FBE6"/>`).join('')}`,
   strip: `<path d="M50 48c7-6 16-8 25-5 7 3 7 19 0 22-9 3-18 1-25-4-7 5-16 7-25 4-7-3-7-19 0-22 9-3 18-1 25 5z" fill="#F7F7F2" stroke="${INK}" stroke-width="3"/>${[30, 40, 50, 60, 70].map((x, i) => `<path d="M${x - 3} ${54 + (i % 2) * 4}q1-14 3.5-20q2 7 2.5 20z" fill="#EBD991" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`).join('')}`,
+  tooth: `<path d="M50 32c-6-6-21-8-24 5-3 12 4 17 6 26 1 7 2 14 7 14 6 0 4-17 11-17s5 17 11 17c5 0 6-7 7-14 2-9 9-14 6-26-3-13-18-11-24-5z" fill="#FFFDF8" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M33 39c1-4 4-5 8-5" stroke="#CFE0E8" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M71 17l2.5 7 7 2.5-7 2.5-2.5 7-2.5-7-7-2.5 7-2.5z" fill="${BRASS_L}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`,
+  leaf: `<path d="M24 62c2-24 22-36 52-34-2 26-16 44-40 42-6 0-12-2-12-8z" fill="#5E9C41" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M22 74c12-14 26-26 42-36M40 56l-3-13M50 48l14 1" stroke="#DDEDB9" stroke-width="3.5" fill="none" stroke-linecap="round"/>`,
+  sieve: `<ellipse cx="50" cy="66" rx="31" ry="11" fill="#E7A79A"/><circle cx="50" cy="50" r="25" fill="#D9506F"/>${[[50, 50], [38, 44], [60, 40], [47, 34], [64, 54], [54, 64], [40, 59], [31, 53], [57, 28]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${4.6 + (i % 3) * 0.7}" fill="#7A1A28"/><circle cx="${x}" cy="${y - 0.6}" r="${3 + (i % 3) * 0.6}" fill="#FFF0B8"/>`).join('')}`,
+  maggot: `<path d="M27 64c4-18 16-4 24-16s16-18 23-15" stroke="${INK}" stroke-width="21" fill="none" stroke-linecap="round"/><path d="M27 64c4-18 16-4 24-16s16-18 23-15" stroke="#F3E6C2" stroke-width="15" fill="none" stroke-linecap="round"/><path d="M26 58c4-15 16-3 23-14s15-17 22-15" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/><path d="M33 47l5 13M43 46l6 12M50 39l11 8M57 30l9 10" stroke="#A8864F" stroke-width="2.4" stroke-linecap="round"/><circle cx="75" cy="32" r="3" fill="${INK}"/>`,
+  nose: `<path d="M55 20c-1 13-9 22-15 32-5 8 0 15 8 14 3 4 11 4 14-1 7 1 11-5 8-12-3-9-6-18-6-33z" fill="#E7B496" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><ellipse cx="48" cy="63" rx="4" ry="2.4" fill="${INK}"/><ellipse cx="62" cy="62" rx="3.4" ry="2.2" fill="${INK}"/><path d="M45 64c0 5-1 7-1 11a5 5 0 0 0 10 0c0-4-2-6-2-11z" fill="#B4BC4C" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/><ellipse cx="47" cy="74" rx="1.5" ry="2.4" fill="#fff"/>`,
+  jar: `<path d="M34 32h32v7c4 2 6 5 6 10v20a7 7 0 0 1-7 7H35a7 7 0 0 1-7-7V49c0-5 2-8 6-10z" fill="#F3FBFB"/><path d="M28 50c8-4 14 3 22 0s14-3 22 0v19a7 7 0 0 1-7 7H35a7 7 0 0 1-7-7z" fill="#E4D27E"/><path d="M36 60c5-4 9 2 14-1s8 3 13 0" stroke="#8C1120" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="40" cy="68" r="3" fill="#A99645"/><circle cx="58" cy="69" r="2.4" fill="#A99645"/><path d="M34 32h32v7c4 2 6 5 6 10v20a7 7 0 0 1-7 7H35a7 7 0 0 1-7-7V49c0-5 2-8 6-10z" fill="none" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><rect x="31" y="23" width="38" height="10" rx="3" fill="${CHERRY}" stroke="${INK}" stroke-width="3"/>`,
   brow: `<path d="M22 52c8-14 28-22 56-8-20-6-40-2-52 14z" fill="${INK}"/><path d="M34 40l-3-7M44 36l0-8M56 35l4-7" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><path d="M34 66c10-7 22-7 32 0" stroke="${INK}" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M36 70l-4 5M46 72l-1 6M56 71l2 6M64 68l5 5" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`,
   face: `<path d="M29 46c0-14 9-22 21-22s21 8 21 22c0 16-9 29-21 29S29 62 29 46z" fill="#E7B496" stroke="${INK}" stroke-width="3"/><path d="M27 48c-2-18 8-28 23-28s25 10 23 28c-5-6-7-12-9-15-9 4-20 4-28 0-2 4-4 9-9 15z" fill="#5B3A2B" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><circle cx="42" cy="49" r="2.6" fill="${INK}"/><circle cx="58" cy="49" r="2.6" fill="${INK}"/><path d="M42 61c5 5 11 5 16 0" stroke="${CHERRY}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
   door: `<rect x="29" y="24" width="42" height="52" rx="3" fill="#FFE2A0" stroke="${INK}" stroke-width="3"/><path d="M29 24l-9 7v50l9-5z" fill="#2F5F59" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M50 64c-8-6-12-10-12-15a6 6 0 0 1 12-1 6 6 0 0 1 12 1c0 5-4 9-12 15z" fill="${CHERRY}"/>`,

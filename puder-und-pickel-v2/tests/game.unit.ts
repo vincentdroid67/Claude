@@ -1,25 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { checkReq, evaluate, kissesFor, EMPTY_ANALYSIS, type Analysis } from '../src/game/evaluate';
-import { feastCustomer, generateCustomer, generateDay } from '../src/game/customer';
+import { atMouth, dirtyTeeth, feastCustomer, generateCustomer, generateDay, isSpot, runnyNose, withGross, withTeeth, type Customer, type PimpleSpec } from '../src/game/customer';
 import { TREATMENTS, cheapestFor, isTreatment, missingFor, reqLabel, type Req, type Treatment } from '../src/game/orders';
-import { deltaEHex, mix, contrast } from '../src/game/color';
+import { deltaEHex, hexToRgb, mix, contrast, rgbToHex, type RGB } from '../src/game/color';
 import { buy, defaultSave, loadSave, newCounters, normalize, placeDecor, writeSave, addPhoto, MAX_PHOTOS, OLD_SAVE_KEY, SAVE_KEY, type KeyValueStore, type RegularState, type SaveData } from '../src/game/save';
 import { packSave, unpackSave } from '../src/game/backup';
 import { DECOR } from '../src/data/decor';
 import { tableTop } from '../src/ui/art';
-import { ADVENT_PRODUCTS, RARE_PRODUCTS, STARTER_PRODUCTS, PRODUCTS } from '../src/data/catalog';
+import { ADVENT_PRODUCTS, BRUSHES, LAYER_BLEND, RARE_PRODUCTS, STARTER_PRODUCTS, PRODUCTS } from '../src/data/catalog';
 import { OCCASIONS } from '../src/data/occasions';
 import { TOOLS } from '../src/data/tools';
 import { PROMI_NAMES, PROMI_OCCASIONS, TRAITS, hurryTime } from '../src/data/traits';
 import { REGULARS } from '../src/data/regulars';
 import { GAP, afterVisit, newRegularState, planDay, regularCustomer } from '../src/game/regulars';
 import { checkQuests, makeQuests, questDef } from '../src/game/quests';
+import { JAR, ML, jarsFilled } from '../src/game/jar';
 import { STICKERS, newStickers } from '../src/game/stickers';
 import { photoFileName } from '../src/ui/photo-card';
 import { BROW_TYPES, browParts, browShape } from '../src/data/brows';
 import { FACE_GROUPS, MAX_FACES, designLook, faceList, newFace, randomParts, surpriseFace } from '../src/game/faces';
 import { FEASTS, GIFTS, doorOn, easter, feastOn, openDoor, openedDoors, viewOn, waitingDoors } from '../src/game/season';
 import { BAND_IDS } from '../src/render/headband';
+import { SKIN_TONES } from '../src/render/face';
+import { PimpleSim } from '../src/render/pimples';
+import { Crawler } from '../src/render/maggot';
+import type { Goo } from '../src/render/goo';
 import { makeRng } from '../src/game/rng';
 
 const a = (patch: Partial<Analysis>): Analysis => ({ ...EMPTY_ANALYSIS, ...patch });
@@ -87,6 +92,193 @@ describe('verdict', () => {
     expect(good.pay).toBe(40);
     expect(bad.pay).toBeLessThan(good.pay);
     expect(good.tip).toBeGreaterThan(bad.tip);
+  });
+});
+
+describe('squeezing and wiping', () => {
+  const squeezed = (kind: PimpleSpec['kind']) => {
+    const sim = new PimpleSim([{ kind, x: 100, y: 100, size: 10 }], { spurt: () => {} } as unknown as Goo);
+    sim.active = sim.pimples[0];
+    sim.holding = true;
+    for (let i = 0; i < 900 && !sim.pimples[0].popped; i++) sim.update(1 / 30);
+    for (let i = 0; i < 300; i++) sim.update(1 / 30);
+    return sim;
+  };
+
+  it('a burst boil leaves pus and blood that run down, the tissue takes both away', () => {
+    const sim = squeezed('beule');
+    const [p] = sim.pimples;
+    expect(p.popped).toBe(true);
+    expect(p.blood).toBe(1);
+    expect(p.runs.map((r) => r.kind)).toContain('blood');
+    expect(sim.sticky).toBe('pus');
+    const got = new Set<string>();
+    for (let y = 90; y < 180; y += 4) for (const x of [90, 100, 110]) for (const g of sim.wipe(x, y, 16)) got.add(g);
+    expect([...got].sort()).toEqual(['blood', 'pus']);
+    expect([p.blood, p.residue, p.runs.length, p.dots.length]).toEqual([0, 0, 0, 0]);
+    expect(sim.sticky).toBe(null);
+  });
+
+  it('nothing keeps moving once the make-up begins', () => {
+    const sim = squeezed('riesig');
+    sim.pimples[0].runs.forEach((r) => (r.len = 1));
+    expect(sim.busy).toBe(true);
+    sim.clearFalling();
+    expect(sim.busy).toBe(false);
+  });
+});
+
+describe('sieves, maggots and snotty noses', () => {
+  const owned = PRODUCTS.map((p) => p.id);
+  const days: { day: number; before: Customer[]; after: Customer[] }[] = [];
+  for (let base = 1; base < 25; base++)
+    for (let day = 1; day < 20; day++) {
+      const before = withTeeth(day, generateDay(day, owned, base), base);
+      days.push({ day, before, after: withGross(day, before, base) });
+    }
+  const having = (cs: Customer[], kind: PimpleSpec['kind']) => cs.filter((c) => c.pimples.some((p) => p.kind === kind));
+
+  it('come from day 2 on, and a snotty nose every day', () => {
+    for (const { day, before, after } of days) {
+      if (day === 1) expect(after).toEqual(before);
+      else expect([1, 2]).toContain(having(after, 'popel').length);
+      if (day < 3) expect(having(after, 'made')).toHaveLength(0);
+      for (const kind of ['sieb', 'made', 'popel'] as const) for (const c of after) expect(c.pimples.filter((p) => p.kind === kind).length).toBeLessThanOrEqual(1);
+    }
+    const share = (kind: PimpleSpec['kind']) => days.filter((d) => having(d.after, kind).length > 0).length / days.length;
+    for (const kind of ['sieb', 'made'] as const) {
+      expect(share(kind)).toBeGreaterThan(0.4);
+      expect(share(kind)).toBeLessThan(0.8);
+    }
+  });
+
+  it('are fair: nobody in a hurry has them, and no maggot on sensitive skin', () => {
+    for (const { before, after } of days)
+      after.forEach((c, i) => {
+        if (c.trait === 'eilig') expect(c).toEqual(before[i]);
+        if (c.trait === 'empfindlich') expect(having([c], 'made')).toHaveLength(0);
+        // the same person with the same order, only the skin is worse
+        expect({ ...c, pimples: [] }).toEqual({ ...before[i], pimples: [] });
+      });
+  });
+
+  it('find a free place on the skin', () => {
+    for (const c of days.flatMap((d) => d.after)) {
+      const spots = c.pimples.filter(isSpot);
+      expect(spots.length).toBeGreaterThan(0);
+      for (const p of spots.filter((x) => x.kind === 'sieb' || x.kind === 'made')) {
+        if (c.look.smile) expect(atMouth(c.look, p)).toBe(false);
+        for (const q of spots) if (q !== p) expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(p.size + q.size);
+      }
+    }
+  });
+
+  /** Pulls a booger `ahead` units further than it has come out. */
+  const pull = (ahead: number) => {
+    const spec = runnyNose({ ...days[30].before[0], pimples: [] }, makeRng(3)).pimples[0];
+    const shots: string[] = [];
+    const sim = new PimpleSim([spec], { spurt: (_x: number, _y: number, kind: string) => shots.push(kind) } as unknown as Goo);
+    const p = (sim.active = sim.pimples[0]);
+    const [x, y] = sim.hairTip(p);
+    expect(sim.grab(x, y, 0)).toBe(true);
+    const events: string[] = [];
+    for (let i = 0; i < 400 && !p.popped; i++) {
+      sim.pull(p.x, p.y + 1 + p.len * p.progress + ahead, i * 33);
+      for (const e of sim.update(1 / 30)) events.push(e.type === 'pop' ? (e.clean ? 'clean' : 'sneeze') : e.type);
+    }
+    return { p, events, shots, sim };
+  };
+
+  it('a booger comes out whole when you pull slowly', () => {
+    const { p, events } = pull(9);
+    expect(events).toEqual(['clean']);
+    expect([p.messy, p.redness, p.blood]).toEqual([false, 0, 0]);
+  });
+
+  it('a booger can be grabbed at its end, down at the lip', () => {
+    const spec = runnyNose({ ...days[30].before[0], pimples: [] }, makeRng(3)).pimples[0];
+    const sim = new PimpleSim([spec], { spurt: () => {} } as unknown as Goo);
+    const p = (sim.active = sim.pimples[0]);
+    expect(p.lip).toBeGreaterThan(10);
+    expect(sim.hit(p.x, p.y + p.lip)).toBe(p);
+    expect(sim.grab(p.x, p.y + p.lip + 40, 0)).toBe(false);
+    expect(sim.grab(p.x, p.y + p.lip + 6, 0)).toBe(true);
+    // holding it does not tickle, only pulling does
+    const events = Array.from({ length: 60 }, () => sim.update(1 / 30)).flat();
+    expect(events).toEqual([]);
+    expect(p.damage).toBeLessThan(0.05);
+  });
+
+  it('too fast tickles first, then she sneezes', () => {
+    const { p, events, shots, sim } = pull(60);
+    expect(events).toEqual(['tickle', 'sneeze']);
+    expect(shots.filter((k) => k === 'rotz').length).toBeGreaterThanOrEqual(2);
+    // no scar and no blood, but snot to wipe off
+    expect([p.messy, p.redness, p.blood]).toEqual([true, 0, 0]);
+    expect(sim.sticky).toBe('rotz');
+  });
+
+  it('a maggot creeps back when you let go, and jumps onto the mirror when it is out', () => {
+    let thrown = 0;
+    const sim = new PimpleSim([{ kind: 'made', x: 100, y: 100, size: 10 }], { spurt: () => {}, fling: () => thrown++ } as unknown as Goo);
+    const p = (sim.active = sim.pimples[0]);
+    const run = (seconds: number) => {
+      for (let i = 0; i < seconds * 30 && !p.popped; i++) {
+        // stay in the green part of the gauge
+        sim.holding = sim.holding && sim.pressure < 0.5;
+        sim.update(1 / 30);
+        if (squeeze) sim.holding = sim.pressure < 0.5;
+      }
+    };
+    let squeeze = true;
+    sim.holding = true;
+    run(2);
+    const out = p.progress;
+    expect(out).toBeGreaterThan(0.1);
+    squeeze = sim.holding = false;
+    run(1.5);
+    expect(p.progress).toBeLessThan(out);
+    squeeze = sim.holding = true;
+    run(30);
+    expect([p.popped, p.messy, thrown]).toEqual([true, false, 1]);
+  });
+
+  it('a maggot on the mirror crawls out of the picture by itself', () => {
+    const m = new Crawler([100, 100], [150, 200], 20, 60, makeRng(5));
+    let t = 0;
+    while (m.update(1 / 30, 360, 460) && t < 90) t += 1 / 30;
+    expect(m.landed).toBe(true);
+    expect(t).toBeGreaterThan(3);
+    expect(t).toBeLessThan(90);
+  });
+
+  it('a full jar is paid once', () => {
+    expect(jarsFilled(0, JAR - 1)).toBe(0);
+    expect(jarsFilled(JAR - 1, JAR)).toBe(1);
+    expect(jarsFilled(JAR, JAR + 20)).toBe(0);
+    expect(jarsFilled(JAR - 1, JAR * 2 + 5)).toBe(2);
+  });
+});
+
+describe('contour', () => {
+  /** One stroke of the brush, multiplied onto the skin. */
+  const stroke = (skin: string, brown: string) => {
+    const b = BRUSHES.contour;
+    let bare = 1;
+    for (let d = -b.radius; d <= b.radius; d += b.radius * b.spacing) bare *= 1 - b.alpha * (1 - Math.abs(d) / b.radius);
+    const [s, c] = [hexToRgb(skin), hexToRgb(brown)];
+    return rgbToHex(s.map((v, i) => v * bare + ((v * c[i]) / 255) * (1 - bare)) as RGB);
+  };
+
+  it('has several browns, and one stroke shows on every skin', () => {
+    expect(LAYER_BLEND.contour).toBe('multiply');
+    const { shades } = PRODUCTS.find((p) => p.id === 'contour')!;
+    expect(shades.length).toBeGreaterThanOrEqual(4);
+    for (const skin of SKIN_TONES) {
+      for (const s of shades) expect(deltaEHex(skin.base, stroke(skin.base, s.hex)), `${s.name} on ${skin.id}`).toBeGreaterThan(8);
+      // the one that is chosen first
+      expect(deltaEHex(skin.base, stroke(skin.base, shades[0].hex)), skin.id).toBeGreaterThan(14);
+    }
   });
 });
 
@@ -328,7 +520,7 @@ describe('daily tasks', () => {
     for (let base = 1; base < 40; base++)
       for (let day = 1; day <= 10; day++)
         for (const owned of [STARTER_PRODUCTS, ALL]) {
-          const customers = generateDay(day, owned, base);
+          const customers = withGross(day, withTeeth(day, generateDay(day, owned, base), base), base);
           const list = makeQuests({ day, customers, owned }, base);
           expect(list).toHaveLength(3);
           expect(new Set(list.map((q) => q.id)).size).toBe(3);
@@ -338,6 +530,10 @@ describe('daily tasks', () => {
             if (q.id === 'haare') expect(q.target).toBeLessThanOrEqual(pimples(['haar']));
             if (q.id === 'riesig') expect(pimples(['riesig'])).toBeGreaterThan(0);
             if (q.id === 'zyste') expect(pimples(['zyste'])).toBeGreaterThan(0);
+            if (q.id === 'sieb') expect(pimples(['sieb'])).toBeGreaterThan(0);
+            if (q.id === 'made') expect(pimples(['made'])).toBeGreaterThan(0);
+            if (q.id === 'popel') expect(pimples(['popel'])).toBeGreaterThan(0);
+            if (q.id === 'eiter') expect(q.target).toBeLessThanOrEqual(customers.reduce((n, c) => n + c.pimples.reduce((m, p) => m + ML[p.kind], 0), 0));
             if (q.id === 'glitzer') expect(owned).toContain('glitzer');
             if (q.id === 'dampf') expect(owned).toContain('dampf');
             if (q.id === 'maske') expect(owned).toContain('maske');
@@ -470,6 +666,50 @@ describe('advent calendar', () => {
     expect(s.plan).toEqual({ day: 3, visits: [] });
     expect(normalize({ plan: { day: 3, visits: [], feast: 'advent' } }).plan!.feast).toBe('advent');
     expect(normalize({}).advent.opened).toEqual([]);
+  });
+});
+
+describe('dirty teeth', () => {
+  it('count only when they are clean and white', () => {
+    const teeth = (n: number) => checkReq({ kind: 'teeth' }, a({ teeth: n }));
+    expect(teeth(0).hint).toBe('Vergessen');
+    expect(teeth(0.45)).toMatchObject({ done: false, hint: 'Noch nicht sauber' });
+    expect(teeth(0.7)).toMatchObject({ done: false, hint: 'Noch zu gelb' });
+    expect(teeth(1)).toMatchObject({ done: true, hint: null });
+    // they weigh more than a single product
+    const reqs: Req[] = [{ kind: 'gloss' }, { kind: 'teeth' }];
+    const skin = { total: 1, popped: 1, cleanPops: 1, messyPops: 0, mirrorGoo: 0 };
+    expect(evaluate(reqs, a({ teeth: 1 }), skin, 20).score).toBeGreaterThan(evaluate(reqs, a({ gloss: 1 }), skin, 20).score);
+  });
+
+  it('come every day from day 2 on, and never in a hurry', () => {
+    const owned = PRODUCTS.map((p) => p.id);
+    for (let base = 1; base < 25; base++)
+      for (let day = 1; day < 25; day++) {
+        const before = generateDay(day, owned, base);
+        const after = withTeeth(day, before, base);
+        const smiling = after.filter((c) => c.look.smile);
+        if (day === 1) expect(smiling).toHaveLength(0);
+        else expect([1, 2]).toContain(smiling.length);
+        for (const c of smiling) {
+          expect(c.trait).not.toBe('eilig');
+          expect(c.reqs.filter((r) => r.kind === 'teeth')).toHaveLength(1);
+          expect(c.pay).toBeGreaterThan(before.find((b) => b.name === c.name)!.pay);
+        }
+        // the same people again when you open the game a second time
+        expect(withTeeth(day, generateDay(day, owned, base), base)).toEqual(after);
+      }
+  });
+
+  it('leave no pimple under the open mouth, but always one to pop', () => {
+    for (let base = 1; base < 40; base++)
+      for (const c of withTeeth(6, generateDay(6, STARTER_PRODUCTS, base), base).filter((x) => x.look.smile)) {
+        expect(c.pimples.length).toBeGreaterThan(0);
+        expect(c.pimples.some((p) => atMouth(c.look, p))).toBe(false);
+      }
+    const c = generateDay(3, STARTER_PRODUCTS, 5)[0];
+    const y = 372;
+    expect(dirtyTeeth({ ...c, pimples: [{ kind: 'pustel', x: 200, y, size: 6 }, { kind: 'pustel', x: 150, y: 160, size: 6 }] }).pimples).toHaveLength(1);
   });
 });
 

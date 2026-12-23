@@ -174,6 +174,18 @@ export function sfxWipe(): void {
   noiseBurst(c, c.currentTime, { type: 'highpass', freq: 2200, q: 0.7, peak: 0.07, attack: 0.03, decay: 0.12 });
 }
 
+let lastSlime = 0;
+
+/** Something slimy sticks to the tissue and comes off the skin. */
+export function sfxSlime(): void {
+  const c = ready();
+  if (!c) return;
+  const now = performance.now();
+  if (now - lastSlime < 110) return;
+  lastSlime = now;
+  noiseBurst(c, c.currentTime, { type: 'bandpass', freq: 420 + Math.random() * 380, q: 5, peak: 0.34, attack: 0.025, decay: 0.12, sweepTo: 1500 });
+}
+
 export function sfxOuch(): void {
   const c = ready();
   if (!c) return;
@@ -232,6 +244,36 @@ export function sfxSteam(): void {
 }
 
 /** A hair comes out (or snaps). */
+/** Ha … haaa … */
+export function sfxSniff(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  noiseBurst(c, t, { type: 'bandpass', freq: 700, q: 1.4, peak: 0.16, attack: 0.16, decay: 0.08, sweepTo: 1700 });
+  noiseBurst(c, t + 0.3, { type: 'bandpass', freq: 800, q: 1.4, peak: 0.24, attack: 0.22, decay: 0.08, sweepTo: 2300 });
+}
+
+/** … tschi! */
+export function sfxSneeze(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  noiseBurst(c, t, { type: 'highpass', freq: 3200, q: 0.7, peak: 0.4, attack: 0.008, decay: 0.07 });
+  tone(c, t + 0.03, 420, { type: 'sawtooth', peak: 0.12, attack: 0.01, decay: 0.24, to: 190 });
+  noiseBurst(c, t + 0.05, { type: 'bandpass', freq: 2100, q: 0.6, peak: 0.75, attack: 0.012, decay: 0.34, sweepTo: 500 });
+  noiseBurst(c, t + 0.2, { type: 'lowpass', freq: 900, q: 3, peak: 0.4, attack: 0.02, decay: 0.3, sweepTo: 200 });
+}
+
+/** Something soft under your finger bursts. */
+export function sfxSquash(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  noiseBurst(c, t, { type: 'highpass', freq: 2400, q: 1, peak: 0.3, attack: 0.002, decay: 0.05 });
+  noiseBurst(c, t + 0.02, { type: 'lowpass', freq: 1500, q: 4, peak: 0.65, attack: 0.006, decay: 0.24, sweepTo: 160 });
+  tone(c, t, 240, { peak: 0.3, attack: 0.003, decay: 0.14, to: 60 });
+}
+
 export function sfxPluck(snapped = false): void {
   const c = ready();
   if (!c) return;
@@ -271,4 +313,93 @@ export function sfxCream(): void {
   if (now - lastCream < 150) return;
   lastCream = now;
   noiseBurst(c, c.currentTime, { type: 'lowpass', freq: 700, q: 2.5, peak: 0.16, attack: 0.05, decay: 0.14, sweepTo: 420 });
+}
+
+// ------------------------------------------------------------------ at the mouth
+
+/** Runs at most every `gap` ms: these sounds follow the finger. */
+const lastAt: Record<string, number> = {};
+function often(id: string, gap: number): Ctx | null {
+  const c = ready();
+  const now = performance.now();
+  if (!c || now - (lastAt[id] ?? 0) < gap) return null;
+  lastAt[id] = now;
+  return c;
+}
+
+/** Bad breath: a long, foul puff. */
+export function sfxBreath(): void {
+  const c = ready();
+  if (!c) return;
+  noiseBurst(c, c.currentTime, { type: 'bandpass', freq: 380, q: 1.2, peak: 0.3, attack: 0.35, decay: 1.1, sweepTo: 900 });
+}
+
+/** Steel on tartar. */
+export function sfxScrape(): void {
+  const c = often('scrape', 70);
+  if (!c) return;
+  noiseBurst(c, c.currentTime, { type: 'bandpass', freq: 3200 + Math.random() * 1400, q: 6, peak: 0.26, attack: 0.006, decay: 0.06, sweepTo: 2200 });
+}
+
+/** A crust breaks off: crack, and the crumbs rattle. */
+export function sfxCrumble(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  noiseBurst(c, t, { type: 'bandpass', freq: 1500, q: 1.4, peak: 0.6, attack: 0.002, decay: 0.07 });
+  for (let i = 0; i < 5; i++) tone(c, t + 0.05 + i * 0.035 + Math.random() * 0.02, 1300 + Math.random() * 1700, { type: 'triangle', peak: 0.05, attack: 0.001, decay: 0.03 });
+}
+
+/** Scrubbing with foam. */
+export function sfxBrush(): void {
+  const c = often('brush', 85);
+  if (!c) return;
+  noiseBurst(c, c.currentTime, { type: 'bandpass', freq: 2300 + Math.random() * 700, q: 0.8, peak: 0.2, attack: 0.02, decay: 0.07, sweepTo: 1500 });
+}
+
+/** Water runs out of the glass. */
+export function sfxPour(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  noiseBurst(c, t, { type: 'bandpass', freq: 900, q: 1.5, peak: 0.24, attack: 0.05, decay: 0.55, sweepTo: 1900 });
+  for (let i = 0; i < 7; i++) tone(c, t + i * 0.08, 500 + Math.random() * 500, { peak: 0.06, attack: 0.004, decay: 0.06, to: 1100 });
+}
+
+/** Grrlglgl. */
+export function sfxGargle(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  for (let i = 0; i < 22; i++) {
+    const at = t + i * 0.062 + Math.random() * 0.02;
+    tone(c, at, 150 + Math.random() * 130, { peak: 0.2, attack: 0.008, decay: 0.05, to: 380 + Math.random() * 260 });
+    if (i % 2) noiseBurst(c, at, { type: 'bandpass', freq: 600 + Math.random() * 500, q: 3, peak: 0.16, attack: 0.008, decay: 0.05 });
+  }
+}
+
+export function sfxSpit(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  noiseBurst(c, t, { type: 'bandpass', freq: 2600, q: 0.8, peak: 0.55, attack: 0.01, decay: 0.22, sweepTo: 700 });
+  noiseBurst(c, t + 0.12, { type: 'lowpass', freq: 1100, q: 3, peak: 0.5, attack: 0.01, decay: 0.3, sweepTo: 220 });
+}
+
+/** The lamp hums softly. */
+export function sfxHum(): void {
+  const c = often('hum', 210);
+  if (!c) return;
+  tone(c, c.currentTime, 220, { type: 'triangle', peak: 0.045, attack: 0.08, decay: 0.2 });
+  tone(c, c.currentTime, 442, { peak: 0.02, attack: 0.08, decay: 0.2 });
+}
+
+/** White teeth: pling! */
+export function sfxPling(): void {
+  const c = ready();
+  if (!c) return;
+  [1568, 2093, 2637, 3136].forEach((f, i) => {
+    tone(c, c.currentTime + i * 0.075, f, { peak: 0.14, attack: 0.002, decay: 0.5 });
+    tone(c, c.currentTime + i * 0.075, f * 2, { peak: 0.05, attack: 0.002, decay: 0.3 });
+  });
 }
