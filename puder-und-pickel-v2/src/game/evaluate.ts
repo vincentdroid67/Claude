@@ -79,7 +79,7 @@ export const EMPTY_ANALYSIS: Analysis = {
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const min2 = (p: [number, number]) => Math.min(p[0], p[1]);
 
-const LOUD_LIPS = ['rot', 'schwarz', 'beere', 'orange', 'pink'];
+const LOUD_LIPS = ['rot', 'schwarz', 'beere', 'orange', 'pink', 'lila', 'gold'];
 const LOUD_EYES = ['dunkel', 'lila', 'blau', 'gruen', 'pink', 'silber'];
 
 export function checkReq(req: Req, a: Analysis): ReqResult {

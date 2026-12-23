@@ -172,6 +172,9 @@ export function generateCustomer(seed: number, day: number, owned: readonly stri
   };
 }
 
+/** Thin and strong brows at once: nobody can do that. */
+const thinBrows = (q: Req): boolean => q.kind === 'browshape' && q.shape === 'schmal';
+
 /** Extra wishes for a picky customer. All of them go with "Nicht zu viel". */
 const PICKY_EXTRAS: Req[] = [
   { kind: 'mascara' },
@@ -197,8 +200,9 @@ export function makeDifficult(c: Customer, trait: Trait, r: Rng, owned: readonly
     }
     case 'waehlerisch': {
       const subtle = c.reqs.some((q) => q.kind === 'subtle');
+      const thin = c.reqs.some(thinBrows);
       const extra = shuffle(r, PICKY_EXTRAS)
-        .filter((q) => !c.reqs.some((x) => x.kind === q.kind) && !(subtle && q.kind === 'lashes') && missingFor([q], owned).length === 0)
+        .filter((q) => !c.reqs.some((x) => x.kind === q.kind) && !(subtle && q.kind === 'lashes') && !(thin && q.kind === 'brows') && missingFor([q], owned).length === 0)
         .slice(0, 2);
       if (extra.length < 2) return null;
       return { ...c, trait, reqs: [...c.reqs, ...extra] };
@@ -225,7 +229,8 @@ export function addWishes(c: Customer, owned: readonly string[]): Customer {
   const r = makeRng((c.seed ^ 0x5eed1) >>> 0);
   const wishes: Req[] = [];
   if (chance(r, 0.25)) {
-    const shapes = BROW_TYPES.filter((b) => b.id !== c.look.brow && b.id !== 'zusammen');
+    const strong = c.reqs.some((q) => q.kind === 'brows');
+    const shapes = BROW_TYPES.filter((b) => b.id !== c.look.brow && b.id !== 'zusammen' && !(strong && b.id === 'schmal'));
     wishes.push({ kind: 'browshape', shape: pick(r, shapes).id });
   }
   let done = c;

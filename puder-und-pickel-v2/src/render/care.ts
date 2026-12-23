@@ -63,6 +63,13 @@ export class Care {
     this.pores = [];
   }
 
+  /** The skin step is over, see Stage.clearFalling. */
+  clearFalling(): void {
+    this.trophy = null;
+    if (this.mask?.phase === 'off') this.mask = null;
+    this.strays.clearFalling();
+  }
+
   update(dt: number): 'dry' | 'mask-gone' | 'strip-gone' | null {
     this.strays.update(dt);
     if (this.trophy) {

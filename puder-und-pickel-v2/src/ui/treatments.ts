@@ -74,7 +74,7 @@ export class Treatments {
   get complaint(): string | null {
     const care = this.care;
     if (care?.strip) return 'Und der Streifen auf meiner Nase?';
-    if (!care?.mask) return null;
+    if (!care?.mask || care.mask.phase === 'off') return null;
     return care.mask.phase === 'wet' ? 'Und die Maske? Die ist ja noch nass!' : care.mask.phase === 'drying' ? 'Moment! Die Maske trocknet noch.' : 'Mit Maske? Zieh sie erst ab!';
   }
 

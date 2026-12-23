@@ -103,7 +103,9 @@ export const openedDoors = (save: SaveData, date: Date): readonly number[] => (s
 
 /** Doors you could open now. */
 export function waitingDoors(save: SaveData, date: Date): number {
-  return (doorOn(date) ?? 0) - openedDoors(save, date).length;
+  const last = doorOn(date) ?? 0;
+  // someone who sets the phone back in time has already opened later doors
+  return last - openedDoors(save, date).filter((d) => d <= last).length;
 }
 
 export const ownsGift = (save: SaveData, item: string): boolean => save.owned.includes(item) || save.decor.owned.includes(item);

@@ -15,7 +15,7 @@ export function nameNote(face: FaceDesign): HTMLElement {
 }
 
 /** Changes `face` in place and tells you about it. */
-export function builderTable(face: FaceDesign, on: { change: () => void; cancel: () => void; done: () => void }): HTMLElement {
+export function builderTable(face: FaceDesign, on: { change: () => void; asks: () => void; cancel: () => void; done: () => void }): HTMLElement {
   let group = FACE_GROUPS[0];
   let changed = false;
   const table = h('div', { class: 'builder-table' });
@@ -54,6 +54,7 @@ export function builderTable(face: FaceDesign, on: { change: () => void; cancel:
         cancel.dataset.armed = '1';
         cancel.textContent = 'Wirklich weg?';
         cancel.classList.add('danger');
+        on.asks();
       } else on.cancel();
     },
     { class: 'btn' },

@@ -93,6 +93,12 @@ export class StrayHairs {
     this.held = null;
   }
 
+  clearFalling(): void {
+    this.held = null;
+    this.falling = [];
+    for (const s of this.hairs) s.sore = 0;
+  }
+
   update(dt: number): void {
     for (const s of this.hairs) if (s.sore > 0) s.sore = Math.max(0, s.sore - dt * 0.6);
     this.falling = this.falling.filter((f) => {
