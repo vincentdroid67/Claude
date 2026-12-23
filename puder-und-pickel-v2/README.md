@@ -73,6 +73,9 @@ Seite in Chrome oder Samsung Internet öffnen. Im Menü **„App installieren“
 **„Zum Startbildschirm“** wählen. Dann startet das Spiel wie eine App, auch ohne Internet.
 Halte das Handy hochkant. Quer ist zu wenig Platz für den Spiegel.
 
+**Neue Versionen kommen von selbst.** Beim Öffnen sucht das Spiel danach. Es startet sie auf dem Titelbild,
+nie mitten bei einer Kundin. Neu installieren muss man nicht.
+
 ## Für Entwickler
 
 ```bash
@@ -87,6 +90,9 @@ Kein Framework, nur TypeScript, Canvas und SVG.
 **Texte in zwei Sprachen:** Im Code und im Spielstand steht immer der deutsche Text.
 `tr('Noch {n} Pickel.', { n })` zeigt ihn in der gewählten Sprache an.
 Neuer Text? Dann die englische Fassung in `src/data/en.ts` eintragen. Fehlt sie, meldet `npm run build` einen Fehler.
+
+**Neues App-Icon:** Nur die Bilder in `public/` tauschen. `vite.config.ts` hängt an jede Bild-Adresse einen Fingerabdruck.
+Daran merkt das Handy, dass es ein neues Icon gibt.
 
 | Ordner | Inhalt |
 | --- | --- |

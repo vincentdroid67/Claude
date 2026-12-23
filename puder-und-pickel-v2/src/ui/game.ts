@@ -277,6 +277,8 @@ export class Game {
   private tooLow = h('span', {});
 
   private embedded: boolean;
+  /** A new version of the game waits for a good moment. */
+  private outdated = false;
 
   constructor(root: HTMLElement, opts: { restore?: unknown; embedded?: boolean } = {}) {
     this.embedded = opts.embedded ?? false;
@@ -330,6 +332,7 @@ export class Game {
         for (const id of [...this.pointers.keys()]) this.onUp(id);
         sfx.sfxSquish(0);
         this.persist();
+        this.renewNow();
       } else if (this.phase === 'title' && this.sheet.hidden) {
         // the app may have slept for days: another season, another guest, another door
         this.applyDecor();
@@ -402,6 +405,19 @@ export class Game {
   /** Plain data that is enough to continue the game. */
   snapshot(): { save: SaveData } {
     return { save: this.save };
+  }
+
+  /** A new version of the game is here. */
+  renew(): void {
+    this.outdated = true;
+    this.renewNow();
+  }
+
+  /** Starts it when nobody is in the middle of something: on the title, or behind the player's back between two customers. */
+  private renewNow(): void {
+    const free = this.phase === 'title' || (this.phase === 'book' && document.hidden);
+    // what cannot be saved would be gone
+    if (this.outdated && free && this.sheet.hidden && writeSave(this.store, this.save)) location.reload();
   }
 
   private loadDay(): void {
@@ -646,6 +662,7 @@ export class Game {
         ),
       ),
     );
+    this.renewNow();
   }
 
   /** In December a small advent calendar hangs on the mirror. */
