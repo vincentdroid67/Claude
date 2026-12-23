@@ -363,6 +363,27 @@ export const ICONS = {
     <path d="M59 59l20 20" stroke="${BRASS}" stroke-width="12" stroke-linecap="round"/>`),
 };
 
+/** The jar for everything you squeeze out. Levels from 0 to 1: before and now. */
+export function jarArt(before: number, now: number): string {
+  const y = (level: number) => `${((1 - level) * 53).toFixed(1)}px`;
+  return `<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+    ${shadow(50, 27)}
+    <clipPath id="jar-inside"><path d="M31 24h38c5 3 8 7 8 13v44a9 9 0 0 1-9 9H32a9 9 0 0 1-9-9V37c0-6 3-10 8-13z"/></clipPath>
+    <path d="M30 22h40c6 3 9 8 9 14v45a11 11 0 0 1-11 11H32a11 11 0 0 1-11-11V36c0-6 3-11 9-14z" fill="rgba(255,255,255,.62)"/>
+    <g clip-path="url(#jar-inside)"><g class="jar-fill" style="--from:${y(before)};--to:${y(now)}">
+      <path d="M15 40c10-6 16 4 26 0s16-5 25 0 12 3 20 0v110H15z" fill="#A99645"/>
+      <path d="M15 43c10-6 16 4 26 0s16-5 25 0 12 3 20 0v110H15z" fill="#E4D27E"/>
+      <path d="M24 56c9-6 14 5 24 0s14 6 25-1M27 74c8 5 14-5 22 0s13-4 22 1" stroke="#8C1120" stroke-width="3.4" fill="none" stroke-linecap="round" opacity=".8"/>
+      <path d="M30 63c7-3 11 3 18 0" stroke="#B4BC4C" stroke-width="6" fill="none" stroke-linecap="round"/>
+      ${[[33, 50, 3.4], [58, 52, 2.6], [66, 66, 4], [40, 82, 4.2], [57, 80, 3], [30, 72, 2.4]].map(([cx, cy, r]) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#A99645"/><circle cx="${cx - r * 0.3}" cy="${cy - r * 0.35}" r="${(r * 0.32).toFixed(1)}" fill="#FAF1C8"/>`).join('')}
+    </g></g>
+    <path d="M30 22h40c6 3 9 8 9 14v45a11 11 0 0 1-11 11H32a11 11 0 0 1-11-11V36c0-6 3-11 9-14z" fill="none" stroke="#7FA5AC" stroke-width="3.4" stroke-linejoin="round"/>
+    <rect x="27" y="10" width="46" height="13" rx="4" fill="rgba(255,255,255,.7)" stroke="#7FA5AC" stroke-width="3"/>
+    <path d="M30 17h40" stroke="#7FA5AC" stroke-width="2"/>
+    <path d="M29 41v36" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".85"/>
+  </svg>`;
+}
+
 /** The brass desk bell: ring it when you are done. */
 export const BELL = `<svg viewBox="0 0 120 100" aria-hidden="true" focusable="false">
   <ellipse cx="60" cy="92" rx="50" ry="6" fill="rgba(42,26,36,.22)"/>
@@ -407,6 +428,10 @@ const GLYPHS: Record<Glyph, string> = {
   strip: `<path d="M50 48c7-6 16-8 25-5 7 3 7 19 0 22-9 3-18 1-25-4-7 5-16 7-25 4-7-3-7-19 0-22 9-3 18-1 25 5z" fill="#F7F7F2" stroke="${INK}" stroke-width="3"/>${[30, 40, 50, 60, 70].map((x, i) => `<path d="M${x - 3} ${54 + (i % 2) * 4}q1-14 3.5-20q2 7 2.5 20z" fill="#EBD991" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`).join('')}`,
   tooth: `<path d="M50 32c-6-6-21-8-24 5-3 12 4 17 6 26 1 7 2 14 7 14 6 0 4-17 11-17s5 17 11 17c5 0 6-7 7-14 2-9 9-14 6-26-3-13-18-11-24-5z" fill="#FFFDF8" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M33 39c1-4 4-5 8-5" stroke="#CFE0E8" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M71 17l2.5 7 7 2.5-7 2.5-2.5 7-2.5-7-7-2.5 7-2.5z" fill="${BRASS_L}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`,
   leaf: `<path d="M24 62c2-24 22-36 52-34-2 26-16 44-40 42-6 0-12-2-12-8z" fill="#5E9C41" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M22 74c12-14 26-26 42-36M40 56l-3-13M50 48l14 1" stroke="#DDEDB9" stroke-width="3.5" fill="none" stroke-linecap="round"/>`,
+  sieve: `<ellipse cx="50" cy="66" rx="31" ry="11" fill="#E7A79A"/><circle cx="50" cy="50" r="25" fill="#D9506F"/>${[[50, 50], [38, 44], [60, 40], [47, 34], [64, 54], [54, 64], [40, 59], [31, 53], [57, 28]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${4.6 + (i % 3) * 0.7}" fill="#7A1A28"/><circle cx="${x}" cy="${y - 0.6}" r="${3 + (i % 3) * 0.6}" fill="#FFF0B8"/>`).join('')}`,
+  maggot: `<path d="M27 64c4-18 16-4 24-16s16-18 23-15" stroke="${INK}" stroke-width="21" fill="none" stroke-linecap="round"/><path d="M27 64c4-18 16-4 24-16s16-18 23-15" stroke="#F3E6C2" stroke-width="15" fill="none" stroke-linecap="round"/><path d="M26 58c4-15 16-3 23-14s15-17 22-15" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/><path d="M33 47l5 13M43 46l6 12M50 39l11 8M57 30l9 10" stroke="#A8864F" stroke-width="2.4" stroke-linecap="round"/><circle cx="75" cy="32" r="3" fill="${INK}"/>`,
+  nose: `<path d="M55 20c-1 13-9 22-15 32-5 8 0 15 8 14 3 4 11 4 14-1 7 1 11-5 8-12-3-9-6-18-6-33z" fill="#E7B496" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><ellipse cx="48" cy="63" rx="4" ry="2.4" fill="${INK}"/><ellipse cx="62" cy="62" rx="3.4" ry="2.2" fill="${INK}"/><path d="M45 64c0 5-1 7-1 11a5 5 0 0 0 10 0c0-4-2-6-2-11z" fill="#B4BC4C" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/><ellipse cx="47" cy="74" rx="1.5" ry="2.4" fill="#fff"/>`,
+  jar: `<path d="M34 32h32v7c4 2 6 5 6 10v20a7 7 0 0 1-7 7H35a7 7 0 0 1-7-7V49c0-5 2-8 6-10z" fill="#F3FBFB"/><path d="M28 50c8-4 14 3 22 0s14-3 22 0v19a7 7 0 0 1-7 7H35a7 7 0 0 1-7-7z" fill="#E4D27E"/><path d="M36 60c5-4 9 2 14-1s8 3 13 0" stroke="#8C1120" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="40" cy="68" r="3" fill="#A99645"/><circle cx="58" cy="69" r="2.4" fill="#A99645"/><path d="M34 32h32v7c4 2 6 5 6 10v20a7 7 0 0 1-7 7H35a7 7 0 0 1-7-7V49c0-5 2-8 6-10z" fill="none" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><rect x="31" y="23" width="38" height="10" rx="3" fill="${CHERRY}" stroke="${INK}" stroke-width="3"/>`,
   brow: `<path d="M22 52c8-14 28-22 56-8-20-6-40-2-52 14z" fill="${INK}"/><path d="M34 40l-3-7M44 36l0-8M56 35l4-7" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><path d="M34 66c10-7 22-7 32 0" stroke="${INK}" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M36 70l-4 5M46 72l-1 6M56 71l2 6M64 68l5 5" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`,
   face: `<path d="M29 46c0-14 9-22 21-22s21 8 21 22c0 16-9 29-21 29S29 62 29 46z" fill="#E7B496" stroke="${INK}" stroke-width="3"/><path d="M27 48c-2-18 8-28 23-28s25 10 23 28c-5-6-7-12-9-15-9 4-20 4-28 0-2 4-4 9-9 15z" fill="#5B3A2B" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><circle cx="42" cy="49" r="2.6" fill="${INK}"/><circle cx="58" cy="49" r="2.6" fill="${INK}"/><path d="M42 61c5 5 11 5 16 0" stroke="${CHERRY}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
   door: `<rect x="29" y="24" width="42" height="52" rx="3" fill="#FFE2A0" stroke="${INK}" stroke-width="3"/><path d="M29 24l-9 7v50l9-5z" fill="#2F5F59" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M50 64c-8-6-12-10-12-15a6 6 0 0 1 12-1 6 6 0 0 1 12 1c0 5-4 9-12 15z" fill="${CHERRY}"/>`,

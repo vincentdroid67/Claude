@@ -2,8 +2,9 @@
 
 import { makeRng } from '../game/rng';
 import { rgba } from '../game/color';
+import { Crawler } from './maggot';
 
-export type GooKind = 'pus' | 'gruen' | 'blood' | 'sebum' | 'spucke';
+export type GooKind = 'pus' | 'gruen' | 'blood' | 'sebum' | 'spucke' | 'rotz';
 
 export const GOO_COLORS: Record<GooKind, { base: string; light: string; dark: string }> = {
   pus: { base: '#E4D27E', light: '#FAF1C8', dark: '#A99645' },
@@ -11,6 +12,7 @@ export const GOO_COLORS: Record<GooKind, { base: string; light: string; dark: st
   sebum: { base: '#EDE0B2', light: '#FFF8E2', dark: '#B9A877' },
   blood: { base: '#8C1120', light: '#D0434B', dark: '#4E0710' },
   spucke: { base: '#C9BF8C', light: '#F6F1DA', dark: '#8A7F45' },
+  rotz: { base: '#B4BC4C', light: '#F1F5BE', dark: '#69701F' },
 };
 
 interface Blob {
@@ -52,8 +54,13 @@ export class Goo {
   private h = 1;
   private dpr = 1;
   private rng = makeRng(99);
+  /** a maggot that is about to fly, and the one on the glass */
+  private flung: { x: number; y: number; len: number } | null = null;
+  private maggot: Crawler | null = null;
   /** Called when a blob hits the glass (for sound). */
   onSplat?: (kind: GooKind, size: number) => void;
+  /** Called when the maggot is squashed. */
+  onSquash?: () => void;
 
   constructor() {
     this.glass = document.createElement('canvas');
@@ -79,21 +86,28 @@ export class Goo {
   }
 
   get busy(): boolean {
-    return this.blobs.length > 0 || this.drips.length > 0;
+    return this.blobs.length > 0 || this.drips.length > 0 || this.flung !== null || this.maggot !== null;
+  }
+
+  /** A maggot is on the loose. */
+  get crawling(): boolean {
+    return this.maggot !== null;
   }
 
   clearAll(): void {
     this.blobs = [];
     this.drips = [];
+    this.flung = null;
+    this.maggot = null;
     this.gctx.setTransform(1, 0, 0, 1, 0, 0);
     this.gctx.clearRect(0, 0, this.glass.width, this.glass.height);
   }
 
-  /** Shoots goo from a point on the face. power 0..1. */
-  spurt(x: number, y: number, kind: GooKind, count: number, power: number, glassShare = 0.6): void {
+  /** Shoots goo from a point on the face. power 0..1. `spread`: how wide around straight up, in radians. */
+  spurt(x: number, y: number, kind: GooKind, count: number, power: number, glassShare = 0.6, spread = 2.2): void {
     for (let i = 0; i < count; i++) {
       const toGlass = this.rng() < glassShare;
-      const a = -Math.PI / 2 + (this.rng() - 0.5) * 2.2;
+      const a = -Math.PI / 2 + (this.rng() - 0.5) * spread;
       const sp = (60 + this.rng() * 160) * (0.5 + power);
       this.blobs.push({
         x,
@@ -102,7 +116,8 @@ export class Goo {
         vx: Math.cos(a) * sp * 0.6,
         vy: Math.sin(a) * sp * 0.6 - 40,
         vz: toGlass ? 2.1 + this.rng() * 1.6 : 0,
-        r: (kind === 'blood' ? 1.4 : 1.8) + this.rng() * (2.2 + power * 3.2),
+        // a splash: many small drops, now and then a fat one
+        r: 0.9 + this.rng() ** 2.2 * (kind === 'blood' ? 3 : 3.4 + power * 2.6),
         kind,
         toGlass,
         life: 0,
@@ -110,7 +125,41 @@ export class Goo {
     }
   }
 
+  /** Throws a maggot from the face onto the glass. It crawls away by itself. */
+  fling(x: number, y: number, len: number): void {
+    this.flung = { x, y, len };
+  }
+
+  /** Somebody touches the glass: is the maggot under it? Then it is flat now. */
+  squash(x: number, y: number, r = 12): boolean {
+    const m = this.maggot;
+    if (!m?.hit(x, y, r)) return false;
+    this.maggot = null;
+    const [mx, my] = m.at;
+    this.splat(mx, my, m.len * 0.3, 'pus');
+    this.splat(mx + 5, my + 3, m.len * 0.16, 'gruen');
+    this.onSquash?.();
+    return true;
+  }
+
   update(dt: number, proj: Projector): void {
+    if (this.flung) {
+      const { x, y, len } = this.flung;
+      const from = proj.toScreen(x, y);
+      // lands a little higher, where you can watch it
+      const to: [number, number] = [this.w * (0.3 + this.rng() * 0.4), this.h * (0.38 + this.rng() * 0.12)];
+      this.maggot = new Crawler(from, to, len * proj.scale(), Math.min(this.w, this.h) * 0.2, this.rng);
+      this.flung = null;
+    }
+    if (this.maggot) {
+      const flew = this.maggot.landed;
+      if (!this.maggot.update(dt, this.w, this.h)) this.maggot = null;
+      else if (this.maggot.landed) {
+        this.gctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        this.maggot.smear(this.gctx);
+        if (!flew) this.onSplat?.('pus', 20);
+      }
+    }
     const next: Blob[] = [];
     for (const b of this.blobs) {
       b.life += dt;
@@ -148,17 +197,27 @@ export class Goo {
     for (const b of this.blobs) {
       if (b.toGlass && b.z > 0.25) continue;
       const c = GOO_COLORS[b.kind];
-      const ang = Math.atan2(b.vy, b.vx);
+      const r = b.r;
+      // a drop with a slimy tail behind it
+      const tail = r * (1.4 + Math.min(2.6, Math.hypot(b.vx, b.vy) / 70));
+      const drop = (k: number) => {
+        ctx.beginPath();
+        ctx.moveTo(-tail * k, 0);
+        ctx.quadraticCurveTo(-r * 0.9, -r * 0.35 * k, -r * 0.3, -r * 0.92 * k);
+        ctx.arc(0, 0, r * k, -Math.PI * 0.6, Math.PI * 0.6);
+        ctx.quadraticCurveTo(-r * 0.9, r * 0.35 * k, -tail * k, 0);
+        ctx.fill();
+      };
       ctx.save();
       ctx.translate(b.x, b.y);
-      ctx.rotate(ang);
+      ctx.rotate(Math.atan2(b.vy, b.vx));
+      ctx.fillStyle = c.dark;
+      drop(1.12);
       ctx.fillStyle = c.base;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, b.r * 1.5, b.r, 0, 0, Math.PI * 2);
-      ctx.fill();
+      drop(1);
       ctx.fillStyle = c.light;
       ctx.beginPath();
-      ctx.ellipse(-b.r * 0.3, -b.r * 0.35, b.r * 0.5, b.r * 0.28, 0, 0, Math.PI * 2);
+      ctx.ellipse(r * 0.05, -r * 0.4, r * 0.45, r * 0.2, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -174,15 +233,29 @@ export class Goo {
       const grow = 1 + b.z * b.z * 2.4;
       const r = b.r * proj.splatScale() * grow * 0.62;
       const c = GOO_COLORS[b.kind];
+      // wobbles while it flies at you
+      const lump = (k: number) => {
+        ctx.beginPath();
+        for (let i = 0; i < 4; i++) {
+          const a = b.life * 9 + b.r * 7 + i * 1.7;
+          const lr = r * (i ? 0.62 : 0.86) * k;
+          const lx = sx + (i ? Math.cos(a) * r * 0.5 : 0);
+          const ly = sy + (i ? Math.sin(a) * r * 0.5 : 0);
+          ctx.moveTo(lx + lr, ly);
+          ctx.arc(lx, ly, lr, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      };
+      ctx.fillStyle = c.dark;
+      lump(1.09);
       ctx.fillStyle = c.base;
-      ctx.beginPath();
-      ctx.arc(sx, sy, r, 0, Math.PI * 2);
-      ctx.fill();
+      lump(1);
       ctx.fillStyle = c.light;
       ctx.beginPath();
-      ctx.ellipse(sx - r * 0.3, sy - r * 0.35, r * 0.42, r * 0.24, -0.5, 0, Math.PI * 2);
+      ctx.ellipse(sx - r * 0.3, sy - r * 0.4, r * 0.4, r * 0.2, -0.5, 0, Math.PI * 2);
       ctx.fill();
     }
+    this.maggot?.draw(ctx);
   }
 
   private splat(x: number, y: number, r: number, kind: GooKind): void {
@@ -280,6 +353,7 @@ export class Goo {
 
   /** Wipes the glass along a line (css px). Leaves a faint smear, like a real cloth. */
   wipe(x0: number, y0: number, x1: number, y1: number, r = 26): void {
+    this.squash(x1, y1, r * 0.7);
     // bake running drips near the cloth so they can be wiped too
     this.drips = this.drips.filter((d) => {
       const near = Math.hypot(d.x - x1, d.y + d.len / 2 - y1) < r * 2;

@@ -129,3 +129,20 @@ Von dreckig und eklig zu schön: Der Weg dahin ist das Spiel.
 
 Der Mund ist beim Zahnarzt-Schritt ganz nah. Darum wird er scharf gezeichnet und zwischengespeichert:
 Neu gemalt wird nur, was sich geändert hat.
+
+## Das Ekel-Update
+
+Je ekliger, desto besser. Aber gezeichnet, nie wie auf einem Foto.
+
+| Neu | Wie es aussieht | Warum so |
+|---|---|---|
+| Eiter-Wurst | Kommt wie Zahnpasta aus der Tube, legt sich in Schlingen und rutscht langsam runter. Das letzte Stück ist blutig | Man sieht, wie viel drin war |
+| Eiter-Sieb | Zehn Löcher, aus jedem ein Wurm. Danach bleiben die leeren Löcher | Viele kleine Löcher sind schlimmer als ein großes |
+| Made | Schaut aus dem Loch und wackelt. Draußen krabbelt sie über den Spiegel und zieht eine Schleimspur | Etwas, das lebt, ist am ekligsten |
+| Rotznase | Der Popel hängt bis zur Lippe, am anderen Nasenloch geht eine Rotzblase auf und zu | Man sieht es schon beim Hinsetzen |
+| Niesen | Erst kitzelt es, dann ist der ganze Spiegel voll | Wer zu schnell zieht, lacht trotzdem |
+| Eiter-Glas | Steht neben den Werkzeugen und füllt sich | Man will sehen, was rauskam |
+| Guckloch | Ist der Spiegel voll, reibt eine Hand beim nächsten Pickel ein Loch frei | Das Eklige soll nie die Sicht nehmen |
+
+Liegt der Eiter still, macht das Spiel ein Bild davon. So muss es ihn nicht jedes Mal neu malen.
+Wer am Handy „weniger Bewegung“ einstellt: Bei ihm fällt die Made einfach runter.

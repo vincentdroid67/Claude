@@ -1,7 +1,8 @@
 // Daily tasks: three a day, always doable with today's customers and what you own.
 
 import { makeRng, shuffle } from './rng';
-import type { Customer } from './customer';
+import { isSpot, type Customer } from './customer';
+import { ML } from './jar';
 import type { CounterKey, Counters, Quest } from './save';
 
 export interface QuestDef {
@@ -24,11 +25,15 @@ const countKind = (ctx: QuestContext, kinds: string[]) => ctx.customers.reduce((
 const ownsAny = (ctx: QuestContext, ids: string[]) => ids.some((id) => ctx.owned.includes(id));
 
 export const QUESTS: QuestDef[] = [
-  { id: 'sauber', key: 'cleanPops', reward: 15, text: (t) => `Drück ${t} Pickel sauber aus.`, target: (c) => Math.min(8, Math.floor(c.customers.reduce((n, x) => n + x.pimples.length, 0) * 0.6)) || null },
+  { id: 'sauber', key: 'cleanPops', reward: 15, text: (t) => `Drück ${t} Pickel sauber aus.`, target: (c) => Math.min(8, Math.floor(c.customers.reduce((n, x) => n + x.pimples.filter(isSpot).length, 0) * 0.6)) || null },
   { id: 'mitesser', key: 'mitesser', reward: 10, text: (t) => (t === 1 ? 'Zieh 1 Mitesser raus.' : `Zieh ${t} Mitesser raus.`), target: (c) => Math.min(3, countKind(c, ['mitesser'])) || null },
   { id: 'beule', key: 'beulen', reward: 10, text: () => 'Knack eine dicke Beule.', target: (c) => (countKind(c, ['beule', 'riesig']) > 0 ? 1 : null) },
   { id: 'riesig', key: 'riesig', reward: 15, text: () => 'Knack einen Riesen-Pickel.', target: (c) => (countKind(c, ['riesig']) > 0 ? 1 : null) },
   { id: 'zyste', key: 'zysten', reward: 15, text: () => 'Hol eine Zyste raus.', target: (c) => (countKind(c, ['zyste']) > 0 ? 1 : null) },
+  { id: 'sieb', key: 'siebe', reward: 15, text: () => 'Drück ein Eiter-Sieb leer.', target: (c) => (countKind(c, ['sieb']) > 0 ? 1 : null) },
+  { id: 'made', key: 'maden', reward: 15, text: () => 'Hol eine Made lebend raus.', target: (c) => (countKind(c, ['made']) > 0 ? 1 : null) },
+  { id: 'popel', key: 'popel', reward: 10, text: () => 'Zieh einen Popel raus. Niesen verboten!', target: (c) => (countKind(c, ['popel']) > 0 ? 1 : null) },
+  { id: 'eiter', key: 'eiter', reward: 10, text: (t) => `Sammle ${t} ml Eiter im Glas.`, target: (c) => Math.floor((c.customers.reduce((n, x) => n + x.pimples.reduce((m, p) => m + ML[p.kind], 0), 0) * 0.7) / 10) * 10 || null },
   { id: 'haare', key: 'haare', reward: 10, text: (t) => (t === 1 ? 'Zieh 1 Haar mit der Pinzette.' : `Zieh ${t} Haare mit der Pinzette.`), target: (c) => Math.min(2, countKind(c, ['haar'])) || null },
   { id: 'kuesse', key: 'kisses', reward: 15, text: (t) => `Sammle ${t} Küsse.`, target: (c) => (c.day >= 2 ? 6 : 4) },
   { id: 'perfekt', key: 'threeKiss', reward: 15, text: () => 'Hol einmal 3 Küsse.', target: () => 1 },

@@ -1,10 +1,11 @@
 // The sticker album: things you did at least once, or often.
 
 import { REGULARS } from '../data/regulars';
+import { JAR } from './jar';
 import type { SaveData } from './save';
 import { genitive } from './words';
 
-export type Glyph = 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book' | 'mask' | 'strip' | 'brow' | 'face' | 'door' | 'rocket' | 'tooth' | 'leaf';
+export type Glyph = 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book' | 'mask' | 'strip' | 'brow' | 'face' | 'door' | 'rocket' | 'tooth' | 'leaf' | 'sieve' | 'maggot' | 'nose' | 'jar';
 
 export interface Sticker {
   id: string;
@@ -42,6 +43,11 @@ export const STICKERS: Sticker[] = [
   { id: 'zahnfee', name: 'Zahnfee', hint: 'Mach dreckige Zähne ganz weiß.', glyph: 'tooth', color: '#BFE0E8', has: (s) => s.totals.teeth >= 1 },
   { id: 'zaehne-10', name: 'Strahle-Lächeln', hint: 'Mach bei 10 Kundinnen die Zähne weiß.', glyph: 'tooth', color: '#8CB4E8', has: (s) => s.totals.teeth >= 10 },
   { id: 'essensreste', name: 'Noch was vom Mittag?', hint: 'Zieh 25 Essensreste zwischen Zähnen raus.', glyph: 'leaf', color: '#E6D29A', has: (s) => s.totals.bits >= 25 },
+  { id: 'sieb', name: 'Schweizer Käse', hint: 'Drück ein Eiter-Sieb leer.', glyph: 'sieve', color: '#F2C57C', has: (s) => s.totals.siebe >= 1 },
+  { id: 'made', name: 'Da lebt was!', hint: 'Hol eine Made lebend aus einem Pickel.', glyph: 'maggot', color: '#A6E8C6', has: (s) => s.totals.maden >= 1 },
+  { id: 'popel', name: 'Nasenbohrerin', hint: 'Zieh 5 Popel raus, ohne dass jemand niest.', glyph: 'nose', color: '#A9CBFF', has: (s) => s.totals.popel >= 5 },
+  { id: 'glas', name: 'Volles Glas', hint: 'Mach ein ganzes Eiter-Glas voll.', glyph: 'jar', color: '#F4B6C2', has: (s) => s.totals.eiter >= JAR },
+  { id: 'glas-10', name: 'Eiter-Königin', hint: 'Mach 10 Eiter-Gläser voll.', glyph: 'jar', color: '#C9A2E0', has: (s) => s.totals.eiter >= JAR * 10 },
   // the make-up
   { id: 'erster-kuss', name: 'Erster Kuss', hint: 'Bekomm deinen ersten Kuss.', glyph: 'kiss', color: '#F7D2D9', has: (s) => s.totals.kisses >= 1 },
   { id: 'kuesse-100', name: '100 Küsse', hint: 'Sammle 100 Küsse.', glyph: 'kiss', color: '#E87A93', has: (s) => s.totals.kisses >= 100 },

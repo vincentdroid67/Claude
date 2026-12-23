@@ -244,6 +244,36 @@ export function sfxSteam(): void {
 }
 
 /** A hair comes out (or snaps). */
+/** Ha … haaa … */
+export function sfxSniff(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  noiseBurst(c, t, { type: 'bandpass', freq: 700, q: 1.4, peak: 0.16, attack: 0.16, decay: 0.08, sweepTo: 1700 });
+  noiseBurst(c, t + 0.3, { type: 'bandpass', freq: 800, q: 1.4, peak: 0.24, attack: 0.22, decay: 0.08, sweepTo: 2300 });
+}
+
+/** … tschi! */
+export function sfxSneeze(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  noiseBurst(c, t, { type: 'highpass', freq: 3200, q: 0.7, peak: 0.4, attack: 0.008, decay: 0.07 });
+  tone(c, t + 0.03, 420, { type: 'sawtooth', peak: 0.12, attack: 0.01, decay: 0.24, to: 190 });
+  noiseBurst(c, t + 0.05, { type: 'bandpass', freq: 2100, q: 0.6, peak: 0.75, attack: 0.012, decay: 0.34, sweepTo: 500 });
+  noiseBurst(c, t + 0.2, { type: 'lowpass', freq: 900, q: 3, peak: 0.4, attack: 0.02, decay: 0.3, sweepTo: 200 });
+}
+
+/** Something soft under your finger bursts. */
+export function sfxSquash(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  noiseBurst(c, t, { type: 'highpass', freq: 2400, q: 1, peak: 0.3, attack: 0.002, decay: 0.05 });
+  noiseBurst(c, t + 0.02, { type: 'lowpass', freq: 1500, q: 4, peak: 0.65, attack: 0.006, decay: 0.24, sweepTo: 160 });
+  tone(c, t, 240, { peak: 0.3, attack: 0.003, decay: 0.14, to: 60 });
+}
+
 export function sfxPluck(snapped = false): void {
   const c = ready();
   if (!c) return;
