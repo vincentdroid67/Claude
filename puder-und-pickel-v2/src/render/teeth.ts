@@ -21,8 +21,16 @@ export function sheet(x: number, y: number, w: number, h: number, q = Q): Canvas
   return ctx;
 }
 
-const rowSheet = () => sheet(-HALF, V0, HALF * 2, V1 - V0);
-const lay = (ctx: CanvasRenderingContext2D, from: CanvasRenderingContext2D) => ctx.drawImage(from.canvas, -HALF, V0, HALF * 2, V1 - V0);
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  q: number;
+}
+const ROW: Box = { x: -HALF, y: V0, w: HALF * 2, h: V1 - V0, q: Q };
+const rowSheet = (b = ROW) => sheet(b.x, b.y, b.w, b.h, b.q);
+const lay = (ctx: CanvasRenderingContext2D, from: CanvasRenderingContext2D, b = ROW) => ctx.drawImage(from.canvas, b.x, b.y, b.w, b.h);
 
 /** Width and length of the teeth, from the middle outwards. */
 const UPPER: Pt[] = [[9.7, 14], [7.7, 12.7], [8, 13.8], [7.1, 12.2], [6.8, 11.4]];
@@ -38,16 +46,20 @@ interface Tooth {
   pointed: boolean;
 }
 
-/** Dirt or colour on a row of teeth. It goes where you rub. */
+/** Dirt or colour on a row of teeth, or in an ear. It goes where you rub. */
 export class Film {
-  private ctx = rowSheet();
+  private ctx: CanvasRenderingContext2D;
   private spots: { x: number; v: number; left: number }[];
   /** the last bit fades away by itself */
   private fading = 1;
   /** goes up with every change */
   version = 1;
 
-  constructor(spots: readonly Pt[]) {
+  constructor(
+    spots: readonly Pt[],
+    private box = ROW,
+  ) {
+    this.ctx = rowSheet(box);
     this.spots = spots.map(([x, v]) => ({ x, v, left: 1 }));
   }
 
@@ -100,7 +112,7 @@ export class Film {
     ctx.save();
     ctx.globalAlpha = this.fading;
     ctx.globalCompositeOperation = how;
-    lay(ctx, this.ctx);
+    lay(ctx, this.ctx, this.box);
     ctx.restore();
   }
 }

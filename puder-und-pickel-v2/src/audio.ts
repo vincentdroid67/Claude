@@ -232,6 +232,18 @@ export function sfxPaper(): void {
   noiseBurst(c, c.currentTime, { type: 'bandpass', freq: 3000, q: 0.8, peak: 0.1, attack: 0.01, decay: 0.16, sweepTo: 1800 });
 }
 
+/** Hoo, hoo-hoo: the night shift begins. */
+export function sfxOwl(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime + 0.15;
+  for (const [at, f, len] of [[0, 392, 0.42], [0.62, 370, 0.16], [0.86, 392, 0.62]]) {
+    tone(c, t + at, f, { peak: 0.24, attack: 0.07, decay: len, to: f * 0.9 });
+    tone(c, t + at, f * 2, { type: 'triangle', peak: 0.03, attack: 0.07, decay: len * 0.7, to: f * 1.8 });
+    noiseBurst(c, t + at, { type: 'bandpass', freq: f * 2, q: 2.5, peak: 0.035, attack: 0.06, decay: len * 0.7 });
+  }
+}
+
 let lastSteam = 0;
 
 /** Soft hiss while the hot towel steams the skin. */
@@ -403,4 +415,22 @@ export function sfxPling(): void {
     tone(c, c.currentTime + i * 0.075, f, { peak: 0.14, attack: 0.002, decay: 0.5 });
     tone(c, c.currentTime + i * 0.075, f * 2, { peak: 0.05, attack: 0.002, decay: 0.3 });
   });
+}
+
+// ------------------------------------------------------------------ in the ear
+
+/** The plug comes out: plopp! */
+export function sfxCork(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  tone(c, t, 160, { peak: 0.75, attack: 0.004, decay: 0.13, to: 720 });
+  noiseBurst(c, t + 0.02, { type: 'lowpass', freq: 900, q: 4, peak: 0.5, attack: 0.004, decay: 0.22, sweepTo: 240 });
+}
+
+/** Six little legs on glass. */
+export function sfxSkitter(): void {
+  const c = often('skitter', 150);
+  if (!c) return;
+  for (let i = 0; i < 4; i++) tone(c, c.currentTime + i * 0.034 + Math.random() * 0.01, 2600 + Math.random() * 1900, { type: 'square', peak: 0.03, attack: 0.001, decay: 0.012 });
 }

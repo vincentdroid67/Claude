@@ -1,6 +1,7 @@
 // The mirror: draws the reflection of the room, the customer, the make-up and the goo.
 
 import {
+  artOf,
   buildFace,
   drawBack,
   drawSkin,
@@ -16,16 +17,18 @@ import {
 } from './face';
 import { PaintLayers } from './paint';
 import { PimpleSim } from './pimples';
-import { Goo, type Projector } from './goo';
+import { Goo, fillWith, type Projector } from './goo';
 import { Steam } from './steam';
 import { Care } from './care';
 import { Dental } from './dental';
+import { Ear } from './ear';
 import { drawRunnyNose } from './snot';
 import { drawStrays } from './strays';
-import { DEFAULT_ROOM, drawRoomItems, type Room } from './room';
-import { Weather, drawStreet, drawWindow } from './window';
+import { DEFAULT_ROOM, LAMPS, drawRoomItems, type Room } from './room';
+import { NIGHT_BLUE, Weather, drawStreet, drawWindow } from './window';
 import { rgba } from '../game/color';
 import type { Customer } from '../game/customer';
+import { MONSTERS } from '../data/monsters';
 import { clamp, lerp } from './geom';
 
 const CACHE_X = -40;
@@ -34,8 +37,8 @@ const CACHE_W = 480;
 const CACHE_H = 660;
 /** below this line in face space there are no eyes and lashes */
 const EYES_END = 276;
-/** where a picture has to begin so that a headband fits in (face space) */
-const BAND_TOP = 22;
+/** Where a picture has to begin so that everything on her head fits in (face space). Nothing special: undefined. */
+const headTop = (look: Look): number | undefined => artOf(look)?.top ?? (look.band ? 22 : undefined);
 
 function canvas(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -43,6 +46,8 @@ function canvas(w: number, h: number): HTMLCanvasElement {
   c.height = Math.max(1, Math.round(h));
   return c;
 }
+
+const slimeOf = (c: Customer | null) => (c?.look.monster ? MONSTERS[c.look.monster]?.slime : undefined);
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
@@ -69,6 +74,8 @@ export class Stage implements Projector {
   care: Care | null = null;
   /** dirty teeth, for customers who show them */
   teeth: Dental | null = null;
+  /** a blocked ear, it has its own close-up */
+  ear: Ear | null = null;
   readonly goo = new Goo();
   readonly steam = new Steam();
   markers = false;
@@ -143,13 +150,19 @@ export class Stage implements Projector {
 
   homeCam(): { x: number; y: number; z: number } {
     const tall = this.h / this.base;
-    // a headband needs some room at the top
-    const bottom = this.geo?.look.band ? Math.min(532, BAND_TOP + tall) : 532;
+    // a headband or a hat needs some room at the top
+    const top = this.geo && headTop(this.geo.look);
+    const bottom = top === undefined || top === null ? 532 : Math.min(532, top + tall);
     return { x: 200, y: bottom - tall / 2, z: 1 };
   }
 
+  /** Through which camera you look: at the face, or at the ear. */
+  private get eye(): { x: number; y: number; s: number } {
+    return this.ear?.view ? Ear.camera(this.w, this.h) : { x: this.cam.x, y: this.cam.y, s: this.base * this.cam.z };
+  }
+
   scale(): number {
-    return this.base * this.cam.z;
+    return this.eye.s;
   }
 
   splatScale(): number {
@@ -157,13 +170,14 @@ export class Stage implements Projector {
   }
 
   toScreen(x: number, y: number): [number, number] {
-    const s = this.scale();
-    return [(x - this.cam.x) * s + this.w / 2, (y - this.cam.y) * s + this.h / 2];
+    const e = this.eye;
+    return [(x - e.x) * e.s + this.w / 2, (y - e.y) * e.s + this.h / 2];
   }
 
+  /** From the mirror to the face, or to the ear while you see that. */
   toFace(sx: number, sy: number): [number, number] {
-    const s = this.scale();
-    return [(sx - this.w / 2) / s + this.cam.x, (sy - this.h / 2) / s + this.cam.y];
+    const e = this.eye;
+    return [(sx - this.w / 2) / e.s + e.x, (sy - this.h / 2) / e.s + e.y];
   }
 
   zoomTo(x: number, y: number, z: number, dur = 0.45): void {
@@ -188,11 +202,13 @@ export class Stage implements Projector {
 
   setCustomer(c: Customer | null): void {
     this.customer = c;
+    fillWith(slimeOf(c));
     this.geo = c ? buildFace(c.look) : null;
     this.paint = null;
     this.pimples = null;
     this.care = null;
     this.teeth = null;
+    this.ear = null;
     this.expr = { ...NEUTRAL };
     this.goo.clearAll();
     this.steam.clear();
@@ -218,6 +234,7 @@ export class Stage implements Projector {
     this.pimples = new PimpleSim(this.customer.pimples, this.goo, this.customer.scars, this.calm);
     this.care = new Care(this.geo, this.customer, this.calm);
     this.teeth = this.customer.look.smile ? new Dental(this.geo, this.goo, this.calm) : null;
+    this.ear = this.customer.ear ? new Ear(this.geo, this.calm) : null;
   }
 
   /** The skin step is over: what still falls or is held up is gone (else it freezes in the mirror). */
@@ -276,7 +293,7 @@ export class Stage implements Projector {
     const st = canvas(w * dpr, h * dpr);
     const out = st.getContext('2d')!;
     out.scale(dpr, dpr);
-    drawStreet(out, w, h, this.room.view);
+    drawStreet(out, w, h, this.room.view, this.room.night);
     this.street = st;
     this.weather = new Weather(w, h, this.room.view);
 
@@ -297,7 +314,16 @@ export class Stage implements Projector {
     ctx.fillStyle = 'rgba(255,240,210,0.06)';
     ctx.fillRect(w * 0.82, 0, 4, h);
     drawWindow(ctx, w, h, this.room.view, this.room.wall[0]);
-    drawRoomItems(ctx, w, h, this.room.items);
+    const { items, night } = this.room;
+    drawRoomItems(ctx, w, h, night ? items.filter((i) => !LAMPS.includes(i)) : items);
+    if (night) {
+      // only the lamps are still on. You can look out of the window as before.
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.fillStyle = rgba(NIGHT_BLUE, 0.3);
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalCompositeOperation = 'source-over';
+      drawRoomItems(ctx, w, h, items.filter((i) => LAMPS.includes(i)));
+    }
     // warm light from the bulbs
     const warm = ctx.createRadialGradient(w * 0.5, -h * 0.1, 10, w * 0.5, -h * 0.1, h * 0.9);
     warm.addColorStop(0, rgba(this.room.light, 0.28));
@@ -390,7 +416,7 @@ export class Stage implements Projector {
       }
     }
     this.onTick?.(dt);
-    if (this.pimples?.busy || this.care?.busy || this.teeth?.busy) animating = true;
+    if (this.pimples?.busy || this.care?.busy || this.teeth?.busy || this.ear?.busy) animating = true;
     if (this.goo.busy) {
       this.goo.update(dt, this);
       animating = true;
@@ -443,12 +469,14 @@ export class Stage implements Projector {
   private drawFront(ctx: CanvasRenderingContext2D): void {
     const { w, h, dpr } = this;
     const g = this.geo;
-    if (g && this.cacheBack && this.cacheFront) {
-      const s = this.scale();
+    const ear = this.ear?.view ?? 0;
+    if (g && this.cacheBack && this.cacheFront && ear < 1) {
+      const s = this.base * this.cam.z;
       ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (w / 2 - this.cam.x * s), dpr * (h / 2 - this.cam.y * s));
       setPixelScale(dpr * s);
       const expr = this.currentExpression();
       ctx.drawImage(this.cacheBack, CACHE_X, CACHE_Y, CACHE_W, CACHE_H);
+      this.ear?.drawSmall(ctx, g);
       // close to the mouth you do not see them, that saves time
       const eyes = this.cam.y - h / 2 / s < EYES_END;
       if (eyes) {
@@ -465,14 +493,16 @@ export class Stage implements Projector {
       this.pimples?.drawOver(ctx);
       this.care?.drawOver(ctx);
       this.teeth?.drawOver(ctx);
-      this.goo.drawFace(ctx);
+      if (!ear) this.goo.drawFace(ctx);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (ear) this.ear!.draw(ctx, w, h, dpr);
     if (this.glare) ctx.drawImage(this.glare, 0, 0, w, h);
     this.goo.drawGlass(ctx, this);
     this.steam.draw(ctx);
     this.care?.drawGlass(ctx, w, h);
     this.teeth?.bowl?.draw(ctx, w, h);
+    this.ear?.pad?.draw(ctx, w, h);
     this.overlay?.(ctx);
   }
 
@@ -490,6 +520,7 @@ export class Stage implements Projector {
     frameHead(ctx, g, size);
     drawBack(ctx, g);
     drawSkin(ctx, g);
+    this.ear?.drawSmall(ctx, g);
     const expr = this.paint ? { ...NEUTRAL, eyes: 'open' as const } : NEUTRAL;
     drawEyes(ctx, g, expr);
     drawBrows(ctx, g, expr);
@@ -506,7 +537,7 @@ export class Stage implements Projector {
 
 /** The whole head in a square picture: from the hair, or what sits on it, down to the chin. */
 function frameHead(ctx: CanvasRenderingContext2D, g: FaceGeo, size: number): void {
-  const top = g.look.band ? BAND_TOP : 46;
+  const top = headTop(g.look) ?? 46;
   const tall = 436 - top;
   const k = size / tall;
   ctx.setTransform(k, 0, 0, k, (tall / 2 - 200) * k, -top * k);
@@ -523,7 +554,7 @@ export function quickPortrait(c: Customer, size: number, wall: [string, string] 
   bg.addColorStop(1, wall[1]);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, size, size);
-  if (whole) frameHead(ctx, g, size);
+  if (whole || c.look.monster) frameHead(ctx, g, size);
   else {
     const k = size / 330;
     ctx.setTransform(k, 0, 0, k, -35 * k, -30 * k);
@@ -532,6 +563,9 @@ export function quickPortrait(c: Customer, size: number, wall: [string, string] 
   drawBack(ctx, g);
   drawSkin(ctx, g);
   if (c.look.smile) new Dental(g, null, true).draw(ctx);
+  if (c.ear) new Ear(g, true).drawSmall(ctx, g);
+  const slime = slimeOf(c);
+  if (slime) fillWith(slime);
   // pimples as small red dots so you can see the skin is bad
   for (const p of c.pimples) {
     if (p.kind === 'haar' && !p.bump) continue;
@@ -547,6 +581,7 @@ export function quickPortrait(c: Customer, size: number, wall: [string, string] 
     ctx.arc(p.x, p.y, p.size * 2.2, 0, Math.PI * 2);
     ctx.fill();
   }
+  if (slime) fillWith();
   drawEyes(ctx, g, NEUTRAL);
   drawBrows(ctx, g, NEUTRAL);
   drawStrays(ctx, c.strays ?? [], c.look.browColor);

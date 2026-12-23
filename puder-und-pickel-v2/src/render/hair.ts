@@ -29,7 +29,7 @@ function tones(g: FaceGeo) {
 }
 
 /** Drop shadow of hair falling on the face. */
-function withShadow(ctx: CanvasRenderingContext2D, fn: () => void): void {
+export function withShadow(ctx: CanvasRenderingContext2D, fn: () => void): void {
   ctx.save();
   ctx.shadowColor = 'rgba(45,15,10,0.38)';
   ctx.shadowBlur = px(7);
@@ -39,7 +39,7 @@ function withShadow(ctx: CanvasRenderingContext2D, fn: () => void): void {
   ctx.restore();
 }
 
-function strokeStrands(ctx: CanvasRenderingContext2D, lines: Pt[][], color: string, width: number): void {
+export function strokeStrands(ctx: CanvasRenderingContext2D, lines: Pt[][], color: string, width: number): void {
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
   ctx.lineCap = 'round';
@@ -47,7 +47,7 @@ function strokeStrands(ctx: CanvasRenderingContext2D, lines: Pt[][], color: stri
 }
 
 /** Paper-cut shading: dark shape, then the shape moved toward the light in the base colour. */
-function paperFill(ctx: CanvasRenderingContext2D, shape: Path2D, base: string, dark: string, dx = -5, dy = -6): void {
+export function paperFill(ctx: CanvasRenderingContext2D, shape: Path2D, base: string, dark: string, dx = -5, dy = -6): void {
   ctx.fillStyle = dark;
   ctx.fill(shape);
   ctx.save();

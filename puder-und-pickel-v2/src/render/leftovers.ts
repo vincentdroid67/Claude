@@ -126,35 +126,11 @@ export const crumbColor = (): string => [TARTAR.base, TARTAR.light, TARTAR.dark]
 
 const SHOW_SECONDS = 2.8;
 
-/** The bowl she spat into, held up to the mirror. */
-export class Bowl {
-  private t = 0;
-  private bits: { kind: BitKind; x: number; y: number; turn: number }[];
-  private bubbles: { x: number; y: number; r: number }[] = [];
-  private crumbs: { x: number; y: number; r: number; color: string }[] = [];
+/** Held up to the mirror for a moment, so you can have a good look. */
+export abstract class HeldUp {
+  protected t = 0;
 
-  constructor(
-    kinds: readonly BitKind[],
-    private calm: boolean,
-  ) {
-    const inside = (share: number): Pt => {
-      const [a, d] = [Math.random() * Math.PI * 2, Math.sqrt(Math.random()) * share];
-      return [Math.cos(a) * d * 31, Math.sin(a) * d * 11];
-    };
-    this.bits = kinds.map((kind, i) => {
-      const a = (i / kinds.length) * Math.PI * 2 + 0.5;
-      return { kind, x: Math.cos(a) * 17, y: Math.sin(a) * 5.4, turn: a * 2 };
-    });
-    for (let i = 0; i < 46; i++) {
-      const rim = i % 3 ? 1 : 0.5;
-      const a = Math.random() * Math.PI * 2;
-      this.bubbles.push({ x: Math.cos(a) * 30 * rim, y: Math.sin(a) * 10.4 * rim, r: 0.7 + Math.random() * 1.7 });
-    }
-    for (let i = 0; i < 26; i++) {
-      const [x, y] = inside(0.9);
-      this.crumbs.push({ x, y, r: 0.4 + Math.random() * 0.8, color: crumbColor() });
-    }
-  }
+  constructor(protected calm: boolean) {}
 
   get done(): boolean {
     return this.t >= SHOW_SECONDS + 0.6;
@@ -175,7 +151,6 @@ export class Bowl {
     const come = clamp(t / 0.35, 0, 1);
     const go = clamp((t - SHOW_SECONDS) / 0.5, 0, 1);
     const k = (Math.min(w * 0.86, 340) / 78) * (calm ? 1 : 0.3 + 0.7 * (1 - (1 - come) ** 3) + 0.07 * Math.sin(come * Math.PI));
-    const slosh = calm ? 0 : Math.sin(t * 5) * 0.05 * (1 - come * 0.4);
     ctx.save();
     ctx.globalAlpha = (calm ? come : 1) * (1 - go);
     ctx.translate(w / 2, h * 0.52 + go * go * h * 0.5);
@@ -183,6 +158,44 @@ export class Bowl {
     ctx.shadowColor = 'rgba(20,10,10,0.5)';
     ctx.shadowBlur = px(6);
     ctx.shadowOffsetY = px(3);
+    this.paint(ctx, come);
+    ctx.restore();
+  }
+
+  /** Around (0, 0), about 78 units wide. The first thing that is painted gets a shadow. come: 0 .. 1 while it arrives */
+  protected abstract paint(ctx: CanvasRenderingContext2D, come: number): void;
+}
+
+/** The bowl she spat into. */
+export class Bowl extends HeldUp {
+  private bits: { kind: BitKind; x: number; y: number; turn: number }[];
+  private bubbles: { x: number; y: number; r: number }[] = [];
+  private crumbs: { x: number; y: number; r: number; color: string }[] = [];
+
+  constructor(kinds: readonly BitKind[], calm: boolean) {
+    super(calm);
+    const inside = (share: number): Pt => {
+      const [a, d] = [Math.random() * Math.PI * 2, Math.sqrt(Math.random()) * share];
+      return [Math.cos(a) * d * 31, Math.sin(a) * d * 11];
+    };
+    this.bits = kinds.map((kind, i) => {
+      const a = (i / kinds.length) * Math.PI * 2 + 0.5;
+      return { kind, x: Math.cos(a) * 17, y: Math.sin(a) * 5.4, turn: a * 2 };
+    });
+    for (let i = 0; i < 46; i++) {
+      const rim = i % 3 ? 1 : 0.5;
+      const a = Math.random() * Math.PI * 2;
+      this.bubbles.push({ x: Math.cos(a) * 30 * rim, y: Math.sin(a) * 10.4 * rim, r: 0.7 + Math.random() * 1.7 });
+    }
+    for (let i = 0; i < 26; i++) {
+      const [x, y] = inside(0.9);
+      this.crumbs.push({ x, y, r: 0.4 + Math.random() * 0.8, color: crumbColor() });
+    }
+  }
+
+  protected paint(ctx: CanvasRenderingContext2D, come: number): void {
+    const { t, calm } = this;
+    const slosh = calm ? 0 : Math.sin(t * 5) * 0.05 * (1 - come * 0.4);
     // steel, like at the dentist
     const steel = ctx.createLinearGradient(-38, 0, 38, 0);
     steel.addColorStop(0, '#8E969E');
@@ -232,7 +245,6 @@ export class Bowl {
     ctx.restore();
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
     ctx.fill(ellipse(-23, 13, 1.8, 6.5, 0.35));
-    ctx.restore();
   }
 }
 

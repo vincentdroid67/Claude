@@ -69,6 +69,8 @@ export interface Customer {
   strays?: Stray[];
   /** the nose is full of tiny blackheads */
   pores?: boolean;
+  /** one ear is blocked */
+  ear?: boolean;
   /** in a hurry: seconds you have */
   timeLimit?: number;
   /** a regular customer: which part of her story this is */
@@ -278,11 +280,28 @@ export function withTeeth(day: number, customers: Customer[], seedBase: number):
   return customers.map((c, i) => (chosen.includes(i) ? dirtyTeeth(c) : c));
 }
 
+/** Money for an ear that hears again. */
+const EAR_PAY = 10;
+
+export function dirtyEar(c: Customer): Customer {
+  return { ...c, ear: true, reqs: [...c.reqs, { kind: 'ear' }], pay: c.pay + EAR_PAY };
+}
+
+/** From day 2 on somebody with a blocked ear comes on most days. Never in a hurry, not together with the teeth, and a headscarf stays on. */
+export function withEar(day: number, customers: Customer[], seedBase: number): Customer[] {
+  if (day < 2) return customers;
+  const r = makeRng((seedBase * 419 + day * 6007) >>> 0);
+  const able = shuffle(r, customers.map((_, i) => i)).filter((i) => customers[i].trait !== 'eilig' && !customers[i].look.smile && customers[i].look.hair !== 'kopftuch');
+  if (!able.length || (day > 2 && chance(r, 0.2))) return customers;
+  able.sort((a, b) => Number(customers[a].reqs.length > 5) - Number(customers[b].reqs.length > 5));
+  return customers.map((c, i) => (i === able[0] ? dirtyEar(c) : c));
+}
+
 /** Boogers are not pimples. */
 export const isSpot = (p: { kind: PimpleKind }): boolean => p.kind !== 'popel';
 
 /** Turns a pimple into something worse, or finds a free place for it. Not where the mouth opens. */
-function plant(c: Customer, r: Rng, kind: PimpleKind, size: number): Customer {
+export function plant(c: Customer, r: Rng, kind: PimpleKind, size: number): Customer {
   const room = size * 1.2 + 14;
   const spots = shuffle(r, pimpleSpots(c.look))
     .filter((s) => s.zone === 'wange' || s.zone === 'stirn')

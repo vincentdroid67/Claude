@@ -363,6 +363,32 @@ button:disabled {
 .logo.write .logo-sub {
   animation: fade 0.5s 1.5s both;
 }
+/* only squeezing: the number above, the jars stand on the windowsill */
+.score {
+  inset: 0 24% 42.5% 6%;
+  justify-content: flex-end;
+  transform: none;
+}
+.score .logo-text {
+  flex: 1;
+  justify-content: center;
+  font-size: clamp(38px, min(16vw, 10dvh), 70px);
+  white-space: nowrap;
+  transform: rotate(-6deg);
+}
+/* five next to each other, the next ones on top of them */
+.jars {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: center;
+  width: 100%;
+  margin-bottom: -5px;
+}
+.jars svg {
+  flex: 0 0 20%;
+  margin-top: -6px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+}
 @keyframes write {
   from {
     clip-path: inset(0 100% 0 0);
@@ -455,6 +481,23 @@ button:disabled {
   color: #fff;
   background: var(--cherry);
   border-color: var(--cherry-d);
+}
+
+/* the night shift: dark paper, light of the moon */
+.btn.night-btn {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  color: #fff3c9;
+  background: #27356b;
+  border-color: #0f1737;
+  box-shadow: 0 3px 0 #0f1737;
+}
+.moon svg {
+  display: block;
+  width: 28px;
+  height: 28px;
 }
 
 .title-table,
@@ -743,6 +786,10 @@ button:disabled {
   justify-content: center;
   gap: 12px;
 }
+/* everybody is done: no hint below the notes */
+.book.over {
+  inset: 14px 14px 10px;
+}
 .appt {
   pointer-events: auto;
   position: relative;
@@ -835,6 +882,24 @@ button:disabled {
   .appt-pay {
     grid-column: 1 / -1;
   }
+  /* monsters are very old, with long names: at night the time stands in front of the money */
+  .appt.night .appt-name {
+    grid-column: 1 / -1;
+  }
+  .appt.night .appt-time,
+  .appt.night .appt-pay {
+    order: 1;
+    grid-column: auto;
+  }
+  .appt .stamp {
+    left: 2px;
+    padding: 2px 5px 3px;
+    font-size: 14px;
+  }
+  .appt .stamp .kiss {
+    width: 16px;
+    height: 11px;
+  }
   .appt .trait-tape {
     top: -14px;
   }
@@ -847,6 +912,19 @@ button:disabled {
 }
 .appt.done .appt-face {
   filter: saturate(0.85);
+}
+.appt.night {
+  color: #fff3c9;
+  background: #2c3a72;
+}
+.appt.night::before {
+  background: rgba(247, 231, 180, 0.62);
+}
+.appt.night .appt-time {
+  color: #c9d2f2;
+}
+.appt.night.done {
+  background: #3c4570;
 }
 .appt.next {
   animation: nudge 2.4s 1s ease-in-out infinite;

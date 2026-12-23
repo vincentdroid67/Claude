@@ -6,7 +6,7 @@ import { rgba, mix, darken } from '../game/color';
 import { type Pt, circle, clamp, ellipse, lerp } from './geom';
 import { ribbon, px } from './face';
 import { makeRng } from '../game/rng';
-import { GOO_COLORS, type Goo, type GooKind } from './goo';
+import { GOO_COLORS, slimed, type Goo, type GooKind } from './goo';
 import { drawStrand, type Strand } from './pus';
 import { drawMaggot, wriggle } from './maggot';
 import { drawRunnyNose, drawString } from './snot';
@@ -149,7 +149,7 @@ const pusOf = (k: PimpleKind): GooKind => (k === 'riesig' ? 'gruen' : k === 'pop
 /** These are pulled out, not squeezed. */
 export const isPulled = (k: PimpleKind): boolean => k === 'haar' || k === 'popel';
 
-const SEBUM: WormColors = { ...GOO_COLORS.sebum, tip: '#3B2A1C' };
+const sebum = (): WormColors => ({ ...GOO_COLORS.sebum, tip: '#3B2A1C' });
 /** What comes out of a cyst: thick, white and cheesy. */
 const KERATIN: WormColors = { base: '#F1EAD6', light: '#FFFDF5', dark: '#C4B793', tip: null };
 const HAIR = '#2B1E18';
@@ -450,7 +450,7 @@ export class PimpleSim {
     p.residue = p.kind === 'mitesser' ? 0.4 : p.kind === 'haar' ? 0 : p.kind === 'riesig' ? 1.6 : p.kind === 'zyste' ? 1.2 : 1;
     if (p.kind === 'mitesser' || p.kind === 'zyste') {
       // the plug comes out as a long worm and drops
-      const colors = p.kind === 'zyste' ? KERATIN : SEBUM;
+      const colors = p.kind === 'zyste' ? KERATIN : sebum();
       const pts = this.wormPoints(p, 1);
       this.worms.push({ pts, widths: this.wormWidths(p, pts.length), colors, vx: (Math.random() - 0.5) * 40, vy: -60, rot: 0, life: 0, x: 0, y: 0 });
       if (p.kind === 'zyste') this.goo.spurt(p.x, p.y, 'pus', 6, 0.8, 0.5);
@@ -769,7 +769,7 @@ export class PimpleSim {
       else if (soft) {
         const base = p.kind === 'riesig' ? 0.45 : p.kind === 'beule' ? 0.3 : p.kind === 'zyste' ? 0.2 : 0.4;
         const head = s * base + s * 0.3 * clamp(p.progress, 0, 1) + s * 0.12 * pressure;
-        const pus = p.kind === 'riesig' ? mix(GOO_COLORS.pus.base, '#A3AE3C', 0.3) : p.kind === 'zyste' ? KERATIN.base : GOO_COLORS.pus.base;
+        const pus = p.kind === 'riesig' ? (slimed ? GOO_COLORS.gruen.base : mix(GOO_COLORS.pus.base, '#A3AE3C', 0.3)) : p.kind === 'zyste' ? KERATIN.base : GOO_COLORS.pus.base;
         ctx.fillStyle = p.kind === 'zyste' ? KERATIN.dark : GOO_COLORS.pus.dark;
         ctx.beginPath();
         ctx.arc(p.x + 0.3, p.y + 0.4, head * 1.08, 0, Math.PI * 2);
@@ -1039,7 +1039,7 @@ export class PimpleSim {
     const start = p.kind === 'mitesser' ? 0.12 : 0.2;
     if (p.progress <= start) return;
     const pts = this.wormPoints(p, clamp((p.progress - start) / (1 - start), 0, 1));
-    this.paintWorm(ctx, pts, this.wormWidths(p, pts.length), p.kind === 'zyste' ? KERATIN : SEBUM);
+    this.paintWorm(ctx, pts, this.wormWidths(p, pts.length), p.kind === 'zyste' ? KERATIN : sebum());
   }
 
   /** `out`: how much was squeezed out, or how much the tissue has left. */

@@ -357,6 +357,25 @@ export const ICONS = {
     <circle cx="40" cy="42" r="21" fill="none" stroke="#C4BDB6" stroke-width="11"/>
     <circle cx="40" cy="41" r="21" fill="none" stroke="#FBF9F6" stroke-width="9"/>
     ${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<circle cx="${(40 + Math.cos(i * 0.785) * 21).toFixed(1)}" cy="${(41 + Math.sin(i * 0.785) * 21).toFixed(1)}" r="3" fill="#4C8DFF"/>`).join('')}`),
+  /** a tiny steel spoon for deep ears */
+  earHook: wrap(`${shadow(50, 26)}
+    <path d="M44 62L32 74" stroke="#6F7580" stroke-width="6" stroke-linecap="round"/>
+    <ellipse cx="25" cy="80" rx="8.5" ry="11.5" transform="rotate(45 25 80)" fill="#8F5510" stroke="#6F7580" stroke-width="6"/>
+    <path d="M18 80c1-6 5-9 9-8 5 1 7 6 5 10s-6 6-9 4-6-2-5-6z" fill="#DD962A"/>
+    <ellipse cx="23" cy="77" rx="3.4" ry="1.8" transform="rotate(-40 23 77)" fill="#FFF0C2"/>
+    <path d="M44 61L32 73" stroke="#D9DCE2" stroke-width="3" stroke-linecap="round"/>
+    <ellipse cx="25" cy="79" rx="8.5" ry="11.5" transform="rotate(45 25 79)" fill="none" stroke="#D9DCE2" stroke-width="2.8"/>
+    <path d="M38 60l6 6 43-46-9-9z" fill="#7C828C"/>
+    <path d="M38 60l3 3 43-49-6-3z" fill="#DCE0E6"/>
+    <path d="M49 51l6 6M53 46l6 6M57 41l6 6" stroke="#7C828C" stroke-width="2.4"/>
+    <path d="M63 34l7 7 5-5-7-7z" fill="${BRASS}"/>`),
+  /** both ends are cotton, one of them is already brown */
+  swab: wrap(`${shadow(50, 30)}
+    <path d="M32 75L72 31" stroke="#B9778E" stroke-width="7" stroke-linecap="round"/>
+    <path d="M31 73.5L71 29.5" stroke="#F7C9D6" stroke-width="5" stroke-linecap="round"/>
+    <g transform="rotate(42 78 24)"><ellipse cx="78.6" cy="25" rx="9" ry="15" fill="#CFC4B8"/><ellipse cx="78" cy="24" rx="8.4" ry="14.4" fill="#fff"/><path d="M71.5 18c4-3 9-3 13 0M70.5 26c5-3 10-3 15 0" stroke="#DDD3C8" stroke-width="1.8" fill="none"/></g>
+    <g transform="rotate(42 25 82)"><ellipse cx="25.6" cy="81" rx="9.4" ry="14" fill="#7C4212"/><ellipse cx="25" cy="80" rx="8.6" ry="13.4" fill="#DD962A"/><path d="M18.5 73c4-3 9-3 13 0M17.5 81c5-3 10-3 15 0" stroke="#A9661A" stroke-width="1.8" fill="none"/><ellipse cx="22" cy="77" rx="2" ry="5" fill="#FFE9AE"/></g>
+    <circle cx="20" cy="86" r="1.8" fill="#5A2E0C"/><circle cx="29" cy="78" r="1.4" fill="#5A2E0C"/>`),
   zoomOut: wrap(`
     <circle cx="42" cy="42" r="23" fill="#CFE3E2" stroke="${INK}" stroke-width="8"/>
     <path d="M31 42h22" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>
@@ -431,6 +450,11 @@ const GLYPHS: Record<Glyph, string> = {
   sieve: `<ellipse cx="50" cy="66" rx="31" ry="11" fill="#E7A79A"/><circle cx="50" cy="50" r="25" fill="#D9506F"/>${[[50, 50], [38, 44], [60, 40], [47, 34], [64, 54], [54, 64], [40, 59], [31, 53], [57, 28]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${4.6 + (i % 3) * 0.7}" fill="#7A1A28"/><circle cx="${x}" cy="${y - 0.6}" r="${3 + (i % 3) * 0.6}" fill="#FFF0B8"/>`).join('')}`,
   maggot: `<path d="M27 64c4-18 16-4 24-16s16-18 23-15" stroke="${INK}" stroke-width="21" fill="none" stroke-linecap="round"/><path d="M27 64c4-18 16-4 24-16s16-18 23-15" stroke="#F3E6C2" stroke-width="15" fill="none" stroke-linecap="round"/><path d="M26 58c4-15 16-3 23-14s15-17 22-15" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/><path d="M33 47l5 13M43 46l6 12M50 39l11 8M57 30l9 10" stroke="#A8864F" stroke-width="2.4" stroke-linecap="round"/><circle cx="75" cy="32" r="3" fill="${INK}"/>`,
   nose: `<path d="M55 20c-1 13-9 22-15 32-5 8 0 15 8 14 3 4 11 4 14-1 7 1 11-5 8-12-3-9-6-18-6-33z" fill="#E7B496" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><ellipse cx="48" cy="63" rx="4" ry="2.4" fill="${INK}"/><ellipse cx="62" cy="62" rx="3.4" ry="2.2" fill="${INK}"/><path d="M45 64c0 5-1 7-1 11a5 5 0 0 0 10 0c0-4-2-6-2-11z" fill="#B4BC4C" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/><ellipse cx="47" cy="74" rx="1.5" ry="2.4" fill="#fff"/>`,
+  ear: `<path d="M60 22c-16-4-29 6-29 24 0 14 5 18 7 27 2 8 12 9 16 2 3-6 2-9 7-14 7-7 11-13 11-21 0-10-5-16-12-18z" fill="#E7B496" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M41 50c-1-10 6-17 14-16 7 1 9 8 5 13-4 4-9 4-9 10" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M56 53c5 1 7 6 5 10-2 5-9 5-11 1-2-5 1-10 6-11z" fill="#DD962A" stroke="${INK}" stroke-width="2.4"/><path d="M55 65v11" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M55 65v11" stroke="#DD962A" stroke-width="3.4" stroke-linecap="round"/>`,
+  candle: `<path d="M50 19c6 6 8 10 8 14a8 8 0 0 1-16 0c0-4 2-8 8-14z" fill="#F7A072" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/><path d="M50 28c2.6 3 3.4 5 3.4 7a3.4 3.4 0 0 1-6.8 0c0-2 .8-4 3.4-7z" fill="#FFF6D6"/><path d="M50 40v7" stroke="${INK}" stroke-width="3"/><path d="M38 47h24v26a4 4 0 0 1-4 4H42a4 4 0 0 1-4-4z" fill="#DD962A" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M38 47h24v6c-2 8-6 6-6 1-2-3-5-2-5 1 0 9-6 9-6 1-1-4-6-2-7-6z" fill="#FBD77E"/><path d="M43 66c2 2 5 2 7 0M53 71h4" stroke="#7C4212" stroke-width="2.4" stroke-linecap="round" fill="none"/>`,
+  bug: `<path d="M40 40l-13-7M39 48l-15 1M41 56l-13 9M60 40l13-7M61 48l15 1M59 56l13 9M46 29c-1-6-5-9-10-10M54 29c1-6 5-9 10-10" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M46 70c-8 3-8 12-1 13M54 70c8 3 8 12 1 13" stroke="#8A3A18" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M50 26c8 0 11 8 11 20s-3 26-11 26-11-14-11-26 3-20 11-20z" fill="#8A3A18" stroke="${INK}" stroke-width="3"/><path d="M40 52h20M41 60h18M50 37v12" stroke="${INK}" stroke-width="2.4"/><ellipse cx="45.5" cy="41" rx="1.8" ry="5" fill="#fff" opacity=".6"/><circle cx="46" cy="31" r="1.7" fill="${INK}"/><circle cx="54" cy="31" r="1.7" fill="${INK}"/>`,
+  owl: `<path d="M29 24c5 6 12 7 21 7s16-1 21-7c3 9 3 16 1 23 3 17-6 31-22 31S25 64 28 47c-2-7-2-14 1-23z" fill="#7A5C48" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M39 57c3-3 7-4 11-4s8 1 11 4c1 9-4 16-11 16s-12-7-11-16z" fill="#E9D3B0"/><path d="M44 60l3 3 3-3 3 3 3-3M46 67l4 3 4-3" stroke="#7A5C48" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>${[40, 60].map((x) => `<circle cx="${x}" cy="42" r="9.5" fill="#F6C945" stroke="${INK}" stroke-width="2.6"/><circle cx="${x}" cy="42" r="4.4" fill="${INK}"/><circle cx="${x - 1.6}" cy="40" r="1.5" fill="#fff"/>`).join('')}<path d="M46 48h8l-4 8z" fill="#F08A2C" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`,
+  bat: `<path d="M50 40c5-10 16-15 33-13-7 6-10 13-9 22-6-3-11-2-14 4-2 4-6 6-10 13-4-7-8-9-10-13-3-6-8-7-14-4 1-9-2-16-9-22 17-2 28 3 33 13z" fill="#4A3A66" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M42 38l1-12 5 6h4l5-6 1 12a8.4 8.4 0 0 1-16 0z" fill="#4A3A66" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><circle cx="46.6" cy="38" r="2" fill="#F6C945"/><circle cx="53.4" cy="38" r="2" fill="#F6C945"/><path d="M47 44l1.4 4 1.6-3.4 1.6 3.4L53 44" fill="#fff" stroke="#fff" stroke-width="1" stroke-linejoin="round"/>`,
   jar: `<path d="M34 32h32v7c4 2 6 5 6 10v20a7 7 0 0 1-7 7H35a7 7 0 0 1-7-7V49c0-5 2-8 6-10z" fill="#F3FBFB"/><path d="M28 50c8-4 14 3 22 0s14-3 22 0v19a7 7 0 0 1-7 7H35a7 7 0 0 1-7-7z" fill="#E4D27E"/><path d="M36 60c5-4 9 2 14-1s8 3 13 0" stroke="#8C1120" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="40" cy="68" r="3" fill="#A99645"/><circle cx="58" cy="69" r="2.4" fill="#A99645"/><path d="M34 32h32v7c4 2 6 5 6 10v20a7 7 0 0 1-7 7H35a7 7 0 0 1-7-7V49c0-5 2-8 6-10z" fill="none" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><rect x="31" y="23" width="38" height="10" rx="3" fill="${CHERRY}" stroke="${INK}" stroke-width="3"/>`,
   brow: `<path d="M22 52c8-14 28-22 56-8-20-6-40-2-52 14z" fill="${INK}"/><path d="M34 40l-3-7M44 36l0-8M56 35l4-7" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><path d="M34 66c10-7 22-7 32 0" stroke="${INK}" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M36 70l-4 5M46 72l-1 6M56 71l2 6M64 68l5 5" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`,
   face: `<path d="M29 46c0-14 9-22 21-22s21 8 21 22c0 16-9 29-21 29S29 62 29 46z" fill="#E7B496" stroke="${INK}" stroke-width="3"/><path d="M27 48c-2-18 8-28 23-28s25 10 23 28c-5-6-7-12-9-15-9 4-20 4-28 0-2 4-4 9-9 15z" fill="#5B3A2B" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><circle cx="42" cy="49" r="2.6" fill="${INK}"/><circle cx="58" cy="49" r="2.6" fill="${INK}"/><path d="M42 61c5 5 11 5 16 0" stroke="${CHERRY}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
@@ -454,6 +478,9 @@ export function stickerArt(glyph: Glyph, color: string, on: boolean): string {
 export function heartSvg(filled: boolean): string {
   return `<svg viewBox="0 0 24 22" aria-hidden="true" focusable="false" class="heart${filled ? ' on' : ''}"><path d="M12 21C5 15.5 1 12 1 7a5.5 5.5 0 0 1 11-1 5.5 5.5 0 0 1 11 1c0 5-4 8.5-11 14z" fill="${filled ? CHERRY : 'none'}" stroke="${filled ? CHERRY : 'rgba(42,26,36,.4)'}" stroke-width="2"/></svg>`;
 }
+
+/** On the button of the night shift. */
+export const MOON = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 2.5a10 10 0 1 0 6 13.6A8.6 8.6 0 0 1 15.5 2.5z" fill="#F7E7B4"/><circle cx="8" cy="13" r="1.7" fill="#D9BF7E"/><circle cx="11.5" cy="18" r="1.2" fill="#D9BF7E"/></svg>`;
 
 /** Bulb for the mirror frame. */
 export function bulbSvg(color = '#FFF4D6'): string {

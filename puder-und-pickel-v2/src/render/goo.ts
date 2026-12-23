@@ -1,12 +1,18 @@
 // Pus, sebum and blood: blobs in flight, splats on the mirror glass, drips and wiping.
 
 import { makeRng } from '../game/rng';
-import { rgba } from '../game/color';
-import { Crawler } from './maggot';
+import { darken, lighten, mix, rgba } from '../game/color';
+import { Crawler, type Critter } from './maggot';
 
 export type GooKind = 'pus' | 'gruen' | 'blood' | 'sebum' | 'spucke' | 'rotz';
 
-export const GOO_COLORS: Record<GooKind, { base: string; light: string; dark: string }> = {
+export interface GooColor {
+  base: string;
+  light: string;
+  dark: string;
+}
+
+export const GOO_COLORS: Record<GooKind, GooColor> = {
   pus: { base: '#E4D27E', light: '#FAF1C8', dark: '#A99645' },
   gruen: { base: '#C6C75F', light: '#F0F2B9', dark: '#82882F' },
   sebum: { base: '#EDE0B2', light: '#FFF8E2', dark: '#B9A877' },
@@ -14,6 +20,23 @@ export const GOO_COLORS: Record<GooKind, { base: string; light: string; dark: st
   spucke: { base: '#C9BF8C', light: '#F6F1DA', dark: '#8A7F45' },
   rotz: { base: '#B4BC4C', light: '#F1F5BE', dark: '#69701F' },
 };
+
+const HUMAN = structuredClone(GOO_COLORS);
+/** there is a monster in front of the mirror */
+export let slimed = false;
+
+/** Monsters are filled with something else: what is in their pimples, and their blood. Without: a human. */
+export function fillWith(slime?: readonly [string, string]): void {
+  slimed = !!slime;
+  const paint = (kind: GooKind, base: string, light = 0.72, dark = 0.42) => Object.assign(GOO_COLORS[kind], { base, light: lighten(base, light), dark: darken(base, dark) });
+  if (!slime) return void Object.entries(HUMAN).forEach(([kind, c]) => Object.assign(GOO_COLORS[kind as GooKind], c));
+  const [pus, blood] = slime;
+  paint('pus', pus);
+  paint('gruen', mix(pus, darken(pus, 0.3), 0.5));
+  paint('sebum', lighten(pus, 0.35));
+  paint('rotz', mix(pus, blood, 0.14));
+  paint('blood', blood, 0.32, 0.45);
+}
 
 interface Blob {
   x: number; // face space
@@ -55,12 +78,12 @@ export class Goo {
   private dpr = 1;
   private rng = makeRng(99);
   /** a maggot that is about to fly, and the one on the glass */
-  private flung: { x: number; y: number; len: number } | null = null;
+  private flung: { x: number; y: number; len: number; kind: Critter } | null = null;
   private maggot: Crawler | null = null;
   /** Called when a blob hits the glass (for sound). */
   onSplat?: (kind: GooKind, size: number) => void;
-  /** Called when the maggot is squashed. */
-  onSquash?: () => void;
+  /** Called when the maggot or the earwig is squashed. */
+  onSquash?: (kind: Critter) => void;
 
   constructor() {
     this.glass = document.createElement('canvas');
@@ -89,9 +112,9 @@ export class Goo {
     return this.blobs.length > 0 || this.drips.length > 0 || this.flung !== null || this.maggot !== null;
   }
 
-  /** A maggot is on the loose. */
+  /** A maggot or an earwig is on the loose. */
   get crawling(): boolean {
-    return this.maggot !== null;
+    return this.maggot !== null || this.flung !== null;
   }
 
   clearAll(): void {
@@ -126,8 +149,8 @@ export class Goo {
   }
 
   /** Throws a maggot from the face onto the glass. It crawls away by itself. */
-  fling(x: number, y: number, len: number): void {
-    this.flung = { x, y, len };
+  fling(x: number, y: number, len: number, kind: Critter = 'made'): void {
+    this.flung = { x, y, len, kind };
   }
 
   /** Somebody touches the glass: is the maggot under it? Then it is flat now. */
@@ -138,17 +161,17 @@ export class Goo {
     const [mx, my] = m.at;
     this.splat(mx, my, m.len * 0.3, 'pus');
     this.splat(mx + 5, my + 3, m.len * 0.16, 'gruen');
-    this.onSquash?.();
+    this.onSquash?.(m.kind);
     return true;
   }
 
   update(dt: number, proj: Projector): void {
     if (this.flung) {
-      const { x, y, len } = this.flung;
+      const { x, y, len, kind } = this.flung;
       const from = proj.toScreen(x, y);
       // lands a little higher, where you can watch it
       const to: [number, number] = [this.w * (0.3 + this.rng() * 0.4), this.h * (0.38 + this.rng() * 0.12)];
-      this.maggot = new Crawler(from, to, len * proj.scale(), Math.min(this.w, this.h) * 0.2, this.rng);
+      this.maggot = new Crawler(from, to, len * proj.scale(), Math.min(this.w, this.h) * (kind === 'made' ? 0.2 : 0.3), this.rng, kind);
       this.flung = null;
     }
     if (this.maggot) {

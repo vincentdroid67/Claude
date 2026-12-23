@@ -147,6 +147,29 @@ Je ekliger, desto besser. Aber gezeichnet, nie wie auf einem Foto.
 Liegt der Eiter still, macht das Spiel ein Bild davon. So muss es ihn nicht jedes Mal neu malen.
 Wer am Handy „weniger Bewegung“ einstellt: Bei ihm fällt die Made einfach runter.
 
+## Das Monster-Update
+
+| Neu | Wie es aussieht | Warum so |
+|---|---|---|
+| Nur ausdrücken | Kein Zettel, keine Klingel. Am Ende steht der Rekord mit Lippenstift am Spiegel, darunter volle Gläser | Nur das Eklige, ohne Regeln |
+| Verstopftes Ohr | Man sieht es schon beim Hinsetzen. Beim Putzen füllt ein einziges Ohr den ganzen Spiegel | Ganz nah ist es am ekligsten |
+| Ohrenschmalz | Klebrige Klumpen, die Fäden ziehen. Der Pfropfen im Loch ist viel länger, als man denkt | Man will wissen, wann er endlich zu Ende ist |
+| Wattepad | Zeigt alles, was im Ohr war | Man will sehen, was rauskam |
+| Ohrenkneifer | Schaut erst nur aus dem Loch, dann rennt er über den Spiegel | Erschrecken und lachen |
+| Nachtschicht | Dunkelblaue Zettel statt gelber, der Knopf hat einen Mond | Man merkt sofort: Jetzt ist es anders |
+| Nacht im Salon | Dieselbe Straße, dieselbe Jahreszeit, dazu Mond, Sterne und eine Eule. Die Wand ist dunkel, die Lampen leuchten weiter | Der Salon bleibt deiner, auch nachts |
+| Monster | Jede Jahreszeit hat eigene. Fell, Eis, Moos oder Verband sitzen um das Gesicht herum, nie über den Pickeln | Sie passen zum Fenster, und man kann überall arbeiten |
+| Schleim | Jedes Monster hat eine eigene Farbe für Eiter und Blut | Man ist gespannt, was rauskommt |
+
+| Fenster | Wer kommt |
+|---|---|
+| Winter | Eishexe, Frost-Zombie, Yeti, Schnee-Vampirin |
+| Silvester | Knallhexe, Party-Zombie, Glitzer-Vampirin |
+| Frühling | Mooshexe, Blumen-Zombie, Werhase |
+| Sommer | Meerhexe, Mumie, Sonnenbrand-Vampirin |
+| Herbst | Pilzhexe, Vogelscheuche, Werwolf |
+| Halloween | Hexe, Zombie, Vampirin |
+
 ## Zwei Sprachen
 
 | Entscheidung | Warum so |
@@ -166,5 +189,8 @@ So heißen die Dinge auf Englisch. Bitte immer dasselbe Wort nehmen:
 | Auftrag | order | Mitesser-Streifen | nose strip |
 | Promi | VIP | Strass-Steine | face gems |
 | Frei schminken | free play | Kontur | contour |
+| Nur ausdrücken | just squeezing | Ohrenschmalz | earwax |
+| Nachtschicht | night shift | Pfropfen | plug |
+| Haken, Wattestäbchen | hook, cotton swab | Ohrenkneifer | earwig |
 
 Auch auf Englisch gilt: kurze Sätze, einfache Wörter. Geschrieben wird amerikanisch (color, makeup).

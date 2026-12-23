@@ -5,7 +5,7 @@ import { JAR } from './jar';
 import type { SaveData } from './save';
 import type { Text } from '../i18n';
 
-export type Glyph = 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book' | 'mask' | 'strip' | 'brow' | 'face' | 'door' | 'rocket' | 'tooth' | 'leaf' | 'sieve' | 'maggot' | 'nose' | 'jar';
+export type Glyph = 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book' | 'mask' | 'strip' | 'brow' | 'face' | 'door' | 'rocket' | 'tooth' | 'leaf' | 'sieve' | 'maggot' | 'nose' | 'jar' | 'ear' | 'candle' | 'bug' | 'owl' | 'bat';
 
 export interface Sticker {
   id: string;
@@ -48,6 +48,10 @@ export const STICKERS: Sticker[] = [
   { id: 'popel', name: 'Nasenbohrerin', hint: 'Zieh 5 Popel raus, ohne dass jemand niest.', glyph: 'nose', color: '#A9CBFF', has: (s) => s.totals.popel >= 5 },
   { id: 'glas', name: 'Volles Glas', hint: 'Mach ein ganzes Eiter-Glas voll.', glyph: 'jar', color: '#F4B6C2', has: (s) => s.totals.eiter >= JAR },
   { id: 'glas-10', name: 'Eiter-Königin', hint: 'Mach 10 Eiter-Gläser voll.', glyph: 'jar', color: '#C9A2E0', has: (s) => s.totals.eiter >= JAR * 10 },
+  { id: 'druecken', name: 'Fass ohne Boden', hint: 'Drück in einer Runde 300 ml aus.', glyph: 'drop', color: '#F59E8B', has: (s) => s.totals.bestSqueeze >= 300 },
+  { id: 'ohr', name: 'Hör mal!', hint: 'Putz ein dreckiges Ohr ganz sauber.', glyph: 'ear', color: '#A6E8C6', has: (s) => s.totals.ohren >= 1 },
+  { id: 'schmalz', name: 'Kerzen-Fabrik', hint: 'Hol 30 Klumpen Ohrenschmalz raus.', glyph: 'candle', color: '#B9AFC9', has: (s) => s.totals.schmalz >= 30 },
+  { id: 'kneifer', name: 'Ohrwurm', hint: 'Finde einen Ohrenkneifer.', glyph: 'bug', color: '#C7E3A5', has: (s) => s.totals.kneifer >= 1 },
   // the make-up
   { id: 'erster-kuss', name: 'Erster Kuss', hint: 'Bekomm deinen ersten Kuss.', glyph: 'kiss', color: '#F7D2D9', has: (s) => s.totals.kisses >= 1 },
   { id: 'kuesse-100', name: '100 Küsse', hint: 'Sammle 100 Küsse.', glyph: 'kiss', color: '#E87A93', has: (s) => s.totals.kisses >= 100 },
@@ -71,6 +75,8 @@ export const STICKERS: Sticker[] = [
   { id: 'herzen', name: 'Lieblings-Salon', hint: 'Hol 5 Herzen bei einer Stammkundin.', glyph: 'heart', color: '#E05A7A', has: (s) => Object.values(s.regulars).some((r) => r.hearts >= 5) },
   { id: 'feste', name: 'Feste feiern', hint: 'Schmink 5 Fest-Gäste.', glyph: 'rocket', color: '#8CB4E8', has: (s) => s.totals.feasts >= 5 },
   { id: 'tuerchen', name: 'Türchen auf', hint: 'Mach im Dezember 12 Türchen auf.', glyph: 'door', color: '#E2687A', has: (s) => s.advent.opened.length >= 12 },
+  { id: 'nacht', name: 'Nachteule', hint: 'Schmink 3 Monster in der Nachtschicht.', glyph: 'owl', color: '#8C9BD9', has: (s) => s.totals.monster >= 3 },
+  { id: 'monster-20', name: 'Monster-Salon', hint: 'Schmink 20 Monster.', glyph: 'bat', color: '#B9AFC9', has: (s) => s.totals.monster >= 20 },
   // the stories
   story('lena', 'Lenas Hochzeit', 'Erleb Lenas ganze Geschichte.', '#F6C1D0'),
   story('mai', 'Mais Abschluss', 'Erleb Mais ganze Geschichte.', '#A9CBFF'),

@@ -11,6 +11,7 @@ export interface Room {
   items: readonly string[];
   /** what the street outside looks like */
   view: View;
+  night?: boolean;
 }
 
 export const DEFAULT_ROOM: Room = { wall: ['#2F5F59', '#1A3936'], light: '#FFE2A0', items: [], view: 'sommer' };
@@ -18,6 +19,9 @@ export const DEFAULT_ROOM: Room = { wall: ['#2F5F59', '#1A3936'], light: '#FFE2A
 const CHERRY = '#B3123B';
 const BRASS = '#B8862B';
 const INK = '#2A1A24';
+
+/** They have their own light: at night they stay as bright as before. */
+export const LAMPS: readonly string[] = ['neon', 'papierstern', 'christbaum', 'lichterkette'];
 
 export function drawRoomItems(ctx: CanvasRenderingContext2D, w: number, h: number, items: readonly string[]): void {
   const u = Math.min(w, h) / 100; // one unit = 1 % of the shorter side

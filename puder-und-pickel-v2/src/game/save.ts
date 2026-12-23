@@ -6,6 +6,8 @@ import { DECOR, DEFAULT_DECOR, decorById, type DecorSlot } from '../data/decor';
 import { OCCASIONS } from '../data/occasions';
 import { faceList, type FaceDesign } from './faces';
 import type { FeastId } from './season';
+import type { View } from '../render/window';
+import { NIGHT } from '../data/monsters';
 import { phoneLanguage, type Lang } from '../i18n';
 
 export interface Photo {
@@ -62,6 +64,10 @@ export const COUNTER_KEYS = [
   'maden',
   'popel',
   'eiter',
+  'ohren',
+  'schmalz',
+  'kneifer',
+  'monster',
 ] as const;
 export type CounterKey = (typeof COUNTER_KEYS)[number];
 export type Counters = Record<CounterKey, number>;
@@ -69,6 +75,8 @@ export type Counters = Record<CounterKey, number>;
 export interface Totals extends Counters {
   cleanStreak: number;
   bestCleanStreak: number;
+  /** only squeezing: the most millilitres in one go */
+  bestSqueeze: number;
 }
 
 export interface Scar {
@@ -105,6 +113,8 @@ export interface SaveData {
   dayOwned: string[];
   seedBase: number;
   today: DayResult[];
+  /** The night shift has begun: this is what it looks like outside. It decides which monsters come. */
+  night: View | null;
   photos: Photo[];
   totals: Totals;
   dayStats: Counters;
@@ -145,8 +155,9 @@ export function defaultSave(seedBase = Math.floor(Math.random() * 1e9), lang: La
     dayOwned: [...STARTER_PRODUCTS],
     seedBase,
     today: [],
+    night: null,
     photos: [],
-    totals: { ...newCounters(), cleanStreak: 0, bestCleanStreak: 0 },
+    totals: { ...newCounters(), cleanStreak: 0, bestCleanStreak: 0, bestSqueeze: 0 },
     dayStats: newCounters(),
     settings: { sound: true, vibration: true, lang },
     decor: { owned: [DEFAULT_DECOR.wall, DEFAULT_DECOR.table, DEFAULT_DECOR.bulbs], ...DEFAULT_DECOR, items: [] },
@@ -277,11 +288,13 @@ export function normalize(raw: unknown): SaveData {
     dayOwned,
     seedBase: Math.floor(num(r.seedBase, d.seedBase)),
     today: dayResults(r.today),
+    night: typeof r.night === 'string' && Object.hasOwn(NIGHT, r.night) ? (r.night as View) : null,
     photos: photoList(r.photos),
     totals: {
       ...counters(totals),
       cleanStreak: Math.max(0, num(totals.cleanStreak, 0)),
       bestCleanStreak: Math.max(0, num(totals.bestCleanStreak, 0)),
+      bestSqueeze: Math.max(0, num(totals.bestSqueeze, 0)),
     },
     dayStats: counters(r.dayStats),
     settings: {
