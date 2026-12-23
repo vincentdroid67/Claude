@@ -399,6 +399,8 @@ export function addPhoto(save: SaveData, photo: Photo): SaveData {
 export function getStore(): KeyValueStore | null {
   try {
     const s = window.localStorage;
+    // a save that is there counts, even if there is no room for anything new right now
+    if (s.getItem(SAVE_KEY) ?? s.getItem(OLD_SAVE_KEY)) return s;
     const probe = '__pp_probe__';
     s.setItem(probe, '1');
     s.removeItem(probe);

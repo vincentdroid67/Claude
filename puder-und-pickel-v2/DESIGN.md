@@ -95,6 +95,8 @@ Alles Neue folgt denselben Regeln: **ein echtes Ding statt einer App-Seite.**
 Die neuen Pickel bleiben **eklig, aber gezeichnet**: Der Riesen-Pickel spritzt viel,
 die Zyste braucht erst Dampf, das Haar zieht man mit der Pinzette.
 
+Hältst du das Handy quer, passt kein Spiegel mehr. Dann hängt nur ein gelber Zettel an der Wand: „Zu wenig Platz!“
+
 ## Das Winter-Update
 
 | Neu | Wie es aussieht | Warum so |

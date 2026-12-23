@@ -71,6 +71,7 @@ Version 2 baut auf Version 1 auf. **Version 1 bleibt** im Ordner `puder-und-pick
 
 Seite in Chrome oder Samsung Internet öffnen. Im Menü **„App installieren“** oder
 **„Zum Startbildschirm“** wählen. Dann startet das Spiel wie eine App, auch ohne Internet.
+Halte das Handy hochkant. Quer ist zu wenig Platz für den Spiegel.
 
 ## Für Entwickler
 

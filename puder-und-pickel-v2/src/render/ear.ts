@@ -253,8 +253,10 @@ export class Ear {
 
   /** The camera of this picture, for a mirror of this size. */
   static camera(w: number, h: number): { x: number; y: number; s: number } {
-    const s = Math.min(w / EYE.w, h / EYE.h, (h - NOTE - HINT) / BOX.h);
-    return { x: EYE.x, y: Math.min(EYE.y, BOX.y + (h / 2 - NOTE) / s), s };
+    // in a very low mirror the ear needs the room more than the notes do
+    const [note, hint] = [Math.min(NOTE, h * 0.32), Math.min(HINT, h * 0.18)];
+    const s = Math.min(w / EYE.w, h / EYE.h, (h - note - hint) / BOX.h);
+    return { x: EYE.x, y: Math.min(EYE.y, BOX.y + (h / 2 - note) / s), s };
   }
 
   private build(w: number, h: number, dpr: number): void {
