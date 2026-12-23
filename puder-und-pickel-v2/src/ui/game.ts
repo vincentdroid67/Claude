@@ -19,6 +19,7 @@ import { BONUS_MONEY, checkQuests, makeQuests, questDef } from '../game/quests';
 import { STICKERS, newStickers } from '../game/stickers';
 import { REGULARS } from '../data/regulars';
 import { DECOR, decorById, type DecorSlot } from '../data/decor';
+import { THANKS } from '../data/monsters';
 import { isBrowType } from '../data/brows';
 import { feastCustomer, generateDay, isSpot, withEar, withGross, withTeeth, type Customer } from '../game/customer';
 import { checkReq, evaluate, EMPTY_ANALYSIS, type Analysis, type SkinStats, type Verdict } from '../game/evaluate';
@@ -26,10 +27,12 @@ import { JAR, JAR_PRICE, ML, jarsFilled } from '../game/jar';
 import { TREATMENTS, isTreatment, reqLabel, type Treatment } from '../game/orders';
 import { doorOn, feastOn, openDoor, openedDoors, viewOn, waitingDoors } from '../game/season';
 import { squeezeFace } from '../game/squeeze';
+import { nightShift } from '../game/monsters';
 import { addPhoto, buy, defaultSave, getStore, loadSave, newCounters, normalize, placeDecor, writeSave, COUNTER_KEYS, SAVE_KEY, type Counters, type Photo, type SaveData } from '../game/save';
 import { lighten, mix } from '../game/color';
 import { breakable, genitive } from '../game/words';
 import { clamp } from '../render/geom';
+import { NIGHT_BLUE } from '../render/window';
 import { MAX_BACKUP_BYTES, packSave, unpackSave } from '../game/backup';
 import { MAX_FACES, designLook, faceCustomer, newFace, surpriseFace, type FaceDesign } from '../game/faces';
 import { button, clear, euro, h, reducedMotion, reveal, wait } from './dom';
@@ -40,7 +43,7 @@ import { builderTable, nameNote } from './builder';
 import { Treatments, type SkinTool } from './treatments';
 import { Dentist, TOOL_NAMES, type Chair } from './dentist';
 import { EarDoctor, EAR_TOOL_NAMES } from './ear-doctor';
-import { BELL, ICONS, browArt, bulbGlow, bulbSvg, decorArt, heartSvg, jarArt, kissSvg, productArt, stickerArt, tableTop } from './art';
+import { BELL, ICONS, MOON, browArt, bulbGlow, bulbSvg, decorArt, heartSvg, jarArt, kissSvg, productArt, stickerArt, tableTop } from './art';
 import * as sfx from '../audio';
 import { buzz, setVibrationEnabled } from '../haptics';
 import { language, setLanguage, tr, trAny, type Lang, type Text } from '../i18n';
@@ -50,6 +53,7 @@ type MakeupTool = 'paint' | 'eraser' | 'cloth';
 type Focus = 'home' | 'face' | 'eyes' | 'lips';
 
 const SLOTS: Text[] = ['10 Uhr', '13 Uhr', '16 Uhr'];
+const NIGHT_SLOTS: Text[] = ['22 Uhr', '0 Uhr', '3 Uhr'];
 
 const FOCUS_OF: Record<Kind, Focus> = {
   foundation: 'home',
@@ -176,6 +180,8 @@ export class Game {
   private stage: Stage;
   private phase: Phase = 'title';
   private day: Customer[] = [];
+  /** who comes tonight. Empty until the night shift begins. */
+  private monsters: Customer[] = [];
   private portraits = new Map<string, string>();
   private cur: Customer | null = null;
   /** her face before you start, for the before-and-after picture */
@@ -345,10 +351,22 @@ export class Game {
     this.stage.canvas.setAttribute('aria-label', tr('Spiegel'));
   }
 
+  /** Who has an appointment now: the customers of the day, or the monsters of the night. */
+  private get shift(): Customer[] {
+    return this.save.night ? this.monsters : this.day;
+  }
+
+  /** The colours of the wall: around the mirror (light, dark) and behind the customer (top, bottom). At night they are darker. */
+  private get wall(): string[] {
+    const colors = decorById(this.save.decor.wall)!.colors;
+    return this.save.night ? colors.map((c) => mix(c, NIGHT_BLUE, 0.5)) : [...colors];
+  }
+
   /** Paints the salon the way the player decorated it. */
   private applyDecor(): void {
     const d = this.save.decor;
-    const wall = decorById(d.wall)!.colors;
+    const { night } = this.save;
+    const wall = this.wall;
     const css = document.documentElement.style;
     css.setProperty('--wall', wall[0]);
     css.setProperty('--wall-d', wall[1]);
@@ -363,10 +381,10 @@ export class Game {
       el.innerHTML = bulbSvg(lighten(c, 0.5));
       el.style.boxShadow = bulbGlow(c);
     });
-    this.stage.setRoom({ wall: [wall[2], wall[3]], light: bulbs.length === 1 ? bulbs[0] : '#FFE2A0', items: d.items, view: viewOn(new Date()) });
+    this.stage.setRoom({ wall: [wall[2], wall[3]], light: bulbs.length === 1 ? bulbs[0] : '#FFE2A0', items: d.items, view: night ?? viewOn(new Date()), night: !!night });
     this.portraits.clear();
     // the notes on the mirror show the new wall too
-    if (this.phase === 'book') this.centerBox.querySelectorAll<HTMLImageElement>('.appt-face').forEach((img, i) => (img.src = this.portraitOf(this.day[i])));
+    if (this.phase === 'book') this.centerBox.querySelectorAll<HTMLImageElement>('.appt-face').forEach((img, i) => (img.src = this.portraitOf(this.shift[i])));
   }
 
   // ================================================================ save
@@ -417,6 +435,23 @@ export class Game {
       this.save = { ...this.save, quests: { day: this.save.day, list, bonus: false }, dayStats: newCounters() };
       this.persist();
     }
+    this.loadNight();
+  }
+
+  private loadNight(): void {
+    const { day: n, night, dayOwned, seedBase } = this.save;
+    this.monsters = night ? nightShift(n, night, dayOwned, seedBase) : [];
+  }
+
+  /** After the last customer the salon can open once more: for monsters. */
+  private startNight(): void {
+    this.save = { ...this.save, night: viewOn(new Date()) };
+    this.persist();
+    this.loadNight();
+    this.applyDecor();
+    this.showBook();
+    this.pauseTaps();
+    sfx.sfxOwl();
   }
 
   /** Today's tasks, as a card on the table. */
@@ -459,7 +494,7 @@ export class Game {
   private portraitOf(c: Customer): string {
     let url = this.portraits.get(c.id);
     if (!url) {
-      const wall = decorById(this.save.decor.wall)!.colors;
+      const wall = this.wall;
       url = quickPortrait(c, 180, [wall[2], wall[3]]).toDataURL('image/jpeg', 0.85);
       this.portraits.set(c.id, url);
     }
@@ -484,7 +519,7 @@ export class Game {
       return;
     }
     const timer = this.cur?.timeLimit && (this.phase === 'skin' || this.phase === 'makeup') ? h('span', { class: 'plate timer', role: 'timer' }) : null;
-    this.top.append(h('span', { class: 'plate' }, tr('Tag {n}', { n: this.save.day })));
+    this.top.append(h('span', { class: 'plate' }, tr(this.save.night ? 'Nacht {n}' : 'Tag {n}', { n: this.save.day })));
     if (timer) this.top.append(timer);
     this.top.append(h('span', { class: 'plate money', 'aria-label': tr('Geld: {n} Euro', { n: this.save.money }) }, euro(this.save.money)));
     if (timer) this.showTimer(timer);
@@ -589,7 +624,7 @@ export class Game {
       h(
         'div',
         { class: 'title-table' },
-        button(fresh ? tr('Salon öffnen') : tr('Weiter mit Tag {n}', { n: this.save.day }), () => this.showBook(), { class: 'btn primary big' }),
+        button(fresh ? tr('Salon öffnen') : tr(this.save.night ? 'Weiter mit Nacht {n}' : 'Weiter mit Tag {n}', { n: this.save.day }), () => this.showBook(), { class: 'btn primary big' }),
         h(
           'div',
           { class: 'row' },
@@ -645,25 +680,27 @@ export class Game {
     this.quiet();
     this.gauge(null);
     clear(this.centerBox);
-    const open = this.day.filter((c) => !this.doneToday(c));
-    const notes = h('div', { class: 'book' });
-    this.day.forEach((c, i) => {
+    const night = !!this.save.night;
+    const slots = night ? NIGHT_SLOTS : SLOTS;
+    const open = this.shift.filter((c) => !this.doneToday(c));
+    const notes = h('div', { class: `book${open.length ? '' : ' over'}` });
+    this.shift.forEach((c, i) => {
       const done = this.doneToday(c);
       const isNext = c === open[0];
       const note = h(
         'button',
         {
           type: 'button',
-          class: `appt${done ? ' done' : ''}${isNext ? ' next' : ''}`,
+          class: `appt${night ? ' night' : ''}${done ? ' done' : ''}${isNext ? ' next' : ''}`,
           style: { '--tilt': `${[-1.6, 1.2, -0.6][i]}deg` } as unknown as Partial<CSSStyleDeclaration>,
           disabled: !!done,
-          'aria-label': `${tr(SLOTS[i])}: ${c.name}, ${trAny(c.title)}`,
+          'aria-label': `${tr(slots[i])}: ${c.name}, ${trAny(c.title)}`,
         },
         h('img', { class: 'appt-face', src: this.portraitOf(c), alt: '' }),
         h(
           'span',
           { class: 'appt-text' },
-          h('span', { class: 'appt-time' }, tr(SLOTS[i])),
+          h('span', { class: 'appt-time' }, tr(slots[i])),
           h('span', { class: 'appt-name' }, `${c.name}, ${c.age}`),
           h('span', { class: 'appt-title' }, trAny(c.title)),
           h('span', { class: 'appt-pay' }, done ? tr('Verdient: {price}', { price: euro(done.earned) }) : tr('Lohn bis {price}', { price: euro(maxPay(c)) })),
@@ -680,7 +717,7 @@ export class Game {
 
     clear(this.tableUi);
     if (open.length > 0) {
-      this.hint(open.length === 3 ? tr('Drei Kundinnen warten. Tippe auf einen Zettel.') : null);
+      this.hint(open.length === 3 ? tr(night ? 'Drei Monster warten. Tippe auf einen Zettel.' : 'Drei Kundinnen warten. Tippe auf einen Zettel.') : null);
       this.tableUi.append(
         h(
           'div',
@@ -691,8 +728,10 @@ export class Game {
             'div',
             { class: 'row' },
             button(tr('Laden'), () => this.openShop(), { class: 'btn' }),
-            button(tr('Album'), () => this.openAlbum(), { class: 'btn' }),
+            night ? null : button(tr('Album'), () => this.openAlbum(), { class: 'btn' }),
             button(tr('Menü'), () => this.showTitle(), { class: 'btn' }),
+            // nobody has to work at night
+            night ? button(tr('Nächster Tag'), () => this.nextDay(), { class: 'btn' }) : null,
           ),
         ),
       );
@@ -707,12 +746,13 @@ export class Game {
           h(
             'div',
             { class: 'receipt short' },
-            h('p', { class: 'receipt-head' }, tr('Feierabend! Tag {n} geschafft.', { n: this.save.day })),
+            h('p', { class: 'receipt-head' }, night ? tr('Nachtschicht geschafft!') : tr('Feierabend! Tag {n} geschafft.', { n: this.save.day })),
             h('p', { class: 'line' }, h('span', {}, tr('Heute verdient')), h('b', {}, euro(earned))),
-            h('p', { class: 'line' }, h('span', {}, tr('Küsse')), h('b', {}, tr('{n} von {of}', { n: kisses, of: 9 }))),
+            h('p', { class: 'line' }, h('span', {}, tr('Küsse')), h('b', {}, tr('{n} von {of}', { n: kisses, of: this.save.today.length * 3 }))),
             h('p', { class: 'line' }, h('span', {}, tr('Eiter im Glas')), h('b', {}, `+${this.save.dayStats.eiter} ml`)),
             h('p', { class: 'line' }, h('span', {}, tr('Aufgaben')), h('b', {}, tr('{n} von {of}', { n: this.save.quests.list.filter((q) => q.done).length, of: this.save.quests.list.length }))),
           ),
+          night ? null : button([h('span', { class: 'moon', html: MOON }), tr('Nachtschicht')], () => this.startNight(), { class: 'btn big night-btn' }),
           h(
             'div',
             { class: 'row' },
@@ -725,9 +765,11 @@ export class Game {
   }
 
   private nextDay(): void {
-    this.save = { ...this.save, day: this.save.day + 1, today: [], dayOwned: [...this.save.owned] };
+    const { night } = this.save;
+    this.save = { ...this.save, day: this.save.day + 1, today: [], night: null, dayOwned: [...this.save.owned] };
     this.persist();
     this.loadDay();
+    if (night) this.applyDecor();
     this.showBook();
     this.pauseTaps();
   }
@@ -1683,6 +1725,7 @@ export class Game {
     const judged = reg?.likesGoo ? { ...skin, messyPops: 0, mirrorGoo: 0 } : skin;
     const v = evaluate(c.reqs, this.analysis, judged, Math.round(c.pay * bonus), Math.floor(Math.random() * 3), trait?.strict ?? false);
     if (this.late) v.tip = 0;
+    if (c.look.monster) v.line = tr(pick(THANKS[v.kisses]));
     // nobody told her
     const snotty = sim.pimples.some((p) => !isSpot(p) && (!p.popped || p.residue > 0.25));
     if (snotty) v.line = tr('Da hing die GANZE Zeit was an meiner Nase?!');
@@ -1722,6 +1765,7 @@ export class Game {
       regulars: reg ? 1 : 0,
       difficult: trait ? 1 : 0,
       feasts: c.feast ? 1 : 0,
+      monster: c.look.monster ? 1 : 0,
       promi: c.trait === 'promi' ? 1 : 0,
       browshapes: this.analysis.browTypes.every((t) => t !== c.look.brow) ? 1 : 0,
       plucked: this.treat?.plucked,
@@ -1803,7 +1847,7 @@ export class Game {
     this.centerBox.append(h('div', { class: 'result-photo' }, polaroid));
 
     clear(this.tableUi);
-    const open = this.day.filter((d) => !this.doneToday(d));
+    const open = this.shift.filter((d) => !this.doneToday(d));
     const missed = v.results.filter((r) => !r.done);
     const receipt = h(
       'div',
@@ -1842,7 +1886,7 @@ export class Game {
           'div',
           { class: 'row' },
           button(tr('Foto teilen'), () => this.openPhoto(photo), { class: 'btn' }),
-          button(tr(open.length ? 'Nächste Kundin' : 'Feierabend'), () => this.leaveCustomer(), { class: 'btn primary wide' }),
+          button(tr(!open.length ? 'Feierabend' : c.look.monster ? 'Nächstes Monster' : 'Nächste Kundin'), () => this.leaveCustomer(), { class: 'btn primary wide' }),
         ),
       ),
     );

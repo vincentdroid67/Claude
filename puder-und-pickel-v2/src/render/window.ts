@@ -106,8 +106,24 @@ export function drawWindow(ctx: Ctx, w: number, h: number, view: View, wall: str
   }
 }
 
-export function drawStreet(ctx: Ctx, w: number, h: number, view: View): void {
-  const s = SCENES[view];
+/** The colour of the night: over the street, the salon and the wall around the mirror. */
+export const NIGHT_BLUE = '#080C24';
+
+/** The same street, only later: hardly a light on, and the moon is out. */
+function asleep(s: Scene): Scene {
+  const dark = (c: string, k: number) => mix(c, NIGHT_BLUE, k);
+  return {
+    ...s,
+    sky: [dark(s.sky[0], 0.72), dark(s.sky[1], 0.55)],
+    houses: [dark(s.houses[0], 0.5), dark(s.houses[1], 0.62)],
+    ground: dark(s.ground, 0.5),
+    ...(s.leaves ? { leaves: dark(s.leaves, 0.42) } : {}),
+    moon: true,
+  };
+}
+
+export function drawStreet(ctx: Ctx, w: number, h: number, view: View, night = false): void {
+  const s = night ? asleep(SCENES[view]) : SCENES[view];
   const b = windowBox(w, h);
   const r = makeRng(20);
   const bottom = b.y + b.h;
@@ -117,15 +133,16 @@ export function drawStreet(ctx: Ctx, w: number, h: number, view: View): void {
   sky.addColorStop(1, s.sky[1]);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, bottom);
-  for (let i = 0; i < 26; i++) {
-    ctx.fillStyle = `rgba(255,248,225,${range(r, 0.15, 0.6)})`;
+  for (let i = 0; i < (night ? 80 : 26); i++) {
+    ctx.fillStyle = `rgba(255,248,225,${range(r, 0.15, night ? 0.9 : 0.6)})`;
     ctx.beginPath();
     ctx.arc(r() * w, b.y + r() * b.h * 0.45, range(r, 0.5, 1.2), 0, Math.PI * 2);
     ctx.fill();
   }
-  if (s.moon) moon(ctx, b.x + b.w * 0.7, b.y + b.h * 0.13, w * 0.075);
+  if (night) moon(ctx, b.x + b.w * 0.86, b.y + b.h * 0.2, w * 0.1);
+  else if (s.moon) moon(ctx, b.x + b.w * 0.7, b.y + b.h * 0.13, w * 0.075);
   houses(ctx, r, w, street, b.h * 0.56, s.houses[0], s, 0);
-  houses(ctx, r, w, street, b.h * 0.4, s.houses[1], s, 0.35);
+  houses(ctx, r, w, street, b.h * 0.4, s.houses[1], s, night ? 0.1 : 0.35);
   // the street in front
   ctx.fillStyle = s.ground;
   ctx.fillRect(0, street, w, bottom - street);
@@ -133,7 +150,36 @@ export function drawStreet(ctx: Ctx, w: number, h: number, view: View): void {
   ctx.fillRect(0, street + (bottom - street) * 0.35, w, 2);
   lamp(ctx, w * 0.93, street + b.h * 0.05, b.h * 0.5);
   tree(ctx, makeRng(5), w * 0.125, street + b.h * 0.06, b.h * 0.62, s);
+  if (night) owl(ctx, b.x + b.w * 0.2, street - b.h * 0.3, w * 0.034);
   if (s.moon) for (const [x, y, k] of [[0.16, 0.12, 1], [0.24, 0.22, 0.7], [0.5, 0.08, 0.8]]) bat(ctx, b.x + b.w * x, b.y + b.h * y, w * 0.03 * k);
+}
+
+/** It sits in the tree and watches who comes in. */
+function owl(ctx: Ctx, x: number, y: number, s: number): void {
+  const oval = (dx: number, dy: number, rx: number, ry: number, color: string) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(x + dx * s, y + dy * s, rx * s, ry * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  oval(0, 0, 1, 1.45, '#2B2130');
+  ctx.beginPath();
+  ctx.moveTo(x - s * 0.95, y - s * 1.75);
+  ctx.quadraticCurveTo(x, y - s * 1.05, x + s * 0.95, y - s * 1.75);
+  ctx.lineTo(x + s * 0.8, y - s * 0.4);
+  ctx.lineTo(x - s * 0.8, y - s * 0.4);
+  ctx.fill();
+  oval(0, 0.45, 0.62, 0.85, '#544659');
+  for (const side of [-1, 1]) {
+    oval(side * 0.4, -0.72, 0.4, 0.4, '#F6C945');
+    oval(side * 0.4, -0.72, 0.19, 0.19, '#120B1E');
+  }
+  ctx.fillStyle = '#E0913A';
+  ctx.beginPath();
+  ctx.moveTo(x - s * 0.14, y - s * 0.5);
+  ctx.lineTo(x + s * 0.14, y - s * 0.5);
+  ctx.lineTo(x, y - s * 0.16);
+  ctx.fill();
 }
 
 function moon(ctx: Ctx, x: number, y: number, r: number): void {

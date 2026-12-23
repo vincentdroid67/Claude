@@ -1,6 +1,7 @@
 // The mirror: draws the reflection of the room, the customer, the make-up and the goo.
 
 import {
+  artOf,
   buildFace,
   drawBack,
   drawSkin,
@@ -16,7 +17,7 @@ import {
 } from './face';
 import { PaintLayers } from './paint';
 import { PimpleSim } from './pimples';
-import { Goo, type Projector } from './goo';
+import { Goo, fillWith, type Projector } from './goo';
 import { Steam } from './steam';
 import { Care } from './care';
 import { Dental } from './dental';
@@ -24,9 +25,10 @@ import { Ear } from './ear';
 import { drawRunnyNose } from './snot';
 import { drawStrays } from './strays';
 import { DEFAULT_ROOM, drawRoomItems, type Room } from './room';
-import { Weather, drawStreet, drawWindow } from './window';
+import { NIGHT_BLUE, Weather, drawStreet, drawWindow } from './window';
 import { rgba } from '../game/color';
 import type { Customer } from '../game/customer';
+import { MONSTERS } from '../data/monsters';
 import { clamp, lerp } from './geom';
 
 const CACHE_X = -40;
@@ -35,8 +37,8 @@ const CACHE_W = 480;
 const CACHE_H = 660;
 /** below this line in face space there are no eyes and lashes */
 const EYES_END = 276;
-/** where a picture has to begin so that a headband fits in (face space) */
-const BAND_TOP = 22;
+/** Where a picture has to begin so that everything on her head fits in (face space). Nothing special: undefined. */
+const headTop = (look: Look): number | undefined => artOf(look)?.top ?? (look.band ? 22 : undefined);
 
 function canvas(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -44,6 +46,8 @@ function canvas(w: number, h: number): HTMLCanvasElement {
   c.height = Math.max(1, Math.round(h));
   return c;
 }
+
+const slimeOf = (c: Customer | null) => (c?.look.monster ? MONSTERS[c.look.monster]?.slime : undefined);
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
@@ -146,8 +150,9 @@ export class Stage implements Projector {
 
   homeCam(): { x: number; y: number; z: number } {
     const tall = this.h / this.base;
-    // a headband needs some room at the top
-    const bottom = this.geo?.look.band ? Math.min(532, BAND_TOP + tall) : 532;
+    // a headband or a hat needs some room at the top
+    const top = this.geo && headTop(this.geo.look);
+    const bottom = top === undefined || top === null ? 532 : Math.min(532, top + tall);
     return { x: 200, y: bottom - tall / 2, z: 1 };
   }
 
@@ -197,6 +202,7 @@ export class Stage implements Projector {
 
   setCustomer(c: Customer | null): void {
     this.customer = c;
+    fillWith(slimeOf(c));
     this.geo = c ? buildFace(c.look) : null;
     this.paint = null;
     this.pimples = null;
@@ -287,7 +293,7 @@ export class Stage implements Projector {
     const st = canvas(w * dpr, h * dpr);
     const out = st.getContext('2d')!;
     out.scale(dpr, dpr);
-    drawStreet(out, w, h, this.room.view);
+    drawStreet(out, w, h, this.room.view, this.room.night);
     this.street = st;
     this.weather = new Weather(w, h, this.room.view);
 
@@ -309,6 +315,13 @@ export class Stage implements Projector {
     ctx.fillRect(w * 0.82, 0, 4, h);
     drawWindow(ctx, w, h, this.room.view, this.room.wall[0]);
     drawRoomItems(ctx, w, h, this.room.items);
+    if (this.room.night) {
+      // only the bulbs are still on. You can look out of the window as before.
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.fillStyle = rgba(NIGHT_BLUE, 0.3);
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalCompositeOperation = 'source-over';
+    }
     // warm light from the bulbs
     const warm = ctx.createRadialGradient(w * 0.5, -h * 0.1, 10, w * 0.5, -h * 0.1, h * 0.9);
     warm.addColorStop(0, rgba(this.room.light, 0.28));
@@ -522,7 +535,7 @@ export class Stage implements Projector {
 
 /** The whole head in a square picture: from the hair, or what sits on it, down to the chin. */
 function frameHead(ctx: CanvasRenderingContext2D, g: FaceGeo, size: number): void {
-  const top = g.look.band ? BAND_TOP : 46;
+  const top = headTop(g.look) ?? 46;
   const tall = 436 - top;
   const k = size / tall;
   ctx.setTransform(k, 0, 0, k, (tall / 2 - 200) * k, -top * k);
@@ -539,7 +552,7 @@ export function quickPortrait(c: Customer, size: number, wall: [string, string] 
   bg.addColorStop(1, wall[1]);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, size, size);
-  if (whole) frameHead(ctx, g, size);
+  if (whole || c.look.monster) frameHead(ctx, g, size);
   else {
     const k = size / 330;
     ctx.setTransform(k, 0, 0, k, -35 * k, -30 * k);

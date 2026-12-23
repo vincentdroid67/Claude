@@ -11,6 +11,7 @@ export interface Room {
   items: readonly string[];
   /** what the street outside looks like */
   view: View;
+  night?: boolean;
 }
 
 export const DEFAULT_ROOM: Room = { wall: ['#2F5F59', '#1A3936'], light: '#FFE2A0', items: [], view: 'sommer' };

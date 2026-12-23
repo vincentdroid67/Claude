@@ -1,6 +1,7 @@
 // Thick pus out of a hole: a soft sausage that lies down in loops, like toothpaste out of a tube.
 
-import { mix, rgba } from '../game/color';
+import { lighten, mix, rgba } from '../game/color';
+import { GOO_COLORS, slimed } from './goo';
 import { clamp, ellipse, type Pt } from './geom';
 
 export interface Strand {
@@ -48,6 +49,8 @@ export function drawStrand(ctx: CanvasRenderingContext2D, x: number, y: number, 
   // counted from the tip: lumps and blood travel along with the pus
   const n = Math.ceil(total * STEP);
   const pts = Array.from({ length: n + 1 }, (_, i): Pt => at(s, Math.max(0, total - i / STEP), sag));
+  const blood = GOO_COLORS.blood.base;
+  const thin = slimed ? lighten(blood, 0.4) : '#DB8276';
   const wide = (i: number) => s.w * clamp(0.3 + i * 0.12, 0, 1) * (1 + 0.12 * Math.sin(i * 1.3 + s.angle * 5) + 0.1 * Math.sin(i * 0.53 + s.angle * 9));
   ctx.save();
   ctx.translate(x, y);
@@ -57,7 +60,7 @@ export function drawStrand(ctx: CanvasRenderingContext2D, x: number, y: number, 
     const part = pts.slice(Math.max(0, i - 1), i + PIECE + 1);
     const w = wide(i + PIECE / 2);
     const red = bloody * clamp((i / STEP / s.turns - 0.5) / 0.4, 0, 1);
-    const base = mix(c.base, '#DB8276', red * 0.7);
+    const base = mix(c.base, thin, red * 0.7);
     const stroke = (color: string, width: number, dx: number, dy: number, cap: CanvasLineCap) => {
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
@@ -70,7 +73,7 @@ export function drawStrand(ctx: CanvasRenderingContext2D, x: number, y: number, 
     stroke(mix(base, c.dark, 0.4), w, 0, 0, 'round');
     stroke(base, w * 0.7, -w * 0.07, -w * 0.12, 'round');
     stroke(rgba(c.light, 0.8), w * 0.22, -w * 0.14, -w * 0.27, 'butt');
-    if (red > 0.05) stroke(rgba('#8C1120', 0.35 + red * 0.55), w * (0.1 + red * 0.16), w * 0.3 * Math.sin(i * 0.9), w * (0.1 + 0.22 * Math.cos(i * 1.7)), 'round');
+    if (red > 0.05) stroke(rgba(blood, 0.35 + red * 0.55), w * (0.1 + red * 0.16), w * 0.3 * Math.sin(i * 0.9), w * (0.1 + 0.22 * Math.cos(i * 1.7)), 'round');
   }
   // lumps, and wet spots
   for (let i = 3; i < n; i += 5) {

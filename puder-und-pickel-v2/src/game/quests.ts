@@ -53,6 +53,7 @@ export const QUESTS: QuestDef[] = [
   { id: 'geld', key: 'earned', reward: 15, text: (n) => tr('Verdien heute {n} €.', { n }), target: (c) => Math.round(Math.min(120, 50 + c.day * 7) / 10) * 10 },
   { id: 'stamm', key: 'regulars', reward: 10, text: () => tr('Schmink deine Stammkundin.'), target: (c) => (c.customers.some((x) => x.regular) ? 1 : null) },
   { id: 'fest', key: 'feasts', reward: 15, text: () => tr('Mach deinen Fest-Gast hübsch.'), target: (c) => (c.customers.some((x) => x.feast) ? 1 : null) },
+  { id: 'nacht', key: 'monster', reward: 20, text: (n) => tr('Schmink {n} Monster in der Nachtschicht.', { n }), target: (c) => (c.day >= 2 ? 2 : null) },
   { id: 'schwierig', key: 'difficult', reward: 15, text: () => tr('Schaff die schwierige Kundin.'), target: (c) => (c.customers.some((x) => x.trait) ? 1 : null) },
 ];
 

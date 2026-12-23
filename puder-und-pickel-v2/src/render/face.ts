@@ -9,6 +9,8 @@ import { drawBeard, drawStubble, type BeardType } from './beard';
 import { drawHeadband, type BandId } from './headband';
 import { edgeOfGap, paintLips, smileLips, type Lips } from './mouth';
 import { SLIT, browParts, browShape, isBushy, type BrowType } from '../data/brows';
+import { MONSTER_ART, type Art } from './monsters';
+import type { MonsterId } from '../data/monsters';
 
 export const FACE_W = 400;
 export const FACE_H = 520;
@@ -70,8 +72,12 @@ export interface Look {
   band?: BandId;
   /** smiles and shows her teeth */
   smile?: boolean;
+  /** comes at night */
+  monster?: MonsterId;
   age: number;
 }
+
+export const artOf = (look: Look): Art | undefined => look.monster && MONSTER_ART[look.monster];
 
 export interface Circle {
   x: number;
@@ -446,9 +452,18 @@ export function buildFace(look: Look): FaceGeo {
   }
 
   const earX = hwC - 5;
+  const pointed = artOf(look)?.ears === 'spitz';
   const ear = (side: 1 | -1) => {
     const X = (dx: number) => CX + side * dx;
     const p = new Path2D();
+    if (pointed) {
+      p.moveTo(X(earX - 2), 234);
+      p.bezierCurveTo(X(earX + 14), 226, X(earX + 30), 214, X(earX + 46), 192);
+      p.bezierCurveTo(X(earX + 46), 232, X(earX + 34), 272, X(earX + 10), 292);
+      p.bezierCurveTo(X(earX + 5), 300, X(earX - 2), 300, X(earX - 4), 290);
+      p.closePath();
+      return p;
+    }
     p.moveTo(X(earX - 2), 238);
     p.bezierCurveTo(X(earX + 16), 220, X(earX + 25), 262, X(earX + 14), 286);
     p.bezierCurveTo(X(earX + 9), 302, X(earX - 1), 304, X(earX - 4), 292);
@@ -508,10 +523,23 @@ export function headShifted(g: FaceGeo, dx: number, dy: number): Path2D {
 
 export function drawBack(ctx: CanvasRenderingContext2D, g: FaceGeo): void {
   const style = HAIR[g.look.hair];
-  style.back?.(ctx, g);
+  const art = artOf(g.look);
+  underHat(ctx, g, () => style.back?.(ctx, g));
   drawBody(ctx, g);
+  art?.back?.(ctx, g);
   style.mid?.(ctx, g);
-  if (!style.hidesEars) drawEars(ctx, g);
+  if (!style.hidesEars && art?.ears !== 'keine') drawEars(ctx, g);
+}
+
+/** No hair above the brim of a hat. */
+function underHat(ctx: CanvasRenderingContext2D, g: FaceGeo, draw: () => void): void {
+  if (!artOf(g.look)?.hat) return draw();
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-200, g.T + 12, 800, 800);
+  ctx.clip();
+  draw();
+  ctx.restore();
 }
 
 function drawBody(ctx: CanvasRenderingContext2D, g: FaceGeo): void {
@@ -558,6 +586,7 @@ function drawBody(ctx: CanvasRenderingContext2D, g: FaceGeo): void {
 function drawEars(ctx: CanvasRenderingContext2D, g: FaceGeo): void {
   const s = g.look.skin;
   g.ears.forEach((ear, i) => {
+    if (i && artOf(g.look)?.ears === 'links') return;
     ctx.fillStyle = i === 1 ? mix(s.base, s.shade, 0.35) : s.base;
     ctx.fill(ear);
     const side = i === 0 ? -1 : 1;
@@ -610,10 +639,13 @@ export function drawSkin(ctx: CanvasRenderingContext2D, g: FaceGeo): void {
     ctx.fill(circle(look.mole[0], look.mole[1], 2.1));
   }
   drawAgeLines(ctx, g);
+  const art = artOf(look);
+  art?.skin?.(ctx, g);
   ctx.restore();
   drawStubble(ctx, g);
 
   drawNose(ctx, g);
+  art?.nose?.(ctx, g);
   drawLips(ctx, g);
 }
 
@@ -766,7 +798,8 @@ export function drawEye(ctx: CanvasRenderingContext2D, g: FaceGeo, e: EyeGeo, ex
 
   ctx.save();
   ctx.clip(e.opening);
-  ctx.fillStyle = '#F6EFE8';
+  const own = artOf(g.look)?.eye;
+  ctx.fillStyle = own?.white ?? '#F6EFE8';
   ctx.fill(e.opening);
   const [lx, ly] = expr.look;
   const ir = e.iris;
@@ -779,7 +812,8 @@ export function drawEye(ctx: CanvasRenderingContext2D, g: FaceGeo, e: EyeGeo, ex
   ctx.fillStyle = grad;
   ctx.fill(circle(irx, iry, ir.r));
   ctx.fillStyle = '#140c0d';
-  ctx.fill(circle(irx, iry, ir.r * 0.44));
+  ctx.fill(own?.slit ? ellipse(irx, iry, ir.r * 0.17, ir.r * 0.84) : circle(irx, iry, ir.r * 0.44));
+  if (own?.veins) redVeins(ctx, e);
   // bulb reflections
   ctx.fillStyle = '#ffffff';
   ctx.fill(circle(irx - ir.r * 0.38, iry - ir.r * 0.38, ir.r * 0.2));
@@ -812,6 +846,14 @@ export function drawEye(ctx: CanvasRenderingContext2D, g: FaceGeo, e: EyeGeo, ex
   ctx.lineWidth = 2.8;
   ctx.lineCap = 'round';
   ctx.stroke(smoothOpen(e.upper));
+}
+
+/** Not slept for a hundred years. */
+function redVeins(ctx: CanvasRenderingContext2D, e: EyeGeo): void {
+  ctx.strokeStyle = 'rgba(190,30,40,0.75)';
+  ctx.lineWidth = 0.7;
+  for (const [corner, dir] of [[e.inner, 1], [e.outer, -1]] as const)
+    for (const dy of [-3.5, 0.5, 4]) ctx.stroke(smoothOpen([corner, [corner[0] + e.side * dir * 7, corner[1] + dy * 0.6], [corner[0] + e.side * dir * 13, corner[1] + dy * 1.3]]));
 }
 
 function drawBrow(ctx: CanvasRenderingContext2D, g: FaceGeo, e: EyeGeo, expr: Expression): void {
@@ -924,9 +966,10 @@ function drawFalseLashes(ctx: CanvasRenderingContext2D, e: EyeGeo): void {
 
 export function drawHairFront(ctx: CanvasRenderingContext2D, g: FaceGeo): void {
   drawBeard(ctx, g);
-  HAIR[g.look.hair].front?.(ctx, g);
+  underHat(ctx, g, () => HAIR[g.look.hair].front?.(ctx, g));
   drawEarrings(ctx, g);
   drawHeadband(ctx, g);
+  artOf(g.look)?.front?.(ctx, g);
 }
 
 function drawLashes(ctx: CanvasRenderingContext2D, e: EyeGeo, m: number, color: string): void {

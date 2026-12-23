@@ -232,6 +232,18 @@ export function sfxPaper(): void {
   noiseBurst(c, c.currentTime, { type: 'bandpass', freq: 3000, q: 0.8, peak: 0.1, attack: 0.01, decay: 0.16, sweepTo: 1800 });
 }
 
+/** Hoo, hoo-hoo: the night shift begins. */
+export function sfxOwl(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime + 0.15;
+  for (const [at, f, len] of [[0, 392, 0.42], [0.62, 370, 0.16], [0.86, 392, 0.62]]) {
+    tone(c, t + at, f, { peak: 0.24, attack: 0.07, decay: len, to: f * 0.9 });
+    tone(c, t + at, f * 2, { type: 'triangle', peak: 0.03, attack: 0.07, decay: len * 0.7, to: f * 1.8 });
+    noiseBurst(c, t + at, { type: 'bandpass', freq: f * 2, q: 2.5, peak: 0.035, attack: 0.06, decay: len * 0.7 });
+  }
+}
+
 let lastSteam = 0;
 
 /** Soft hiss while the hot towel steams the skin. */

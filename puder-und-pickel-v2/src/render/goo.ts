@@ -1,12 +1,18 @@
 // Pus, sebum and blood: blobs in flight, splats on the mirror glass, drips and wiping.
 
 import { makeRng } from '../game/rng';
-import { rgba } from '../game/color';
+import { darken, lighten, mix, rgba } from '../game/color';
 import { Crawler, type Critter } from './maggot';
 
 export type GooKind = 'pus' | 'gruen' | 'blood' | 'sebum' | 'spucke' | 'rotz';
 
-export const GOO_COLORS: Record<GooKind, { base: string; light: string; dark: string }> = {
+export interface GooColor {
+  base: string;
+  light: string;
+  dark: string;
+}
+
+export const GOO_COLORS: Record<GooKind, GooColor> = {
   pus: { base: '#E4D27E', light: '#FAF1C8', dark: '#A99645' },
   gruen: { base: '#C6C75F', light: '#F0F2B9', dark: '#82882F' },
   sebum: { base: '#EDE0B2', light: '#FFF8E2', dark: '#B9A877' },
@@ -14,6 +20,23 @@ export const GOO_COLORS: Record<GooKind, { base: string; light: string; dark: st
   spucke: { base: '#C9BF8C', light: '#F6F1DA', dark: '#8A7F45' },
   rotz: { base: '#B4BC4C', light: '#F1F5BE', dark: '#69701F' },
 };
+
+const HUMAN = structuredClone(GOO_COLORS);
+/** there is a monster in front of the mirror */
+export let slimed = false;
+
+/** Monsters are filled with something else: what is in their pimples, and their blood. Without: a human. */
+export function fillWith(slime?: readonly [string, string]): void {
+  slimed = !!slime;
+  const paint = (kind: GooKind, base: string, light = 0.72, dark = 0.42) => Object.assign(GOO_COLORS[kind], { base, light: lighten(base, light), dark: darken(base, dark) });
+  if (!slime) return void Object.entries(HUMAN).forEach(([kind, c]) => Object.assign(GOO_COLORS[kind as GooKind], c));
+  const [pus, blood] = slime;
+  paint('pus', pus);
+  paint('gruen', mix(pus, darken(pus, 0.3), 0.5));
+  paint('sebum', lighten(pus, 0.35));
+  paint('rotz', mix(pus, blood, 0.14));
+  paint('blood', blood, 0.32, 0.45);
+}
 
 interface Blob {
   x: number; // face space
