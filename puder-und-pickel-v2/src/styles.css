@@ -882,6 +882,24 @@ button:disabled {
   .appt-pay {
     grid-column: 1 / -1;
   }
+  /* monsters are very old, with long names: at night the time stands in front of the money */
+  .appt.night .appt-name {
+    grid-column: 1 / -1;
+  }
+  .appt.night .appt-time,
+  .appt.night .appt-pay {
+    order: 1;
+    grid-column: auto;
+  }
+  .appt .stamp {
+    left: 2px;
+    padding: 2px 5px 3px;
+    font-size: 14px;
+  }
+  .appt .stamp .kiss {
+    width: 16px;
+    height: 11px;
+  }
   .appt .trait-tape {
     top: -14px;
   }

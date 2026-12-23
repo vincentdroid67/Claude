@@ -24,7 +24,7 @@ import { Dental } from './dental';
 import { Ear } from './ear';
 import { drawRunnyNose } from './snot';
 import { drawStrays } from './strays';
-import { DEFAULT_ROOM, drawRoomItems, type Room } from './room';
+import { DEFAULT_ROOM, LAMPS, drawRoomItems, type Room } from './room';
 import { NIGHT_BLUE, Weather, drawStreet, drawWindow } from './window';
 import { rgba } from '../game/color';
 import type { Customer } from '../game/customer';
@@ -314,13 +314,15 @@ export class Stage implements Projector {
     ctx.fillStyle = 'rgba(255,240,210,0.06)';
     ctx.fillRect(w * 0.82, 0, 4, h);
     drawWindow(ctx, w, h, this.room.view, this.room.wall[0]);
-    drawRoomItems(ctx, w, h, this.room.items);
-    if (this.room.night) {
-      // only the bulbs are still on. You can look out of the window as before.
+    const { items, night } = this.room;
+    drawRoomItems(ctx, w, h, night ? items.filter((i) => !LAMPS.includes(i)) : items);
+    if (night) {
+      // only the lamps are still on. You can look out of the window as before.
       ctx.globalCompositeOperation = 'source-atop';
       ctx.fillStyle = rgba(NIGHT_BLUE, 0.3);
       ctx.fillRect(0, 0, w, h);
       ctx.globalCompositeOperation = 'source-over';
+      drawRoomItems(ctx, w, h, items.filter((i) => LAMPS.includes(i)));
     }
     // warm light from the bulbs
     const warm = ctx.createRadialGradient(w * 0.5, -h * 0.1, 10, w * 0.5, -h * 0.1, h * 0.9);
@@ -562,6 +564,8 @@ export function quickPortrait(c: Customer, size: number, wall: [string, string] 
   drawSkin(ctx, g);
   if (c.look.smile) new Dental(g, null, true).draw(ctx);
   if (c.ear) new Ear(g, true).drawSmall(ctx, g);
+  const slime = slimeOf(c);
+  if (slime) fillWith(slime);
   // pimples as small red dots so you can see the skin is bad
   for (const p of c.pimples) {
     if (p.kind === 'haar' && !p.bump) continue;
@@ -577,6 +581,7 @@ export function quickPortrait(c: Customer, size: number, wall: [string, string] 
     ctx.arc(p.x, p.y, p.size * 2.2, 0, Math.PI * 2);
     ctx.fill();
   }
+  if (slime) fillWith();
   drawEyes(ctx, g, NEUTRAL);
   drawBrows(ctx, g, NEUTRAL);
   drawStrays(ctx, c.strays ?? [], c.look.browColor);

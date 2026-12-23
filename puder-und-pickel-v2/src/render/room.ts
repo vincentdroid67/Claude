@@ -20,6 +20,9 @@ const CHERRY = '#B3123B';
 const BRASS = '#B8862B';
 const INK = '#2A1A24';
 
+/** They have their own light: at night they stay as bright as before. */
+export const LAMPS: readonly string[] = ['neon', 'papierstern', 'christbaum', 'lichterkette'];
+
 export function drawRoomItems(ctx: CanvasRenderingContext2D, w: number, h: number, items: readonly string[]): void {
   const u = Math.min(w, h) / 100; // one unit = 1 % of the shorter side
   if (items.includes('poster')) poster(ctx, w * 0.04, h * 0.06, u);

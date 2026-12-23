@@ -17,11 +17,13 @@ Version 2 baut auf Version 1 auf. **Version 1 bleibt** im Ordner `puder-und-pick
    Bleib im grünen Bereich. Zu fest tut weh und blutet. Mit zwei Fingern kneifen geht auch.
    Hängt ein Popel aus der Nase? Pack ihn am Ende und zieh ganz langsam.
 3. **Sauber machen:** „Abwischen“ nimmt Eiter und Blut vom Gesicht. „Spiegel“ putzt das Glas.
-4. **Zähne:** Manche Kundinnen kommen mit ekligen Zähnen. Dann putzt du sie, bis sie weiß sind.
+4. **Zähne und Ohren:** Manche Kundinnen kommen mit ekligen Zähnen oder einem verstopften Ohr.
+   Dann putzt du, bis alles sauber ist.
 5. **Schminken:** Produkt wählen, Farbe wählen, mit dem Finger malen.
    Der Zettel hakt erledigte Wünsche ab.
 6. **Klingel drücken:** Die Kundin gibt dir bis zu drei Küsse. Du bekommst Lohn und Trinkgeld.
 7. **Laden:** Kauf Make-up, Werkzeug und Deko.
+8. **Nachtschicht:** Nach Feierabend kommen drei Monster. Oder du startest gleich den nächsten Tag.
 
 ## Neu in Version 2
 
@@ -36,7 +38,7 @@ Version 2 baut auf Version 1 auf. **Version 1 bleibt** im Ordner `puder-und-pick
 | **Stammkundinnen** | Ab Tag 2. Sechs Frauen mit eigener Geschichte. Sie kommen wieder. |
 | **Herzen und Narben** | Gute Arbeit gibt Herzen. Grob gedrückte Pickel werden zu Narben. Saubere Besuche heilen sie. |
 | **Tagesaufgaben** | Drei pro Tag. Schaffst du alle drei, gibt es ein Geschenk. |
-| **Album** | 51 Sticker, die Geschichten der Stammkundinnen und deine Fotos. |
+| **Album** | 57 Sticker, die Geschichten der Stammkundinnen und deine Fotos. |
 | **Augenbrauen** | Neun Typen, von dünn bis Monobraue. Mit der Schablone malst du eine neue Form. |
 | **Gesichtsmaske** | Aufstreichen, trocknen lassen, abziehen. Rote Stellen werden blasser. |
 | **Mitesser-Streifen** | Auf die Nase kleben, festreiben, abreißen. |
@@ -46,6 +48,9 @@ Version 2 baut auf Version 1 auf. **Version 1 bleibt** im Ordner `puder-und-pick
 | **Made** | Ab Tag 3. Sie lebt im Pickel. Lässt du los, kriecht sie zurück. Draußen haut sie über den Spiegel ab: Tippe auf sie. |
 | **Rotznase** | Ab Tag 2, jeden Tag bei ein bis zwei Kundinnen. Ziehst du zu schnell am Popel, niest sie den Spiegel voll. |
 | **Eiter-Glas** | Sammelt alles, was du ausdrückst. Ein volles Glas (100 ml) kauft Helga für 12 €. |
+| **Nur ausdrücken** | Auf dem Titel. Ein schlimmes Gesicht nach dem anderen, ohne Auftrag und ohne Geld. Dein Rekord zählt in Millilitern. |
+| **Ohren putzen** | Ab Tag 2, an den meisten Tagen bei einer Kundin. Zieh Klumpen und Pfropfen mit dem Haken raus. Dann reibst du mit dem Wattestäbchen nach. Manchmal wohnt da jemand. |
+| **Nachtschicht** | Die Monster passen zur Jahreszeit im Fenster. Im Winter kommen zum Beispiel Eishexe, Frost-Zombie, Yeti und Schnee-Vampirin. Es gibt 19 Monster, jedes mit eigenem Schleim. |
 | **Kontur** | Fünf Brauntöne, von Karamell bis Espresso. Du trägst sie mit dem Pinsel auf. |
 | **Frei schminken** | Ohne Auftrag und ohne Zeit. Bau dir dafür bis zu 12 eigene Gesichter. |
 | **Foto teilen** | Vorher und nachher auf einem Bild. Auf dem Zettel nach dem Schminken oder im Album. |
@@ -84,9 +89,9 @@ Neuer Text? Dann die englische Fassung in `src/data/en.ts` eintragen. Fehlt sie,
 
 | Ordner | Inhalt |
 | --- | --- |
-| `src/render/` | Gesichter, Haare, Haarreifen, Make-up-Ebenen, Pickel, Made und Rotz, Behandlungen, Mund und Zähne, Deko, Fenster und Wetter |
-| `src/game/` | Kundinnen, Aufträge, Bewertung, Stammkundinnen, Aufgaben, Sticker, Feste, eigene Gesichter, Speicherstand |
-| `src/data/` | Produkte, Werkzeug, Deko, Anlässe, Augenbrauen, Stammkundinnen, schwierige Kundinnen, alle Texte auf Englisch (`en.ts`) |
+| `src/render/` | Gesichter, Haare, Haarreifen, Make-up-Ebenen, Pickel, Made und Rotz, Behandlungen, Mund und Zähne, Ohren, Monster, Deko, Fenster und Wetter |
+| `src/game/` | Kundinnen, Monster, Aufträge, Bewertung, Stammkundinnen, Aufgaben, Sticker, Feste, eigene Gesichter, Speicherstand |
+| `src/data/` | Produkte, Werkzeug, Deko, Anlässe, Augenbrauen, Stammkundinnen, schwierige Kundinnen, Monster, alle Texte auf Englisch (`en.ts`) |
 | `src/ui/` | Alle Bildschirme und die Zeichnungen der Produkte |
 | `tests/` | Tests (`*.unit.ts`) |
 | `DESIGN.md` | Warum das Spiel so aussieht |

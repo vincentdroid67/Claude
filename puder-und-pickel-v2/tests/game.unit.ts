@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { checkReq, evaluate, kissesFor, EMPTY_ANALYSIS, type Analysis } from '../src/game/evaluate';
 import { atMouth, dirtyTeeth, feastCustomer, generateCustomer, generateDay, isSpot, runnyNose, withEar, withGross, withTeeth, type Customer, type PimpleSpec } from '../src/game/customer';
 import { squeezeFace } from '../src/game/squeeze';
+import { nightShift } from '../src/game/monsters';
+import { MONSTERS, NIGHT } from '../src/data/monsters';
 import { TREATMENTS, cheapestFor, isTreatment, missingFor, reqLabel, type Req, type Treatment } from '../src/game/orders';
 import { deltaEHex, hexToRgb, mix, contrast, rgbToHex, type RGB } from '../src/game/color';
 import { buy, defaultSave, loadSave, newCounters, normalize, placeDecor, writeSave, addPhoto, MAX_PHOTOS, OLD_SAVE_KEY, SAVE_KEY, type KeyValueStore, type RegularState, type SaveData } from '../src/game/save';
@@ -827,6 +829,55 @@ describe('only squeezing', () => {
     const old = JSON.parse(JSON.stringify(defaultSave(5)));
     for (const k of ['bestSqueeze', 'ohren', 'schmalz', 'kneifer']) delete old.totals[k];
     expect(normalize(old).totals).toMatchObject({ bestSqueeze: 0, ohren: 0, schmalz: 0, kneifer: 0 });
+  });
+});
+
+describe('the night shift', () => {
+  const nights = (Object.keys(NIGHT) as (keyof typeof NIGHT)[]).flatMap((view) =>
+    Array.from({ length: 40 }, (_, i) => ({ view, crew: nightShift(1 + (i % 9), view, STARTER_PRODUCTS, i * 77 + 1), again: nightShift(1 + (i % 9), view, STARTER_PRODUCTS, i * 77 + 1) })),
+  );
+  const everybody = nights.flatMap((n) => n.crew);
+
+  it('brings three different monsters that fit the season outside', () => {
+    for (const { view, crew, again } of nights) {
+      const ids = crew.map((c) => c.look.monster!);
+      expect(new Set(ids).size).toBe(3);
+      for (const id of ids) expect(NIGHT[view]).toContain(id);
+      expect(new Set(crew.map((c) => c.id)).size).toBe(3);
+      // the same ones when you open the game again
+      expect(again).toEqual(crew);
+    }
+    // nobody comes in two seasons, and nobody is forgotten
+    expect(Object.values(NIGHT).flat().sort()).toEqual(Object.keys(MONSTERS).sort());
+    expect(new Set(everybody.map((c) => c.look.monster)).size).toBe(Object.keys(MONSTERS).length);
+  });
+
+  it('nobody wants something you do not own, but everybody wants make-up', () => {
+    for (const c of everybody) {
+      expect(missingFor(c.reqs, STARTER_PRODUCTS)).toEqual([]);
+      expect(c.reqs[0].kind).toBe('clean');
+      expect(c.reqs.length).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('they are really disgusting, but a finger is enough', () => {
+    for (const c of everybody) {
+      const kinds = c.pimples.map((p) => p.kind);
+      for (const kind of MONSTERS[c.look.monster!].worst) if (kind !== 'popel') expect(kinds).toContain(kind);
+      expect(kinds).not.toContain('haar');
+      expect(kinds).not.toContain('zyste');
+      const spots = c.pimples.filter(isSpot);
+      for (const p of spots) for (const q of spots) if (p !== q) expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(p.size + q.size);
+    }
+  });
+
+  it('is in the save, and old saves start in the daytime', () => {
+    expect(loadSaveOf({ ...defaultSave(5), night: 'winter' }).night).toBe('winter');
+    expect(normalize({ ...defaultSave(5), night: 'quatsch' }).night).toBeNull();
+    const old = JSON.parse(JSON.stringify(defaultSave(5)));
+    delete old.night;
+    delete old.totals.monster;
+    expect(normalize(old)).toMatchObject({ night: null, totals: { monster: 0 } });
   });
 });
 
