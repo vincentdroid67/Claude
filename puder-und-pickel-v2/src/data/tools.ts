@@ -1,12 +1,14 @@
 // Tools for the skin. Bought once in the shop, then they lie on the table.
 
+import type { Text } from '../i18n';
+
 export type ToolId = 'pinzette' | 'dampf' | 'maske' | 'streifen';
 
 export interface ToolItem {
   id: ToolId;
-  name: string;
+  name: Text;
   price: number;
-  text: string;
+  text: Text;
 }
 
 export const TOOLS: ToolItem[] = [

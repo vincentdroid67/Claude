@@ -1,11 +1,13 @@
 // The salon itself: wall colour, table top, mirror bulbs and things in the room behind you.
 
+import type { Text } from '../i18n';
+
 export type DecorSlot = 'wall' | 'table' | 'bulbs' | 'item';
 
 export interface Decor {
   id: string;
   slot: DecorSlot;
-  name: string;
+  name: Text;
   price: number; // 0 = you start with it, -1 = only from the advent calendar
   /** wall: [wall, wall dark, room top, room bottom]. bulbs: glow colour per bulb, repeating. */
   colors: string[];

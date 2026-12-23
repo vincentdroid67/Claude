@@ -1,5 +1,7 @@
 // Tiny helpers for building the interface without a framework.
 
+import { language } from '../i18n';
+
 type Child = Node | string | number | null | undefined | false;
 type Attrs = Record<string, string | number | boolean | null | undefined | EventListener | Partial<CSSStyleDeclaration>>;
 
@@ -35,7 +37,7 @@ export function clear(el: Element): void {
 }
 
 export function euro(n: number): string {
-  return `${n} €`;
+  return language() === 'en' ? `€${n}` : `${n} €`;
 }
 
 /** A button that works well with fingers: reacts on tap, not on scroll. */

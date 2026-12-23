@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { checkReq, evaluate, kissesFor, EMPTY_ANALYSIS, type Analysis } from '../src/game/evaluate';
 import { atMouth, dirtyTeeth, feastCustomer, generateCustomer, generateDay, isSpot, runnyNose, withGross, withTeeth, type Customer, type PimpleSpec } from '../src/game/customer';
 import { TREATMENTS, cheapestFor, isTreatment, missingFor, reqLabel, type Req, type Treatment } from '../src/game/orders';
@@ -13,7 +13,7 @@ import { TOOLS } from '../src/data/tools';
 import { PROMI_NAMES, PROMI_OCCASIONS, TRAITS, hurryTime } from '../src/data/traits';
 import { REGULARS } from '../src/data/regulars';
 import { GAP, afterVisit, newRegularState, planDay, regularCustomer } from '../src/game/regulars';
-import { checkQuests, makeQuests, questDef } from '../src/game/quests';
+import { QUESTS, checkQuests, makeQuests, questDef } from '../src/game/quests';
 import { JAR, ML, jarsFilled } from '../src/game/jar';
 import { STICKERS, newStickers } from '../src/game/stickers';
 import { photoFileName } from '../src/ui/photo-card';
@@ -27,7 +27,9 @@ import { StrayHairs } from '../src/render/strays';
 import { Crawler } from '../src/render/maggot';
 import type { Goo } from '../src/render/goo';
 import { makeRng } from '../src/game/rng';
-import { breakable } from '../src/game/words';
+import { breakable, genitive } from '../src/game/words';
+import { EN } from '../src/data/en';
+import { phoneLanguage, setLanguage, tr, trAny } from '../src/i18n';
 
 const a = (patch: Partial<Analysis>): Analysis => ({ ...EMPTY_ANALYSIS, ...patch });
 
@@ -973,5 +975,48 @@ describe('own faces', () => {
   it('chance gives many different faces', () => {
     const r = makeRng(3);
     expect(new Set(Array.from({ length: 30 }, () => JSON.stringify(randomParts(r)))).size).toBe(30);
+  });
+});
+
+describe('two languages', () => {
+  afterEach(() => setLanguage('de'));
+
+  it('fill in the same things, and English has nothing German in it', () => {
+    const holes = (t: string) => [...new Set([...t.matchAll(/\{(\w+)/g)].map((m) => m[1]))].sort();
+    for (const [german, english] of Object.entries(EN)) {
+      expect(holes(english), german).toEqual(holes(german));
+      expect(english.replace('puder-und-pickel', ''), german).not.toMatch(/[äöüß„]|\b(und|der|die|das|nicht|ist)\b/i);
+      expect(english.trim(), german).not.toBe('');
+    }
+  });
+
+  it('know one and many, and two meanings of a word', () => {
+    expect(tr('Noch {n} Pickel.', { n: 1 })).toBe('Noch 1 Pickel.');
+    expect(tr('Noch {n} {n|Kruste|Krusten} Zahnstein.', { n: 1 })).toBe('Noch 1 Kruste Zahnstein.');
+    expect([tr('Zurück'), tr('Zurück#ein Strich')]).toEqual(['Zurück', 'Zurück']);
+    setLanguage('en');
+    expect(tr('Noch {n} Pickel.', { n: 1 })).toBe('1 pimple left.');
+    expect(tr('Noch {n} Pickel.', { n: 3 })).toBe('3 pimples left.');
+    expect([tr('Zurück'), tr('Zurück#ein Strich')]).toEqual(['Back', 'Undo']);
+    expect([trAny('Erstes Date'), trAny('Mika')]).toEqual(['First date', 'Mika']);
+    expect(genitive('Doris')).toBe('Doris’s');
+  });
+
+  it('reach the orders, the hints and the tasks', () => {
+    setLanguage('en');
+    expect(reqLabel({ kind: 'lips', family: 'rot' })).toBe('Lips: red');
+    expect(reqLabel({ kind: 'browshape', shape: 'zusammen' })).toBe('Brows: unibrow');
+    expect(checkReq({ kind: 'clean' }, a({ pimplesTotal: 4, pimplesLeft: 1 })).hint).toBe('1 pimple left');
+    expect(checkReq({ kind: 'browshape', shape: 'bogen' }, a({})).hint).toBe('Use the stencil “High arch”');
+    for (const q of QUESTS) for (const n of [1, 5]) expect(q.text(n), q.id).not.toMatch(/[{}|äöüß]/);
+  });
+
+  it('an old save stays German, a new game speaks like the phone', () => {
+    expect(normalize({ v: 2, day: 4, settings: { sound: true, vibration: true } }).settings.lang).toBe('de');
+    expect(loadSaveOf(defaultSave(1, 'en')).settings.lang).toBe('en');
+    expect(phoneLanguage(['fr-FR', 'de-AT', 'en-US'])).toBe('de');
+    expect(phoneLanguage(['en-GB', 'de-DE'])).toBe('en');
+    expect(phoneLanguage(['es-ES'])).toBe('en');
+    expect(phoneLanguage([])).toBe('en');
   });
 });

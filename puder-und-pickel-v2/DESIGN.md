@@ -146,3 +146,25 @@ Je ekliger, desto besser. Aber gezeichnet, nie wie auf einem Foto.
 
 Liegt der Eiter still, macht das Spiel ein Bild davon. So muss es ihn nicht jedes Mal neu malen.
 Wer am Handy „weniger Bewegung“ einstellt: Bei ihm fällt die Made einfach runter.
+
+## Zwei Sprachen
+
+| Entscheidung | Warum so |
+|---|---|
+| „Sprache“ steht in den Einstellungen ganz oben. „Deutsch“ und „English“ stehen dort immer in ihrer eigenen Sprache | Man findet zurück, auch wenn man die andere Sprache nicht kann |
+| Umschalten wirkt sofort, auch auf alte Fotos | Man muss nichts neu starten |
+| Ein neues Spiel nimmt die Sprache vom Handy. Alte Spielstände bleiben deutsch | Niemand wird überrascht |
+| Das Logo heißt auf Englisch „Powder & Pimples“ | Die Stimmung bleibt gleich |
+
+So heißen die Dinge auf Englisch. Bitte immer dasselbe Wort nehmen:
+
+| Deutsch | Englisch | Deutsch | Englisch |
+|---|---|---|---|
+| Kundin | customer | Eiter-Sieb | pus sieve |
+| Stammkundin | regular | Made | maggot |
+| Fest-Gast | holiday guest | Popel, Rotz | booger, snot |
+| Auftrag | order | Mitesser-Streifen | nose strip |
+| Promi | VIP | Strass-Steine | face gems |
+| Frei schminken | free play | Kontur | contour |
+
+Auch auf Englisch gilt: kurze Sätze, einfache Wörter. Geschrieben wird amerikanisch (color, makeup).

@@ -5,6 +5,7 @@ import { productById } from '../data/catalog';
 import { decorById } from '../data/decor';
 import { decorArt, kissSvg, productArt } from './art';
 import { button, euro, h } from './dom';
+import { tr } from '../i18n';
 
 /** Row by row. 24 is the front door and takes two rows. */
 const ORDER = [7, 18, 3, 12, 21, 14, 1, 22, 9, 16, 5, 20, 11, 2, 17, 10, 15, 24, 6, 13, 19, 8, 23, 4];
@@ -21,7 +22,7 @@ const ROOF = `<svg viewBox="0 0 360 96" aria-hidden="true" focusable="false">
 
 /** The small calendar that hangs on the mirror. */
 export function calendarTag(today: number, waiting: number, open: () => void): HTMLElement {
-  const label = waiting ? `Adventskalender: ${waiting} Türchen ${waiting === 1 ? 'wartet' : 'warten'}` : 'Adventskalender';
+  const label = waiting ? tr('Adventskalender: {n} Türchen {n|wartet|warten}', { n: waiting }) : tr('Adventskalender');
   return button(
     [
       h('span', { class: 'tape-strip', 'aria-hidden': 'true' }),
@@ -49,29 +50,31 @@ function giftPicture(gift: Gift): HTMLElement {
   return h('span', { class: 'gift', html: productArt(p.drawing, p.shades.map((s) => s.hex)) });
 }
 
-const giftName = (item: string): string => decorById(item)?.name ?? productById(item).name;
+const giftName = (item: string): string => tr(decorById(item)?.name ?? productById(item).name);
 
 function giftText(gift: Gift, got: 'item' | 'money'): string {
-  if (!gift.item) return `${euro(gift.money)} für dich.`;
-  if (got === 'money') return `${giftName(gift.item)} hast du schon. Dafür gibt es ${euro(gift.money)}.`;
-  return `${giftName(gift.item)}! ${decorById(gift.item) ? 'Ist schon im Salon.' : 'Liegt jetzt bei deinem Make-up.'}`;
+  const price = euro(gift.money);
+  if (!gift.item) return tr('{price} für dich.', { price });
+  const name = giftName(gift.item);
+  if (got === 'money') return tr('{name} hast du schon. Dafür gibt es {price}.', { name, price });
+  return tr(decorById(gift.item) ? '{name}! Ist schon im Salon.' : '{name}! Liegt jetzt bei deinem Make-up.', { name });
 }
 
 /** `open` gives you what was behind the door, or null when it stays shut. */
 export function calendar(today: number, opened: readonly number[], open: (door: number) => { gift: Gift; got: 'item' | 'money' } | null): HTMLElement {
   const isOpen = new Set(opened);
   const note = h('p', { class: 'advent-note', role: 'status' });
-  const idle = () => (isOpen.size >= today ? (today < 24 ? 'Morgen geht das nächste Türchen auf.' : 'Alle Türchen sind offen. Frohe Weihnachten!') : 'Brennt Licht? Dann mach das Türchen auf.');
+  const idle = () => tr(isOpen.size >= today ? (today < 24 ? 'Morgen geht das nächste Türchen auf.' : 'Alle Türchen sind offen. Frohe Weihnachten!') : 'Brennt Licht? Dann mach das Türchen auf.');
 
   const doors = ORDER.map((n) => {
     const gift = GIFTS[n - 1];
-    const label = () => `Türchen ${n}: ${isOpen.has(n) ? 'offen' : n <= today ? 'du kannst es aufmachen' : 'noch zu'}`;
+    const label = () => tr(isOpen.has(n) ? 'Türchen {n}: offen' : n <= today ? 'Türchen {n}: du kannst es aufmachen' : 'Türchen {n}: noch zu', { n });
     const el: HTMLButtonElement = button(
       [giftPicture(gift), h('span', { class: 'flap' }, String(n))],
       () => {
-        if (isOpen.has(n)) note.textContent = `Türchen ${n}: ${gift.item ? giftName(gift.item) : euro(gift.money)}`;
+        if (isOpen.has(n)) note.textContent = tr('Türchen {n}: {gift}', { n, gift: gift.item ? giftName(gift.item) : euro(gift.money) });
         else if (n > today) {
-          note.textContent = `Türchen ${n} geht erst am ${n}. Dezember auf.`;
+          note.textContent = tr('Türchen {n} geht erst am {n}. Dezember auf.', { n });
           el.classList.remove('stuck');
           void el.offsetWidth; // start the wobble again
           el.classList.add('stuck');
@@ -81,7 +84,7 @@ export function calendar(today: number, opened: readonly number[], open: (door: 
           isOpen.add(n);
           el.classList.replace('ready', 'open');
           el.setAttribute('aria-label', label());
-          note.textContent = `Türchen ${n}: ${giftText(res.gift, res.got)}`;
+          note.textContent = tr('Türchen {n}: {gift}', { n, gift: giftText(res.gift, res.got) });
         }
       },
       { class: `door${isOpen.has(n) ? ' open' : n <= today ? ' ready' : ''}`, 'aria-label': label() },

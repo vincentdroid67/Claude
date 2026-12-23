@@ -39,12 +39,13 @@ import { Dentist, TOOL_NAMES } from './dentist';
 import { BELL, ICONS, browArt, bulbGlow, bulbSvg, decorArt, heartSvg, jarArt, kissSvg, productArt, stickerArt, tableTop } from './art';
 import * as sfx from '../audio';
 import { buzz, setVibrationEnabled } from '../haptics';
+import { language, setLanguage, tr, trAny, type Lang, type Text } from '../i18n';
 
 type Phase = 'title' | 'book' | 'intro' | 'skin' | 'teeth' | 'makeup' | 'result' | 'faces' | 'builder';
 type MakeupTool = 'paint' | 'eraser' | 'cloth';
 type Focus = 'home' | 'face' | 'eyes' | 'lips';
 
-const SLOTS = ['10 Uhr', '13 Uhr', '16 Uhr'];
+const SLOTS: Text[] = ['10 Uhr', '13 Uhr', '16 Uhr'];
 
 const FOCUS_OF: Record<Kind, Focus> = {
   foundation: 'home',
@@ -65,7 +66,7 @@ const FOCUS_OF: Record<Kind, Focus> = {
   lashes: 'eyes',
 };
 
-const HOW_TO: Record<Kind, string> = {
+const HOW_TO: Record<Kind, Text> = {
   foundation: 'Verteile sie über das ganze Gesicht.',
   concealer: 'Tupf auf rote Stellen.',
   contour: 'Unter die Wangenknochen.',
@@ -94,7 +95,7 @@ const RAINBOW_SWATCH = 'conic-gradient(#FF8FC7, #FFD966, #8EE3B5, #8CC8FF, #C9A2
 
 const pick = <T>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
-const SKIN_HINT: Record<SkinTool, string> = {
+const SKIN_HINT: Record<SkinTool, Text> = {
   finger: 'Tippe auf einen Pickel.',
   pinzette: 'Tippe auf ein Haar.',
   dampf: 'Halt das Dampftuch aufs Gesicht.',
@@ -109,18 +110,18 @@ const DENTAL_ART: Record<Step, string> = { stocher: ICONS.toothpick, kratzer: IC
 const TOOL_ART: Record<ToolId, string> = { pinzette: ICONS.tweezers, dampf: ICONS.steam, maske: ICONS.mask, streifen: ICONS.strip };
 
 /** She reminds you once before the make-up. */
-const FORGOTTEN: Record<Treatment, string> = {
+const FORGOTTEN: Record<Treatment, Text> = {
   mask: 'Und meine Gesichtsmaske? Die wollte ich doch!',
   strip: 'Und meine Nase? Die ist voller Mitesser!',
   pluck: 'Und wer zupft meine Brauen?',
 };
 
-const STICKS = { pus: 'Da klebt noch Eiter! Wisch das bitte ab.', blood: 'Da ist noch Blut! Wisch das bitte ab.', rotz: 'Ich habe noch Rotz im Gesicht! Wisch das bitte ab.' };
+const STICKS = { pus: 'Da klebt noch Eiter! Wisch das bitte ab.', blood: 'Da ist noch Blut! Wisch das bitte ab.', rotz: 'Ich habe noch Rotz im Gesicht! Wisch das bitte ab.' } as const satisfies Record<string, Text>;
 
 /** What is wrong with her, in a few words. */
 function troubles(c: Customer): string {
-  const all = [`${c.pimples.filter(isSpot).length} Pickel`, c.pimples.every(isSpot) ? '' : 'eine Rotznase', c.look.smile ? 'eklige Zähne' : ''].filter(Boolean);
-  return all.length > 1 ? `${all.slice(0, -1).join(', ')} und ${all[all.length - 1]}` : all[0];
+  const all = [tr('{n} Pickel', { n: c.pimples.filter(isSpot).length }), c.pimples.every(isSpot) ? '' : tr('eine Rotznase'), c.look.smile ? tr('eklige Zähne') : ''].filter(Boolean);
+  return all.length > 1 ? `${all.slice(0, -1).join(', ')} ${tr('und')} ${all[all.length - 1]}` : all[0];
 }
 
 /** What one customer's skin gave you. */
@@ -128,7 +129,7 @@ function newStats() {
   return { popped: 0, clean: 0, messy: 0, mitesser: 0, beulen: 0, riesig: 0, zysten: 0, haare: 0, siebe: 0, maden: 0, popel: 0, ml: 0 };
 }
 
-function popLine(p: Pimple, clean: boolean): string {
+function popLine(p: Pimple, clean: boolean): Text {
   if (p.kind === 'popel') return clean ? pick(['Das war ALLES in meiner Nase?!', 'Ahh! Endlich wieder Luft!']) : pick(['HAAAA-TSCHI!', 'Ha… ha… HATSCHI!']);
   if (!clean && p.kind === 'made') return pick(['Sie ist GEPLATZT?! In mir drin?!', 'Iiih! Nur noch Matsch!']);
   if (!clean) return p.kind === 'haar' ? pick(['Aua! Es ist abgerissen.', 'Autsch! Zu schnell!']) : pick(['Aua! Das blutet ja!', 'Autsch. Das gibt eine Narbe.']);
@@ -267,7 +268,7 @@ export class Game {
     setVibrationEnabled(this.save.settings.vibration);
     this.streak = this.save.totals.cleanStreak;
 
-    const canvas = h('canvas', { class: 'stage', 'aria-label': 'Spiegel' });
+    const canvas = h('canvas', { class: 'stage' });
     this.glassUi = h('div', { class: 'glass-ui' });
     this.noteBox = h('div', { class: 'note-box' });
     this.bubbleBox = h('div', { class: 'bubble-box', 'aria-live': 'polite' });
@@ -317,9 +318,19 @@ export class Game {
       if (!this.sheet.hidden) this.closeSheet(false);
     });
 
+    this.applyLanguage();
     this.applyDecor();
     this.loadDay();
     this.showTitle();
+  }
+
+  /** Speaks the language the player chose. */
+  private applyLanguage(): void {
+    const { lang } = this.save.settings;
+    setLanguage(lang);
+    document.documentElement.lang = lang;
+    document.title = tr('Puder & Pickel 2');
+    this.stage.canvas.setAttribute('aria-label', tr('Spiegel'));
   }
 
   /** Paints the salon the way the player decorated it. */
@@ -401,7 +412,7 @@ export class Game {
     return h(
       'div',
       { class: 'quests' },
-      h('p', { class: 'quests-head' }, h('span', {}, 'Aufgaben für heute'), h('span', { class: 'quests-gift' }, q.bonus ? 'Geschenk abgeholt' : 'Alle 3: Geschenk')),
+      h('p', { class: 'quests-head' }, h('span', {}, tr('Aufgaben für heute')), h('span', { class: 'quests-gift' }, tr(q.bonus ? 'Geschenk abgeholt' : 'Alle 3: Geschenk'))),
       ...q.list.map((x) => {
         const def = questDef(x.id);
         if (!def) return null;
@@ -452,20 +463,20 @@ export class Game {
     clear(this.top);
     if (this.phase === 'title') return;
     if (this.free || this.phase === 'faces' || this.phase === 'builder') {
-      this.top.append(h('span', { class: 'plate' }, 'Frei schminken'));
+      this.top.append(h('span', { class: 'plate' }, tr('Frei schminken')));
       return;
     }
     const timer = this.cur?.timeLimit && (this.phase === 'skin' || this.phase === 'makeup') ? h('span', { class: 'plate timer', role: 'timer' }) : null;
-    this.top.append(h('span', { class: 'plate' }, `Tag ${this.save.day}`));
+    this.top.append(h('span', { class: 'plate' }, tr('Tag {n}', { n: this.save.day })));
     if (timer) this.top.append(timer);
-    this.top.append(h('span', { class: 'plate money', 'aria-label': `Geld: ${this.save.money} Euro` }, euro(this.save.money)));
+    this.top.append(h('span', { class: 'plate money', 'aria-label': tr('Geld: {n} Euro', { n: this.save.money }) }, euro(this.save.money)));
     if (timer) this.showTimer(timer);
   }
 
   private showTimer(el = this.top.querySelector<HTMLElement>('.timer')): void {
     if (!el) return;
     const sec = Math.max(0, Math.ceil(this.timeLeft));
-    el.textContent = sec > 0 ? `Noch ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : 'Zu spät';
+    el.textContent = sec > 0 ? tr('Noch {time}', { time: `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` }) : tr('Zu spät');
     el.classList.toggle('hurry', sec > 0 && sec <= 20);
     el.classList.toggle('late', sec === 0);
   }
@@ -483,7 +494,7 @@ export class Game {
     }
     if (this.timeLeft <= 0) {
       this.late = true;
-      this.say('Oh nein! Jetzt komme ich zu spät.', 3.5);
+      this.say(tr('Oh nein! Jetzt komme ich zu spät.'), 3.5);
       sfx.sfxBell();
       buzz(60);
     }
@@ -549,8 +560,8 @@ export class Game {
       h(
         'div',
         { class: `logo${animate ? ' write' : ''}` },
-        h('h1', { class: 'logo-text' }, h('span', {}, 'Puder'), h('span', { class: 'amp' }, '&'), h('span', {}, 'Pickel')),
-        h('p', { class: 'logo-sub' }, 'Salon für harte Fälle'),
+        h('h1', { class: 'logo-text' }, h('span', {}, tr('Puder')), h('span', { class: 'amp' }, '&'), h('span', {}, tr('Pickel'))),
+        h('p', { class: 'logo-sub' }, tr('Salon für harte Fälle')),
       ),
     );
     this.hangCalendar();
@@ -560,14 +571,14 @@ export class Game {
       h(
         'div',
         { class: 'title-table' },
-        button(fresh ? 'Salon öffnen' : `Weiter mit Tag ${this.save.day}`, () => this.showBook(), { class: 'btn primary big' }),
-        button('Frei schminken', () => this.showFaces(), { class: 'btn' }),
+        button(fresh ? tr('Salon öffnen') : tr('Weiter mit Tag {n}', { n: this.save.day }), () => this.showBook(), { class: 'btn primary big' }),
+        button(tr('Frei schminken'), () => this.showFaces(), { class: 'btn' }),
         h(
           'div',
           { class: 'row' },
-          button('Laden', () => this.openShop(), { class: 'btn' }),
-          button('Album', () => this.openAlbum(), { class: 'btn' }),
-          button('Einstellungen', () => this.openSettings(), { class: 'btn' }),
+          button(tr('Laden'), () => this.openShop(), { class: 'btn' }),
+          button(tr('Album'), () => this.openAlbum(), { class: 'btn' }),
+          button(tr('Einstellungen'), () => this.openSettings(), { class: 'btn' }),
         ),
       ),
     );
@@ -594,7 +605,7 @@ export class Game {
       buzz(20);
       return res;
     };
-    this.openSheet('Adventskalender', calendar(today, openedDoors(this.save, new Date()), open), () => {
+    this.openSheet(tr('Adventskalender'), calendar(today, openedDoors(this.save, new Date()), open), () => {
       this.hangCalendar();
       void this.showNews();
     });
@@ -623,21 +634,21 @@ export class Game {
           class: `appt${done ? ' done' : ''}${isNext ? ' next' : ''}`,
           style: { '--tilt': `${[-1.6, 1.2, -0.6][i]}deg` } as unknown as Partial<CSSStyleDeclaration>,
           disabled: !!done,
-          'aria-label': `${SLOTS[i]}: ${c.name}, ${c.title}`,
+          'aria-label': `${tr(SLOTS[i])}: ${c.name}, ${trAny(c.title)}`,
         },
         h('img', { class: 'appt-face', src: this.portraitOf(c), alt: '' }),
         h(
           'span',
           { class: 'appt-text' },
-          h('span', { class: 'appt-time' }, SLOTS[i]),
+          h('span', { class: 'appt-time' }, tr(SLOTS[i])),
           h('span', { class: 'appt-name' }, `${c.name}, ${c.age}`),
-          h('span', { class: 'appt-title' }, c.title),
-          h('span', { class: 'appt-pay' }, done ? `Verdient: ${euro(done.earned)}` : `Lohn bis ${euro(maxPay(c))}`),
+          h('span', { class: 'appt-title' }, trAny(c.title)),
+          h('span', { class: 'appt-pay' }, done ? tr('Verdient: {price}', { price: euro(done.earned) }) : tr('Lohn bis {price}', { price: euro(maxPay(c)) })),
         ),
-        c.trait && !done ? h('span', { class: 'trait-tape' }, traitById(c.trait)!.label) : null,
-        c.regular && !done ? h('span', { class: 'trait-tape regular-tape' }, `Stammkundin ${c.regular.chapter + 1}/${c.regular.of}`) : null,
-        c.feast && !done ? h('span', { class: 'trait-tape feast-tape' }, 'Fest-Gast') : null,
-        done ? h('span', { class: 'stamp', html: `Fertig<span class="stamp-kisses">${[0, 1, 2].map((k) => kissSvg(k < done.kisses)).join('')}</span>` }) : null,
+        c.trait && !done ? h('span', { class: 'trait-tape' }, tr(traitById(c.trait)!.label)) : null,
+        c.regular && !done ? h('span', { class: 'trait-tape regular-tape' }, tr('Stammkundin {n}/{of}', { n: c.regular.chapter + 1, of: c.regular.of })) : null,
+        c.feast && !done ? h('span', { class: 'trait-tape feast-tape' }, tr('Fest-Gast')) : null,
+        done ? h('span', { class: 'stamp', html: `${tr('Fertig')}<span class="stamp-kisses">${[0, 1, 2].map((k) => kissSvg(k < done.kisses)).join('')}</span>` }) : null,
       );
       if (!done) note.addEventListener('click', () => this.startCustomer(c));
       notes.append(note);
@@ -646,19 +657,19 @@ export class Game {
 
     clear(this.tableUi);
     if (open.length > 0) {
-      this.hint(open.length === 3 ? 'Drei Kundinnen warten. Tippe auf einen Zettel.' : null);
+      this.hint(open.length === 3 ? tr('Drei Kundinnen warten. Tippe auf einen Zettel.') : null);
       this.tableUi.append(
         h(
           'div',
           { class: 'book-table' },
           this.questCard(),
-          button(`${open[0].name} hereinbitten`, () => this.startCustomer(open[0]), { class: 'btn primary big' }),
+          button(tr('{name} hereinbitten', { name: open[0].name }), () => this.startCustomer(open[0]), { class: 'btn primary big' }),
           h(
             'div',
             { class: 'row' },
-            button('Laden', () => this.openShop(), { class: 'btn' }),
-            button('Album', () => this.openAlbum(), { class: 'btn' }),
-            button('Menü', () => this.showTitle(), { class: 'btn' }),
+            button(tr('Laden'), () => this.openShop(), { class: 'btn' }),
+            button(tr('Album'), () => this.openAlbum(), { class: 'btn' }),
+            button(tr('Menü'), () => this.showTitle(), { class: 'btn' }),
           ),
         ),
       );
@@ -673,17 +684,17 @@ export class Game {
           h(
             'div',
             { class: 'receipt short' },
-            h('p', { class: 'receipt-head' }, `Feierabend! Tag ${this.save.day} geschafft.`),
-            h('p', { class: 'line' }, h('span', {}, 'Heute verdient'), h('b', {}, euro(earned))),
-            h('p', { class: 'line' }, h('span', {}, 'Küsse'), h('b', {}, `${kisses} von 9`)),
-            h('p', { class: 'line' }, h('span', {}, 'Eiter im Glas'), h('b', {}, `+${this.save.dayStats.eiter} ml`)),
-            h('p', { class: 'line' }, h('span', {}, 'Aufgaben'), h('b', {}, `${this.save.quests.list.filter((q) => q.done).length} von ${this.save.quests.list.length}`)),
+            h('p', { class: 'receipt-head' }, tr('Feierabend! Tag {n} geschafft.', { n: this.save.day })),
+            h('p', { class: 'line' }, h('span', {}, tr('Heute verdient')), h('b', {}, euro(earned))),
+            h('p', { class: 'line' }, h('span', {}, tr('Küsse')), h('b', {}, tr('{n} von {of}', { n: kisses, of: 9 }))),
+            h('p', { class: 'line' }, h('span', {}, tr('Eiter im Glas')), h('b', {}, `+${this.save.dayStats.eiter} ml`)),
+            h('p', { class: 'line' }, h('span', {}, tr('Aufgaben')), h('b', {}, tr('{n} von {of}', { n: this.save.quests.list.filter((q) => q.done).length, of: this.save.quests.list.length }))),
           ),
           h(
             'div',
             { class: 'row' },
-            button('Laden', () => this.openShop(), { class: 'btn' }),
-            button('Nächster Tag', () => this.nextDay(), { class: 'btn primary' }),
+            button(tr('Laden'), () => this.openShop(), { class: 'btn' }),
+            button(tr('Nächster Tag'), () => this.nextDay(), { class: 'btn primary' }),
           ),
         ),
       );
@@ -741,16 +752,16 @@ export class Game {
     clear(this.centerBox);
     this.hint(null);
     this.renderNote(true);
-    window.setTimeout(() => this.phase === 'intro' && this.cur === c && this.say(c.wish, 6), reducedMotion() ? 0 : 700);
+    window.setTimeout(() => this.phase === 'intro' && this.cur === c && this.say(trAny(c.wish), 6), reducedMotion() ? 0 : 700);
     clear(this.tableUi);
     this.tableUi.append(
       h(
         'div',
         { class: 'intro-table' },
-        h('p', { class: 'table-text' }, `${c.name} hat ${troubles(c)}. Erst die Haut, ${c.look.smile ? 'dann die Zähne, ' : ''}dann das Make-up.`),
-        c.regular ? h('p', { class: 'table-text trait-text' }, h('b', {}, c.regular.chapter === 0 ? 'Neue Stammkundin! ' : `${c.name} kommt wieder! `), `Teil ${c.regular.chapter + 1} von ${c.regular.of} ihrer Geschichte.`) : null,
-        c.trait ? h('p', { class: 'table-text trait-text' }, h('b', {}, `${traitById(c.trait)!.label} `), traitById(c.trait)!.text, c.timeLimit ? ` Du hast ${Math.floor(c.timeLimit / 60)}:${String(c.timeLimit % 60).padStart(2, '0')} Minuten.` : '') : null,
-        button('Los geht’s', () => this.startSkin(), { class: 'btn primary big' }),
+        h('p', { class: 'table-text' }, tr(c.look.smile ? '{name} hat {list}. Erst die Haut, dann die Zähne, dann das Make-up.' : '{name} hat {list}. Erst die Haut, dann das Make-up.', { name: c.name, list: troubles(c) })),
+        c.regular ? h('p', { class: 'table-text trait-text' }, h('b', {}, tr(c.regular.chapter === 0 ? 'Neue Stammkundin!' : '{name} kommt wieder!', { name: c.name })), ' ', tr('Teil {n} von {of} ihrer Geschichte.', { n: c.regular.chapter + 1, of: c.regular.of })) : null,
+        c.trait ? h('p', { class: 'table-text trait-text' }, h('b', {}, tr(traitById(c.trait)!.label)), ' ', tr(traitById(c.trait)!.text), c.timeLimit ? ` ${tr('Du hast {time} Minuten.', { time: `${Math.floor(c.timeLimit / 60)}:${String(c.timeLimit % 60).padStart(2, '0')}` })}` : '') : null,
+        button(tr('Los geht’s'), () => this.startSkin(), { class: 'btn primary big' }),
       ),
     );
   }
@@ -769,10 +780,10 @@ export class Game {
     });
     const note = h(
       'button',
-      { type: 'button', class: `order${open ? '' : ' small'}`, 'aria-expanded': String(open), 'aria-label': 'Auftrag' },
+      { type: 'button', class: `order${open ? '' : ' small'}`, 'aria-expanded': String(open), 'aria-label': tr('Auftrag') },
       h('span', { class: 'tape-strip', 'aria-hidden': 'true' }),
-      c.trait ? h('span', { class: 'trait-tape' }, traitById(c.trait)!.label) : null,
-      h('span', { class: 'order-head' }, breakable(c.title)),
+      c.trait ? h('span', { class: 'trait-tape' }, tr(traitById(c.trait)!.label)) : null,
+      h('span', { class: 'order-head' }, breakable(trAny(c.title))),
       list,
       h('span', { class: 'order-count' }),
     );
@@ -789,7 +800,7 @@ export class Game {
     const c = this.cur;
     const el = this.noteBox.querySelector('.order-count');
     if (!c || !el) return;
-    el.textContent = `${this.doneReqs.size} von ${c.reqs.length}`;
+    el.textContent = tr('{n} von {of}', { n: this.doneReqs.size, of: c.reqs.length });
   }
 
   // ================================================================ skin
@@ -801,7 +812,7 @@ export class Game {
     this.stage.markers = true;
     this.skinTool = 'finger';
     this.noteBox.querySelector('.order')?.classList.add('small');
-    this.hint('Tippe auf einen Pickel.');
+    this.hint(tr('Tippe auf einen Pickel.'));
     this.renderSkinTable();
     this.stage.invalidate();
   }
@@ -823,11 +834,11 @@ export class Game {
   }
 
   private nextHint(): string {
-    if (this.stage.goo.crawling) return 'Die Made haut ab! Zerquetsch sie.';
+    if (this.stage.goo.crawling) return tr('Die Made haut ab! Zerquetsch sie.');
     const open = this.stage.pimples?.pimples.filter((p) => !p.popped) ?? [];
-    if (open.some(isSpot)) return this.stats.popped ? 'Tippe auf den nächsten Pickel.' : 'Tippe auf einen Pickel.';
-    if (open.length) return 'Tippe auf die Nase.';
-    return this.openTreatment() ? this.todo() : 'Geschafft! Jetzt noch sauber wischen.';
+    if (open.some(isSpot)) return tr(this.stats.popped ? 'Tippe auf den nächsten Pickel.' : 'Tippe auf einen Pickel.');
+    if (open.length) return tr('Tippe auf die Nase.');
+    return this.openTreatment() ? this.todo() : tr('Geschafft! Jetzt noch sauber wischen.');
   }
 
   /** What is left to do on the skin, in one short line. */
@@ -835,9 +846,9 @@ export class Game {
     const open = this.stage.pimples?.pimples.filter((p) => !p.popped) ?? [];
     const left = open.filter(isSpot).length;
     const wish = this.openTreatment();
-    if (left > 0) return `Noch ${left} Pickel${left < open.length ? ' und 1 Popel' : ''}.`;
-    if (open.length) return 'Da hängt noch ein Popel.';
-    return wish ? `Jetzt noch: ${reqLabel({ kind: wish })}.` : 'Alle Pickel sind weg.';
+    if (left > 0) return tr(left < open.length ? 'Noch {n} Pickel und 1 Popel.' : 'Noch {n} Pickel.', { n: left });
+    if (open.length) return tr('Da hängt noch ein Popel.');
+    return wish ? tr('Jetzt noch: {wish}.', { wish: reqLabel({ kind: wish }) }) : tr('Alle Pickel sind weg.');
   }
 
   private renderSkinTable(): void {
@@ -845,8 +856,8 @@ export class Game {
     if (!sim) return;
     clear(this.tableUi);
     const wish = this.openTreatment();
-    const tool = (id: SkinTool, icon: string, label: string, done = false) =>
-      button([h('span', { class: 'tool-art', html: icon }), h('span', { class: 'tool-label' }, label)], () => this.setSkinTool(id), {
+    const tool = (id: SkinTool, icon: string, label: Text, done = false) =>
+      button([h('span', { class: 'tool-art', html: icon }), h('span', { class: 'tool-label' }, tr(label))], () => this.setSkinTool(id), {
         class: `tool${this.skinTool === id ? ' on' : ''}${wish && TREATMENTS[wish] === id ? ' wanted' : ''}`,
         'aria-pressed': String(this.skinTool === id),
         disabled: done,
@@ -876,8 +887,8 @@ export class Game {
         h(
           'div',
           { class: 'row' },
-          focused ? button('Ganzes Gesicht', () => this.unfocus(), { class: 'btn' }) : null,
-          button(this.stage.teeth ? 'Weiter zu den Zähnen' : 'Weiter zum Schminken', () => this.leaveSkin(), { class: `btn${left === 0 && !wish ? ' primary' : ''}` }),
+          focused ? button(tr('Ganzes Gesicht'), () => this.unfocus(), { class: 'btn' }) : null,
+          button(tr(this.stage.teeth ? 'Weiter zu den Zähnen' : 'Weiter zum Schminken'), () => this.leaveSkin(), { class: `btn${left === 0 && !wish ? ' primary' : ''}` }),
         ),
       ),
     );
@@ -891,7 +902,7 @@ export class Game {
     const full = jarsFilled(this.jarShown, all) > 0;
     this.jarShown = all;
     const ml = full ? JAR : all % JAR;
-    return h('div', { class: 'jar', role: 'img', 'aria-label': `Eiter-Glas: ${ml} von ${JAR} Milliliter`, html: `${jarArt(before, ml / JAR)}<span>${full ? 'Voll!' : `${ml} ml`}</span>` });
+    return h('div', { class: 'jar', role: 'img', 'aria-label': tr('Eiter-Glas: {n} von {of} Milliliter', { n: ml, of: JAR }), html: `${jarArt(before, ml / JAR)}<span>${full ? tr('Voll!') : `${ml} ml`}</span>` });
   }
 
   private setSkinTool(t: SkinTool): void {
@@ -901,7 +912,7 @@ export class Game {
     const active = this.stage.pimples?.active;
     if (active && !(t === 'finger' && active.kind !== 'haar') && !(t === 'pinzette' && active.kind === 'haar')) this.unfocus();
     if (t !== 'pinzette' && t !== 'cloth' && this.treat?.canLeave) this.treat.leave();
-    this.hint(this.treat?.next ?? (t === 'pinzette' && this.stage.care?.strays.left ? 'Tippe auf die Augenbrauen.' : SKIN_HINT[t]));
+    this.hint(this.treat?.next ?? tr(t === 'pinzette' && this.stage.care?.strays.left ? 'Tippe auf die Augenbrauen.' : SKIN_HINT[t]));
     this.renderSkinTable();
   }
 
@@ -920,15 +931,15 @@ export class Game {
     this.stage.zoomTo(p.kind === 'popel' ? 200 : p.x, p.y + (p.kind === 'haar' ? 22 : p.kind === 'popel' ? 32 : 8), zoom[p.kind], 0.5);
     if (p.kind === 'haar') {
       this.skinTool = 'pinzette';
-      this.hint('Halt das Haar mit der Pinzette. Zieh langsam.');
+      this.hint(tr('Halt das Haar mit der Pinzette. Zieh langsam.'));
       this.gauge(null);
     } else if (p.kind === 'popel') {
       this.skinTool = 'finger';
-      this.hint('Pack den Popel. Zieh ganz langsam.');
+      this.hint(tr('Pack den Popel. Zieh ganz langsam.'));
       this.gauge(null);
     } else {
       this.skinTool = 'finger';
-      this.hint(p.kind === 'zyste' && sim.steam < STEAM_NEEDED ? 'Die sitzt tief. Erst Dampf, dann drücken.' : p.kind === 'made' ? 'Da lebt was! Drück es raus, ohne loszulassen.' : 'Gedrückt halten. Bleib im grünen Bereich.');
+      this.hint(tr(p.kind === 'zyste' && sim.steam < STEAM_NEEDED ? 'Die sitzt tief. Erst Dampf, dann drücken.' : p.kind === 'made' ? 'Da lebt was! Drück es raus, ohne loszulassen.' : 'Gedrückt halten. Bleib im grünen Bereich.'));
       this.gauge(0);
     }
     if (this.stage.goo.coverage(0.3, 0.75) > 0.01) this.rubbed = 0;
@@ -989,10 +1000,10 @@ export class Game {
       this.gaugeBox.append(
         h(
           'div',
-          { class: 'gauge', role: 'meter', 'aria-label': 'Druck', 'aria-valuemin': '0', 'aria-valuemax': '100' },
-          h('span', { class: 'zone soft', style: { width: `${soft * 100}%` } }, 'zu sanft'),
-          h('span', { class: 'zone good', style: { width: `${(hard - soft) * 100}%` } }, 'gut'),
-          h('span', { class: 'zone hard', style: { width: `${(1 - hard) * 100}%` } }, 'zu fest'),
+          { class: 'gauge', role: 'meter', 'aria-label': tr('Druck'), 'aria-valuemin': '0', 'aria-valuemax': '100' },
+          h('span', { class: 'zone soft', style: { width: `${soft * 100}%` } }, tr('zu sanft')),
+          h('span', { class: 'zone good', style: { width: `${(hard - soft) * 100}%` } }, tr('gut')),
+          h('span', { class: 'zone hard', style: { width: `${(1 - hard) * 100}%` } }, tr('zu fest')),
           h('span', { class: 'needle' }),
         ),
       );
@@ -1018,21 +1029,21 @@ export class Game {
         sfx.sfxSniff();
         buzz([20, 60, 30]);
         this.stage.react({ eyes: 'closed', browLift: 1 }, 0.9);
-        this.say(pick(['Ha… haaa…', 'Das kitzelt! Ha…']), 1.4);
-        this.hint('Langsamer! Sonst muss sie niesen.');
+        this.say(tr(pick(['Ha… haaa…', 'Das kitzelt! Ha…'])), 1.4);
+        this.hint(tr('Langsamer! Sonst muss sie niesen.'));
         break;
       case 'back':
-        this.hint('Sie kriecht zurück! Drück schnell weiter.');
+        this.hint(tr('Sie kriecht zurück! Drück schnell weiter.'));
         break;
       case 'deep':
-        this.say(pick(['Die sitzt zu tief!', 'Aua, die geht so nicht raus.']), 1.8);
-        this.hint('Zu tief! Nimm zuerst das Dampftuch.');
+        this.say(tr(pick(['Die sitzt zu tief!', 'Aua, die geht so nicht raus.'])), 1.8);
+        this.hint(tr('Zu tief! Nimm zuerst das Dampftuch.'));
         break;
       case 'ouch':
         sfx.sfxOuch();
         buzz([70, 40, 70], 300);
         this.stage.react({ eyes: 'squeeze', browLift: 0 }, 0.7);
-        this.say(pick(['Autsch!', 'Aua! Nicht so fest!', 'Hey! Vorsichtig!', 'Das tut weh!']), 1.6);
+        this.say(tr(pick(['Autsch!', 'Aua! Nicht so fest!', 'Hey! Vorsichtig!', 'Das tut weh!'])), 1.6);
         break;
       case 'pop': {
         const p = ev.pimple;
@@ -1046,10 +1057,10 @@ export class Game {
         else sfx.sfxPop(p.kind !== 'pustel' && p.kind !== 'mitesser');
         buzz(ev.clean ? [25, 30, 50] : [90, 40, 140]);
         this.countPop(p, ev.clean);
-        this.say(this.lovesGoo() && !ev.clean && !isPulled(p.kind) ? pick(['Jaaa! Wie im Horrorfilm!', 'Mehr! Mehr Blut!']) : popLine(p, ev.clean), 2.4);
+        this.say(tr(this.lovesGoo() && !ev.clean && !isPulled(p.kind) ? pick(['Jaaa! Wie im Horrorfilm!', 'Mehr! Mehr Blut!']) : popLine(p, ev.clean)), 2.4);
         this.gauge(null);
         this.unfocusAt = performance.now() + 1500;
-        this.hint(this.stage.pimples?.left === 0 ? 'Alle Pickel sind weg!' : null);
+        this.hint(this.stage.pimples?.left === 0 ? tr('Alle Pickel sind weg!') : null);
         this.renderSkinTable();
         break;
       }
@@ -1081,15 +1092,15 @@ export class Game {
     if (size > 30) buzz(18, 90);
     if (!this.saidGlass && this.phase === 'skin' && kind !== 'blood') {
       this.saidGlass = true;
-      const lines = this.lovesGoo() ? ['Herrlich! Lass das ruhig dran.', 'Schön eklig!'] : ['Ihh! Der ganze Spiegel!', 'Bäh! Das klebt am Spiegel!'];
-      window.setTimeout(() => this.say(pick(lines), 2.2), 900);
+      const lines: Text[] = this.lovesGoo() ? ['Herrlich! Lass das ruhig dran.', 'Schön eklig!'] : ['Ihh! Der ganze Spiegel!', 'Bäh! Das klebt am Spiegel!'];
+      window.setTimeout(() => this.say(tr(pick(lines)), 2.2), 900);
     }
   }
 
   private onSquash(): void {
     sfx.sfxSquash();
     buzz([30, 30, 60]);
-    this.say(this.lovesGoo() ? pick(['Wundervoll! Mach das nochmal!', 'Dieses Geräusch! Herrlich!']) : pick(['Du hast sie ZERDRÜCKT?!', 'Iiih! Die ist geplatzt!', 'Matsch! Bäh!']), 2.2);
+    this.say(tr(this.lovesGoo() ? pick(['Wundervoll! Mach das nochmal!', 'Dieses Geräusch! Herrlich!']) : pick(['Du hast sie ZERDRÜCKT?!', 'Iiih! Die ist geplatzt!', 'Matsch! Bäh!'])), 2.2);
     if (this.phase === 'skin' && !this.stage.pimples?.active) this.hint(this.nextHint());
   }
 
@@ -1111,14 +1122,14 @@ export class Game {
     const wish = this.openTreatment();
     if (wish && !this.warnedWish) {
       this.warnedWish = true;
-      this.say(FORGOTTEN[wish], 3.4);
+      this.say(tr(FORGOTTEN[wish]), 3.4);
       this.setSkinTool(TREATMENTS[wish]);
       buzz(30);
       return;
     }
     if (!this.warnedNose && sim.pimples.some((p) => !isSpot(p) && !p.popped)) {
       this.warnedNose = true;
-      this.say('Moment! Da hängt was aus meiner Nase!', 3.4);
+      this.say(tr('Moment! Da hängt was aus meiner Nase!'), 3.4);
       this.setSkinTool('finger');
       buzz(30);
       return;
@@ -1128,7 +1139,7 @@ export class Game {
     const minds = !this.lovesGoo() || this.cur?.reqs.some((r) => r.kind === 'clean');
     if (sticky && minds && !this.warnedResidue) {
       this.warnedResidue = true;
-      this.say(STICKS[sticky], 3.4);
+      this.say(tr(STICKS[sticky]), 3.4);
       this.setSkinTool('tissue');
       buzz(30);
       return;
@@ -1170,8 +1181,8 @@ export class Game {
     const { dentist } = this;
     if (!dentist) return;
     clear(this.tableUi);
-    const tool = (id: Step | 'cloth', icon: string, label: string) =>
-      button([h('span', { class: 'tool-art', html: icon }), h('span', { class: 'tool-label' }, label)], () => {
+    const tool = (id: Step | 'cloth', icon: string, label: Text) =>
+      button([h('span', { class: 'tool-art', html: icon }), h('span', { class: 'tool-label' }, tr(label))], () => {
         sfx.sfxClick();
         dentist.choose(id);
       }, {
@@ -1185,7 +1196,7 @@ export class Game {
         { class: 'skin-table' },
         h('p', { class: 'table-text' }, dentist.todo),
         h('div', { class: 'tools many two-rows teeth' }, ...STEPS.map((id) => tool(id, DENTAL_ART[id], TOOL_NAMES[id])), tool('cloth', ICONS.cloth, 'Spiegel')),
-        h('div', { class: 'row' }, button('Weiter zum Schminken', () => this.leaveTeeth(), { class: `btn${dentist.done ? ' primary' : ''}` })),
+        h('div', { class: 'row' }, button(tr('Weiter zum Schminken'), () => this.leaveTeeth(), { class: `btn${dentist.done ? ' primary' : ''}` })),
       ),
     );
   }
@@ -1202,7 +1213,7 @@ export class Game {
     }
     if (!dentist.done && !this.warnedTeeth) {
       this.warnedTeeth = true;
-      this.say(this.stage.teeth!.step === 'licht' ? 'Und die gelben Zähne? So gehe ich nicht!' : 'Halt! Meine Zähne sind noch dreckig!', 3.2);
+      this.say(tr(this.stage.teeth!.step === 'licht' ? 'Und die gelben Zähne? So gehe ich nicht!' : 'Halt! Meine Zähne sind noch dreckig!'), 3.2);
       dentist.choose(this.stage.teeth!.step!);
       buzz(30);
       return;
@@ -1231,7 +1242,7 @@ export class Game {
     this.zoomed = true;
     this.noteBox.querySelector('.order')?.classList.remove('small');
     const red = this.stage.pimples?.pimples.some((p) => p.popped && p.redness >= 0.2);
-    this.hint(red ? 'Tipp: Rote Stellen mit dem Abdeckstift abdecken.' : 'Wähle ein Produkt auf dem Tisch.');
+    this.hint(tr(red ? 'Tipp: Rote Stellen mit dem Abdeckstift abdecken.' : 'Wähle ein Produkt auf dem Tisch.'));
     this.renderMakeupTable();
     this.scheduleAnalysis(0);
   }
@@ -1250,7 +1261,7 @@ export class Game {
       'div',
       { class: 'tabs', role: 'tablist' },
       ...CATEGORIES.map((c) =>
-        button(c.name, () => this.setCategory(c.id), {
+        button(tr(c.name), () => this.setCategory(c.id), {
           class: `tab${this.category === c.id ? ' on' : ''}`,
           role: 'tab',
           'aria-selected': String(this.category === c.id),
@@ -1264,42 +1275,42 @@ export class Game {
       const colors = p.drawing === 'palette' || (p.drawing === 'compact' && p.shades.length > 1) ? p.shades.map((s) => s.hex) : [p.matchesSkin ? this.skinColorFor(p) : p.shades[idx].hex];
       const on = this.productId === p.id && this.mkTool === 'paint';
       shelf.append(
-        button([h('span', { class: 'prod-art', html: productArt(p.drawing, colors) }), h('span', { class: 'prod-name' }, p.name)], () => this.selectProduct(p.id), {
+        button([h('span', { class: 'prod-art', html: productArt(p.drawing, colors) }), h('span', { class: 'prod-name' }, tr(p.name))], () => this.selectProduct(p.id), {
           class: `prod${on ? ' on' : ''}`,
           'aria-pressed': String(on),
         }),
       );
     }
     const missing = this.free ? 0 : PRODUCTS.filter((p) => p.category === this.category && p.price >= 0 && !this.save.owned.includes(p.id)).length;
-    if (missing > 0) shelf.append(button(`${missing} mehr im Laden`, () => this.openShop(), { class: 'shelf-more' }));
+    if (missing > 0) shelf.append(button(tr('{n} mehr im Laden', { n: missing }), () => this.openShop(), { class: 'shelf-more' }));
 
     const p = this.product();
     const shades = h('div', { class: 'shades' });
     if (p && this.mkTool === 'paint') {
-      if (p.matchesSkin) shades.append(h('p', { class: 'shade-note' }, `${p.name}: passt sich der Haut an.`));
+      if (p.matchesSkin) shades.append(h('p', { class: 'shade-note' }, tr('{name}: passt sich der Haut an.', { name: tr(p.name) })));
       else
         p.shades.forEach((s, i) => {
           const on = (this.shadeOf[p.id] ?? 0) === i;
           shades.append(
-            button([isBrowType(s.family) ? h('span', { class: 'swatch brow', html: browArt(s.family) }) : h('span', { class: 'swatch', style: { background: s.family === 'regenbogen' ? RAINBOW_SWATCH : s.hex } }), h('span', { class: 'shade-name' }, s.name)], () => this.selectShade(p.id, i), {
+            button([isBrowType(s.family) ? h('span', { class: 'swatch brow', html: browArt(s.family) }) : h('span', { class: 'swatch', style: { background: s.family === 'regenbogen' ? RAINBOW_SWATCH : s.hex } }), h('span', { class: 'shade-name' }, tr(s.name))], () => this.selectShade(p.id, i), {
               class: `shade${on ? ' on' : ''}`,
               'aria-pressed': String(on),
             }),
           );
         });
-    } else if (this.mkTool === 'eraser') shades.append(h('p', { class: 'shade-note' }, 'Wattepad: wischt Make-up weg.'));
-    else if (this.mkTool === 'cloth') shades.append(h('p', { class: 'shade-note' }, 'Lappen: putzt den Spiegel.'));
-    else shades.append(h('p', { class: 'shade-note' }, 'Tippe oben auf ein Produkt.'));
+    } else if (this.mkTool === 'eraser') shades.append(h('p', { class: 'shade-note' }, tr('Wattepad: wischt Make-up weg.')));
+    else if (this.mkTool === 'cloth') shades.append(h('p', { class: 'shade-note' }, tr('Lappen: putzt den Spiegel.')));
+    else shades.append(h('p', { class: 'shade-note' }, tr('Tippe oben auf ein Produkt.')));
 
-    const tool = (id: MakeupTool, icon: string, label: string) =>
-      button([h('span', { class: 'tool-art', html: icon }), h('span', { class: 'tool-label' }, label)], () => this.setMakeupTool(id), {
+    const tool = (id: MakeupTool, icon: string, label: Text) =>
+      button([h('span', { class: 'tool-art', html: icon }), h('span', { class: 'tool-label' }, tr(label))], () => this.setMakeupTool(id), {
         class: `tool small${this.mkTool === id ? ' on' : ''}`,
         'aria-pressed': String(this.mkTool === id),
       });
     const canUndo = this.stage.paint?.canUndo ?? false;
-    const bell = button([h('span', { class: 'bell-art', html: BELL }), h('span', { class: 'tool-label' }, 'Fertig')], () => this.finish(), {
+    const bell = button([h('span', { class: 'bell-art', html: BELL }), h('span', { class: 'tool-label' }, tr('Fertig'))], () => this.finish(), {
       class: 'bell',
-      'aria-label': 'Fertig: Klingel drücken',
+      'aria-label': tr('Fertig: Klingel drücken'),
     });
     this.tableUi.append(
       h(
@@ -1312,12 +1323,12 @@ export class Game {
           'div',
           { class: 'tools' },
           tool('eraser', ICONS.eraser, 'Wattepad'),
-          button([h('span', { class: 'tool-art', html: ICONS.undo }), h('span', { class: 'tool-label' }, 'Zurück')], () => this.undo(), {
+          button([h('span', { class: 'tool-art', html: ICONS.undo }), h('span', { class: 'tool-label' }, tr('Zurück#ein Strich'))], () => this.undo(), {
             class: 'tool small',
             'data-undo': '1',
             disabled: !canUndo,
           }),
-          button([h('span', { class: 'tool-art', html: this.zoomed ? ICONS.zoomOut : ICONS.zoom }), h('span', { class: 'tool-label' }, this.zoomed ? 'Weit' : 'Nah')], () => this.toggleZoom(), {
+          button([h('span', { class: 'tool-art', html: this.zoomed ? ICONS.zoomOut : ICONS.zoom }), h('span', { class: 'tool-label' }, tr(this.zoomed ? 'Weit' : 'Nah'))], () => this.toggleZoom(), {
             class: 'tool small',
             // for these there is only one view
             disabled: !p || FOCUS_OF[p.kind] === 'home',
@@ -1344,7 +1355,7 @@ export class Game {
     this.productId = id;
     this.mkTool = 'paint';
     const p = productById(id);
-    this.hint(HOW_TO[p.kind]);
+    this.hint(tr(HOW_TO[p.kind]));
     if (this.zoomed) this.focusOn(FOCUS_OF[p.kind]);
     this.renderMakeupTable();
   }
@@ -1360,9 +1371,9 @@ export class Game {
   private setMakeupTool(t: MakeupTool): void {
     sfx.sfxClick();
     this.mkTool = this.mkTool === t ? 'paint' : t;
-    if (this.mkTool === 'cloth') this.hint('Wisch über den Spiegel.');
-    else if (this.mkTool === 'eraser') this.hint('Wisch über das, was weg soll.');
-    else if (this.product()) this.hint(HOW_TO[this.product()!.kind]);
+    if (this.mkTool === 'cloth') this.hint(tr('Wisch über den Spiegel.'));
+    else if (this.mkTool === 'eraser') this.hint(tr('Wisch über das, was weg soll.'));
+    else if (this.product()) this.hint(tr(HOW_TO[this.product()!.kind]));
     this.renderMakeupTable();
   }
 
@@ -1485,7 +1496,7 @@ export class Game {
     if (this.late) v.tip = 0;
     // nobody told her
     const snotty = sim.pimples.some((p) => !isSpot(p) && (!p.popped || p.residue > 0.25));
-    if (snotty) v.line = 'Da hing die GANZE Zeit was an meiner Nase?!';
+    if (snotty) v.line = tr('Da hing die GANZE Zeit was an meiner Nase?!');
     let regulars = this.save.regulars;
     this.resultHearts = null;
     if (reg && c.regular) {
@@ -1495,9 +1506,9 @@ export class Game {
       if (reg.likesGoo) v.tip += Math.min(8, this.stats.messy * 2 + Math.round(skin.mirrorGoo * 6));
       if (reg.lovesGlitter && this.analysis.glitter > 0) {
         v.tip += 5;
-        if (v.kisses >= 1) v.line = 'Glitzer! Meine Fans werden das lieben!';
+        if (v.kisses >= 1) v.line = tr('Glitzer! Meine Fans werden das lieben!');
       }
-      if (c.regular.chapter === c.regular.of - 1) v.line = reg.ending[v.kisses >= 2 ? 0 : 1];
+      if (c.regular.chapter === c.regular.of - 1) v.line = tr(reg.ending[v.kisses >= 2 ? 0 : 1]);
       const messy = sim.pimples.filter((p) => p.popped && p.messy && isSpot(p)).map((p) => ({ x: p.x, y: p.y, size: p.size, kind: p.kind }));
       const after = afterVisit(before, { day: this.save.day, kisses: v.kisses, messy });
       regulars = { ...regulars, [reg.id]: after };
@@ -1542,7 +1553,7 @@ export class Game {
     };
     const add = <T extends Counters>(base: T): T => ({ ...base, ...Object.fromEntries(COUNTER_KEYS.map((k) => [k, base[k] + (counted[k] ?? 0)])) });
     const jars = jarsFilled(this.save.totals.eiter, this.save.totals.eiter + this.stats.ml);
-    if (jars) this.news.push(`Eiter-Glas voll! Helga kauft es: +${euro(jars * JAR_PRICE)}`);
+    if (jars) this.news.push(tr('Eiter-Glas voll! Helga kauft es: +{price}', { price: euro(jars * JAR_PRICE) }));
     let save: SaveData = {
       ...this.save,
       money: this.save.money + earned + jars * JAR_PRICE,
@@ -1566,17 +1577,17 @@ export class Game {
     let bonus = save.quests.bonus;
     for (const f of q.fresh) {
       money += f.reward;
-      this.news.push(`Aufgabe geschafft! +${euro(f.reward)}`);
+      this.news.push(tr('Aufgabe geschafft! +{price}', { price: euro(f.reward) }));
     }
     if (!bonus && q.list.length > 0 && q.list.every((x) => x.done)) {
       bonus = true;
       const gift = RARE_PRODUCTS.find((p) => !owned.includes(p.id));
       if (gift) {
         owned = [...owned, gift.id];
-        this.news.push(`Alle 3 Aufgaben! Geschenk: ${gift.name}`);
+        this.news.push(tr('Alle 3 Aufgaben! Geschenk: {name}', { name: tr(gift.name) }));
       } else {
         money += BONUS_MONEY;
-        this.news.push(`Alle 3 Aufgaben! +${euro(BONUS_MONEY)}`);
+        this.news.push(tr('Alle 3 Aufgaben! +{price}', { price: euro(BONUS_MONEY) }));
       }
     }
     let next: SaveData = {
@@ -1589,7 +1600,7 @@ export class Game {
     const fresh = newStickers(next);
     if (fresh.length) {
       next = { ...next, stickers: [...next.stickers, ...fresh] };
-      for (const id of fresh) this.news.push(`Neuer Sticker: ${STICKERS.find((x) => x.id === id)!.name}`);
+      for (const id of fresh) this.news.push(tr('Neuer Sticker: {name}', { name: tr(STICKERS.find((x) => x.id === id)!.name) }));
     }
     return next;
   }
@@ -1604,8 +1615,8 @@ export class Game {
     const polaroid = h(
       'figure',
       { class: 'polaroid drop' },
-      h('img', { src: photo.img, alt: `Foto von ${c.name}` }),
-      h('figcaption', {}, h('span', { class: 'polaroid-name' }, `${c.name}: ${c.title}`), kisses),
+      h('img', { src: photo.img, alt: tr('Foto von {name}', { name: c.name }) }),
+      h('figcaption', {}, h('span', { class: 'polaroid-name' }, `${c.name}: ${trAny(c.title)}`), kisses),
     );
     this.centerBox.append(h('div', { class: 'result-photo' }, polaroid));
 
@@ -1615,30 +1626,30 @@ export class Game {
     const receipt = h(
       'div',
       { class: 'receipt' },
-      h('p', { class: 'receipt-head' }, 'Quittung'),
-      h('p', { class: 'line' }, h('span', {}, 'Auftrag erfüllt'), h('b', {}, `${Math.round(v.score * 100)} %`)),
-      h('p', { class: 'line' }, h('span', {}, 'Lohn'), h('b', {}, euro(v.pay))),
+      h('p', { class: 'receipt-head' }, tr('Quittung')),
+      h('p', { class: 'line' }, h('span', {}, tr('Auftrag erfüllt')), h('b', {}, tr('{n} %', { n: Math.round(v.score * 100) }))),
+      h('p', { class: 'line' }, h('span', {}, tr('Lohn')), h('b', {}, euro(v.pay))),
       c.trait
         ? h(
             'p',
             { class: 'line bonus' },
-            h('span', {}, this.late ? 'Zu spät: kein Bonus' : `Bonus: ${traitById(c.trait)!.label.replace('!', '')}`),
-            h('b', {}, this.late ? '–' : `× ${String(traitById(c.trait)!.payFactor).replace('.', ',')}`),
+            h('span', {}, this.late ? tr('Zu spät: kein Bonus') : tr('Bonus: {why}', { why: tr(traitById(c.trait)!.label).replace('!', '') })),
+            h('b', {}, this.late ? '–' : `× ${traitById(c.trait)!.payFactor.toLocaleString(language())}`),
           )
         : null,
-      h('p', { class: 'line' }, h('span', {}, 'Trinkgeld'), h('b', {}, euro(v.tip))),
+      h('p', { class: 'line' }, h('span', {}, tr('Trinkgeld')), h('b', {}, euro(v.tip))),
       this.resultHearts !== null
-        ? h('p', { class: 'line hearts' }, h('span', {}, `${c.name} mag dich`), h('span', { class: 'heart-row', 'aria-label': `${this.resultHearts} von ${MAX_HEARTS} Herzen`, html: Array.from({ length: MAX_HEARTS }, (_, i) => heartSvg(i < this.resultHearts!)).join('') }))
+        ? h('p', { class: 'line hearts' }, h('span', {}, tr('{name} mag dich', { name: c.name })), h('span', { class: 'heart-row', 'aria-label': tr('{n} von {of} Herzen', { n: this.resultHearts, of: MAX_HEARTS }), html: Array.from({ length: MAX_HEARTS }, (_, i) => heartSvg(i < this.resultHearts!)).join('') }))
         : null,
-      h('p', { class: 'line sum' }, h('span', {}, 'Zusammen'), h('b', {}, euro(v.pay + v.tip))),
+      h('p', { class: 'line sum' }, h('span', {}, tr('Zusammen')), h('b', {}, euro(v.pay + v.tip))),
       missed.length
         ? h(
             'ul',
             { class: 'missed' },
             ...missed.slice(0, 3).map((r) => h('li', {}, h('b', {}, r.label), r.hint ? `: ${r.hint}` : '')),
           )
-        : h('p', { class: 'all-done' }, 'Alles erledigt. Super!'),
-      c.regular && c.regular.chapter === c.regular.of - 1 ? h('p', { class: 'story-end' }, `Das war der letzte Teil von ${genitive(c.name)} Geschichte.`) : null,
+        : h('p', { class: 'all-done' }, tr('Alles erledigt. Super!')),
+      c.regular && c.regular.chapter === c.regular.of - 1 ? h('p', { class: 'story-end' }, tr('Das war der letzte Teil von {name} Geschichte.', { name: genitive(c.name) })) : null,
     );
     this.tableUi.append(
       h(
@@ -1648,8 +1659,8 @@ export class Game {
         h(
           'div',
           { class: 'row' },
-          button('Foto teilen', () => this.openPhoto(photo), { class: 'btn' }),
-          button(open.length ? 'Nächste Kundin' : 'Feierabend', () => this.leaveCustomer(), { class: 'btn primary wide' }),
+          button(tr('Foto teilen'), () => this.openPhoto(photo), { class: 'btn' }),
+          button(tr(open.length ? 'Nächste Kundin' : 'Feierabend'), () => this.leaveCustomer(), { class: 'btn primary wide' }),
         ),
       ),
     );
@@ -1683,7 +1694,7 @@ export class Game {
     this.quiet();
     const faces = this.save.faces;
     const chosen = faces.find((f) => f.id === this.faceKey) ?? faces[0];
-    this.hint(faces.length ? null : 'Bau dir ein Gesicht. Dich selbst oder wen du magst.');
+    this.hint(faces.length ? null : tr('Bau dir ein Gesicht. Dich selbst oder wen du magst.'));
     this.centerBox.append(
       h(
         'div',
@@ -1707,17 +1718,17 @@ export class Game {
     this.centerBox.querySelector('.face.on')?.scrollIntoView({ block: 'nearest' });
 
     const room = faces.length < MAX_FACES;
-    const fresh = button('Neues Gesicht', () => this.showBuilder(newFace(`g${Date.now()}`)), { class: `btn${chosen ? '' : ' primary big'}`, disabled: !room });
-    const surprise = button('Überrasch mich', () => this.startFree(surpriseFace(Math.floor(Math.random() * 1e9))), { class: 'btn' });
-    const menu = button('Menü', () => this.showTitle(), { class: 'btn' });
+    const fresh = button(tr('Neues Gesicht'), () => this.showBuilder(newFace(`g${Date.now()}`)), { class: `btn${chosen ? '' : ' primary big'}`, disabled: !room });
+    const surprise = button(tr('Überrasch mich'), () => this.startFree(surpriseFace(Math.floor(Math.random() * 1e9))), { class: 'btn' });
+    const menu = button(tr('Menü'), () => this.showTitle(), { class: 'btn' });
     clear(this.tableUi);
     const table = h('div', { class: 'title-table faces-table' });
     if (chosen) {
-      const remove = button('Löschen', () => {
+      const remove = button(tr('Löschen'), () => {
         sfx.sfxClick();
         if (!remove.dataset.armed) {
           remove.dataset.armed = '1';
-          remove.textContent = 'Wirklich?';
+          remove.textContent = tr('Wirklich?');
           remove.classList.add('danger');
           this.pauseTaps(700);
           return;
@@ -1726,9 +1737,9 @@ export class Game {
         this.persist();
         this.showFaces();
       }, { class: 'btn' });
-      const edit = button('Ändern', () => this.showBuilder({ ...chosen, parts: { ...chosen.parts } }), { class: 'btn' });
+      const edit = button(tr('Ändern'), () => this.showBuilder({ ...chosen, parts: { ...chosen.parts } }), { class: 'btn' });
       table.append(
-        button(`${chosen.name} schminken`, () => this.startFree(chosen), { class: 'btn primary big' }),
+        button(tr('{name} schminken', { name: chosen.name }), () => this.startFree(chosen), { class: 'btn primary big' }),
         h('div', { class: 'row' }, edit, remove, fresh),
         h('div', { class: 'row' }, surprise, menu),
       );
@@ -1763,7 +1774,7 @@ export class Game {
         cancel: () => this.showFaces(),
         done: () => {
           const old = this.save.faces;
-          const free = Array.from({ length: MAX_FACES + 1 }, (_, i) => `Gesicht ${i + 1}`).find((n) => !old.some((f) => f.name === n))!;
+          const free = Array.from({ length: MAX_FACES + 1 }, (_, i) => tr('Gesicht {n}', { n: i + 1 })).find((n) => !old.some((f) => f.name === n))!;
           const done = { ...face, name: face.name || free };
           this.save = { ...this.save, faces: old.some((f) => f.id === face.id) ? old.map((f) => (f.id === face.id ? done : f)) : [done, ...old] };
           this.persist();
@@ -1798,19 +1809,19 @@ export class Game {
     this.soon(450, () => {
       this.setPhase('result');
       this.hint(null);
-      this.say(pick(['Oh, wow!', 'Gefällt mir!', 'Mutig! Ich mag das.', 'Das ist mal was anderes!']), 4);
+      this.say(tr(pick(['Oh, wow!', 'Gefällt mir!', 'Mutig! Ich mag das.', 'Das ist mal was anderes!'])), 4);
       clear(this.centerBox);
       this.centerBox.append(
-        h('div', { class: 'result-photo' }, h('figure', { class: 'polaroid drop' }, h('img', { src: photo.img, alt: `Foto von ${c.name}` }), h('figcaption', {}, h('span', { class: 'polaroid-name' }, c.name)))),
+        h('div', { class: 'result-photo' }, h('figure', { class: 'polaroid drop' }, h('img', { src: photo.img, alt: tr('Foto von {name}', { name: c.name }) }), h('figcaption', {}, h('span', { class: 'polaroid-name' }, c.name)))),
       );
       clear(this.tableUi);
       this.tableUi.append(
         h(
           'div',
           { class: 'title-table' },
-          h('p', { class: 'table-text' }, 'Das Foto ist jetzt in deinem Album.'),
-          button('Foto teilen', () => this.openPhoto(photo), { class: 'btn' }),
-          h('div', { class: 'row' }, button('Weiter schminken', () => this.backToMakeup(), { class: 'btn' }), button('Fertig', () => this.showFaces(), { class: 'btn primary' })),
+          h('p', { class: 'table-text' }, tr('Das Foto ist jetzt in deinem Album.')),
+          button(tr('Foto teilen'), () => this.openPhoto(photo), { class: 'btn' }),
+          h('div', { class: 'row' }, button(tr('Weiter schminken'), () => this.backToMakeup(), { class: 'btn' }), button(tr('Fertig'), () => this.showFaces(), { class: 'btn primary' })),
         ),
       );
       void this.showNews();
@@ -1882,7 +1893,7 @@ export class Game {
               this.hint(null); // the hand needs the room
             }
             buzz(15);
-          } else this.hint(act.kind === 'haar' ? 'Setz die Pinzette am Ende vom Haar an.' : 'Pack den Popel unten am Ende.');
+          } else this.hint(tr(act.kind === 'haar' ? 'Setz die Pinzette am Ende vom Haar an.' : 'Pack den Popel unten am Ende.'));
         } else if (act) {
           if (this.pointers.size >= 2) {
             const [a, b] = [...this.pointers.values()];
@@ -1893,7 +1904,7 @@ export class Game {
         } else {
           const hit = sim.hit(fx, fy, 18);
           if (hit) this.focusPimple(hit.id);
-          else if (!this.stage.zoomed) this.hint(this.skinTool === 'pinzette' ? 'Tippe genau auf ein Haar.' : 'Tippe genau auf einen Pickel.');
+          else if (!this.stage.zoomed) this.hint(tr(this.skinTool === 'pinzette' ? 'Tippe genau auf ein Haar.' : 'Tippe genau auf einen Pickel.'));
         }
       } else if (this.skinTool === 'dampf') {
         this.steaming = pt;
@@ -1911,14 +1922,14 @@ export class Game {
       if (this.mkTool === 'eraser') paint.begin('eraser', '#000000', fx, fy, e.pointerId);
       else if (p) paint.begin(p.kind, this.paintColor(p), fx, fy, e.pointerId);
       else {
-        this.hint('Wähle zuerst ein Produkt auf dem Tisch.');
+        this.hint(tr('Wähle zuerst ein Produkt auf dem Tisch.'));
         return;
       }
       this.painting = true;
       this.updateCursor(pt);
       this.stage.invalidate();
     } else if (this.phase === 'intro') {
-      this.say(pick(['Na, fang schon an!', 'Und? Kriegst du das hin?', 'Bitte vorsichtig.']), 1.8);
+      this.say(tr(pick(['Na, fang schon an!', 'Und? Kriegst du das hin?', 'Bitte vorsichtig.'])), 1.8);
     }
   }
 
@@ -2146,10 +2157,10 @@ export class Game {
     if (pct === this.steamShown) return;
     const first = this.steamShown < 100 && pct === 100;
     this.steamShown = pct;
-    if (pct < 100) this.hint(`Die Haut wird weich: ${pct} %`);
+    if (pct < 100) this.hint(tr('Die Haut wird weich: {n} %', { n: pct }));
     else if (first) {
-      this.hint('Die Haut ist weich. Jetzt drücken!');
-      this.say('Ahh, schön warm.', 2);
+      this.hint(tr('Die Haut ist weich. Jetzt drücken!'));
+      this.say(tr('Ahh, schön warm.'), 2);
     }
   }
 
@@ -2162,7 +2173,7 @@ export class Game {
     const panel = h(
       'div',
       { class: 'sheet-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
-      h('div', { class: 'sheet-head' }, h('h2', {}, title), button('Schließen', () => this.closeSheet(), { class: 'btn small' })),
+      h('div', { class: 'sheet-head' }, h('h2', {}, title), button(tr('Schließen'), () => this.closeSheet(), { class: 'btn small' })),
       h('div', { class: 'sheet-body' }, body),
     );
     this.sheet.append(panel);
@@ -2224,8 +2235,8 @@ export class Game {
     const priceTag = (id: string, price: number) => {
       const lacking = price - this.save.money;
       return lacking > 0
-        ? h('span', { class: 'tag poor' }, h('b', {}, euro(price)), h('small', {}, `Dir fehlen ${euro(lacking)}`))
-        : button([h('b', {}, euro(price)), h('small', {}, 'Kaufen')], () => bought(id), { class: 'tag buy' });
+        ? h('span', { class: 'tag poor' }, h('b', {}, euro(price)), h('small', {}, tr('Dir fehlen {price}', { price: euro(lacking) })))
+        : button([h('b', {}, euro(price)), h('small', {}, tr('Kaufen'))], () => bought(id), { class: 'tag buy' });
     };
     const row = (art: HTMLElement, text: HTMLElement, tag: HTMLElement, owned: boolean) => h('div', { class: `shop-item${owned ? ' owned' : ''}` }, art, text, tag);
     const art = (svg: string) => h('span', { class: 'prod-art', html: svg });
@@ -2234,47 +2245,47 @@ export class Game {
       h(
         'span',
         { class: 'shop-text' },
-        h('span', { class: 'shop-title' }, h('b', {}, p.name), h('span', { class: `tier tier-${tierOf(p).toLowerCase()}` }, tierOf(p))),
-        h('span', { class: 'shop-shades' }, ...p.shades.map((s) => h('span', { class: 'dot', style: { background: s.family === 'regenbogen' ? RAINBOW_SWATCH : s.hex }, title: s.name }))),
-        h('span', { class: 'shop-shade-names' }, p.matchesSkin ? 'Passt sich jeder Haut an.' : p.shades.map((s) => s.name).join(', ')),
+        h('span', { class: 'shop-title' }, h('b', {}, tr(p.name)), h('span', { class: `tier tier-${tierOf(p).toLowerCase()}` }, tr(tierOf(p)))),
+        h('span', { class: 'shop-shades' }, ...p.shades.map((s) => h('span', { class: 'dot', style: { background: s.family === 'regenbogen' ? RAINBOW_SWATCH : s.hex }, title: tr(s.name) }))),
+        h('span', { class: 'shop-shade-names' }, p.matchesSkin ? tr('Passt sich jeder Haut an.') : p.shades.map((s) => tr(s.name)).join(', ')),
       );
 
     const makeup = () => {
       for (const cat of CATEGORIES) {
         const items = PRODUCTS.filter((p) => p.category === cat.id && p.price > 0);
         if (!items.length) continue;
-        body.append(h('h3', {}, cat.name));
+        body.append(h('h3', {}, tr(cat.name)));
         for (const p of items) {
           const owned = this.save.owned.includes(p.id);
-          body.append(row(art(productArt(p.drawing, colorsOf(p))), productText(p), owned ? h('span', { class: 'tag owned' }, 'Hast du') : priceTag(p.id, p.price), owned));
+          body.append(row(art(productArt(p.drawing, colorsOf(p))), productText(p), owned ? h('span', { class: 'tag owned' }, tr('Hast du')) : priceTag(p.id, p.price), owned));
         }
       }
-      body.append(h('h3', {}, 'Seltene Schätze'), h('p', { class: 'shop-note' }, 'Kann man nicht kaufen. Schaff alle 3 Tagesaufgaben, dann bekommst du eins geschenkt.'));
+      body.append(h('h3', {}, tr('Seltene Schätze')), h('p', { class: 'shop-note' }, tr('Kann man nicht kaufen. Schaff alle 3 Tagesaufgaben, dann bekommst du eins geschenkt.')));
       for (const p of [...RARE_PRODUCTS, ...ADVENT_PRODUCTS.filter((x) => this.save.owned.includes(x.id))]) {
         const owned = this.save.owned.includes(p.id);
-        body.append(row(art(productArt(p.drawing, colorsOf(p))), productText(p), h('span', { class: `tag ${owned ? 'owned' : 'reward'}` }, owned ? 'Hast du' : 'Geschenk'), owned));
+        body.append(row(art(productArt(p.drawing, colorsOf(p))), productText(p), h('span', { class: `tag ${owned ? 'owned' : 'reward'}` }, tr(owned ? 'Hast du' : 'Geschenk')), owned));
       }
     };
 
     const tools = () => {
-      body.append(h('p', { class: 'shop-note' }, 'Werkzeug für die Haut. Es liegt dann beim Pickel-Drücken auf dem Tisch.'));
+      body.append(h('p', { class: 'shop-note' }, tr('Werkzeug für die Haut. Es liegt dann beim Pickel-Drücken auf dem Tisch.')));
       for (const t of TOOLS) {
         const owned = this.save.owned.includes(t.id);
-        const text = h('span', { class: 'shop-text' }, h('b', {}, t.name), h('span', { class: 'shop-shade-names' }, t.text));
-        body.append(row(art(TOOL_ART[t.id]), text, owned ? h('span', { class: 'tag owned' }, 'Hast du') : priceTag(t.id, t.price), owned));
+        const text = h('span', { class: 'shop-text' }, h('b', {}, tr(t.name)), h('span', { class: 'shop-shade-names' }, tr(t.text)));
+        body.append(row(art(TOOL_ART[t.id]), text, owned ? h('span', { class: 'tag owned' }, tr('Hast du')) : priceTag(t.id, t.price), owned));
       }
     };
 
     const decor = () => {
       const d = this.save.decor;
-      const groups: [DecorSlot, string][] = [
+      const groups: [DecorSlot, Text][] = [
         ['wall', 'Wandfarbe'],
         ['table', 'Tisch'],
         ['bulbs', 'Lampen am Spiegel'],
         ['item', 'Extras im Salon'],
       ];
       for (const [slot, title] of groups) {
-        body.append(h('h3', {}, title));
+        body.append(h('h3', {}, tr(title)));
         for (const item of DECOR.filter((x) => x.slot === slot && (x.price >= 0 || d.owned.includes(x.id)))) {
           const owned = d.owned.includes(item.id);
           const inUse = slot === 'item' ? d.items.includes(item.id) : d[slot] === item.id;
@@ -2291,16 +2302,16 @@ export class Game {
           };
           let tag: HTMLElement;
           if (!owned) tag = priceTag(item.id, item.price);
-          else if (slot === 'item') tag = button(inUse ? 'Wegräumen' : 'Aufstellen', use, { class: `tag buy${inUse ? ' owned' : ''}` });
-          else tag = inUse ? h('span', { class: 'tag owned' }, 'Im Salon') : button('Nehmen', use, { class: 'tag buy' });
-          body.append(row(pic, h('span', { class: 'shop-text' }, h('b', {}, item.name)), tag, owned));
+          else if (slot === 'item') tag = button(tr(inUse ? 'Wegräumen' : 'Aufstellen'), use, { class: `tag buy${inUse ? ' owned' : ''}` });
+          else tag = inUse ? h('span', { class: 'tag owned' }, tr('Im Salon')) : button(tr('Nehmen'), use, { class: 'tag buy' });
+          body.append(row(pic, h('span', { class: 'shop-text' }, h('b', {}, tr(item.name))), tag, owned));
         }
       }
     };
 
     const render = () => {
       clear(body);
-      const tabs: ['makeup' | 'tools' | 'decor', string][] = [
+      const tabs: ['makeup' | 'tools' | 'decor', Text][] = [
         ['makeup', 'Make-up'],
         ['tools', 'Werkzeug'],
         ['decor', 'Deko'],
@@ -2313,14 +2324,14 @@ export class Game {
             'div',
             { class: 'tabs', role: 'tablist' },
             ...tabs.map(([id, label]) =>
-              button(label, () => {
+              button(tr(label), () => {
                 this.shopTab = id;
                 sfx.sfxClick();
                 render();
               }, { class: `tab${this.shopTab === id ? ' on' : ''}`, role: 'tab', 'aria-selected': String(this.shopTab === id) }),
             ),
           ),
-          h('p', { class: 'shop-money' }, `Dein Geld: ${euro(this.save.money)}`),
+          h('p', { class: 'shop-money' }, tr('Dein Geld: {price}', { price: euro(this.save.money) })),
         ),
       );
       if (this.shopTab === 'makeup') makeup();
@@ -2328,14 +2339,14 @@ export class Game {
       else decor();
     };
     render();
-    this.openSheet('Laden', body);
+    this.openSheet(tr('Laden'), body);
   }
 
   /** Before and after as one picture, to send it to somebody. */
   private openPhoto(p: Photo, back?: () => void): void {
     sfx.sfxClick();
-    const body = h('div', { class: 'photo-sheet' }, h('p', { class: 'shop-note' }, 'Moment, das Bild wird gemacht.'));
-    this.openSheet('Dein Foto', body);
+    const body = h('div', { class: 'photo-sheet' }, h('p', { class: 'shop-note' }, tr('Moment, das Bild wird gemacht.')));
+    this.openSheet(tr('Dein Foto'), body);
     const say = (text: string) => {
       body.querySelector('.backup-note')?.remove();
       body.append(h('p', { class: 'backup-note', role: 'status' }, text));
@@ -2350,29 +2361,29 @@ export class Game {
         sfx.sfxClick();
         navigator.share({ files: [file] }).catch((e: unknown) => {
           // closing the phone's share window is not a mistake, and neither is a second tap while it opens
-          if (!['AbortError', 'InvalidStateError'].includes((e as { name?: string })?.name ?? '')) say('Teilen geht hier nicht. Speichere das Bild und schick es dann.');
+          if (!['AbortError', 'InvalidStateError'].includes((e as { name?: string })?.name ?? '')) say(tr('Teilen geht hier nicht. Speichere das Bild und schick es dann.'));
         });
       };
       const keep = () => {
         sfx.sfxClick();
         download(file.name, file);
-        say('Gespeichert! Das Bild liegt bei deinen Downloads.');
+        say(tr('Gespeichert! Das Bild liegt bei deinen Downloads.'));
       };
       clear(body);
       body.append(
-        h('img', { class: 'photo-card', src: card.toDataURL('image/jpeg', 0.85), alt: `Foto von ${p.name}, ${p.before ? 'vorher und nachher' : 'fertig geschminkt'}` }),
+        h('img', { class: 'photo-card', src: card.toDataURL('image/jpeg', 0.85), alt: tr(p.before ? 'Foto von {name}, vorher und nachher' : 'Foto von {name}, fertig geschminkt', { name: p.name }) }),
         h(
           'div',
           { class: 'row' },
-          back ? button('Zurück', back, { class: 'btn' }) : null,
-          button('Speichern', keep, { class: `btn${canShare ? '' : ' primary'}` }),
-          canShare ? button('Teilen', send, { class: 'btn primary' }) : null,
+          back ? button(tr('Zurück'), back, { class: 'btn' }) : null,
+          button(tr('Speichern'), keep, { class: `btn${canShare ? '' : ' primary'}` }),
+          canShare ? button(tr('Teilen'), send, { class: 'btn primary' }) : null,
         ),
       );
     };
     build().catch(() => {
       clear(body);
-      say('Das Foto lässt sich nicht öffnen.');
+      say(tr('Das Foto lässt sich nicht öffnen.'));
     });
   }
 
@@ -2382,7 +2393,7 @@ export class Game {
     const body = h('div', { class: 'album' });
     const stickers = () => {
       const have = STICKERS.filter((st) => this.save.stickers.includes(st.id)).length;
-      body.append(h('p', { class: 'album-count' }, `${have} von ${STICKERS.length} Stickern`));
+      body.append(h('p', { class: 'album-count' }, tr('{n} von {of} Stickern', { n: have, of: STICKERS.length })));
       const grid = h('div', { class: 'sticker-grid' });
       for (const st of STICKERS) {
         const on = this.save.stickers.includes(st.id);
@@ -2391,14 +2402,14 @@ export class Game {
             'figure',
             { class: `sticker${on ? ' on' : ''}` },
             h('span', { class: 'sticker-art', html: stickerArt(st.glyph, st.color, on) }),
-            h('figcaption', {}, h('b', {}, st.name), on ? null : h('small', {}, st.hint)),
+            h('figcaption', {}, h('b', {}, tr(st.name)), on ? null : h('small', {}, tr(st.hint))),
           ),
         );
       }
       body.append(grid);
     };
     const regulars = () => {
-      body.append(h('p', { class: 'album-count' }, 'Stammkundinnen kommen wieder. Jede hat eine Geschichte.'));
+      body.append(h('p', { class: 'album-count' }, tr('Stammkundinnen kommen wieder. Jede hat eine Geschichte.')));
       for (const reg of REGULARS) {
         const st = this.save.regulars[reg.id];
         const met = !!st && st.visits > 0;
@@ -2417,14 +2428,14 @@ export class Game {
             h(
               'div',
               { class: 'reg-text' },
-              h('b', {}, met ? `${reg.name}, ${reg.age}` : 'Noch nicht da'),
-              h('span', {}, met ? reg.about : reg.unlockDay > this.save.day ? `Kommt ab Tag ${reg.unlockDay}.` : 'Kommt bald.'),
+              h('b', {}, met ? `${reg.name}, ${reg.age}` : tr('Noch nicht da')),
+              h('span', {}, met ? tr(reg.about) : reg.unlockDay > this.save.day ? tr('Kommt ab Tag {n}.', { n: reg.unlockDay }) : tr('Kommt bald.')),
               met
                 ? h(
                     'span',
                     { class: 'reg-progress' },
-                    done ? 'Geschichte fertig' : `${st.visits} von ${reg.chapters.length} Teilen erlebt`,
-                    h('span', { class: 'heart-row', 'aria-label': `${st.hearts} von ${MAX_HEARTS} Herzen`, html: Array.from({ length: MAX_HEARTS }, (_, i) => heartSvg(i < st.hearts)).join('') }),
+                    done ? tr('Geschichte fertig') : tr('{n} von {of} Teilen erlebt', { n: st.visits, of: reg.chapters.length }),
+                    h('span', { class: 'heart-row', 'aria-label': tr('{n} von {of} Herzen', { n: st.hearts, of: MAX_HEARTS }), html: Array.from({ length: MAX_HEARTS }, (_, i) => heartSvg(i < st.hearts)).join('') }),
                   )
                 : null,
             ),
@@ -2435,16 +2446,16 @@ export class Game {
     const photos = () => {
       const list = this.save.photos;
       const t = this.save.totals;
-      body.append(h('p', { class: 'album-count' }, `${t.customers} Kundinnen, ${t.pimples} Pickel, ${t.kisses} Küsse, ${euro(t.earned)} verdient.`));
+      body.append(h('p', { class: 'album-count' }, tr('{customers} {customers|Kundin|Kundinnen}, {pimples} Pickel, {kisses} {kisses|Kuss|Küsse}, {price} verdient.', { customers: t.customers, pimples: t.pimples, kisses: t.kisses, price: euro(t.earned) })));
       const gallery = h('div', { class: 'gallery' });
-      if (!list.length) gallery.append(h('p', { class: 'empty' }, 'Noch keine Fotos. Nach jeder Kundin kommt hier ein Foto rein.'));
+      if (!list.length) gallery.append(h('p', { class: 'empty' }, tr('Noch keine Fotos. Nach jeder Kundin kommt hier ein Foto rein.')));
       list.forEach((p, i) =>
         gallery.append(
           h(
             'figure',
             { class: 'polaroid', style: { '--tilt': `${((i * 37) % 7) - 3}deg` } as unknown as Partial<CSSStyleDeclaration> },
-            button(h('img', { src: p.img, alt: '', loading: 'lazy' }), () => this.openPhoto(p, () => this.openAlbum('fotos')), { class: 'photo-open', 'aria-label': `Foto von ${p.name} ansehen` }),
-            h('figcaption', {}, h('span', { class: 'polaroid-name' }, p.title ? `${p.name}: ${p.title}` : p.name), p.free ? null : h('span', { class: 'polaroid-kisses', html: [0, 1, 2].map((k) => kissSvg(k < p.kisses)).join('') })),
+            button(h('img', { src: p.img, alt: '', loading: 'lazy' }), () => this.openPhoto(p, () => this.openAlbum('fotos')), { class: 'photo-open', 'aria-label': tr('Foto von {name} ansehen', { name: p.name }) }),
+            h('figcaption', {}, h('span', { class: 'polaroid-name' }, p.title ? `${p.name}: ${trAny(p.title)}` : p.name), p.free ? null : h('span', { class: 'polaroid-kisses', html: [0, 1, 2].map((k) => kissSvg(k < p.kisses)).join('') })),
           ),
         ),
       );
@@ -2452,7 +2463,7 @@ export class Game {
     };
     const render = () => {
       clear(body);
-      const tabs: ['sticker' | 'kundinnen' | 'fotos', string][] = [
+      const tabs: ['sticker' | 'kundinnen' | 'fotos', Text][] = [
         ['sticker', 'Sticker'],
         ['kundinnen', 'Kundinnen'],
         ['fotos', 'Fotos'],
@@ -2465,7 +2476,7 @@ export class Game {
             'div',
             { class: 'tabs', role: 'tablist' },
             ...tabs.map(([id, label]) =>
-              button(label, () => {
+              button(tr(label), () => {
                 this.albumTab = id;
                 sfx.sfxClick();
                 render();
@@ -2479,7 +2490,7 @@ export class Game {
       else photos();
     };
     render();
-    this.openSheet('Album', body);
+    this.openSheet(tr('Album'), body);
   }
 
   /** Save everything to a file, or go on from one. */
@@ -2488,9 +2499,9 @@ export class Game {
     const show = (...extra: (HTMLElement | null)[]) => {
       clear(box);
       box.append(
-        h('h3', {}, 'Spielstand'),
-        h('p', { class: 'note-small' }, 'Sichere alles in einer Datei. Damit geht es auch auf einem neuen Handy weiter.'),
-        h('div', { class: 'row' }, button('In Datei sichern', keep, { class: 'btn' }), button('Aus Datei holen', () => pickFile((f) => void read(f)), { class: 'btn' })),
+        h('h3', {}, tr('Spielstand')),
+        h('p', { class: 'note-small' }, tr('Sichere alles in einer Datei. Damit geht es auch auf einem neuen Handy weiter.')),
+        h('div', { class: 'row' }, button(tr('In Datei sichern'), keep, { class: 'btn' }), button(tr('Aus Datei holen'), () => pickFile((f) => void read(f)), { class: 'btn' })),
         ...extra.filter((x) => x !== null),
       );
     };
@@ -2501,17 +2512,17 @@ export class Game {
       download(file.name, new Blob([file.text], { type: 'application/json' }));
       // asks the browser not to clear the game when the phone is full
       void navigator.storage?.persist?.().catch(() => undefined);
-      show(note(`Gesichert! Die Datei liegt bei deinen Downloads: ${file.name}`));
+      show(note(tr('Gesichert! Die Datei liegt bei deinen Downloads: {file}', { file: file.name })));
     };
     const read = async (file: File) => {
       const save = file.size <= MAX_BACKUP_BYTES ? unpackSave(await file.text().catch(() => '')) : null;
       if (!save) {
-        show(note('Das ist kein Spielstand. Nimm die Datei, die mit „puder-und-pickel“ anfängt.'));
+        show(note(tr('Das ist kein Spielstand. Nimm die Datei, die mit „puder-und-pickel“ anfängt.')));
         return;
       }
       show(
-        note(`In der Datei: Tag ${save.day} und ${euro(save.money)}. Jetzt hast du: Tag ${this.save.day} und ${euro(this.save.money)}. Der jetzige Stand geht dann weg.`),
-        h('div', { class: 'row' }, button('Abbrechen', () => show(), { class: 'btn' }), button('Diesen Stand nehmen', () => this.takeSave(save, `Spielstand geladen: Tag ${save.day}`), { class: 'btn primary' })),
+        note(tr('In der Datei: Tag {fileDay} und {fileMoney}. Jetzt hast du: Tag {day} und {money}. Der jetzige Stand geht dann weg.', { fileDay: save.day, fileMoney: euro(save.money), day: this.save.day, money: euro(this.save.money) })),
+        h('div', { class: 'row' }, button(tr('Abbrechen'), () => show(), { class: 'btn' }), button(tr('Diesen Stand nehmen'), () => this.takeSave(save, 'Spielstand geladen: Tag {n}'), { class: 'btn primary' })),
       );
     };
     show();
@@ -2519,18 +2530,29 @@ export class Game {
   }
 
   /** Goes on with another save, as if the game had just been opened. */
-  private takeSave(save: SaveData, news: string): void {
+  private takeSave(save: SaveData, news: Text): void {
     this.save = save;
     this.persist();
     sfx.setSoundEnabled(save.settings.sound);
     setVibrationEnabled(save.settings.vibration);
     this.streak = save.totals.cleanStreak;
+    this.applyLanguage();
     this.applyDecor();
     this.loadDay();
     this.closeSheet();
     this.showTitle();
-    this.news = [news];
+    this.news = [tr(news, { n: save.day })];
     void this.showNews();
+  }
+
+  /** Another language: everything on the screen is written again. */
+  private speak(lang: Lang): void {
+    if (lang === language()) return;
+    this.save = { ...this.save, settings: { ...this.save.settings, lang } };
+    this.persist();
+    this.applyLanguage();
+    this.showTitle();
+    this.openSettings();
   }
 
   private openSettings(): void {
@@ -2543,15 +2565,18 @@ export class Game {
           role: 'switch',
           'aria-checked': String(on),
         });
+      const speaks = (lang: Lang, name: string) =>
+        button(name, () => this.speak(lang), { class: `tab${language() === lang ? ' on' : ''}`, role: 'radio', 'aria-checked': String(language() === lang), lang });
       body.append(
-        toggle('Ton', this.save.settings.sound, () => {
+        h('div', { class: 'setting', role: 'radiogroup', 'aria-label': tr('Sprache') }, h('span', {}, tr('Sprache')), h('div', { class: 'tabs' }, speaks('de', 'Deutsch'), speaks('en', 'English'))),
+        toggle(tr('Ton'), this.save.settings.sound, () => {
           this.save = { ...this.save, settings: { ...this.save.settings, sound: !this.save.settings.sound } };
           sfx.setSoundEnabled(this.save.settings.sound);
           sfx.sfxClick();
           this.persist();
           render();
         }),
-        toggle('Vibration', this.save.settings.vibration, () => {
+        toggle(tr('Vibration'), this.save.settings.vibration, () => {
           this.save = { ...this.save, settings: { ...this.save.settings, vibration: !this.save.settings.vibration } };
           setVibrationEnabled(this.save.settings.vibration);
           buzz(30);
@@ -2559,21 +2584,21 @@ export class Game {
           render();
         }),
       );
-      const reset = button('Spiel neu starten', () => {
+      const reset = button(tr('Spiel neu starten'), () => {
         if (reset.dataset.armed) {
-          this.takeSave(defaultSave(), 'Alles neu. Viel Spaß!');
+          this.takeSave(defaultSave(undefined, language()), 'Alles neu. Viel Spaß!');
         } else {
           reset.dataset.armed = '1';
-          reset.textContent = 'Wirklich? Alles wird gelöscht.';
+          reset.textContent = tr('Wirklich? Alles wird gelöscht.');
           reset.classList.add('danger');
           this.pauseTaps(700);
         }
       }, { class: 'btn' });
       body.append(this.backupBox(), h('div', { class: 'reset' }, reset));
-      if (!this.store) body.append(h('p', { class: 'note-small' }, 'Hier kann das Spiel nicht speichern. Dein Fortschritt geht beim Schließen verloren.'));
-      body.append(h('p', { class: 'note-small' }, 'Schriften: Shantell Sans und Atkinson Hyperlegible Next (SIL Open Font License).'));
+      if (!this.store) body.append(h('p', { class: 'note-small' }, tr('Hier kann das Spiel nicht speichern. Dein Fortschritt geht beim Schließen verloren.')));
+      body.append(h('p', { class: 'note-small' }, tr('Schriften: Shantell Sans und Atkinson Hyperlegible Next (SIL Open Font License).')));
     };
     render();
-    this.openSheet('Einstellungen', body);
+    this.openSheet(tr('Einstellungen'), body);
   }
 }

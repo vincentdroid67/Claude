@@ -2,6 +2,7 @@
 
 import { reqLabel, type Req } from './orders';
 import { browInfo, type BrowType } from '../data/brows';
+import { tr, type Text } from '../i18n';
 
 /** What was done to the skin before the make-up. */
 export interface CareState {
@@ -84,14 +85,14 @@ const LOUD_EYES = ['dunkel', 'lila', 'blau', 'gruen', 'pink', 'silber'];
 
 export function checkReq(req: Req, a: Analysis): ReqResult {
   const label = reqLabel(req);
-  const res = (score: number, hint: string | null): ReqResult => {
+  const res = (score: number, hint: Text | null, values: Record<string, string | number> = {}): ReqResult => {
     const s = clamp01(score);
-    return { req, label, done: s >= 0.999, score: s, hint: s >= 0.999 ? null : hint };
+    return { req, label, done: s >= 0.999, score: s, hint: s >= 0.999 || !hint ? null : tr(hint, values) };
   };
   switch (req.kind) {
     case 'clean': {
       const total = Math.max(1, a.pimplesTotal);
-      if (a.pimplesLeft > 0) return res(1 - (a.pimplesLeft + a.marksVisible * 0.5) / total, a.pimplesLeft === 1 ? 'Noch 1 Pickel' : `Noch ${a.pimplesLeft} Pickel`);
+      if (a.pimplesLeft > 0) return res(1 - (a.pimplesLeft + a.marksVisible * 0.5) / total, 'Noch {n} Pickel', { n: a.pimplesLeft });
       if (a.marksVisible > 0) return res(1 - (a.marksVisible * 0.5) / total, 'Rote Stellen abdecken');
       return res(1, null);
     }
@@ -150,7 +151,7 @@ export function checkReq(req: Req, a: Analysis): ReqResult {
       return res(min2(a.brows) / 0.4, 'Brauen nachziehen');
     case 'browshape': {
       const right = a.browTypes.filter((t) => t === req.shape).length;
-      return res(right / 2, right === 1 ? 'Beide Augenbrauen' : `Schablone „${browInfo(req.shape).name}“ nehmen`);
+      return res(right / 2, right === 1 ? 'Beide Augenbrauen' : 'Schablone „{name}“ nehmen', { name: tr(browInfo(req.shape).name) });
     }
     case 'mask':
       return res(a.care.mask ? 1 : 0, 'Vergessen');
@@ -158,12 +159,12 @@ export function checkReq(req: Req, a: Analysis): ReqResult {
       return res(a.care.strip ? 1 : 0, 'Vergessen');
     case 'pluck': {
       const { strays, straysLeft } = a.care;
-      return res(1 - straysLeft / Math.max(1, strays), straysLeft === strays ? 'Vergessen' : `Noch ${straysLeft} Härchen`);
+      return res(1 - straysLeft / Math.max(1, strays), straysLeft === strays ? 'Vergessen' : 'Noch {n} Härchen', { n: straysLeft });
     }
     case 'teeth':
       return res(a.teeth, a.teeth === 0 ? 'Vergessen' : a.teeth < 0.7 ? 'Noch nicht sauber' : 'Noch zu gelb');
     case 'subtle': {
-      const problems: string[] = [];
+      const problems: Text[] = [];
       if (a.lips.coverage > 0.2 && a.lips.family && LOUD_LIPS.includes(a.lips.family)) problems.push('Lippen zu kräftig');
       if (Math.max(...a.eyes.coverage) > 0.2 && a.eyes.family && LOUD_EYES.includes(a.eyes.family)) problems.push('Augen zu kräftig');
       if (a.glitter > 0 || a.gems > 0) problems.push('Kein Glitzer');
@@ -192,7 +193,7 @@ export function kissesFor(score: number, strict = false): 0 | 1 | 2 | 3 {
   return 0;
 }
 
-const LINES: Record<0 | 1 | 2 | 3, string[]> = {
+const LINES: Record<0 | 1 | 2 | 3, Text[]> = {
   3: ['Wow! Das bin ja ich, nur besser!', 'Perfekt! Ich komme wieder.', 'Genau so wollte ich das!'],
   2: ['Schön! Fast genau so, wie ich wollte.', 'Gefällt mir. Danke!'],
   1: ['Naja. Ein paar Sachen fehlen.', 'Hm. So hatte ich mir das nicht vorgestellt.'],
@@ -209,5 +210,5 @@ export function evaluate(reqs: Req[], a: Analysis, skin: SkinStats, basePay: num
   const popQuality = skin.total > 0 ? skin.cleanPops / skin.total : 1;
   const tip = Math.max(0, Math.round(kisses * 3 + popQuality * 4 - skin.mirrorGoo * 4 - skin.messyPops));
   const lines = LINES[kisses];
-  return { results, score, kisses, pay, tip, line: lines[pickLine % lines.length] };
+  return { results, score, kisses, pay, tip, line: tr(lines[pickLine % lines.length]) };
 }

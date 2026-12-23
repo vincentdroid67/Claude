@@ -1,6 +1,7 @@
 // Everything that can lie on the table: products, their shades and how they paint.
 
 import { BROW_TYPES } from './brows';
+import type { Text } from '../i18n';
 
 export type Kind =
   | 'foundation'
@@ -39,14 +40,14 @@ export type Drawing = 'bottle' | 'stick' | 'compact' | 'palette' | 'pencil' | 'w
 
 export interface Shade {
   id: string;
-  name: string;
+  name: Text;
   hex: string;
   family: string;
 }
 
 export interface Product {
   id: string;
-  name: string;
+  name: Text;
   kind: Kind;
   category: Category;
   /** 0 = you start with it, -1 = only as a present */
@@ -59,7 +60,7 @@ export interface Product {
   advent?: boolean;
 }
 
-export const CATEGORIES: { id: Category; name: string }[] = [
+export const CATEGORIES: { id: Category; name: Text }[] = [
   { id: 'haut', name: 'Haut' },
   { id: 'augen', name: 'Augen' },
   { id: 'wangen', name: 'Wangen' },
@@ -67,7 +68,7 @@ export const CATEGORIES: { id: Category; name: string }[] = [
   { id: 'extras', name: 'Extras' },
 ];
 
-export const FAMILY_NAMES: Record<string, string> = {
+export const FAMILY_NAMES: Record<string, Text> = {
   rot: 'rot',
   pink: 'pink',
   rosa: 'rosa',
@@ -89,7 +90,7 @@ export const FAMILY_NAMES: Record<string, string> = {
   kupfer: 'kupfer',
 };
 
-const s = (id: string, name: string, hex: string, family: string): Shade => ({ id, name, hex, family });
+const s = (id: string, name: Text, hex: string, family: string): Shade => ({ id, name, hex, family });
 
 export const PRODUCTS: Product[] = [
   // Haut

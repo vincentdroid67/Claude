@@ -3,15 +3,16 @@
 import type { HairStyle } from '../render/hair';
 import type { Earrings, Neckline } from '../render/face';
 import type { BrowType } from './brows';
+import type { Text } from '../i18n';
 
 export interface Chapter {
   /** occasion id: decides what she orders */
   occasion: string;
-  title: string;
+  title: Text;
   /** what she says when she comes in */
-  wish: string;
+  wish: Text;
   /** said instead when the last visit went badly (0 or 1 kiss) */
-  wishBad?: string;
+  wishBad?: Text;
 }
 
 export interface Regular {
@@ -19,7 +20,7 @@ export interface Regular {
   name: string;
   age: number;
   /** one short line for the album */
-  about: string;
+  about: Text;
   unlockDay: number;
   seed: number;
   look: {
@@ -38,7 +39,7 @@ export interface Regular {
   skin: number;
   chapters: Chapter[];
   /** last line of the story: [went well, went badly] */
-  ending: [string, string];
+  ending: [Text, Text];
   /** quirks */
   likesGoo?: boolean;
   lovesGlitter?: boolean;

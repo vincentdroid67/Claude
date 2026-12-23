@@ -52,6 +52,7 @@ Version 2 baut auf Version 1 auf. **Version 1 bleibt** im Ordner `puder-und-pick
 | **Jahreszeiten** | Durch das Fenster siehst du Schnee, Blüten, Laub oder Feuerwerk. Es zählt das echte Datum. |
 | **Feste** | Neujahr, Valentinstag, Fasching, Ostern, Oktoberfest, Halloween, Advent, Silvester. Dann kommt jeden Spieltag ein Fest-Gast. |
 | **Adventskalender** | Im Dezember, unten rechts am Spiegel. 24 Türchen. Nachholen geht bis zum 31. Dezember. |
+| **Zwei Sprachen** | Einstellungen, dann „Sprache“: Deutsch oder English. Ein neues Spiel nimmt die Sprache vom Handy. |
 
 ## Spielstand
 
@@ -77,11 +78,15 @@ npm run build   # fertige Dateien in dist/
 
 Kein Framework, nur TypeScript, Canvas und SVG.
 
+**Texte in zwei Sprachen:** Im Code und im Spielstand steht immer der deutsche Text.
+`tr('Noch {n} Pickel.', { n })` zeigt ihn in der gewählten Sprache an.
+Neuer Text? Dann die englische Fassung in `src/data/en.ts` eintragen. Fehlt sie, meldet `npm run build` einen Fehler.
+
 | Ordner | Inhalt |
 | --- | --- |
 | `src/render/` | Gesichter, Haare, Haarreifen, Make-up-Ebenen, Pickel, Made und Rotz, Behandlungen, Mund und Zähne, Deko, Fenster und Wetter |
 | `src/game/` | Kundinnen, Aufträge, Bewertung, Stammkundinnen, Aufgaben, Sticker, Feste, eigene Gesichter, Speicherstand |
-| `src/data/` | Produkte, Werkzeug, Deko, Anlässe, Augenbrauen, Stammkundinnen, schwierige Kundinnen |
+| `src/data/` | Produkte, Werkzeug, Deko, Anlässe, Augenbrauen, Stammkundinnen, schwierige Kundinnen, alle Texte auf Englisch (`en.ts`) |
 | `src/ui/` | Alle Bildschirme und die Zeichnungen der Produkte |
 | `tests/` | Tests (`*.unit.ts`) |
 | `DESIGN.md` | Warum das Spiel so aussieht |

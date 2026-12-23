@@ -6,6 +6,7 @@ import { DECOR, DEFAULT_DECOR, decorById, type DecorSlot } from '../data/decor';
 import { OCCASIONS } from '../data/occasions';
 import { faceList, type FaceDesign } from './faces';
 import type { FeastId } from './season';
+import { phoneLanguage, type Lang } from '../i18n';
 
 export interface Photo {
   id: string;
@@ -107,7 +108,7 @@ export interface SaveData {
   photos: Photo[];
   totals: Totals;
   dayStats: Counters;
-  settings: { sound: boolean; vibration: boolean };
+  settings: { sound: boolean; vibration: boolean; lang: Lang };
   decor: { owned: string[]; wall: string; table: string; bulbs: string; items: string[] };
   regulars: Record<string, RegularState>;
   /** Which regulars come today and which feast it is, fixed when the day begins. */
@@ -135,7 +136,7 @@ export function newCounters(): Counters {
   return Object.fromEntries(COUNTER_KEYS.map((k) => [k, 0])) as Counters;
 }
 
-export function defaultSave(seedBase = Math.floor(Math.random() * 1e9)): SaveData {
+export function defaultSave(seedBase = Math.floor(Math.random() * 1e9), lang: Lang = 'de'): SaveData {
   return {
     v: 2,
     day: 1,
@@ -147,7 +148,7 @@ export function defaultSave(seedBase = Math.floor(Math.random() * 1e9)): SaveDat
     photos: [],
     totals: { ...newCounters(), cleanStreak: 0, bestCleanStreak: 0 },
     dayStats: newCounters(),
-    settings: { sound: true, vibration: true },
+    settings: { sound: true, vibration: true, lang },
     decor: { owned: [DEFAULT_DECOR.wall, DEFAULT_DECOR.table, DEFAULT_DECOR.bulbs], ...DEFAULT_DECOR, items: [] },
     regulars: {},
     plan: null,
@@ -286,6 +287,8 @@ export function normalize(raw: unknown): SaveData {
     settings: {
       sound: typeof settings.sound === 'boolean' ? settings.sound : true,
       vibration: typeof settings.vibration === 'boolean' ? settings.vibration : true,
+      // a save from before there was a choice stays German
+      lang: settings.lang === 'en' ? 'en' : 'de',
     },
     decor: decorState(r.decor),
     regulars,
@@ -319,12 +322,13 @@ export function normalize(raw: unknown): SaveData {
 }
 
 export function loadSave(store: KeyValueStore | null): SaveData {
-  if (!store) return defaultSave();
+  const fresh = () => defaultSave(undefined, phoneLanguage());
+  if (!store) return fresh();
   try {
     const text = store.getItem(SAVE_KEY) ?? store.getItem(OLD_SAVE_KEY);
-    return text ? normalize(JSON.parse(text)) : defaultSave();
+    return text ? normalize(JSON.parse(text)) : fresh();
   } catch {
-    return defaultSave();
+    return fresh();
   }
 }
 
