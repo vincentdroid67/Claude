@@ -1000,7 +1000,7 @@ export class Game {
         break;
       case 'deep':
         this.say(pick(['Die sitzt zu tief!', 'Aua, die geht so nicht raus.']), 1.8);
-        this.hint('Erst Dampf: Nimm das Dampftuch und halt es aufs Gesicht.');
+        this.hint('Zu tief! Nimm zuerst das Dampftuch.');
         break;
       case 'ouch':
         sfx.sfxOuch();
