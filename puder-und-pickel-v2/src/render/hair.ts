@@ -5,12 +5,13 @@ import { type Pt, smoothClosed, smoothOpen, smoothOpenInto, circle, ellipse } fr
 import { darken, lighten, mix, rgba, luminance } from '../game/color';
 import { makeRng } from '../game/rng';
 import type { FaceGeo } from './face';
+import type { Text } from '../i18n';
 import { CX, px } from './face';
 
 export type HairStyle = 'dutt' | 'afro' | 'bob' | 'lang' | 'zoepfe' | 'kopftuch' | 'pixie' | 'wellen' | 'zopf' | 'kurz' | 'locken' | 'glatze';
 
 export interface HairDef {
-  name: string;
+  name: Text;
   back?: (ctx: CanvasRenderingContext2D, g: FaceGeo) => void;
   mid?: (ctx: CanvasRenderingContext2D, g: FaceGeo) => void;
   front?: (ctx: CanvasRenderingContext2D, g: FaceGeo) => void;

@@ -4,11 +4,12 @@ import { type Rng, pick, chance } from '../game/rng';
 import type { Req } from '../game/orders';
 import type { FeastId } from '../game/season';
 import type { BandId } from '../render/headband';
+import type { Text } from '../i18n';
 
 export interface Occasion {
   id: string;
-  title: string;
-  wishes: string[];
+  title: Text;
+  wishes: Text[];
   pay: number;
   ages: [number, number];
   minDay: number;

@@ -3,23 +3,23 @@
 import { REGULARS } from '../data/regulars';
 import { JAR } from './jar';
 import type { SaveData } from './save';
-import { genitive } from './words';
+import type { Text } from '../i18n';
 
 export type Glyph = 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book' | 'mask' | 'strip' | 'brow' | 'face' | 'door' | 'rocket' | 'tooth' | 'leaf' | 'sieve' | 'maggot' | 'nose' | 'jar';
 
 export interface Sticker {
   id: string;
-  name: string;
+  name: Text;
   /** how to get it, short */
-  hint: string;
+  hint: Text;
   glyph: Glyph;
   color: string;
   has: (s: SaveData) => boolean;
 }
 
-const story = (id: string, name: string, color: string): Sticker => {
+const story = (id: string, name: Text, hint: Text, color: string): Sticker => {
   const reg = REGULARS.find((r) => r.id === id)!;
-  return { id: `story-${id}`, name, hint: `Erleb ${genitive(reg.name)} ganze Geschichte.`, glyph: 'book', color, has: (s) => (s.regulars[id]?.visits ?? 0) >= reg.chapters.length };
+  return { id: `story-${id}`, name, hint, glyph: 'book', color, has: (s) => (s.regulars[id]?.visits ?? 0) >= reg.chapters.length };
 };
 
 export const STICKERS: Sticker[] = [
@@ -72,12 +72,12 @@ export const STICKERS: Sticker[] = [
   { id: 'feste', name: 'Feste feiern', hint: 'Schmink 5 Fest-Gäste.', glyph: 'rocket', color: '#8CB4E8', has: (s) => s.totals.feasts >= 5 },
   { id: 'tuerchen', name: 'Türchen auf', hint: 'Mach im Dezember 12 Türchen auf.', glyph: 'door', color: '#E2687A', has: (s) => s.advent.opened.length >= 12 },
   // the stories
-  story('lena', 'Lenas Hochzeit', '#F6C1D0'),
-  story('mai', 'Mais Abschluss', '#A9CBFF'),
-  story('doris', 'Doris wird berühmt', '#F3B7D3'),
-  story('zeynep', 'Zeynep strahlt', '#C9E4D6'),
-  story('amara', 'Amara ist ein Star', '#F2D27A'),
-  story('helga', 'Helgas Gruselfilm', '#B9AFC9'),
+  story('lena', 'Lenas Hochzeit', 'Erleb Lenas ganze Geschichte.', '#F6C1D0'),
+  story('mai', 'Mais Abschluss', 'Erleb Mais ganze Geschichte.', '#A9CBFF'),
+  story('doris', 'Doris wird berühmt', "Erleb Doris' ganze Geschichte.", '#F3B7D3'),
+  story('zeynep', 'Zeynep strahlt', 'Erleb Zeyneps ganze Geschichte.', '#C9E4D6'),
+  story('amara', 'Amara ist ein Star', 'Erleb Amaras ganze Geschichte.', '#F2D27A'),
+  story('helga', 'Helgas Gruselfilm', 'Erleb Helgas ganze Geschichte.', '#B9AFC9'),
 ];
 
 /** Stickers you have earned but not yet stuck in. */

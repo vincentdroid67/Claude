@@ -5,6 +5,7 @@ import { circle, ellipse, smoothClosed, type Pt } from './geom';
 import { darken, lighten, rgba } from '../game/color';
 import { CX, px, type FaceGeo } from './face';
 import type { HairStyle } from './hair';
+import type { Text } from '../i18n';
 
 export type BandId = 'geweih' | 'muetze' | 'schein' | 'sterne' | 'herzen' | 'krone' | 'katze' | 'hase' | 'blumen' | 'hexe' | 'teufel';
 
@@ -13,7 +14,7 @@ type Ctx = CanvasRenderingContext2D;
 type Spot = (deg: number, draw: () => void) => void;
 
 interface Band {
-  name: string;
+  name: Text;
   color: string;
   draw: (ctx: Ctx, spot: Spot) => void;
 }

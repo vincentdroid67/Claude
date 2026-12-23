@@ -3,6 +3,7 @@
 import { FAMILY_NAMES, PRODUCTS, type Kind } from '../data/catalog';
 import { TOOLS, type ToolId } from '../data/tools';
 import { browInfo, type BrowType } from '../data/brows';
+import { tr, trAny } from '../i18n';
 
 export type Req =
   | { kind: 'clean' }
@@ -32,52 +33,52 @@ export const TREATMENTS = { mask: 'maske', strip: 'streifen', pluck: 'pinzette' 
 export type Treatment = keyof typeof TREATMENTS;
 export const isTreatment = (r: Req): r is { kind: Treatment } => r.kind in TREATMENTS;
 
-const fam = (f: string) => FAMILY_NAMES[f] ?? f;
+const fam = (f: string) => trAny(FAMILY_NAMES[f] ?? f);
 
 export function reqLabel(r: Req): string {
   switch (r.kind) {
     case 'clean':
-      return 'Haut ohne Pickel';
+      return tr('Haut ohne Pickel');
     case 'even':
-      return 'Ebenmäßige Haut';
+      return tr('Ebenmäßige Haut');
     case 'lips':
-      return `Lippen: ${fam(r.family)}`;
+      return tr('Lippen: {color}', { color: fam(r.family) });
     case 'gloss':
-      return 'Glänzende Lippen';
+      return tr('Glänzende Lippen');
     case 'eyes':
-      return `Lidschatten: ${fam(r.family)}`;
+      return tr('Lidschatten: {color}', { color: fam(r.family) });
     case 'liner':
-      return r.wing ? 'Eyeliner mit Schwung' : 'Eyeliner';
+      return tr(r.wing ? 'Eyeliner mit Schwung' : 'Eyeliner');
     case 'mascara':
-      return 'Wimpern getuscht';
+      return tr('Wimpern getuscht');
     case 'lashes':
-      return 'Falsche Wimpern';
+      return tr('Falsche Wimpern');
     case 'cheeks':
-      return `Rouge: ${fam(r.family)}`;
+      return tr('Rouge: {color}', { color: fam(r.family) });
     case 'contour':
-      return 'Konturen';
+      return tr('Konturen');
     case 'highlight':
-      return 'Highlighter';
+      return tr('Highlighter');
     case 'glitter':
-      return 'Glitzer';
+      return tr('Glitzer');
     case 'gems':
-      return 'Strass-Steine';
+      return tr('Strass-Steine');
     case 'freckles':
-      return 'Sommersprossen';
+      return tr('Sommersprossen');
     case 'brows':
-      return 'Kräftige Augenbrauen';
+      return tr('Kräftige Augenbrauen');
     case 'browshape':
-      return `Brauen: ${browInfo(r.shape).order}`;
+      return tr('Brauen: {shape}', { shape: tr(browInfo(r.shape).order) });
     case 'mask':
-      return 'Gesichtsmaske';
+      return tr('Gesichtsmaske');
     case 'strip':
-      return 'Mitesser-Streifen';
+      return tr('Mitesser-Streifen');
     case 'pluck':
-      return 'Brauen zupfen';
+      return tr('Brauen zupfen');
     case 'teeth':
-      return 'Weiße Zähne';
+      return tr('Weiße Zähne');
     case 'subtle':
-      return 'Nicht zu viel';
+      return tr('Nicht zu viel');
   }
 }
 

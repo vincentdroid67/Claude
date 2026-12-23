@@ -2,9 +2,11 @@
 
 import type { Photo } from '../game/save';
 import { kissSvg, productArt, tableTop } from './art';
+import { tr, trAny } from '../i18n';
 
 const W = 1080;
 const H = 1350;
+const LOGO_W = 340;
 const HAND = '"Shantell Sans", "Comic Sans MS", sans-serif';
 const INK = '#2A1A24';
 
@@ -96,8 +98,11 @@ function logo(ctx: Ctx): void {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#B3123B';
   ctx.font = `800 104px ${HAND}`;
-  ctx.fillText('Puder', -14, 0);
-  ctx.fillText('Pickel', 18, 136);
+  // the English words are longer
+  const k = Math.min(1, LOGO_W / Math.max(ctx.measureText(tr('Puder')).width, ctx.measureText(tr('Pickel')).width));
+  ctx.scale(k, k);
+  ctx.fillText(tr('Puder'), -14, 0);
+  ctx.fillText(tr('Pickel'), 18, 136);
   ctx.font = `800 58px ${HAND}`;
   ctx.fillText('&', -40, 56);
 }
@@ -126,13 +131,13 @@ export async function photoCard(p: Photo, table: string): Promise<HTMLCanvasElem
   if (before) {
     placed(ctx, 200, 900, -7, () => logo(ctx));
     placed(ctx, 190, 1190, -52, () => ctx.drawImage(lipstick!, -125, -125, 250, 250));
-    placed(ctx, 288, 328, -5, () => polaroid(ctx, before, 430, 'Vorher', []));
-    placed(ctx, 800, 190, 3, () => note(ctx, p.name, p.title));
-    placed(ctx, 734, 850, 3, () => polaroid(ctx, after!, 560, 'Nachher', stamps as HTMLImageElement[]));
+    placed(ctx, 288, 328, -5, () => polaroid(ctx, before, 430, tr('Vorher'), []));
+    placed(ctx, 800, 190, 3, () => note(ctx, p.name, trAny(p.title)));
+    placed(ctx, 734, 850, 3, () => polaroid(ctx, after!, 560, tr('Nachher'), stamps as HTMLImageElement[]));
   } else {
     placed(ctx, 212, 1138, -7, () => logo(ctx));
     placed(ctx, 545, 516, -3, () => polaroid(ctx, after!, 720, p.name, stamps as HTMLImageElement[]));
-    placed(ctx, 815, 1165, 3, () => note(ctx, p.name, p.title));
+    placed(ctx, 815, 1165, 3, () => note(ctx, p.name, trAny(p.title)));
   }
   return c;
 }

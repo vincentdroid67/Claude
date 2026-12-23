@@ -5,10 +5,11 @@ import { isBrowType } from '../data/brows';
 import { browArt } from './art';
 import { button, clear, h, reveal } from './dom';
 import * as sfx from '../audio';
+import { tr } from '../i18n';
 
 /** The note on the mirror with the name. At the top, so the keyboard never covers it. */
 export function nameNote(face: FaceDesign): HTMLElement {
-  const input = h('input', { type: 'text', maxlength: MAX_NAME, value: face.name, placeholder: 'Name?', 'aria-label': 'Name', autocomplete: 'off', enterkeyhint: 'done' });
+  const input = h('input', { type: 'text', maxlength: MAX_NAME, value: face.name, placeholder: tr('Name?'), 'aria-label': tr('Name'), autocomplete: 'off', enterkeyhint: 'done' });
   input.addEventListener('input', () => (face.name = input.value.trim()));
   input.addEventListener('keydown', (e) => e.key === 'Enter' && input.blur());
   return h('label', { class: 'order name-note' }, h('span', { class: 'tape-strip', 'aria-hidden': 'true' }), input);
@@ -33,26 +34,26 @@ export function builderTable(face: FaceDesign, on: { change: () => void; asks: (
     const label = o.color
       ? h('span', { class: 'swatch', style: { background: o.color } })
       : brow
-        ? [h('span', { class: 'swatch brow', html: browArt(brow) }), h('span', { class: 'shade-name' }, o.name)]
-        : h('span', { class: 'shade-name' }, o.name);
+        ? [h('span', { class: 'swatch brow', html: browArt(brow) }), h('span', { class: 'shade-name' }, tr(o.name))]
+        : h('span', { class: 'shade-name' }, tr(o.name));
     return button(
       label,
       () => {
         face.parts[part.id] = o.id;
         touch();
       },
-      { class: `shade${o.color ? ' dot-only' : brow ? '' : ' word'}${chosen ? ' on' : ''}`, 'aria-pressed': String(chosen), 'aria-label': `${part.name}: ${o.name}` },
+      { class: `shade${o.color ? ' dot-only' : brow ? '' : ' word'}${chosen ? ' on' : ''}`, 'aria-pressed': String(chosen), 'aria-label': `${tr(part.name)}: ${tr(o.name)}` },
     );
   };
 
   const cancel = button(
-    'Abbrechen',
+    tr('Abbrechen'),
     () => {
       sfx.sfxClick();
       // one tap too many must not throw the face away
       if (changed && !cancel.dataset.armed) {
         cancel.dataset.armed = '1';
-        cancel.textContent = 'Wirklich weg?';
+        cancel.textContent = tr('Wirklich weg?');
         cancel.classList.add('danger');
         on.asks();
       } else on.cancel();
@@ -60,14 +61,14 @@ export function builderTable(face: FaceDesign, on: { change: () => void; asks: (
     { class: 'btn' },
   );
   const chance = button(
-    'Zufall',
+    tr('Zufall'),
     () => {
       face.parts = randomParts(Math.random);
       touch();
     },
     { class: 'btn' },
   );
-  const buttons = h('div', { class: 'row' }, cancel, chance, button('Fertig', on.done, { class: 'btn primary' }));
+  const buttons = h('div', { class: 'row' }, cancel, chance, button(tr('Fertig'), on.done, { class: 'btn primary' }));
 
   const render = () => {
     const scroll = new Map([...table.querySelectorAll<HTMLElement>('.shades')].map((el) => [el.dataset.part, el.scrollLeft]));
@@ -78,7 +79,7 @@ export function builderTable(face: FaceDesign, on: { change: () => void; asks: (
         { class: 'tabs', role: 'tablist' },
         ...FACE_GROUPS.map((g) =>
           button(
-            g.name,
+            tr(g.name),
             () => {
               sfx.sfxClick();
               group = g;
@@ -93,7 +94,7 @@ export function builderTable(face: FaceDesign, on: { change: () => void; asks: (
         { class: 'parts' },
         ...group.parts
           .filter((p) => !p.when || p.when(face.parts))
-          .map((p) => h('div', { class: 'part' }, h('span', { class: 'part-name' }, p.name), h('div', { class: 'shades', 'data-part': p.id }, ...p.options.map((o) => option(p, o))))),
+          .map((p) => h('div', { class: 'part' }, h('span', { class: 'part-name' }, tr(p.name)), h('div', { class: 'shades', 'data-part': p.id }, ...p.options.map((o) => option(p, o))))),
       ),
       buttons,
     );

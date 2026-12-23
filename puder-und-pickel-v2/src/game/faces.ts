@@ -7,10 +7,11 @@ import { BROW_TYPES } from '../data/brows';
 import { EYE_COLORS, HAIR_COLORS, SCARF_COLORS, TOP_COLORS, browColorFor } from './look';
 import { chance, hashString, makeRng, pick, type Rng } from './rng';
 import type { Customer } from './customer';
+import type { Text } from '../i18n';
 
 export interface FaceOption {
   id: string;
-  name: string;
+  name: Text;
   /** shown as a dot of colour instead of a word */
   color?: string;
   look: Partial<Look>;
@@ -18,7 +19,7 @@ export interface FaceOption {
 
 export interface FacePart {
   id: string;
-  name: string;
+  name: Text;
   options: FaceOption[];
   /** some rows only make sense with another choice */
   when?: (parts: Record<string, string>) => boolean;
@@ -26,7 +27,7 @@ export interface FacePart {
 
 export interface FaceGroup {
   id: string;
-  name: string;
+  name: Text;
   parts: FacePart[];
 }
 
@@ -37,7 +38,7 @@ export interface FaceDesign {
   parts: Record<string, string>;
 }
 
-const colors = (names: string[], hexes: readonly string[], look: (hex: string, i: number) => Partial<Look>): FaceOption[] =>
+const colors = (names: Text[], hexes: readonly string[], look: (hex: string, i: number) => Partial<Look>): FaceOption[] =>
   names.map((name, i) => ({ id: name.toLowerCase(), name, color: hexes[i], look: look(hexes[i], i) }));
 
 const scarf = (parts: Record<string, string>) => parts.frisur === 'kopftuch';

@@ -4,6 +4,7 @@ import { makeRng, shuffle } from './rng';
 import { isSpot, type Customer } from './customer';
 import { ML } from './jar';
 import type { CounterKey, Counters, Quest } from './save';
+import { tr } from '../i18n';
 
 export interface QuestDef {
   id: string;
@@ -25,32 +26,32 @@ const countKind = (ctx: QuestContext, kinds: string[]) => ctx.customers.reduce((
 const ownsAny = (ctx: QuestContext, ids: string[]) => ids.some((id) => ctx.owned.includes(id));
 
 export const QUESTS: QuestDef[] = [
-  { id: 'sauber', key: 'cleanPops', reward: 15, text: (t) => `Drück ${t} Pickel sauber aus.`, target: (c) => Math.min(8, Math.floor(c.customers.reduce((n, x) => n + x.pimples.filter(isSpot).length, 0) * 0.6)) || null },
-  { id: 'mitesser', key: 'mitesser', reward: 10, text: (t) => (t === 1 ? 'Zieh 1 Mitesser raus.' : `Zieh ${t} Mitesser raus.`), target: (c) => Math.min(3, countKind(c, ['mitesser'])) || null },
-  { id: 'beule', key: 'beulen', reward: 10, text: () => 'Knack eine dicke Beule.', target: (c) => (countKind(c, ['beule', 'riesig']) > 0 ? 1 : null) },
-  { id: 'riesig', key: 'riesig', reward: 15, text: () => 'Knack einen Riesen-Pickel.', target: (c) => (countKind(c, ['riesig']) > 0 ? 1 : null) },
-  { id: 'zyste', key: 'zysten', reward: 15, text: () => 'Hol eine Zyste raus.', target: (c) => (countKind(c, ['zyste']) > 0 ? 1 : null) },
-  { id: 'sieb', key: 'siebe', reward: 15, text: () => 'Drück ein Eiter-Sieb leer.', target: (c) => (countKind(c, ['sieb']) > 0 ? 1 : null) },
-  { id: 'made', key: 'maden', reward: 15, text: () => 'Hol eine Made lebend raus.', target: (c) => (countKind(c, ['made']) > 0 ? 1 : null) },
-  { id: 'popel', key: 'popel', reward: 10, text: () => 'Zieh einen Popel raus. Niesen verboten!', target: (c) => (countKind(c, ['popel']) > 0 ? 1 : null) },
-  { id: 'eiter', key: 'eiter', reward: 10, text: (t) => `Sammle ${t} ml Eiter im Glas.`, target: (c) => Math.floor((c.customers.reduce((n, x) => n + x.pimples.reduce((m, p) => m + ML[p.kind], 0), 0) * 0.7) / 10) * 10 || null },
-  { id: 'haare', key: 'haare', reward: 10, text: (t) => (t === 1 ? 'Zieh 1 Haar mit der Pinzette.' : `Zieh ${t} Haare mit der Pinzette.`), target: (c) => Math.min(2, countKind(c, ['haar'])) || null },
-  { id: 'kuesse', key: 'kisses', reward: 15, text: (t) => `Sammle ${t} Küsse.`, target: (c) => (c.day >= 2 ? 6 : 4) },
-  { id: 'perfekt', key: 'threeKiss', reward: 15, text: () => 'Hol einmal 3 Küsse.', target: () => 1 },
-  { id: 'rot', key: 'lipsRed', reward: 10, text: (t) => `Schmink ${t} Kundinnen rote Lippen.`, target: (c) => (c.day >= 2 ? 2 : null) },
-  { id: 'glitzer', key: 'glitter', reward: 10, text: (t) => `Benutz Glitzer bei ${t} Kundinnen.`, target: (c) => (ownsAny(c, ['glitzer', 'einhorn-glitzer', 'eis-glitzer']) ? 2 : null) },
-  { id: 'spiegel', key: 'cleanMirror', reward: 10, text: (t) => `Lass den Spiegel ${t}-mal ganz sauber.`, target: () => 2 },
-  { id: 'sanft', key: 'noOuch', reward: 15, text: (t) => `Kein Aua bei ${t} Kundinnen.`, target: (c) => (c.day >= 2 ? 2 : null) },
-  { id: 'dampf', key: 'steamed', reward: 10, text: (t) => `Benutz das Dampftuch bei ${t} Kundinnen.`, target: (c) => (ownsAny(c, ['dampf']) ? 2 : null) },
-  { id: 'maske', key: 'masks', reward: 10, text: () => 'Mach eine Gesichtsmaske.', target: (c) => (ownsAny(c, ['maske']) ? 1 : null) },
-  { id: 'streifen', key: 'strips', reward: 10, text: (t) => `Zieh ${t} Mitesser-Streifen ab.`, target: (c) => (ownsAny(c, ['streifen']) ? 2 : null) },
-  { id: 'zupfen', key: 'plucked', reward: 10, text: (t) => `Zupf ${t} Härchen an den Brauen.`, target: (c) => Math.min(8, c.customers.reduce((n, x) => n + (x.strays?.length ?? 0), 0)) || null },
-  { id: 'zaehne', key: 'teeth', reward: 15, text: () => 'Mach dreckige Zähne ganz weiß.', target: (c) => (c.customers.some((x) => x.look.smile) ? 1 : null) },
-  { id: 'reste', key: 'bits', reward: 10, text: (t) => `Zieh ${t} Essensreste zwischen den Zähnen raus.`, target: (c) => (c.customers.some((x) => x.look.smile) ? 5 : null) },
-  { id: 'geld', key: 'earned', reward: 15, text: (t) => `Verdien heute ${t} €.`, target: (c) => Math.round(Math.min(120, 50 + c.day * 7) / 10) * 10 },
-  { id: 'stamm', key: 'regulars', reward: 10, text: () => 'Schmink deine Stammkundin.', target: (c) => (c.customers.some((x) => x.regular) ? 1 : null) },
-  { id: 'fest', key: 'feasts', reward: 15, text: () => 'Mach deinen Fest-Gast hübsch.', target: (c) => (c.customers.some((x) => x.feast) ? 1 : null) },
-  { id: 'schwierig', key: 'difficult', reward: 15, text: () => 'Schaff die schwierige Kundin.', target: (c) => (c.customers.some((x) => x.trait) ? 1 : null) },
+  { id: 'sauber', key: 'cleanPops', reward: 15, text: (n) => tr('Drück {n} Pickel sauber aus.', { n }), target: (c) => Math.min(8, Math.floor(c.customers.reduce((n, x) => n + x.pimples.filter(isSpot).length, 0) * 0.6)) || null },
+  { id: 'mitesser', key: 'mitesser', reward: 10, text: (n) => tr('Zieh {n} Mitesser raus.', { n }), target: (c) => Math.min(3, countKind(c, ['mitesser'])) || null },
+  { id: 'beule', key: 'beulen', reward: 10, text: () => tr('Knack eine dicke Beule.'), target: (c) => (countKind(c, ['beule', 'riesig']) > 0 ? 1 : null) },
+  { id: 'riesig', key: 'riesig', reward: 15, text: () => tr('Knack einen Riesen-Pickel.'), target: (c) => (countKind(c, ['riesig']) > 0 ? 1 : null) },
+  { id: 'zyste', key: 'zysten', reward: 15, text: () => tr('Hol eine Zyste raus.'), target: (c) => (countKind(c, ['zyste']) > 0 ? 1 : null) },
+  { id: 'sieb', key: 'siebe', reward: 15, text: () => tr('Drück ein Eiter-Sieb leer.'), target: (c) => (countKind(c, ['sieb']) > 0 ? 1 : null) },
+  { id: 'made', key: 'maden', reward: 15, text: () => tr('Hol eine Made lebend raus.'), target: (c) => (countKind(c, ['made']) > 0 ? 1 : null) },
+  { id: 'popel', key: 'popel', reward: 10, text: () => tr('Zieh einen Popel raus. Niesen verboten!'), target: (c) => (countKind(c, ['popel']) > 0 ? 1 : null) },
+  { id: 'eiter', key: 'eiter', reward: 10, text: (n) => tr('Sammle {n} ml Eiter im Glas.', { n }), target: (c) => Math.floor((c.customers.reduce((n, x) => n + x.pimples.reduce((m, p) => m + ML[p.kind], 0), 0) * 0.7) / 10) * 10 || null },
+  { id: 'haare', key: 'haare', reward: 10, text: (n) => tr('Zieh {n} {n|Haar|Haare} mit der Pinzette.', { n }), target: (c) => Math.min(2, countKind(c, ['haar'])) || null },
+  { id: 'kuesse', key: 'kisses', reward: 15, text: (n) => tr('Sammle {n} Küsse.', { n }), target: (c) => (c.day >= 2 ? 6 : 4) },
+  { id: 'perfekt', key: 'threeKiss', reward: 15, text: () => tr('Hol einmal 3 Küsse.'), target: () => 1 },
+  { id: 'rot', key: 'lipsRed', reward: 10, text: (n) => tr('Schmink {n} Kundinnen rote Lippen.', { n }), target: (c) => (c.day >= 2 ? 2 : null) },
+  { id: 'glitzer', key: 'glitter', reward: 10, text: (n) => tr('Benutz Glitzer bei {n} Kundinnen.', { n }), target: (c) => (ownsAny(c, ['glitzer', 'einhorn-glitzer', 'eis-glitzer']) ? 2 : null) },
+  { id: 'spiegel', key: 'cleanMirror', reward: 10, text: (n) => tr('Lass den Spiegel {n}-mal ganz sauber.', { n }), target: () => 2 },
+  { id: 'sanft', key: 'noOuch', reward: 15, text: (n) => tr('Kein Aua bei {n} Kundinnen.', { n }), target: (c) => (c.day >= 2 ? 2 : null) },
+  { id: 'dampf', key: 'steamed', reward: 10, text: (n) => tr('Benutz das Dampftuch bei {n} Kundinnen.', { n }), target: (c) => (ownsAny(c, ['dampf']) ? 2 : null) },
+  { id: 'maske', key: 'masks', reward: 10, text: () => tr('Mach eine Gesichtsmaske.'), target: (c) => (ownsAny(c, ['maske']) ? 1 : null) },
+  { id: 'streifen', key: 'strips', reward: 10, text: (n) => tr('Zieh {n} Mitesser-Streifen ab.', { n }), target: (c) => (ownsAny(c, ['streifen']) ? 2 : null) },
+  { id: 'zupfen', key: 'plucked', reward: 10, text: (n) => tr('Zupf {n} Härchen an den Brauen.', { n }), target: (c) => Math.min(8, c.customers.reduce((n, x) => n + (x.strays?.length ?? 0), 0)) || null },
+  { id: 'zaehne', key: 'teeth', reward: 15, text: () => tr('Mach dreckige Zähne ganz weiß.'), target: (c) => (c.customers.some((x) => x.look.smile) ? 1 : null) },
+  { id: 'reste', key: 'bits', reward: 10, text: (n) => tr('Zieh {n} Essensreste zwischen den Zähnen raus.', { n }), target: (c) => (c.customers.some((x) => x.look.smile) ? 5 : null) },
+  { id: 'geld', key: 'earned', reward: 15, text: (n) => tr('Verdien heute {n} €.', { n }), target: (c) => Math.round(Math.min(120, 50 + c.day * 7) / 10) * 10 },
+  { id: 'stamm', key: 'regulars', reward: 10, text: () => tr('Schmink deine Stammkundin.'), target: (c) => (c.customers.some((x) => x.regular) ? 1 : null) },
+  { id: 'fest', key: 'feasts', reward: 15, text: () => tr('Mach deinen Fest-Gast hübsch.'), target: (c) => (c.customers.some((x) => x.feast) ? 1 : null) },
+  { id: 'schwierig', key: 'difficult', reward: 15, text: () => tr('Schaff die schwierige Kundin.'), target: (c) => (c.customers.some((x) => x.trait) ? 1 : null) },
 ];
 
 export const questDef = (id: string): QuestDef | undefined => QUESTS.find((q) => q.id === id);

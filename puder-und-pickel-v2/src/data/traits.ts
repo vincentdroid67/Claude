@@ -1,13 +1,15 @@
 // Difficult customers: they pay more, but they want something special.
 
+import type { Text } from '../i18n';
+
 export type Trait = 'eilig' | 'notfall' | 'waehlerisch' | 'empfindlich' | 'promi';
 
 export interface TraitInfo {
   id: Trait;
   /** on the red tape */
-  label: string;
+  label: Text;
   /** what it means, short and plain */
-  text: string;
+  text: Text;
   payFactor: number;
   /** stricter with the kisses */
   strict: boolean;
@@ -28,7 +30,7 @@ export const traitById = (id: string | undefined): TraitInfo | undefined => TRAI
 /** Made-up stars. */
 export const PROMI_NAMES = ['Mona Mond', 'Vivi Glanz', 'Lola Lux', 'Kiki Krone', 'Stella Stern'];
 
-export const PROMI_WISHES = [
+export const PROMI_WISHES: Text[] = [
   'Psst! Niemand darf wissen, dass ich Pickel habe.',
   'Gleich kommen die Fotografen. Ich muss perfekt aussehen!',
   'Mein Manager sagt, du bist die Beste. Zeig es mir!',

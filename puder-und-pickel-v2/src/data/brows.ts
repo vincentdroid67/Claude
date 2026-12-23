@@ -1,14 +1,15 @@
 // Eyebrow types. Pure numbers: the face, the little pictures on the table and the tests share them.
 
 import type { Pt } from '../render/geom';
+import type { Text } from '../i18n';
 
 export type BrowType = 'natur' | 'gerade' | 'rund' | 'bogen' | 'eckig' | 'schmal' | 'buschig' | 'schlitz' | 'zusammen';
 
 export interface BrowInfo {
   id: BrowType;
-  name: string;
+  name: Text;
   /** on the order note: "Brauen: …" */
-  order: string;
+  order: Text;
 }
 
 export const BROW_TYPES: BrowInfo[] = [
@@ -20,7 +21,7 @@ export const BROW_TYPES: BrowInfo[] = [
   { id: 'schmal', name: 'Dünn', order: 'dünn' },
   { id: 'buschig', name: 'Buschig', order: 'buschig' },
   { id: 'schlitz', name: 'Mit Schlitz', order: 'mit Schlitz' },
-  { id: 'zusammen', name: 'Monobraue', order: 'Monobraue' },
+  { id: 'zusammen', name: 'Monobraue', order: 'Monobraue#Auftrag' },
 ];
 
 export const isBrowType = (id: unknown): id is BrowType => BROW_TYPES.some((b) => b.id === id);
