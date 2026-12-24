@@ -129,10 +129,10 @@ export function drawPlug(ctx: CanvasRenderingContext2D, pts: Pt[], share: number
 }
 
 /** Sticky threads between two places. */
-export function drawThreads(ctx: CanvasRenderingContext2D, a: Pt, b: Pt, wide: number, age: number, tear: number): void {
+export function drawThreads(ctx: CanvasRenderingContext2D, a: Pt, b: Pt, wide: number, age: number, tear: number, color = (bright: boolean) => (bright ? light(age) : base(age))): void {
   ctx.lineCap = 'round';
   for (let i = -1.5; i <= 1.5; i++) {
-    ctx.strokeStyle = rgba(i % 1 ? base(age) : light(age), 0.85);
+    ctx.strokeStyle = rgba(color(i % 1 === 0), 0.85);
     ctx.lineWidth = Math.max(0.5, (2.6 - Math.abs(i)) * (1 - tear * 0.75));
     const [x0, x1] = [a[0] + i * wide * 0.4, b[0] + i * wide * 0.25];
     ctx.beginPath();

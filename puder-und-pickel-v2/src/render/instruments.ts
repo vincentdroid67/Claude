@@ -1,8 +1,9 @@
-// What you hold in your hand at the mouth and at the ear. The tip is where the finger is, the handle points down to the hand.
+// What you hold in your hand at the mouth, at the ear and at the foot. The tip is where the finger is, the handle points down to the hand.
 
 import { ellipse, type Pt } from './geom';
 import type { Step } from './dental';
 import type { EarStep } from './ear';
+import type { FeetStep } from './foot';
 import { waxColor } from './wax';
 import { mix } from '../game/color';
 
@@ -19,8 +20,8 @@ const BOX = { x: -17, y: -17, w: 60, h: 78 };
 /** the one in your hand is painted once, with its soft shadow */
 let ready: { key: string; canvas: HTMLCanvasElement } | null = null;
 
-/** s: css pixels per face unit, t: seconds, for what moves by itself. dirty: 0 .. 1, only for the cotton swab */
-export function drawInstrument(ctx: CanvasRenderingContext2D, tool: Step | EarStep, x: number, y: number, s: number, t: number, dirty = 0): void {
+/** s: css pixels per face unit, t: seconds, for what moves by itself. dirty: 0 .. 1, only for the cotton swab. color: of the nail polish */
+export function drawInstrument(ctx: CanvasRenderingContext2D, tool: Step | EarStep | FeetStep, x: number, y: number, s: number, t: number, dirty = 0, color = '#B3123B'): void {
   if (tool === 'wasser') return;
   if (tool === 'licht') {
     // the light lies on the teeth, so you see where it works
@@ -36,7 +37,7 @@ export function drawInstrument(ctx: CanvasRenderingContext2D, tool: Step | EarSt
   }
   const scale = s * ctx.getTransform().a;
   const brown = Math.round(dirty * 5) / 5;
-  const key = `${tool} ${scale} ${brown}`;
+  const key = `${tool} ${scale} ${brown} ${color}`;
   if (ready?.key !== key) {
     const canvas = document.createElement('canvas');
     canvas.width = Math.ceil(BOX.w * scale);
@@ -44,7 +45,7 @@ export function drawInstrument(ctx: CanvasRenderingContext2D, tool: Step | EarSt
     const c = canvas.getContext('2d')!;
     c.scale(scale, scale);
     c.translate(-BOX.x, -BOX.y);
-    paint(c, tool, brown);
+    paint(c, tool, brown, color);
     ready = { key, canvas };
   }
   const shake = tool === 'buerste' ? Math.sin(t * 46) * 0.35 * s : 0;
@@ -52,7 +53,7 @@ export function drawInstrument(ctx: CanvasRenderingContext2D, tool: Step | EarSt
 }
 
 /** The tip is at (0, 0). */
-function paint(ctx: CanvasRenderingContext2D, tool: Step | EarStep, dirty: number): void {
+function paint(ctx: CanvasRenderingContext2D, tool: Step | EarStep | FeetStep, dirty: number, color: string): void {
   ctx.rotate(-0.62);
   ctx.shadowColor = 'rgba(30,10,20,0.4)';
   ctx.shadowBlur = 7;
@@ -203,6 +204,77 @@ function paint(ctx: CanvasRenderingContext2D, tool: Step | EarStep, dirty: numbe
       }
       break;
     }
+    case 'raspel': {
+      // a small grater on a red handle
+      const red = ctx.createLinearGradient(-4, 0, 4, 0);
+      red.addColorStop(0, '#E2486E');
+      red.addColorStop(0.5, '#B3123B');
+      red.addColorStop(1, '#7C0A28');
+      round(-3.6, 9, 7.2, 50, 3.4, red);
+      ctx.shadowColor = 'transparent';
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.fill(ellipse(-1.7, 34, 0.7, 14));
+      ctx.shadowColor = 'rgba(30,10,20,0.4)';
+      round(-7.6, -12.5, 15.2, 26, 6.6, red);
+      ctx.shadowColor = 'transparent';
+      const plate = ctx.createLinearGradient(-6, -10, 6, 10);
+      plate.addColorStop(0, '#F6F8FA');
+      plate.addColorStop(0.5, '#B9C1CA');
+      plate.addColorStop(1, '#7E8791');
+      round(-6, -10.9, 12, 22.8, 5.2, plate);
+      for (let v = -8.4; v < 10; v += 2.7)
+        for (let u = -3.6; u < 4; u += 2.4) {
+          const px0 = u + (Math.round(v / 2.7) % 2 ? 0.6 : -0.6);
+          ctx.fillStyle = '#4C545E';
+          ctx.fill(ellipse(px0, v, 0.85, 0.62));
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fill(ellipse(px0, v + 0.62, 0.85, 0.26));
+        }
+      break;
+    }
+    case 'spatel': {
+      // a stick like the one in an ice cream
+      const wood = ctx.createLinearGradient(-2.6, 0, 2.6, 0);
+      wood.addColorStop(0, '#F6DDB2');
+      wood.addColorStop(0.55, '#E2BB83');
+      wood.addColorStop(1, '#AE8047');
+      round(-2.6, -2.4, 5.2, 60, 2.6, wood);
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = 'rgba(140,96,44,0.35)';
+      ctx.lineWidth = 0.3;
+      for (const u of [-1.2, 0.3, 1.5]) {
+        ctx.beginPath();
+        ctx.moveTo(u, 1);
+        ctx.quadraticCurveTo(u + 0.5, 28, u - 0.2, 55);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(227,201,94,0.9)';
+      ctx.fill(ellipse(0, -0.6, 2.2, 1.6));
+      break;
+    }
+    case 'lack': {
+      // the brush out of the little bottle
+      shape([[-1.2, 9], [1.2, 9], [1, 20], [-1, 20]], steelOf(ctx, 1.2));
+      const cap = ctx.createLinearGradient(-4, 0, 4, 0);
+      cap.addColorStop(0, '#6A5A66');
+      cap.addColorStop(0.35, '#3A2A34');
+      cap.addColorStop(1, '#150C12');
+      round(-3.9, 18, 7.8, 40, 2.4, cap);
+      ctx.shadowColor = 'transparent';
+      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      ctx.fill(ellipse(-2, 36, 0.7, 13));
+      ctx.fillStyle = '#E2B85A';
+      ctx.fillRect(-3.9, 21, 7.8, 1.6);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(-1.5, 9.4);
+      ctx.bezierCurveTo(-3.4, 4, -2.6, 0.6, 0, -0.6);
+      ctx.bezierCurveTo(2.6, 0.6, 3.4, 4, 1.5, 9.4);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.fill(ellipse(-1, 3.6, 0.5, 2.2, 0.1));
+      break;
+    }
     case 'licht': {
       // a white ring with blue lamps, the teeth stay visible in the middle
       ctx.lineWidth = 3.6;
@@ -231,4 +303,49 @@ function paint(ctx: CanvasRenderingContext2D, tool: Step | EarStep, dirty: numbe
       break;
     }
   }
+}
+
+/** The corkscrew stands in the corn: you look at its handle from above. Around (0, 0), in units of the foot. come: 0 .. 1 while it arrives */
+export function drawCorkscrew(ctx: CanvasRenderingContext2D, turn: number, come: number): void {
+  if (come <= 0) return;
+  ctx.save();
+  ctx.globalAlpha *= come;
+  ctx.rotate(turn);
+  ctx.scale(2 - come, 2 - come);
+  ctx.save();
+  ctx.translate(3, 5);
+  ctx.fillStyle = 'rgba(40,14,10,0.35)';
+  ctx.beginPath();
+  ctx.roundRect(-37, -6.5, 74, 13, 6.5);
+  ctx.fill();
+  ctx.restore();
+  const red = ctx.createLinearGradient(0, -7, 0, 7);
+  red.addColorStop(0, '#E8587C');
+  red.addColorStop(0.42, '#B3123B');
+  red.addColorStop(1, '#6E0823');
+  ctx.fillStyle = red;
+  ctx.beginPath();
+  ctx.roundRect(-37, -6.5, 74, 13, 6.5);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  for (const x of [-22, 22]) ctx.fill(ellipse(x, -3, 9.5, 1.1));
+  for (const x of [-29, 26]) {
+    ctx.fillStyle = '#E2B85A';
+    ctx.fillRect(x, -6.5, 3, 13);
+  }
+  // the screw goes down here
+  ctx.fillStyle = '#8C6420';
+  ctx.fill(ellipse(0, 0, 9, 9));
+  ctx.fillStyle = '#E2B85A';
+  ctx.fill(ellipse(0, 0, 7.6, 7.6));
+  ctx.fillStyle = '#FFE7A8';
+  ctx.fill(ellipse(-2, -2.4, 3, 1.8, -0.7));
+  ctx.strokeStyle = '#8C6420';
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-3.6, 0);
+  ctx.lineTo(3.6, 0);
+  ctx.stroke();
+  ctx.restore();
 }

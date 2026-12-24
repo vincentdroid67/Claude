@@ -2,6 +2,7 @@
 
 import type { HairStyle } from '../render/hair';
 import type { Earrings, Neckline } from '../render/face';
+import type { BandId } from '../render/headband';
 import type { BrowType } from './brows';
 import type { Text } from '../i18n';
 
@@ -22,6 +23,8 @@ export interface Regular {
   /** one short line for the album */
   about: Text;
   unlockDay: number;
+  /** only comes to a salon with so many stars */
+  stars?: number;
   seed: number;
   look: {
     tone: number;
@@ -34,6 +37,7 @@ export interface Regular {
     earrings: Earrings;
     eyeColor: string;
     freckles?: number;
+    band?: BandId;
   };
   /** skin at the first visit: 0 bad .. 1 great */
   skin: number;
@@ -44,6 +48,10 @@ export interface Regular {
   likesGoo?: boolean;
   lovesGlitter?: boolean;
   problemSkin?: boolean;
+  smellyFeet?: boolean;
+  dirtyTeeth?: boolean;
+  /** pays so many times as much */
+  pays?: number;
 }
 
 export const REGULARS: Regular[] = [
@@ -217,6 +225,92 @@ export const REGULARS: Regular[] = [
       },
     ],
     ending: ['Ihh, war das schön eklig hier. Bis bald!', 'Zu wenig Blut. Aber danke.'],
+  },
+  {
+    id: 'steffi',
+    name: 'Steffi',
+    age: 38,
+    about: 'Läuft Marathon. Das riecht man.',
+    unlockDay: 1,
+    stars: 3,
+    seed: 4242,
+    look: { tone: 2, hair: 'zopf', hairColor: '#B98A4E', brow: 'natur', browColor: '#7A5A36', top: '#2F8F8A', neckline: 'rund', earrings: 'stecker', eyeColor: '#4A77A6', freckles: 0.5 },
+    skin: 0.55,
+    smellyFeet: true,
+    chapters: [
+      { occasion: 'klassenfoto', title: 'Der erste Lauf', wish: 'Heute laufe ich 5 Kilometer. Meine Füße sehen aus wie nach 500!' },
+      {
+        occasion: 'shooting',
+        title: 'Der halbe Marathon',
+        wish: 'Ich war im Ziel! Heute laufe ich 21 Kilometer. Es gibt Fotos!',
+        wishBad: 'Eine Oma mit Rollator hat mich überholt. Heute laufe ich 21 Kilometer!',
+      },
+      {
+        occasion: 'tv',
+        title: 'Der Marathon',
+        wish: '42 Kilometer! Das Fernsehen filmt mein Gesicht. Und hoffentlich nicht die Füße.',
+        wishBad: 'Ich bin im Ziel eingeschlafen. Heute sind es 42 Kilometer. Jetzt erst recht!',
+      },
+    ],
+    ending: ['Ich war im Ziel! Und meine Füße glänzen mehr als die Medaille.', 'Nächstes Mal nehme ich den Bus.'],
+  },
+  {
+    id: 'gundula',
+    name: 'Gundula',
+    age: 54,
+    about: 'Testet Salons für die Pickel-Post. Sehr streng.',
+    unlockDay: 1,
+    stars: 3,
+    seed: 5454,
+    look: { tone: 1, hair: 'dutt', hairColor: '#8E8B90', brow: 'eckig', browColor: '#5A565C', top: '#4A2A5E', neckline: 'rollkragen', earrings: 'tropfen', eyeColor: '#6F838F' },
+    skin: 0.5,
+    chapters: [
+      { occasion: 'bewerbung', title: 'Der Test', wish: 'Ich teste Salons für die Pickel-Post. Der letzte hat jetzt zu.' },
+      {
+        occasion: 'theater',
+        title: 'Der zweite Test',
+        wish: 'Meine Leser lieben deinen Salon. Das glaube ich erst beim zweiten Mal.',
+        wishBad: 'Mein Artikel über dich hieß „Naja“. Du bekommst noch eine Chance.',
+      },
+      {
+        occasion: 'gala',
+        title: 'Die Titelseite',
+        wish: 'Du kommst auf die Titelseite! Und ich bin das Foto.',
+        wishBad: 'Heute ist der letzte Test. Ich habe eine Lupe dabei.',
+      },
+    ],
+    ending: ['Ich höre auf zu testen. Besser wird es nicht mehr.', 'Ich schreibe: „Es war warm und es gab Stühle.“'],
+  },
+  {
+    id: 'kunigunde',
+    name: 'Kunigunde',
+    age: 71,
+    about: 'Die Königin. Psst! Niemand darf es wissen.',
+    unlockDay: 1,
+    stars: 5,
+    seed: 7171,
+    look: { tone: 0, hair: 'wellen', hairColor: '#E4E2E6', brow: 'schmal', browColor: '#9A9298', top: '#7E0A29', neckline: 'v', earrings: 'tropfen', eyeColor: '#4A77A6', band: 'krone' },
+    skin: 0.2,
+    problemSkin: true,
+    smellyFeet: true,
+    dirtyTeeth: true,
+    pays: 2,
+    chapters: [
+      { occasion: 'gala', title: 'Geheimer Besuch', wish: 'Ich bin ganz heimlich hier. Krone? Welche Krone?' },
+      {
+        occasion: 'shooting',
+        title: 'Die neue Briefmarke',
+        wish: 'Das Volk sagt, ich sehe jünger aus! Heute komme ich auf die Briefmarke.',
+        wishBad: 'Der Hofnarr hat gelacht. Und heute komme ich auf die Briefmarke!',
+      },
+      {
+        occasion: 'oper',
+        title: 'Der große Ball',
+        wish: 'Alle Könige kommen. Und alle fragen, wer mich so schön macht!',
+        wishBad: 'Auf der Briefmarke sehe ich aus wie ein Frosch. Heute ist der große Ball!',
+      },
+    ],
+    ending: ['Hiermit bist du Königin. Königin der Pickel!', 'Ab in den Kerker! Nein, Spaß. Fast.'],
   },
 ];
 

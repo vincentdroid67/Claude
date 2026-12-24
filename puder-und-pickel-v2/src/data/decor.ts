@@ -11,7 +11,18 @@ export interface Decor {
   price: number; // 0 = you start with it, -1 = only from the advent calendar
   /** wall: [wall, wall dark, room top, room bottom]. bulbs: glow colour per bulb, repeating. */
   colors: string[];
+  /** a big conversion: only for a salon with so many stars */
+  stars?: number;
+  /** what the conversion does for you, as soon as it is yours */
+  text?: Text;
 }
+
+export const COFFEE_TIP = 5;
+/** The green zone on the pressure gauge grows at both ends. */
+export const CHAIR_ZONE = { soft: 0.05, hard: 0.08 };
+/** Seconds more for customers in a hurry. */
+export const FISH_TIME = 30;
+export const CHANDELIER_TIP = 10;
 
 export const DECOR: Decor[] = [
   { id: 'wand-gruen', slot: 'wall', name: 'Garderobengrün', price: 0, colors: ['#1F4743', '#153330', '#2F5F59', '#1A3936'] },
@@ -33,6 +44,11 @@ export const DECOR: Decor[] = [
   { id: 'diskokugel', slot: 'item', name: 'Diskokugel', price: 70, colors: [] },
   { id: 'papierstern', slot: 'item', name: 'Papierstern', price: -1, colors: [] },
   { id: 'christbaum', slot: 'item', name: 'Christbaum', price: -1, colors: [] },
+  { id: 'kaffeebar', slot: 'item', name: 'Kaffeebar', price: 400, colors: [], stars: 1, text: 'Jede Kundin gibt 5 € mehr Trinkgeld.' },
+  { id: 'sessel', slot: 'item', name: 'Samtsessel', price: 1000, colors: [], stars: 2, text: 'Sie sitzt bequem. Beim Drücken ist der grüne Bereich größer.' },
+  { id: 'aquarium', slot: 'item', name: 'Aquarium', price: 2000, colors: [], stars: 3, text: 'Eilige Kundinnen schauen den Fischen zu. Du hast 30 Sekunden mehr.' },
+  { id: 'kronleuchter', slot: 'item', name: 'Kronleuchter', price: 3500, colors: [], stars: 4, text: 'Für 3 Küsse gibt es 10 € extra.' },
+  { id: 'goldspiegel', slot: 'item', name: 'Goldener Spiegel', price: 5000, colors: [], stars: 5, text: 'Der Spiegel einer Königin. Auch deine Fotos bekommen einen goldenen Rahmen.' },
 ];
 
 export const DEFAULT_DECOR = { wall: 'wand-gruen', table: 'tisch-rosa', bulbs: 'birnen-warm' } as const;

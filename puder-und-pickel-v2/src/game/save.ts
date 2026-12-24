@@ -6,6 +6,7 @@ import { DECOR, DEFAULT_DECOR, decorById, type DecorSlot } from '../data/decor';
 import { OCCASIONS } from '../data/occasions';
 import { faceList, type FaceDesign } from './faces';
 import type { FeastId } from './season';
+import { starsFor } from './stars';
 import type { View } from '../render/window';
 import { NIGHT } from '../data/monsters';
 import { phoneLanguage, type Lang } from '../i18n';
@@ -68,6 +69,10 @@ export const COUNTER_KEYS = [
   'schmalz',
   'kneifer',
   'monster',
+  'haerte',
+  'fuesse',
+  'huehneraugen',
+  'kaese',
 ] as const;
 export type CounterKey = (typeof COUNTER_KEYS)[number];
 export type Counters = Record<CounterKey, number>;
@@ -111,6 +116,9 @@ export interface SaveData {
   owned: string[];
   /** What you owned when the day began: keeps the day's customers the same after shopping. */
   dayOwned: string[];
+  /** Stars of the salon you have already celebrated, and how many you had when the day began. */
+  stars: number;
+  dayStars: number;
   seedBase: number;
   today: DayResult[];
   /** The night shift has begun: this is what it looks like outside. It decides which monsters come. */
@@ -153,6 +161,8 @@ export function defaultSave(seedBase = Math.floor(Math.random() * 1e9), lang: La
     money: 20,
     owned: [...STARTER_PRODUCTS],
     dayOwned: [...STARTER_PRODUCTS],
+    stars: 0,
+    dayStars: 0,
     seedBase,
     today: [],
     night: null,
@@ -272,6 +282,9 @@ export function normalize(raw: unknown): SaveData {
   const validOwned = owned.filter(knownItem);
   const dayOwned = Array.isArray(r.dayOwned) ? strings(r.dayOwned).filter(knownItem) : validOwned;
   const totals = obj(r.totals);
+  const upTo = (v: unknown, max: number) => Math.min(max, Math.max(0, Math.floor(num(v, 0))));
+  // a save from before there were stars has none yet: they come one after another when the salon opens
+  const stars = upTo(r.stars, starsFor(num(totals.kisses, 0)));
   const settings = obj(r.settings);
   const regulars: Record<string, RegularState> = {};
   for (const [id, v] of Object.entries(obj(r.regulars))) {
@@ -286,6 +299,8 @@ export function normalize(raw: unknown): SaveData {
     money: Math.max(0, Math.floor(num(r.money, d.money))),
     owned: validOwned,
     dayOwned,
+    stars,
+    dayStars: upTo(r.dayStars, stars),
     seedBase: Math.floor(num(r.seedBase, d.seedBase)),
     today: dayResults(r.today),
     night: typeof r.night === 'string' && Object.hasOwn(NIGHT, r.night) ? (r.night as View) : null,
@@ -363,7 +378,7 @@ export function writeSave(store: KeyValueStore | null, data: SaveData): boolean 
   }
 }
 
-export type BuyResult = { ok: true; save: SaveData } | { ok: false; reason: 'owned' | 'money' | 'unknown' };
+export type BuyResult = { ok: true; save: SaveData } | { ok: false; reason: 'owned' | 'money' | 'stars' | 'unknown' };
 
 /** Puts decor you own into the salon. Extras go up or come down again. */
 export function placeDecor(save: SaveData, id: string): SaveData {
@@ -386,6 +401,7 @@ export function buy(save: SaveData, id: string): BuyResult {
   if (has) return { ok: false, reason: 'owned' };
   // price 0: comes with the salon; below 0: only as a reward
   if (item.price <= 0) return { ok: false, reason: 'unknown' };
+  if (save.stars < (decorById(id)?.stars ?? 0)) return { ok: false, reason: 'stars' };
   if (save.money < item.price) return { ok: false, reason: 'money' };
   const money = save.money - item.price;
   if (isDecor) return { ok: true, save: { ...save, money, decor: { ...save.decor, owned: [...save.decor.owned, id] } } };
