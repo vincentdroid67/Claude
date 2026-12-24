@@ -682,7 +682,7 @@ export const EN = {
   'Hol {n} Stück Käse zwischen den Zehen raus.': 'Pull {n} {n|piece|pieces} of cheese out from between the toes.',
   'Auge raus!': 'Pop goes the corn',
   'Dreh 5 Hühneraugen raus.': 'Twist out 5 corns.',
-  'Käseplatte': 'Cheese platter',
+  'Käseplatte': 'Cheese board',
   'Hol 30 Stück Käse zwischen Zehen raus.': 'Get 30 bits of cheese out from between toes.',
   'Erster Kuss': 'First kiss',
   'Bekomm deinen ersten Kuss.': 'Get your first kiss.',

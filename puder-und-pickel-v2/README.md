@@ -17,13 +17,28 @@ Version 2 baut auf Version 1 auf. **Version 1 bleibt** im Ordner `puder-und-pick
    Bleib im grünen Bereich. Zu fest tut weh und blutet. Mit zwei Fingern kneifen geht auch.
    Hängt ein Popel aus der Nase? Pack ihn am Ende und zieh ganz langsam.
 3. **Sauber machen:** „Abwischen“ nimmt Eiter und Blut vom Gesicht. „Spiegel“ putzt das Glas.
-4. **Zähne und Ohren:** Manche Kundinnen kommen mit ekligen Zähnen oder einem verstopften Ohr.
+4. **Zähne, Ohren und Füße:** Manche Kundinnen kommen mit ekligen Zähnen, einem verstopften Ohr oder Käsefüßen.
    Dann putzt du, bis alles sauber ist.
 5. **Schminken:** Produkt wählen, Farbe wählen, mit dem Finger malen.
    Der Zettel hakt erledigte Wünsche ab.
 6. **Klingel drücken:** Die Kundin gibt dir bis zu drei Küsse. Du bekommst Lohn und Trinkgeld.
-7. **Laden:** Kauf Make-up, Werkzeug und Deko.
-8. **Nachtschicht:** Nach Feierabend kommen drei Monster. Oder du startest gleich den nächsten Tag.
+7. **Sterne:** Jeder Kuss füllt den nächsten Stern für deinen Salon.
+8. **Laden:** Kauf Make-up, Werkzeug und Deko. Mit Sternen kannst du auch umbauen.
+9. **Nachtschicht:** Nach Feierabend kommen drei Monster. Oder du startest gleich den nächsten Tag.
+
+## Die Sterne
+
+| Stern | So viele Küsse brauchst du | Das kommt dazu | Neuer Umbau im Laden |
+| --- | --- | --- | --- |
+| 1 | 20 | Fußpflege | Kaffeebar, 400 € |
+| 2 | 50 | Härtefälle: alles auf einmal, doppelter Lohn | Samtsessel, 1.000 € |
+| 3 | 95 | Zwei neue Stammkundinnen: Steffi und Gundula | Aquarium, 2.000 € |
+| 4 | 150 | Ganz oft Promis | Kronleuchter, 3.500 € |
+| 5 | 220 | Die Königin kommt heimlich | Goldener Spiegel, 5.000 € |
+
+Mit jedem Stern zahlen alle 12 % mehr. Dafür haben sie mehr Pickel und mehr Wünsche.
+Ein neuer Stern gilt ab dem nächsten Tag. War heute noch niemand da, gilt er sofort.
+Küsse aus alten Spielständen zählen mit.
 
 ## Neu in Version 2
 
@@ -32,13 +47,13 @@ Version 2 baut auf Version 1 auf. **Version 1 bleibt** im Ordner `puder-und-pick
 | **Seltene Pickel** | Riesen-Pickel ab Tag 3. Zysten und eingewachsene Haare, sobald du das Werkzeug hast. |
 | **Pinzette** | Zieht Haare raus. Langsam ziehen, sonst reißt das Haar ab. |
 | **Dampftuch** | Macht die Haut weich. Eine Zyste geht nur nach dem Dampf auf. |
-| **Laden mit 3 Fächern** | Make-up (auch Luxus), Werkzeug, Deko. |
+| **Laden mit 4 Fächern** | Make-up (auch Luxus), Werkzeug, Deko, Umbau. |
 | **Deko** | Wandfarbe, Tisch, Glühbirnen, Pflanze, Poster, Lichterkette, Neon, Diskokugel. |
-| **Schwierige Kundinnen** | Ab Tag 3: eilig, Notfall, wählerisch. Ab Tag 4: empfindlich. Ab Tag 6: Promi. Mehr Lohn, aber strenger. |
-| **Stammkundinnen** | Ab Tag 2. Sechs Frauen mit eigener Geschichte. Sie kommen wieder. |
+| **Schwierige Kundinnen** | Ab Tag 3: eilig, Notfall, wählerisch. Ab Tag 4: empfindlich. Ab Tag 6: Promi. Ab dem zweiten Stern: Härtefall. Mehr Lohn, aber schwerer. |
+| **Stammkundinnen** | Ab Tag 2. Neun Frauen mit eigener Geschichte. Sie kommen wieder. Drei davon kommen erst, wenn dein Salon genug Sterne hat. |
 | **Herzen und Narben** | Gute Arbeit gibt Herzen. Grob gedrückte Pickel werden zu Narben. Saubere Besuche heilen sie. |
 | **Tagesaufgaben** | Drei pro Tag. Schaffst du alle drei, gibt es ein Geschenk. |
-| **Album** | 57 Sticker, die Geschichten der Stammkundinnen und deine Fotos. |
+| **Album** | 67 Sticker, die Geschichten der Stammkundinnen und deine Fotos. |
 | **Augenbrauen** | Neun Typen, von dünn bis Monobraue. Mit der Schablone malst du eine neue Form. |
 | **Gesichtsmaske** | Aufstreichen, trocknen lassen, abziehen. Rote Stellen werden blasser. |
 | **Mitesser-Streifen** | Auf die Nase kleben, festreiben, abreißen. |
@@ -50,6 +65,8 @@ Version 2 baut auf Version 1 auf. **Version 1 bleibt** im Ordner `puder-und-pick
 | **Eiter-Glas** | Sammelt alles, was du ausdrückst. Ein volles Glas (100 ml) kauft Helga für 12 €. |
 | **Nur ausdrücken** | Auf dem Titel. Ein schlimmes Gesicht nach dem anderen, ohne Auftrag und ohne Geld. Dein Rekord zählt in Millilitern. |
 | **Ohren putzen** | Ab Tag 2, an den meisten Tagen bei einer Kundin. Zieh Klumpen und Pfropfen mit dem Haken raus. Dann reibst du mit dem Wattestäbchen nach. Manchmal wohnt da jemand. |
+| **Füße pflegen** | Ab dem ersten Stern, jeden Tag bei einer Kundin. Hornhaut abraspeln, Hühnerauge rausdrehen, Käse zwischen den Zehen rausholen. Am Ende lackierst du die Nägel. |
+| **Umbauten** | Fünf große Dinge für viel Geld. Vier davon helfen beim Spielen, der goldene Spiegel macht auch deine Fotos golden. |
 | **Nachtschicht** | Die Monster passen zur Jahreszeit im Fenster. Im Winter kommen zum Beispiel Eishexe, Frost-Zombie, Yeti und Schnee-Vampirin. Es gibt 19 Monster, jedes mit eigenem Schleim. |
 | **Kontur** | Fünf Brauntöne, von Karamell bis Espresso. Du trägst sie mit dem Pinsel auf. |
 | **Frei schminken** | Ohne Auftrag und ohne Zeit. Bau dir dafür bis zu 12 eigene Gesichter. |
@@ -96,9 +113,9 @@ Daran merkt das Handy, dass es ein neues Icon gibt.
 
 | Ordner | Inhalt |
 | --- | --- |
-| `src/render/` | Gesichter, Haare, Haarreifen, Make-up-Ebenen, Pickel, Made und Rotz, Behandlungen, Mund und Zähne, Ohren, Monster, Deko, Fenster und Wetter |
-| `src/game/` | Kundinnen, Monster, Aufträge, Bewertung, Stammkundinnen, Aufgaben, Sticker, Feste, eigene Gesichter, Speicherstand |
-| `src/data/` | Produkte, Werkzeug, Deko, Anlässe, Augenbrauen, Stammkundinnen, schwierige Kundinnen, Monster, alle Texte auf Englisch (`en.ts`) |
+| `src/render/` | Gesichter, Haare, Haarreifen, Make-up-Ebenen, Pickel, Made und Rotz, Behandlungen, Mund und Zähne, Ohren, Füße, Monster, Deko, Umbauten, Fenster und Wetter |
+| `src/game/` | Kundinnen, Monster, Aufträge, Bewertung, Sterne, Stammkundinnen, Aufgaben, Sticker, Feste, eigene Gesichter, Speicherstand |
+| `src/data/` | Produkte, Werkzeug, Deko, Anlässe, Augenbrauen, Stammkundinnen, schwierige Kundinnen, Sterne, Monster, alle Texte auf Englisch (`en.ts`) |
 | `src/ui/` | Alle Bildschirme und die Zeichnungen der Produkte |
 | `tests/` | Tests (`*.unit.ts`) |
 | `DESIGN.md` | Warum das Spiel so aussieht |
