@@ -84,6 +84,9 @@ interface Nail {
   /** points on it, true when there is polish on them */
   spots: { at: Pt; wet: boolean }[];
   color: string | null;
+  /** all of it has this color */
+  full: boolean;
+  /** it was full once, no matter in which color */
   done: boolean;
 }
 
@@ -144,7 +147,7 @@ export class Feet {
       const probe = document.createElement('canvas').getContext('2d')!;
       const n = i ? 4 : 5;
       for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) if (probe.isPointInPath(path, (a / (n + 0.4)) * w, (b / (n + 0.4)) * l)) spots.push({ at: [(a / (n + 0.4)) * w, (b / (n + 0.4)) * l], wet: false });
-      return { spots, color: null, done: false };
+      return { spots, color: null, full: false, done: false };
     });
     this.coat = plate(FRAMES.toes, 4);
     this.grime = plate({ x: 90, y: 14, w: 232, h: 500 }, 1.5);
@@ -361,6 +364,8 @@ export class Feet {
     let got: 'wet' | 'nail' | null = null;
     const steps = Math.max(1, Math.ceil(Math.hypot(x - ax, y - ay) / 4));
     this.nails.forEach((nail, i) => {
+      // on a finished nail only another color shows
+      if (nail.full && nail.color === color) return;
       const { nail: size } = TOES[i];
       let hit = false;
       for (let k = 1; k <= steps; k++) {
@@ -368,6 +373,7 @@ export class Feet {
         if (Math.abs(u) > size[0] + BRUSH || Math.abs(v) > size[1] + BRUSH) continue;
         if (nail.color !== color) {
           nail.color = color;
+          nail.full = false;
           for (const s of nail.spots) s.wet = false;
         }
         hit = true;
@@ -382,10 +388,9 @@ export class Feet {
       }
       if (!hit) return;
       got ??= 'wet';
-      const wet = nail.spots.filter((s) => s.wet).length / nail.spots.length;
-      if (wet < COVERED || nail.spots.every((s) => s.wet)) return;
+      if (nail.spots.filter((s) => s.wet).length / nail.spots.length < COVERED) return;
       // the rest runs together by itself
-      for (const s of nail.spots) s.wet = true;
+      nail.full = true;
       this.finish(i, color);
       if (!nail.done) got = 'nail';
       nail.done = true;

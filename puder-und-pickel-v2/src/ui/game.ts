@@ -284,6 +284,8 @@ export class Game {
   private news: string[] = [];
   private telling = false;
   private sheetClosed: (() => void) | null = null;
+  /** who opened the sheet: for people with a keyboard or a screen reader */
+  private sheetFrom: Element | null = null;
   private albumTab: 'sticker' | 'kundinnen' | 'fotos' = 'sticker';
   private toastBox!: HTMLElement;
   // customers in a hurry
@@ -361,6 +363,7 @@ export class Game {
     window.addEventListener('popstate', () => {
       if (!this.sheet.hidden) this.closeSheet(false);
     });
+    document.addEventListener('keydown', (e) => e.key === 'Escape' && this.closeSheet());
 
     this.applyLanguage();
     this.applyDecor();
@@ -2564,15 +2567,17 @@ export class Game {
   private openSheet(title: string, body: HTMLElement, onClose: (() => void) | null = null): void {
     const another = !this.sheet.hidden;
     this.sheetClosed = onClose;
+    if (!another) this.sheetFrom = document.activeElement;
     clear(this.sheet);
     const panel = h(
       'div',
-      { class: 'sheet-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+      { class: 'sheet-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabindex: -1 },
       h('div', { class: 'sheet-head' }, h('h2', {}, title), button(tr('Schließen'), () => this.closeSheet(), { class: 'btn small' })),
       h('div', { class: 'sheet-body' }, body),
     );
     this.sheet.append(panel);
     this.sheet.hidden = false;
+    panel.focus({ preventScroll: true });
     this.pauseTaps();
     this.sheet.onclick = (e) => {
       if (e.target === this.sheet) this.closeSheet();
@@ -2603,6 +2608,10 @@ export class Game {
     }
     this.renderTop();
     if (this.phase === 'makeup') this.renderMakeupTable();
+    // back to where you were. The sign at the top is a new one now
+    const back = this.sheetFrom?.isConnected ? this.sheetFrom : this.top.querySelector('.sign');
+    // never into a text field: the keyboard of the phone would come up
+    if (back instanceof HTMLButtonElement) back.focus({ preventScroll: true });
     const done = this.sheetClosed;
     this.sheetClosed = null;
     done?.();

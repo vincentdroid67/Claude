@@ -101,6 +101,8 @@ describe('feet station', () => {
     expect(doctor.done).toBe(true);
     expect(feet.state).toBeCloseTo(1);
     expect(feet.place).toBe('both');
+    // for the tasks and the stickers
+    expect({ corns: doctor.corns, cheese: doctor.cheese }).toEqual({ corns: 1, cheese: 5 });
     wait(3);
     expect(feet.view).toBe(0);
     expect(seen.said.at(-1)).toMatch(/Sandalen|Welt/);
@@ -218,6 +220,27 @@ describe('feet station', () => {
     const { nails } = feet as unknown as { nails: { color: string; done: boolean }[] };
     expect(nails.map((n) => n.color)).toEqual(Array(5).fill('#2F6FD6'));
     expect(feet.nailsLeft).toBe(0);
+  });
+
+  it('finishes every nail with two quick strokes, even when one stroke wets all that was still dry', async () => {
+    const { TOES, toNail } = await import('../src/render/foot-art');
+    const { feet, drag, take, doctor, wait } = await visit();
+    take('spatel');
+    doctor.choose('lack');
+    wait(1.5);
+    /** the point of the foot that is at (u, v) on a nail */
+    const onFoot = (i: number, u: number, v: number): [number, number] => {
+      const { to } = TOES[i];
+      const [ox, oy] = toNail(i, ...to);
+      const [ax, ay] = toNail(i, to[0] + 1, to[1]);
+      const [cos, sin] = [ax - ox, ay - oy];
+      return [to[0] + (u - ox) * cos + (v - oy) * sin, to[1] - (u - ox) * sin + (v - oy) * cos];
+    };
+    // the small toes: a big nail needs more than two strokes
+    for (const i of [3, 4]) {
+      for (const u of [-4.5, 4.5]) drag([onFoot(i, u, -14), onFoot(i, u, 14)]);
+    }
+    expect(feet.nailsLeft).toBe(3);
   });
 
   it('explains what comes first', async () => {

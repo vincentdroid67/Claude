@@ -2074,6 +2074,9 @@ button.sign::after {
   box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.35);
   animation: up 0.28s ease-out both;
 }
+.sheet-panel:focus {
+  outline: none;
+}
 @keyframes up {
   from {
     transform: translateY(40%);
@@ -2185,6 +2188,10 @@ button.sign::after {
   padding: 10px 16px 8px;
   background: var(--paper);
   border-bottom: 2px dotted rgba(42, 26, 36, 0.25);
+}
+/* here is room for a whole fingertip */
+.shop-head .tab {
+  min-height: 44px;
 }
 .shop-head .tab,
 .setting .tab {

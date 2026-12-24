@@ -944,6 +944,45 @@ describe('blocked ears', () => {
   });
 });
 
+describe('terrible feet', () => {
+  const visit = (day: number, base: number, stars: number) => withTroubles(day, generateDay(day, STARTER_PRODUCTS, base, [], stars), STARTER_PRODUCTS, base, stars);
+
+  it('count when they are clean and polished', () => {
+    const feet = (n: number) => checkReq({ kind: 'feet' }, a({ feet: n }));
+    expect(feet(1).done).toBe(true);
+    expect([0, 0.5, 0.8, 0.96].map((n) => feet(n).hint)).toEqual(['Vergessen', 'Noch nicht sauber', 'Nägel lackieren', 'Nägel lackieren']);
+    expect([0, 0.5, 0.8, 0.96].some((n) => feet(n).done)).toBe(false);
+    // so much work counts more than a little make-up
+    const skin = { total: 0, popped: 0, cleanPops: 0, messyPops: 0, mirrorGoo: 0 };
+    const reqs = [{ kind: 'feet' }, { kind: 'gloss' }] as const;
+    expect(evaluate([...reqs], a({ feet: 1 }), skin, 20).score).toBeGreaterThan(evaluate([...reqs], a({ gloss: 1 }), skin, 20).score);
+  });
+
+  it('bring their own tasks, but only when somebody with feet comes', () => {
+    const seen = new Set<string>();
+    for (let base = 1; base < 150; base++)
+      for (const stars of [0, 1, 5]) {
+        const customers = visit(6, base, stars);
+        for (const q of makeQuests({ day: 6, customers, owned: STARTER_PRODUCTS }, base)) {
+          if (q.id !== 'fuss' && q.id !== 'kaese') continue;
+          seen.add(q.id);
+          expect(customers.filter((c) => c.feet).length, `${q.id} without feet`).toBeGreaterThan(0);
+          expect(q.target).toBe(q.id === 'fuss' ? 1 : 4);
+          expect(checkQuests([q], { ...newCounters(), [questDef(q.id)!.key]: q.target }).fresh).toHaveLength(1);
+        }
+      }
+    expect([...seen].sort()).toEqual(['fuss', 'kaese']);
+  });
+
+  it('bring three stickers', () => {
+    const s = defaultSave(1);
+    const got = (n: Partial<SaveData['totals']>) => newStickers({ ...s, totals: { ...s.totals, ...n } });
+    expect(got({ fuesse: 1 })).toEqual(['fuss']);
+    expect([got({ huehneraugen: 4 }), got({ huehneraugen: 5 })]).toEqual([[], ['huehnerauge']]);
+    expect([got({ kaese: 29 }), got({ kaese: 30 })]).toEqual([[], ['kaese']]);
+  });
+});
+
 describe('only squeezing', () => {
   const rounds = Array.from({ length: 12 }, (_, round) => Array.from({ length: 60 }, (_, seed) => squeezeFace(seed * 977 + round, round)));
 
