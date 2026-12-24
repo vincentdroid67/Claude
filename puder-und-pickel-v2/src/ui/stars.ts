@@ -54,7 +54,7 @@ export function starSheet(stars: number, kisses: number): HTMLElement {
           h('b', {}, known ? tr(info.title) : tr('Noch geheim')),
           known ? h('span', { class: 'shop-shade-names' }, tr('Im Laden: {name}', { name: tr(big.name) })) : null,
         ),
-        h('span', { class: 'star-need', 'aria-label': tr('{n} Küsse', { n: STAR_KISSES[i] }) }, String(STAR_KISSES[i]), h('span', { html: kissSvg(true) })),
+        h('span', { class: 'star-need', role: 'img', 'aria-label': tr('{n} Küsse', { n: STAR_KISSES[i] }) }, String(STAR_KISSES[i]), h('span', { html: kissSvg(true) })),
       );
     }),
   );

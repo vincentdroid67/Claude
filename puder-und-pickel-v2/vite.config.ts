@@ -17,8 +17,6 @@ export default defineConfig({
   base: './',
   build: {
     target: 'es2022',
-    // Readable output: the built files are also published as a preview page.
-    minify: false,
     assetsInlineLimit: 0,
   },
   plugins: [

@@ -67,12 +67,13 @@ export class FootDoctor {
     if (this.waiting) return tr('Eine Käseplatte! Wer hat Hunger?');
     if (feet.zonesLeft) return tr('Noch {n} {n|Stelle|Stellen} mit dicker Hornhaut.', { n: feet.zonesLeft });
     if (feet.cornIn) return tr('Da sitzt ein Hühnerauge!');
-    if (feet.lumpsLeft) return tr('Noch {n} Stück Käse zwischen den Zehen.', { n: feet.lumpsLeft });
+    if (feet.lumpsLeft) return tr('Noch {n} Stück Zehenkäse.', { n: feet.lumpsLeft });
     return feet.nailsLeft ? tr('Noch {n} {n|Nagel|Nägel} lackieren.', { n: feet.nailsLeft }) : tr('Wunderschöne Füße. Geschafft!');
   }
 
   get hintNow(): string | null {
     if (this.waiting) return null;
+    if (this.idle) return tr('Hier ist schon alles fertig.');
     switch (this.tool) {
       case 'cloth':
         return tr('Wisch über den Spiegel.');
@@ -85,6 +86,11 @@ export class FootDoctor {
       case 'lack':
         return tr(this.feet.lumpsLeft ? 'Erst den Käse raus. Dann der Lack.' : 'Such eine Farbe aus. Mal alle Nägel an.');
     }
+  }
+
+  /** Nothing left to do for this tool. A nail you may always paint again. */
+  private get idle(): boolean {
+    return this.tool !== 'cloth' && this.tool !== 'lack' && !this.feet.needs(this.tool);
   }
 
   begin(): void {
@@ -108,9 +114,9 @@ export class FootDoctor {
   }
 
   choose(tool: FeetStep | 'cloth'): void {
-    this.last = null;
+    // the other hand may still hold something
+    this.release();
     this.nextIn = 0;
-    if (!this.near && tool !== 'cloth') this.begin();
     this.tool = tool;
     if (tool === 'cloth') this.chair.hint(this.hintNow);
     else this.look();
@@ -140,7 +146,7 @@ export class FootDoctor {
     if (feet.board) return feet.board.dismiss();
     if (this.lookIn > 0 && feet.view === 1) return this.look();
     if (!this.near || feet.moving || this.nextIn > 0 || this.homeIn > 0) return;
-    if ((this.tool === 'korken' && !feet.ballSmooth) || (this.tool === 'lack' && feet.lumpsLeft)) return this.chair.hint(this.hintNow);
+    if (this.idle || (this.tool === 'korken' && !feet.ballSmooth) || (this.tool === 'lack' && feet.lumpsLeft)) return this.chair.hint(this.hintNow);
     this.finger = finger;
     this.last = [x, y];
     if (this.tool === 'korken') feet.aimTwist(x, y);
@@ -216,10 +222,12 @@ export class FootDoctor {
         if (ax !== x || ay !== y) sfx.sfxPolish();
         buzz(5, 110);
         if (got !== 'nail') return;
-        chair.changed();
-        if (!feet.nailsLeft) return this.finished();
+        if (this.done) return this.finished();
         sfx.sfxPling();
         buzz([15, 30, 30]);
+        chair.changed();
+        // somebody painted first: the rest still waits
+        if (!feet.nailsLeft) this.stepDone(0.9);
       }
     }
   }
@@ -227,17 +235,22 @@ export class FootDoctor {
   up(finger: number): void {
     if (this.tool === 'cloth' && this.near && this.chair.stage.goo.coverage() < 0.03) return this.next();
     if (finger !== this.finger || !this.last) return;
-    this.last = null;
-    const { feet } = this;
-    const corn = feet.holds && this.tool === 'korken';
-    feet.letGo();
+    const corn = this.feet.holds && this.tool === 'korken';
+    this.release();
     if (corn) this.stepDone(0.9);
-    else if (this.waiting) {
-      // no speech bubble in the way
-      this.chair.quiet();
-      this.chair.changed();
-      sfx.sfxPeel();
-    } else if (this.tool === 'spatel') this.chair.hint(this.hintNow);
+    else if (this.tool === 'spatel') this.chair.hint(this.hintNow);
+  }
+
+  /** What hangs on the tool falls down. With the last piece of cheese the board is full. */
+  private release(): void {
+    this.last = null;
+    if (!this.feet.holds) return;
+    this.feet.letGo();
+    if (!this.waiting) return;
+    // no speech bubble in the way
+    this.chair.quiet();
+    this.chair.changed();
+    sfx.sfxPeel();
   }
 
   private progress(text: string): void {
@@ -255,8 +268,8 @@ export class FootDoctor {
 
   /** The next tool jumps into your hand, and the mirror goes where it is needed. */
   private next(): void {
-    const { step, place } = this.feet;
-    if (!step || (step === this.tool && this.feet.placeFor(step) === place)) return;
+    const { step } = this.feet;
+    if (!step) return this.finished();
     if (step !== this.tool) {
       sfx.sfxClick();
       buzz([20, 30, 20]);
@@ -272,8 +285,13 @@ export class FootDoctor {
   tick(dt: number): void {
     const { feet, chair } = this;
     if (feet.update(dt) === 'board-gone') {
-      chair.say(tr(pick(['Nein danke. Ich bin satt.', 'Das alles war zwischen MEINEN Zehen?!'])), 2.6);
-      this.next();
+      // unless you already took something else
+      if (this.tool === 'spatel') this.next();
+      else {
+        chair.hint(this.hintNow);
+        chair.changed();
+      }
+      chair.say(tr(pick(['Nein danke. Ich bin satt.', 'Das war zwischen MEINEN Zehen?!'])), 2.6);
     }
     if (this.lookIn > 0 && !feet.moving) {
       this.lookIn -= dt;

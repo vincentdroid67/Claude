@@ -111,6 +111,8 @@ export class Feet {
   /** smell and flies need fewer pictures than fingers */
   private beat = 0;
   private fresh = false;
+  /** something looks different now, even when nothing moves */
+  private stale = false;
   /** the clean foot at every place, painted once */
   private stills = new Map<Place, HTMLCanvasElement>();
   private key = '';
@@ -182,12 +184,23 @@ export class Feet {
     return this.nails.filter((n) => !n.done).length;
   }
 
+  /** Is there still something to do for this tool? */
+  needs(tool: FeetStep): boolean {
+    switch (tool) {
+      case 'raspel':
+        return this.zonesLeft > 0;
+      case 'korken':
+        return this.cornIn;
+      case 'spatel':
+        return this.lumpsLeft > 0;
+      case 'lack':
+        return this.nailsLeft > 0;
+    }
+  }
+
   /** What to do next, null when both feet are beautiful. */
   get step(): FeetStep | null {
-    if (this.zonesLeft) return 'raspel';
-    if (this.cornIn) return 'korken';
-    if (this.lumpsLeft) return 'spatel';
-    return this.nailsLeft ? 'lack' : null;
+    return FEET_STEPS.find((tool) => this.needs(tool)) ?? null;
   }
 
   /** 0 as she came .. 0.8 clean .. 1 with polish */
@@ -220,6 +233,7 @@ export class Feet {
     this.from = this.place;
     this.place = place;
     this.way = this.calm ? 1 : 0;
+    this.stale = true;
     this.held = null;
     if (FRAMES[place].top) this.shavings.sweep();
   }
@@ -403,7 +417,7 @@ export class Feet {
   }
 
   get busy(): boolean {
-    return this.moving || this.fresh || !!this.board || this.falling.length > 0 || this.sparks.length > 0 || this.shavings.busy || (this.corn.gone && this.corn.heal > 0) || (this.view > 0 && this.lumps.some((l) => l.out !== null && this.clock < l.out + 0.7));
+    return this.moving || this.fresh || this.stale || !!this.board || this.falling.length > 0 || this.sparks.length > 0 || this.shavings.busy || (this.corn.gone && this.corn.heal > 0) || (this.view > 0 && this.lumps.some((l) => l.out !== null && this.clock < l.out + 0.7));
   }
 
   update(dt: number): FeetEvent | null {
@@ -414,10 +428,7 @@ export class Feet {
       // you never see the other side again
       if (this.way === 1) for (const p of this.stills.keys()) if (!!FRAMES[p].top !== !!FRAMES[this.place].top) this.stills.delete(p);
     }
-    for (const z of this.zones) {
-      z.crust.update(dt);
-      z.callus.update(dt);
-    }
+    for (const z of this.zones) for (const film of [z.crust, z.callus]) if (film.update(dt)) this.stale = true;
     if (this.corn.gone && this.corn.heal > 0) this.corn.heal = Math.max(0, this.corn.heal - dt / 2.4);
     for (const f of this.falling) {
       f.life += dt;
@@ -482,6 +493,7 @@ export class Feet {
 
   /** The whole picture, in css pixels. `back` is the salon behind the foot. */
   draw(ctx: CanvasRenderingContext2D, w: number, h: number, dpr: number, back: CanvasImageSource): void {
+    this.stale = false;
     const cam = this.camera(w, h);
     // while it turns you see one side after the other
     const shown = this.way < 0.5 && this.flips ? this.from : this.place;
@@ -494,6 +506,8 @@ export class Feet {
     ctx.scale(cam.s, cam.s);
     ctx.translate(-cam.x, -cam.y);
     setPixelScale(cam.s * dpr);
+    // the hard skin is painted very large: seen from far away it would flicker
+    if (cam.s * dpr < 2) ctx.imageSmoothingQuality = 'high';
     const lay = (place: Place, alpha: number) => {
       const a = aim(place, w, h);
       ctx.save();
@@ -808,8 +822,8 @@ class Shavings {
       waiting.n--;
       const [x, y] = [(waiting.x - cam.x) * cam.s + w / 2, (waiting.y - cam.y) * cam.s + h / 2];
       const size = range(Math.random, 5, 9.5);
-      const f = { x: x + (Math.random() - 0.5) * 30, y: y + 8, vx: (Math.random() - 0.5) * 150, vy: range(Math.random, -170, 10), turn: Math.random() * 6, spin: (Math.random() - 0.5) * 14, size, seed: Math.floor(Math.random() * 100) };
-      if (this.calm) this.land({ ...f, x: Math.random() * w }, Math.floor(f.x / 12));
+      const f = { x: this.calm ? Math.random() * w : x + (Math.random() - 0.5) * 30, y: y + 8, vx: (Math.random() - 0.5) * 150, vy: range(Math.random, -170, 10), turn: Math.random() * 6, spin: (Math.random() - 0.5) * 14, size, seed: Math.floor(Math.random() * 100) };
+      if (this.calm) this.land(f, Math.floor(f.x / 12));
       else if (this.flying.length < 70) this.flying.push(f);
     }
     if (this.heap && this.heap.key === key && this.gone > 0) ctx.drawImage(this.heap.ctx.canvas, 0, this.gone < 1 ? (1 - this.gone) * 60 : 0, w, h);

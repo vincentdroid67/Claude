@@ -563,7 +563,7 @@ export class Game {
     this.top.append(h('span', { class: 'plate' }, tr(this.save.night ? 'Nacht {n}' : 'Tag {n}', { n: this.save.day })));
     if (timer) this.top.append(timer);
     else if (this.phase === 'book' || this.phase === 'result') this.top.append(this.sign());
-    this.top.append(h('span', { class: 'plate money', 'aria-label': tr('Geld: {n} Euro', { n: this.save.money }) }, euro(this.save.money)));
+    this.top.append(h('span', { class: 'plate money', role: 'img', 'aria-label': tr('Geld: {n} Euro', { n: this.save.money }) }, euro(this.save.money)));
     if (timer) this.showTimer(timer);
   }
 
@@ -732,6 +732,8 @@ export class Game {
     }
     this.persist();
     this.setPhase('star');
+    // several stars at once: a quick second tap must not skip one
+    this.pauseTaps();
     this.stage.setCustomer(null);
     clear(this.noteBox);
     this.quiet();
@@ -1503,7 +1505,7 @@ export class Game {
         'div',
         { class: 'skin-table' },
         h('p', { class: 'table-text' }, who.todo),
-        h('div', { class: `tools${steps.length > 4 ? ' many two-rows teeth' : steps.length > 3 ? ' many' : ''}` }, ...steps.map((id) => tool(id, art[id], names[id])), tool('cloth', ICONS.cloth, 'Spiegel')),
+        h('div', { class: `tools${steps.length > 4 ? ' many two-rows teeth' : steps.length > 3 ? ' many fair' : ''}` }, ...steps.map((id) => tool(id, art[id], names[id])), tool('cloth', ICONS.cloth, 'Spiegel')),
         more,
         h('div', { class: 'row' }, button(this.nextLabel(this.phase as Station), leave, { class: `btn${who.done ? ' primary' : ''}` })),
       ),
@@ -1522,7 +1524,8 @@ export class Game {
 
   private leaveTeeth(): void {
     const { dentist } = this;
-    if (!dentist || dentist.waiting) return;
+    if (!dentist) return;
+    if (dentist.waiting) return this.stage.teeth!.bowl?.dismiss();
     const complaint = dentist.complaint;
     if (complaint) {
       this.say(complaint, 2.6);
@@ -1553,7 +1556,8 @@ export class Game {
 
   private leaveEar(): void {
     const { earDoctor } = this;
-    if (!earDoctor || earDoctor.waiting) return;
+    if (!earDoctor) return;
+    if (earDoctor.waiting) return this.stage.ear!.pad?.dismiss();
     if (!earDoctor.done && !this.warnedDirt) {
       this.warnedDirt = true;
       this.say(tr('Halt! Mein Ohr ist noch dreckig!'), 3.2);
@@ -1592,7 +1596,8 @@ export class Game {
 
   private leaveFeet(): void {
     const { footDoctor } = this;
-    if (!footDoctor || footDoctor.waiting) return;
+    if (!footDoctor) return;
+    if (footDoctor.waiting) return this.stage.feet!.board?.dismiss();
     if (!footDoctor.done && !this.warnedDirt) {
       this.warnedDirt = true;
       const step = this.stage.feet!.step!;
@@ -2028,7 +2033,7 @@ export class Game {
         : null,
       h('p', { class: 'line' }, h('span', {}, tr('Trinkgeld')), h('b', {}, euro(v.tip))),
       this.resultHearts !== null
-        ? h('p', { class: 'line hearts' }, h('span', {}, tr('{name} mag dich', { name: c.name })), h('span', { class: 'heart-row', 'aria-label': tr('{n} von {of} Herzen', { n: this.resultHearts, of: MAX_HEARTS }), html: Array.from({ length: MAX_HEARTS }, (_, i) => heartSvg(i < this.resultHearts!)).join('') }))
+        ? h('p', { class: 'line hearts' }, h('span', {}, tr('{name} mag dich', { name: c.name })), h('span', { class: 'heart-row', role: 'img', 'aria-label': tr('{n} von {of} Herzen', { n: this.resultHearts, of: MAX_HEARTS }), html: Array.from({ length: MAX_HEARTS }, (_, i) => heartSvg(i < this.resultHearts!)).join('') }))
         : null,
       h('p', { class: 'line sum' }, h('span', {}, tr('Zusammen')), h('b', {}, euro(v.pay + v.tip))),
       missed.length
@@ -2836,7 +2841,7 @@ export class Game {
                     'span',
                     { class: 'reg-progress' },
                     done ? tr('Geschichte fertig') : tr('{n} von {of} Teilen erlebt', { n: st.visits, of: reg.chapters.length }),
-                    h('span', { class: 'heart-row', 'aria-label': tr('{n} von {of} Herzen', { n: st.hearts, of: MAX_HEARTS }), html: Array.from({ length: MAX_HEARTS }, (_, i) => heartSvg(i < st.hearts)).join('') }),
+                    h('span', { class: 'heart-row', role: 'img', 'aria-label': tr('{n} von {of} Herzen', { n: st.hearts, of: MAX_HEARTS }), html: Array.from({ length: MAX_HEARTS }, (_, i) => heartSvg(i < st.hearts)).join('') }),
                   )
                 : null,
             ),

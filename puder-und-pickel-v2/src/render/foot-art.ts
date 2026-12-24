@@ -31,9 +31,11 @@ function soleTones(s: SkinTone): Tones {
 function rim(ctx: Ctx, path: Path2D, color: string, w: number, strength: number): void {
   ctx.save();
   ctx.clip(path);
-  ctx.strokeStyle = rgba(color, strength / 7);
-  for (let i = 1; i <= 7; i++) {
-    ctx.lineWidth = (w * 2 * i) / 7;
+  // so many that no steps show, however near you look
+  const steps = 24;
+  ctx.strokeStyle = rgba(color, strength / steps);
+  for (let i = 1; i <= steps; i++) {
+    ctx.lineWidth = (w * 2 * i) / steps;
     ctx.stroke(path);
   }
   ctx.restore();
@@ -149,8 +151,8 @@ export function drawSole(ctx: Ctx, look: Look): void {
   // the ball throws a small shadow under the toes
   ctx.save();
   ctx.clip(sole);
-  ctx.strokeStyle = rgba(deep, 0.16);
-  for (const w of [22, 14, 7]) {
+  ctx.strokeStyle = rgba(deep, 0.034);
+  for (let w = 2; w <= 30; w += 2) {
     ctx.lineWidth = w;
     ctx.stroke(smoothOpen([[104, 142], [134, 116], [180, 107], [224, 112], [262, 121], [296, 136]]));
   }

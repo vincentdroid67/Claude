@@ -1105,23 +1105,28 @@ button.sign::after {
   }
   /* the time stands in front of the name */
   .appt-text {
-    display: grid;
-    grid-template-columns: auto 1fr;
+    flex-flow: row wrap;
     align-items: baseline;
     column-gap: 7px;
   }
+  /* a long name goes below the time and never breaks in two */
+  .appt-name {
+    font-size: 19px;
+    white-space: nowrap;
+  }
   .appt-title,
   .appt-pay {
-    grid-column: 1 / -1;
+    flex-basis: 100%;
   }
   /* monsters are very old, with long names: at night the time stands in front of the money */
   .appt.night .appt-name {
-    grid-column: 1 / -1;
+    flex-basis: 100%;
+    white-space: normal;
   }
   .appt.night .appt-time,
   .appt.night .appt-pay {
     order: 1;
-    grid-column: auto;
+    flex-basis: auto;
   }
   .appt .stamp {
     left: 2px;
@@ -1363,6 +1368,7 @@ button.sign::after {
   padding: 10px 13px 11px;
   font: 600 16px/1.25 var(--hand);
   color: var(--ink);
+  text-wrap: balance;
   background: #fff;
   border: 2px solid var(--ink);
   border-radius: 18px;
@@ -1411,6 +1417,7 @@ button.sign::after {
   font: 600 16px/1.2 var(--hand);
   color: var(--ink);
   text-align: center;
+  text-wrap: balance;
   background: rgba(246, 239, 222, 0.94);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
   transform: rotate(-1deg);
@@ -1582,6 +1589,10 @@ button.sign::after {
 }
 .tools.many .tool-label {
   font-size: 12px;
+}
+/* a long name gets more room than a short one */
+.tools.fair .tool {
+  flex: 1 1 auto;
 }
 /* six or seven tools: two rows */
 .tools.two-rows {

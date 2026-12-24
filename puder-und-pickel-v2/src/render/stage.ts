@@ -488,9 +488,11 @@ export class Stage implements Projector {
     // it comes up behind her back
     if (this.feet?.smelly) {
       const s = this.base * this.cam.z;
+      ctx.save();
       ctx.translate(w / 2 - this.cam.x * s, h / 2 - this.cam.y * s);
       ctx.scale(s, s);
       drawFootSmell(ctx, this.calm ? 0 : this.clock);
+      ctx.restore();
     }
   }
 
