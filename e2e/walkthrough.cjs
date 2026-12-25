@@ -304,16 +304,24 @@ async function run(deviceName, tag) {
 /** Start "vite preview" unless APP_URL points somewhere else. */
 async function startServer() {
   if (process.env.APP_URL) return null;
-  const server = spawn("npx", ["vite", "preview", "--port", "4173", "--strictPort"], { cwd: path.join(__dirname, ".."), stdio: "ignore" });
+  // own process group: stopping it also stops vite under npx (else the server keeps running)
+  const server = spawn("npx", ["vite", "preview", "--port", "4173", "--strictPort"], { cwd: path.join(__dirname, ".."), stdio: "ignore", detached: true });
+  const stop = () => {
+    try {
+      process.kill(-server.pid);
+    } catch {
+      // already stopped
+    }
+  };
   for (let i = 0; i < 50; i++) {
     try {
-      if ((await fetch(URL)).ok) return server;
+      if ((await fetch(URL)).ok) return { stop };
     } catch {
       // not up yet
     }
     await new Promise((r) => setTimeout(r, 200));
   }
-  server.kill();
+  stop();
   throw new Error("vite preview did not start (run npm run build first)");
 }
 
@@ -323,7 +331,7 @@ async function startServer() {
     await run("iPhone 13", "iphone");
     await run("iPad (gen 7)", "ipad");
   } finally {
-    server?.kill();
+    server?.stop();
   }
   if (failures.length) {
     console.error(`\n✗ ${failures.length} problem(s):\n- ${failures.join("\n- ")}`);

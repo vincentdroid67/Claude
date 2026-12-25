@@ -407,7 +407,23 @@ export async function setLastBackupAt(ts: number): Promise<void> {
 }
 
 /** Ask the browser not to delete our data (important on iPhone/iPad). */
-export async function requestPersistentStorage(): Promise<boolean> {
+let persistRequest: Promise<boolean> = Promise.resolve(false);
+
+/**
+ * Ask the browser to keep our data (main.tsx, at the start).
+ * persistRequestDone() lets the start page wait for the answer, so it does not warn too early.
+ */
+export function requestPersistentStorage(): Promise<boolean> {
+  persistRequest = askPersistent();
+  return persistRequest;
+}
+
+/** Resolves once the last request has an answer (never rejects). */
+export function persistRequestDone(): Promise<unknown> {
+  return persistRequest.catch(() => false);
+}
+
+async function askPersistent(): Promise<boolean> {
   try {
     if (navigator.storage?.persist) {
       if (await navigator.storage.persisted()) return true;

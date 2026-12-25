@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import type { Settings } from "./lib/types";
 import { DEFAULT_SETTINGS } from "./lib/types";
+import { persistRequestDone } from "./db";
 
 /** Tiny hash router: "#/words" -> "/words". Works on any static host. */
 export function useRoute(): string {
@@ -33,19 +34,23 @@ export function useWakeTick(): number {
   return tick;
 }
 
-/** Does the browser protect our data from being deleted? null = still checking or the browser cannot tell. */
+/**
+ * Does the browser protect our data from being deleted? null = still checking or the browser cannot tell.
+ * Waits for the request made at the start, and checks again when the app comes back to the screen.
+ */
 export function usePersisted(): boolean | null {
   const [persisted, setPersisted] = useState<boolean | null>(null);
+  const wake = useWakeTick();
   useEffect(() => {
     let active = true;
-    navigator.storage
-      ?.persisted?.()
+    persistRequestDone()
+      .then(() => navigator.storage?.persisted?.() ?? null)
       .then((p) => active && setPersisted(p))
       .catch(() => active && setPersisted(null));
     return () => {
       active = false;
     };
-  }, []);
+  }, [wake]);
   return persisted;
 }
 

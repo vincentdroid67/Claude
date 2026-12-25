@@ -151,36 +151,55 @@ describe("conjugate: imperfecto, futuro, perfecto", () => {
 });
 
 describe("explainForm: why a form looks like that", () => {
+  // Spanish parts are in {braces}: the screen reads them in Spanish.
   it.each([
-    ["pensar", "presente", "yo", "pensar: e → ie. Nicht bei nosotros und vosotros."],
-    ["pensar", "presente", "nosotros", "Kein e → ie bei nosotros und vosotros. Regelmäßig: pens- + o, as, a, amos, áis, an."],
-    ["dormir", "presente", "ellos", "dormir: o → ue. Nicht bei nosotros und vosotros."],
-    ["elegir", "presente", "yo", "elegir: e → i. Nicht bei nosotros und vosotros. yo: g wird zu j vor o (elijo)."],
-    ["conocer", "presente", "yo", "yo: c wird zu zc (conozco)."],
-    ["enviar", "presente", "tu", "Akzent auf dem í. Nicht bei nosotros und vosotros."],
-    ["construir", "presente", "el", "i wird zu y. Nicht bei nosotros und vosotros."],
-    ["hablar", "presente", "tu", "Regelmäßig: habl- + o, as, a, amos, áis, an."],
-    ["tener", "presente", "yo", "Unregelmäßig im Presente: tengo, tienes, tiene, tenemos, tenéis, tienen."],
-    ["mantener", "presente", "yo", "Unregelmäßig im Presente: mantengo, mantienes, mantiene, mantenemos, mantenéis, mantienen. mantener geht wie tener."],
-    ["buscar", "indefinido", "yo", "yo: c wird zu qu vor e (busqué)."],
-    ["empezar", "indefinido", "yo", "yo: z wird zu c vor e (empecé)."],
-    ["leer", "indefinido", "el", "i wird zu y bei él und ellos (leyó)."],
-    ["sentir", "indefinido", "ellos", "sentir: e → i bei él und ellos im Indefinido (sintieron)."],
-    ["dormir", "indefinido", "el", "dormir: o → u bei él und ellos im Indefinido (durmió)."],
-    ["traducir", "indefinido", "yo", "-ducir: Indefinido mit j und ohne Akzent (traduje)."],
-    ["tener", "indefinido", "yo", "Unregelmäßig im Indefinido: tuve, tuviste, tuvo …"],
-    ["comer", "indefinido", "nosotros", "Regelmäßig: com- + í, iste, ió, imos, isteis, ieron."],
-    ["ser", "imperfecto", "yo", "Im Imperfecto sind nur ser, ir und ver unregelmäßig: era, eras, era …"],
-    ["hablar", "imperfecto", "yo", "Regelmäßig: habl- + aba, abas, aba, ábamos, abais, aban."],
-    ["tener", "futuro", "yo", "Futuro mit eigenem Stamm: tendr- + é, ás, á, emos, éis, án."],
-    ["hablar", "futuro", "yo", "Regelmäßig: hablar + é, ás, á, emos, éis, án."],
-    ["hacer", "perfecto", "yo", "Unregelmäßiges Partizip: hecho. Davor he, has, ha, hemos, habéis, han."],
-    ["escribir", "perfecto", "yo", "Unregelmäßiges Partizip: escrito. Davor he, has, ha, hemos, habéis, han."],
-    ["comer", "perfecto", "yo", "he, has, ha, hemos, habéis, han + comido."],
-    ["gustar", "presente", "yo", "Wem etwas gefällt: me, te, le, nos, os, les + gusta."],
-    ["ducharse", "presente", "yo", "Regelmäßig: duch- + o, as, a, amos, áis, an. Reflexiv: me, te, se, nos, os, se kommt davor."],
+    ["pensar", "presente", "yo", "{pensar}: {e} wird zu {ie}. Nicht bei {nosotros} und {vosotros}."],
+    ["pensar", "presente", "nosotros", "Bei {nosotros} bleibt das {e}. Regelmäßig. Stamm: {pens}. Endung: {amos}."],
+    ["dormir", "presente", "ellos", "{dormir}: {o} wird zu {ue}. Nicht bei {nosotros} und {vosotros}."],
+    ["elegir", "presente", "yo", "{elegir}: {e} wird zu {i}. Nicht bei {nosotros} und {vosotros}. Bei {yo}: {g} wird zu {j} ({elijo})."],
+    ["conocer", "presente", "yo", "Bei {yo}: {c} wird zu {zc} ({conozco})."],
+    ["vencer", "presente", "yo", "Bei {yo}: {c} wird zu {z} ({venzo})."],
+    ["enviar", "presente", "tu", "Akzent auf dem {í}. Nicht bei {nosotros} und {vosotros}."],
+    ["construir", "presente", "el", "{i} wird zu {y}. Nicht bei {nosotros} und {vosotros}."],
+    ["hablar", "presente", "tu", "Regelmäßig. Stamm: {habl}. Endung: {as}."],
+    ["conocer", "presente", "tu", "Regelmäßig. Stamm: {conoc}. Endung: {es}."],
+    ["tener", "presente", "yo", "Unregelmäßig. Presente: {tengo, tienes, tiene, tenemos, tenéis, tienen}."],
+    ["mantener", "presente", "yo", "Unregelmäßig. Presente: {mantengo, mantienes, mantiene, mantenemos, mantenéis, mantienen}. {mantener} geht wie {tener}."],
+    ["buscar", "indefinido", "yo", "Bei {yo}: {c} wird zu {qu} vor {e} ({busqué})."],
+    ["empezar", "indefinido", "yo", "Bei {yo}: {z} wird zu {c} vor {e} ({empecé})."],
+    ["empezar", "indefinido", "tu", "Regelmäßig. Stamm: {empez}. Endung: {aste}."],
+    ["leer", "indefinido", "el", "Bei {él} und {ellos}: {i} wird zu {y} ({leyó})."],
+    ["leer", "indefinido", "tu", "Akzent auf dem {í} ({leíste})."],
+    ["sentir", "indefinido", "ellos", "{sentir}: {e} wird zu {i}. Nur bei {él} und {ellos} ({sintieron})."],
+    ["dormir", "indefinido", "el", "{dormir}: {o} wird zu {u}. Nur bei {él} und {ellos} ({durmió})."],
+    ["traducir", "indefinido", "yo", "Indefinido mit {j} und ohne Akzent ({traduje})."],
+    ["tener", "indefinido", "yo", "Unregelmäßig. Indefinido: {tuve, tuviste, tuvo} …"],
+    ["comer", "indefinido", "nosotros", "Regelmäßig. Stamm: {com}. Endung: {imos}."],
+    ["ser", "imperfecto", "yo", "Nur {ser}, {ir} und {ver} sind im Imperfecto unregelmäßig."],
+    ["hablar", "imperfecto", "yo", "Regelmäßig. Stamm: {habl}. Endung: {aba}."],
+    ["tener", "futuro", "yo", "Futuro mit eigenem Stamm: {tendr}. Endung: {é}."],
+    ["hablar", "futuro", "nosotros", "Regelmäßig. Grundform {hablar}, Endung {emos}."],
+    ["hacer", "perfecto", "yo", "Unregelmäßiges Partizip: {hecho}. Davor {he}."],
+    ["escribir", "perfecto", "el", "Unregelmäßiges Partizip: {escrito}. Davor {ha}."],
+    ["comer", "perfecto", "tu", "Perfecto: {has} und das Partizip {comido}."],
+    ["gustar", "presente", "el", "Wem etwas gefällt: {le} und {gusta}."],
+    ["ducharse", "presente", "yo", "Regelmäßig. Stamm: {duch}. Endung: {o}. Reflexiv: {me} kommt davor."],
+    ["maldecir", "presente", "yo", "Unregelmäßig. Presente: {maldigo, maldices, maldice, maldecimos, maldecís, maldicen}."],
   ] as const)("%s, %s, %s", (verb, tense, person, why) => {
     expect(explainForm(verb, tense, person)).toBe(why);
+  });
+
+  it("the explanation never names a regular ending that gives a wrong form", () => {
+    // every "Stamm: X. Endung: Y" must add up to the form the app shows
+    for (const verb of ["empezar", "jugar", "conocer", "coger", "pensar", "pedir", "buscar", "llegar", "dormir", "leer", "hablar", "vivir"]) {
+      for (const tense of ["presente", "indefinido", "imperfecto"] as const) {
+        const forms = conjugate(verb, tense)!;
+        for (const person of Object.keys(forms) as (keyof typeof forms)[]) {
+          const m = /Regelmäßig\. Stamm: \{(\w+)\}\. Endung: \{(\S+)\}\./u.exec(explainForm(verb, tense, person)!);
+          if (m) expect(`${verb} ${tense} ${person}: ${m[1]}${m[2]}`).toBe(`${verb} ${tense} ${person}: ${forms[person]}`);
+        }
+      }
+    }
   });
 
   it("no infinitive → null", () => {

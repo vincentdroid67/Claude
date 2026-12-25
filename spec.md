@@ -353,7 +353,7 @@ Spanisch braucht vier Extras: Akzente, Artikel, Konjugation und Audio.
 - `irregular` wird beim Speichern berechnet: nur im Presente bekannt (Form ≠ regelmäßige Form). Nach der Antwort steht dann „unregelmäßig“.
 - Eine geänderte Form behält ihren Lernstand. Ein geleertes Feld löscht Form, Karte und Log.
 - Sitzung: fällige Formen, Formen in `learning`, dazu höchstens 12 neue (Verb für Verb, yo bis ellos). Neue Formen: erst Vorschau, dann 2× richtig, wie bei Wörtern.
-- **„Darum“ nach einer falschen Form** (`explainForm` in `src/lib/conjugator.ts`): ein kurzer Grund aus denselben Regeln, mit denen die App die Form bildet. Beispiele: „pensar: e → ie. Nicht bei nosotros und vosotros.“, „yo: c wird zu zc (conozco).“, „Unregelmäßig im Presente: tengo, tienes …“, „Regelmäßig: habl- + o, as, a …“. Nur wenn die gespeicherte Form die der App ist (eine von Hand geänderte Form folgt vielleicht keiner Regel).
+- **„Darum“ nach einer falschen Form** (`explainForm` in `src/lib/conjugator.ts`): ein kurzer Grund aus denselben Regeln, mit denen die App die Form bildet. Beispiele: „pensar: e wird zu ie. Nicht bei nosotros und vosotros.“, „Bei yo: c wird zu zc (conozco).“, „Regelmäßig. Stamm: habl. Endung: as.“ Wörter statt Pfeile und Plus-Zeichen (LRS); nur die Endung der gefragten Person, damit keine falsche Form nahegelegt wird; jeder Satz eine Zeile; spanische Teile mit `lang="es"`. Nur wenn die gespeicherte Form die der App ist (eine von Hand geänderte Form folgt vielleicht keiner Regel).
 
 ### Audio
 
@@ -440,7 +440,7 @@ Die App liest keine Fotos. Ich schicke Fotos der Buchseiten an einen Chatbot und
 - Import: Datei wählen, dann **„Zusammenführen“** oder **„Alles ersetzen“** (mit Warnung).
 - Alte Backups (ohne FSRS-Daten, ohne Konjugation) lassen sich weiter einspielen.
 - Erinnerung, wenn das letzte Backup älter als 14 Tage ist.
-- **Speicher-Warnung** (`backupAdvice` in `src/lib/backupAdvice.ts`): schützt der Browser die Daten nicht (`navigator.storage.persisted()` = false), kann iOS sie bei wenig Speicher löschen. Dann schon nach 7 Tagen ohne Backup ein roter Hinweis „Daten nicht geschützt“ auf der Startseite. Einstellungen zeigen „✗ nicht geschützt“. Weiß der Browser es nicht: nur die normale Erinnerung.
+- **Speicher-Warnung** (`backupAdvice` in `src/lib/backupAdvice.ts`): schützt der Browser die Daten nicht (`navigator.storage.persisted()` = false), kann iOS sie bei wenig Speicher löschen. Dann schon nach 7 Tagen ohne Backup ein roter Hinweis „Daten nicht geschützt“ auf der Startseite. Einstellungen zeigen „✗ nicht geschützt“. Weiß der Browser es nicht: nur die normale Erinnerung. Die Startseite wartet auf die Antwort der Anfrage beim Start und prüft neu, wenn die App wieder offen ist.
 
 ### Sync iPhone ↔ iPad
 

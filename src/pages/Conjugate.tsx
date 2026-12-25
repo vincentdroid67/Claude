@@ -83,7 +83,20 @@ function WhyBox({ form, verb }: { form: VerbForm; verb: Word }) {
       <Icon name="bulb" className="mt-1 h-[1.1rem] w-[1.1rem] shrink-0 text-almost" />
       <div>
         <p className="font-semibold text-almost">Darum</p>
-        <p>{why}</p>
+        {/* one sentence per line; Spanish parts ({…}) are read in Spanish */}
+        {why.split(/(?<=\.)\s+/).map((sentence, i) => (
+          <p key={i}>
+            {sentence.split(/\{([^}]*)\}/).map((part, j) =>
+              j % 2 ? (
+                <span key={j} lang="es" className="font-semibold">
+                  {part}
+                </span>
+              ) : (
+                part
+              ),
+            )}
+          </p>
+        ))}
       </div>
     </div>
   );

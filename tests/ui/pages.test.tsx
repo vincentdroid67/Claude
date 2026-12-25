@@ -271,7 +271,7 @@ describe("verb explanations", () => {
     fireEvent.change(await screen.findByLabelText("Deine Antwort"), { target: { value: "xx" } });
     fireEvent.click(screen.getByRole("button", { name: "Prüfen" }));
     expect(await screen.findByText("Darum")).toBeTruthy();
-    expect(screen.getByText(/Unregelmäßig im Presente: tengo, tienes/)).toBeTruthy();
+    expect(screen.getByText("tengo, tienes, tiene, tenemos, tenéis, tienen").getAttribute("lang")).toBe("es"); // read in Spanish
   });
 });
 

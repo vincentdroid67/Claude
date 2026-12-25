@@ -118,6 +118,16 @@ const IRREGULAR: Record<string, Irregular> = {
     futuro: "satisfar",
     participio: "satisfecho",
   },
+  predecir: { presente: ["predigo", "predices", "predice", "predecimos", "predecís", "predicen"], indefinido: strong("predij", true), participio: "predicho" },
+  contradecir: { presente: ["contradigo", "contradices", "contradice", "contradecimos", "contradecís", "contradicen"], indefinido: strong("contradij", true), participio: "contradicho" },
+  bendecir: { presente: ["bendigo", "bendices", "bendice", "bendecimos", "bendecís", "bendicen"], indefinido: strong("bendij", true) },
+  maldecir: { presente: ["maldigo", "maldices", "maldice", "maldecimos", "maldecís", "maldicen"], indefinido: strong("maldij", true) },
+  prever: {
+    presente: ["preveo", "prevés", "prevé", "prevemos", "prevéis", "prevén"],
+    indefinido: ["preví", "previste", "previó", "previmos", "previsteis", "previeron"],
+    imperfecto: ["preveía", "preveías", "preveía", "preveíamos", "preveíais", "preveían"],
+    participio: "previsto",
+  },
   reunir: { presente: ["reúno", "reúnes", "reúne", "reunimos", "reunís", "reúnen"] },
   prohibir: { presente: ["prohíbo", "prohíbes", "prohíbe", "prohibimos", "prohibís", "prohíben"] },
 };
@@ -288,97 +298,96 @@ function parseVerb(word: string): { inf: string; reflexive: boolean; tail: strin
   return { inf: reflexive ? first.slice(0, -2) : first, reflexive, tail: rest.length ? ` ${rest.join(" ")}` : "" };
 }
 
-const STEM_CHANGE: [Set<string>, string][] = [
-  [E_IE, "e → ie"],
-  [O_UE, "o → ue"],
-  [E_I, "e → i"],
-  [U_UE, "u → ue"],
-  [I_IE, "i → ie"],
+// Explanations are short German sentences. Spanish parts are in {braces}: the screen reads them in Spanish.
+const STEM_CHANGE: [Set<string>, string, string][] = [
+  [E_IE, "e", "ie"],
+  [O_UE, "o", "ue"],
+  [E_I, "e", "i"],
+  [U_UE, "u", "ue"],
+  [I_IE, "i", "ie"],
 ];
-const NOT_NOS_VOS = "Nicht bei nosotros und vosotros.";
+const PERSON_WORD: Record<Person, string> = { yo: "yo", tu: "tú", el: "él", nosotros: "nosotros", vosotros: "vosotros", ellos: "ellos" };
+const NOT_NOS_VOS = "Nicht bei {nosotros} und {vosotros}.";
 
 /** Reasons that come from the table of irregular verbs. */
-function irregularReason(inf: string, tense: Tense): string | null {
+function irregularReason(inf: string, tense: Tense, i: number): string | null {
   const base = IRREGULAR[inf] ? inf : COMPOUND_BASES.find((b) => inf.endsWith(b) && inf.length > b.length);
   if (!base) return null;
   const irr = irregularOf(inf);
-  const like = base !== inf ? ` ${inf} geht wie ${base}.` : "";
-  const start = (f: Forms) => `${f.slice(0, 3).join(", ")} …`;
-  if (tense === "presente" && irr.presente) return `Unregelmäßig im Presente: ${irr.presente.join(", ")}.${like}`;
-  if (tense === "indefinido" && irr.indefinido) return `Unregelmäßig im Indefinido: ${start(irr.indefinido)}${like}`;
-  if (tense === "imperfecto" && irr.imperfecto) return `Im Imperfecto sind nur ser, ir und ver unregelmäßig: ${start(irr.imperfecto)}`;
-  if (tense === "futuro" && irr.futuro) return `Futuro mit eigenem Stamm: ${irr.futuro}- + é, ás, á, emos, éis, án.${like}`;
-  if (tense === "perfecto" && irr.participio) return `Unregelmäßiges Partizip: ${irr.participio}. Davor he, has, ha, hemos, habéis, han.${like}`;
+  const like = base !== inf ? ` {${inf}} geht wie {${base}}.` : "";
+  if (tense === "presente" && irr.presente) return `Unregelmäßig. Presente: {${irr.presente.join(", ")}}.${like}`;
+  if (tense === "indefinido" && irr.indefinido) return `Unregelmäßig. Indefinido: {${irr.indefinido.slice(0, 3).join(", ")}} …${like}`;
+  if (tense === "imperfecto" && irr.imperfecto) return `Nur {ser}, {ir} und {ver} sind im Imperfecto unregelmäßig.`;
+  if (tense === "futuro" && irr.futuro) return `Futuro mit eigenem Stamm: {${irr.futuro}}. Endung: {${FUTURO[i]}}.${like}`;
+  if (tense === "perfecto" && irr.participio) return `Unregelmäßiges Partizip: {${irr.participio}}. Davor {${HABER[i]}}.${like}`;
   return null;
+}
+
+/** The plain rule for a regular form: stem and the ending of this person only. */
+function regularReason(inf: string, stem: string, group: Group, tense: Tense, i: number): string {
+  if (tense === "futuro") return `Regelmäßig. Grundform {${inf.replace(/ír$/, "ir")}}, Endung {${FUTURO[i]}}.`;
+  if (tense === "perfecto") return `Perfecto: {${HABER[i]}} und das Partizip {${participle(inf, stem, group)}}.`;
+  return `Regelmäßig. Stamm: {${stem}}. Endung: {${ENDINGS[tense][group][i]}}.`;
 }
 
 /** Reasons from the spelling and stem-change rules. */
 function ruleReasons(inf: string, stem: string, group: Group, tense: Tense, person: Person, form: string): string[] {
   const out: string[] = [];
+  const i = PERSON_ORDER.indexOf(person);
   const stressed = person !== "nosotros" && person !== "vosotros";
   const thirdPerson = person === "el" || person === "ellos";
   if (tense === "presente") {
     const change = STEM_CHANGE.find(([set]) => set.has(inf));
-    if (change) out.push(stressed ? `${inf}: ${change[1]}. ${NOT_NOS_VOS}` : `Kein ${change[1]} bei nosotros und vosotros. ${regularReason(inf, stem, group, tense)}`);
-    else if (stressed && (ACCENT_I.has(inf) || ACCENT_U.has(inf))) out.push(`Akzent auf dem ${ACCENT_I.has(inf) ? "í" : "ú"}. ${NOT_NOS_VOS}`);
-    else if (stressed && isUir(stem, group)) out.push(`i wird zu y. ${NOT_NOS_VOS}`);
+    if (change) out.push(stressed ? `{${inf}}: {${change[1]}} wird zu {${change[2]}}. ${NOT_NOS_VOS}` : `Bei {${PERSON_WORD[person]}} bleibt das {${change[1]}}. ${regularReason(inf, stem, group, tense, i)}`);
+    else if (stressed && (ACCENT_I.has(inf) || ACCENT_U.has(inf))) out.push(`Akzent auf dem {${ACCENT_I.has(inf) ? "í" : "ú"}}. ${NOT_NOS_VOS}`);
+    else if (stressed && isUir(stem, group)) out.push(`{i} wird zu {y}. ${NOT_NOS_VOS}`);
     if (person === "yo" && group !== "ar") {
       const base = stressedStem(inf, stem) ?? stem;
-      if (base.endsWith("gu") && inf.endsWith("guir")) out.push(`yo: gu wird zu g vor o (${form}).`);
-      else if (base.endsWith("g")) out.push(`yo: g wird zu j vor o (${form}).`);
-      else if (base.endsWith("c")) out.push(isVowel(base.at(-2)) ? `yo: c wird zu zc (${form}).` : `yo: c wird zu z vor o (${form}).`);
+      if (base.endsWith("gu") && inf.endsWith("guir")) out.push(`Bei {yo}: {gu} wird zu {g} ({${form}}).`);
+      else if (base.endsWith("g")) out.push(`Bei {yo}: {g} wird zu {j} ({${form}}).`);
+      else if (base.endsWith("c")) out.push(`Bei {yo}: {c} wird zu {${isVowel(base.at(-2)) ? "zc" : "z"}} ({${form}}).`);
     }
   }
   if (tense === "indefinido") {
-    if (group !== "ar" && inf.endsWith("ducir")) out.push(`-ducir: Indefinido mit j und ohne Akzent (${form}).`);
+    if (group !== "ar" && inf.endsWith("ducir")) out.push(`Indefinido mit {j} und ohne Akzent ({${form}}).`);
     else if (group === "ar" && person === "yo") {
-      if (stem.endsWith("gu")) out.push(`yo: gu wird zu gü vor e (${form}).`);
-      else if (stem.endsWith("c")) out.push(`yo: c wird zu qu vor e (${form}).`);
-      else if (stem.endsWith("g")) out.push(`yo: g wird zu gu vor e (${form}).`);
-      else if (stem.endsWith("z")) out.push(`yo: z wird zu c vor e (${form}).`);
+      const spelling = stem.endsWith("gu") ? ["gu", "gü"] : stem.endsWith("c") ? ["c", "qu"] : stem.endsWith("g") ? ["g", "gu"] : stem.endsWith("z") ? ["z", "c"] : null;
+      if (spelling) out.push(`Bei {yo}: {${spelling[0]}} wird zu {${spelling[1]}} vor {e} ({${form}}).`);
     } else if (group !== "ar") {
-      if ((isUir(stem, group) || /[aeo]$/.test(stem)) && thirdPerson) out.push(`i wird zu y bei él und ellos (${form}).`);
-      else if (/[aeo]$/.test(stem) && !thirdPerson && person !== "yo") out.push(`Akzent auf dem í (${form}).`);
+      if ((isUir(stem, group) || /[aeo]$/.test(stem)) && thirdPerson) out.push(`Bei {él} und {ellos}: {i} wird zu {y} ({${form}}).`);
+      else if (/[aeo]$/.test(stem) && !thirdPerson && person !== "yo") out.push(`Akzent auf dem {í} ({${form}}).`);
       const raised = raisedStem(inf, stem, group);
       if (raised && thirdPerson) {
-        const change = stem.lastIndexOf("e") > stem.lastIndexOf("o") ? "e → i" : "o → u";
-        out.push(`${inf}: ${change} bei él und ellos im Indefinido (${form}).`);
+        const [from, to] = stem.lastIndexOf("e") > stem.lastIndexOf("o") ? ["e", "i"] : ["o", "u"];
+        out.push(`{${inf}}: {${from}} wird zu {${to}}. Nur bei {él} und {ellos} ({${form}}).`);
       }
     }
   }
-  if (tense === "perfecto") {
-    const end = PARTICIPLE_ENDINGS.find(([e]) => inf.endsWith(e));
-    if (end) out.push(`Unregelmäßiges Partizip: ${participle(inf, stem, group)}. Davor he, has, ha, hemos, habéis, han.`);
+  if (tense === "perfecto" && PARTICIPLE_ENDINGS.some(([e]) => inf.endsWith(e))) {
+    out.push(`Unregelmäßiges Partizip: {${participle(inf, stem, group)}}. Davor {${HABER[i]}}.`);
   }
   return out;
 }
 
-/** The plain rule for a regular form. */
-function regularReason(inf: string, stem: string, group: Group, tense: Tense): string {
-  if (tense === "futuro") return `Regelmäßig: ${inf.replace(/ír$/, "ir")} + é, ás, á, emos, éis, án.`;
-  if (tense === "perfecto") return `he, has, ha, hemos, habéis, han + ${participle(inf, stem, group)}.`;
-  return `Regelmäßig: ${stem}- + ${ENDINGS[tense][group].join(", ")}.`;
-}
-
 /**
- * Why a form looks the way it does: one or two short German sentences, shown after a wrong answer.
- * explainForm("pensar", "presente", "yo") → "pensar: e → ie. Nicht bei nosotros und vosotros."
+ * Why a form looks the way it does: two or three short German sentences, shown after a wrong answer.
+ * Spanish parts are in {braces}. explainForm("pensar", "presente", "yo") →
+ * "{pensar}: {e} wird zu {ie}. Nicht bei {nosotros} und {vosotros}."
  * Returns null when the word is no Spanish infinitive.
  */
 export function explainForm(word: string, tense: Tense, person: Person): string | null {
   const parsed = parseVerb(word);
-  const forms = conjugate(word, tense);
-  if (!parsed || !forms) return null;
+  if (!parsed || !conjugate(word, tense)) return null;
   const { inf, reflexive } = parsed;
   const m = /^([a-zñáéíóúü]*)(ar|er|ir|ír)$/.exec(inf)!;
   const stem = m[1];
   const group: Group = m[2] === "ír" ? "ir" : (m[2] as Group);
   const plain = conjugateVerb(inf, tense)!;
-  if (GUSTAR_LIKE.has(inf) && !reflexive) return `Wem etwas gefällt: me, te, le, nos, os, les + ${plain[2]}.`;
-  const form = plain[PERSON_ORDER.indexOf(person)];
-  const rules = ruleReasons(inf, stem, group, tense, person, form);
-  const why = irregularReason(inf, tense) ?? (rules.length ? rules.join(" ") : regularReason(inf, stem, group, tense));
-  return reflexive ? `${why} Reflexiv: me, te, se, nos, os, se kommt davor.` : why;
+  const i = PERSON_ORDER.indexOf(person);
+  if (GUSTAR_LIKE.has(inf) && !reflexive) return `Wem etwas gefällt: {${INDIRECT[i]}} und {${plain[2]}}.`;
+  const rules = ruleReasons(inf, stem, group, tense, person, plain[i]);
+  const why = irregularReason(inf, tense, i) ?? (rules.length ? rules.join(" ") : regularReason(inf, stem, group, tense, i));
+  return reflexive ? `${why} Reflexiv: {${REFLEXIVE[i]}} kommt davor.` : why;
 }
 
 /**

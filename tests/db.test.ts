@@ -14,6 +14,7 @@ import {
   getLastBackupAt,
   setLastBackupAt,
   requestPersistentStorage,
+  persistRequestDone,
   autoFillVerbForms,
   fillVerbForms,
   saveVerbForms,
@@ -256,5 +257,25 @@ describe("newId", () => {
     vi.stubGlobal("crypto", undefined);
     const ids = new Set(Array.from({ length: 50 }, () => newId()));
     expect(ids.size).toBe(50);
+  });
+});
+
+describe("persist request at the start", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("persistRequestDone waits for the answer of the browser", async () => {
+    let grant!: (v: boolean) => void;
+    vi.stubGlobal("navigator", { storage: { persisted: async () => false, persist: () => new Promise<boolean>((r) => (grant = r)) } });
+    const request = requestPersistentStorage();
+    let done = false;
+    void persistRequestDone().then(() => (done = true));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(done).toBe(false); // the start page still waits
+    grant(true);
+    expect(await request).toBe(true);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(done).toBe(true);
   });
 });
