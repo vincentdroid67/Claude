@@ -76,9 +76,10 @@ export class BackDoctor {
     return this.back.pelts !== null || this.back.core !== null;
   }
 
-  /** The mirror is too dirty to see what you wipe. */
+  /** The mirror is too dirty to see what you wipe, or where the tattoo goes. */
   private get blind(): boolean {
-    return this.back.step === 'tuch' && this.chair.stage.goo.coverage() > DIRTY;
+    const { step } = this.back;
+    return (step === 'tuch' || (step === 'nadel' && !this.inked)) && this.chair.stage.goo.coverage() > DIRTY;
   }
 
   /** This tool gets the yellow flag. */
@@ -111,7 +112,7 @@ export class BackDoctor {
     if (back.furLeft) return tr('Noch {n} {n|Stelle|Stellen} mit Fell.', { n: back.furLeft });
     if (back.smallLeft) return tr('Noch {n} und der Riese.', { n: back.smallLeft });
     if (!back.giant.popped) return tr('Nur noch der Riese.');
-    if (back.needs('tuch')) return tr('Alles raus! Jetzt putzen.');
+    if (back.needs('tuch') || this.blind) return tr('Alles raus! Jetzt putzen.');
     if (this.done) return tr('Ein Rücken zum Angeben!');
     return tr(this.inked ? 'Mal alles bunt aus.' : 'Welches Tattoo soll es sein?');
   }
