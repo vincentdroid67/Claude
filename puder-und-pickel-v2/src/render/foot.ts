@@ -4,6 +4,7 @@ import { BALL, CORN, GAPS, HEEL, TOES, drawGloss, drawOldNail, drawSole, drawTop
 import { CORN_R, CheeseBoard, cheeseThread, drawCheese, drawCorn, drawFlake, drawFly, drawHole, drawPulledCorn, drawStink, paintCallus, paintCrust } from './foot-dirt';
 import { drawCorkscrew } from './instruments';
 import { circle, clamp, ellipse, lerp, type Pt } from './geom';
+import { aim, between, drawSparks, ease, inside, plate, shining, type Box, type Eye, type Spark } from './closeup';
 import { setPixelScale, type FaceGeo } from './face';
 import { Film } from './teeth';
 import { drawThreads } from './wax';
@@ -18,12 +19,6 @@ export type FeetEvent = 'board-gone';
 /** What the mirror shows: the whole sole, a part of it, then the toes from above, and at last both feet. */
 export type Place = 'whole' | 'heel' | 'ball' | 'corn' | 'toes' | 'both';
 
-interface Box {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
 const FRAMES: Record<Place, Box & { top?: boolean }> = {
   whole: { x: 86, y: 14, w: 232, h: 500 },
   heel: { x: 122, y: 374, w: 164, h: 132 },
@@ -34,8 +29,6 @@ const FRAMES: Record<Place, Box & { top?: boolean }> = {
 };
 /** The other foot stands on the left: the same one, turned around here. */
 const MIRROR = 40;
-/** The note at the top of the mirror and the hint at the bottom, in css pixels: nothing dirty may be behind them. */
-const [NOTE, HINT] = [80, 46];
 
 /** So little left that the rest goes by itself. */
 const ENOUGH = 0.09;
@@ -109,7 +102,7 @@ export class Feet {
   private held: { lump: Lump | null; from: Pt; at: Pt } | null = null;
   private falling: { x: number; y: number; vx: number; vy: number; turn: number; spin: number; life: number; lump: Lump | null }[] = [];
   private shavings: Shavings;
-  private sparks: { x: number; y: number; at: number; size: number }[] = [];
+  private sparks: Spark[] = [];
   private clock = 0;
   /** smell and flies need fewer pictures than fingers */
   private beat = 0;
@@ -250,22 +243,18 @@ export class Feet {
   }
 
   /** The camera of this moment, for a mirror of this size. */
-  camera(w: number, h: number): { x: number; y: number; s: number } {
-    const b = aim(this.place, w, h);
+  camera(w: number, h: number): Eye {
+    const b = eyeAt(this.place, w, h);
     let cam = b;
     let down = 0;
     if (this.way < 1) {
-      const a = aim(this.from, w, h);
+      const a = eyeAt(this.from, w, h);
       if (this.flips) {
         // the foot goes down, then it stands on the towel
         const first = this.way < 0.5;
         cam = first ? a : b;
         down = first ? ease(this.way * 2) * h : -(1 - ease(this.way * 2 - 1)) * h;
-      } else {
-        const k = ease(this.way);
-        const s = Math.exp(lerp(Math.log(a.s), Math.log(b.s), k));
-        cam = { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), s };
-      }
+      } else cam = between(a, b, ease(this.way));
     }
     if (!this.calm) down += (1 - ease(this.view)) * h * 1.08;
     return { ...cam, y: cam.y - down / cam.s };
@@ -443,7 +432,7 @@ export class Feet {
       f.turn += f.spin * dt;
     }
     this.falling = this.falling.filter((f) => f.life < 1.1);
-    this.sparks = this.sparks.filter((s) => this.clock < s.at + 0.7);
+    this.sparks = shining(this.sparks, this.clock);
     this.shavings.update(dt);
     this.beat += dt;
     this.fresh = this.smells && !this.calm && this.beat > 1 / 18;
@@ -478,7 +467,7 @@ export class Feet {
     c.width = Math.round(w * dpr);
     c.height = Math.round(h * dpr);
     const ctx = c.getContext('2d')!;
-    const { x, y, s } = aim(place, w, h);
+    const { x, y, s } = eyeAt(place, w, h);
     const k = s * dpr;
     ctx.setTransform(k, 0, 0, k, c.width / 2 - x * k, c.height / 2 - y * k);
     setPixelScale(k);
@@ -514,7 +503,7 @@ export class Feet {
     // the hard skin is painted very large: seen from far away it would flicker
     if (cam.s * dpr < 2) ctx.imageSmoothingQuality = 'high';
     const lay = (place: Place, alpha: number) => {
-      const a = aim(place, w, h);
+      const a = eyeAt(place, w, h);
       ctx.save();
       ctx.globalAlpha *= alpha;
       ctx.drawImage(this.still(place, w, h, dpr), a.x - w / a.s / 2, a.y - h / a.s / 2, w / a.s, h / a.s);
@@ -542,7 +531,7 @@ export class Feet {
       else drawPulledCorn(ctx);
       ctx.restore();
     }
-    this.drawSparks(ctx);
+    drawSparks(ctx, this.sparks, this.clock);
     ctx.restore();
     // on the glass
     this.shavings.draw(ctx, w, h, dpr, cam);
@@ -658,22 +647,6 @@ export class Feet {
     drawThreads(ctx, from, at, l.r, 0, k, cheeseThread);
     cheese(lerp(l.x, at[0], 0.35 + 0.65 * k), lerp(l.y, at[1], 0.35 + 0.65 * k), l.r * (0.74 + 0.26 * k));
   }
-
-  private drawSparks(ctx: CanvasRenderingContext2D): void {
-    for (const s of this.sparks) {
-      const t = (this.clock - s.at) / 0.7;
-      if (t < 0 || t > 1) continue;
-      const r = s.size * Math.sin(t * Math.PI);
-      ctx.fillStyle = 'rgba(255,255,255,0.95)';
-      ctx.beginPath();
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        const d = i % 2 ? r * 0.2 : r;
-        ctx.lineTo(s.x + Math.cos(a) * d, s.y + Math.sin(a) * d);
-      }
-      ctx.fill();
-    }
-  }
 }
 
 /** While she sits there you only smell them: it comes up left and right of her, and a fly likes it. In face space. */
@@ -689,37 +662,11 @@ export function drawFootSmell(ctx: CanvasRenderingContext2D, t: number): void {
 
 // ------------------------------------------------------------------ helpers
 
-const ease = (t: number) => t * t * (3 - 2 * t);
-
-/** The camera for one place: its frame fills the free part of the mirror. */
-function aim(place: Place, w: number, h: number): { x: number; y: number; s: number } {
-  const f = FRAMES[place];
-  // in a very low mirror the foot needs the room more than the notes do
-  const [note, hint] = place === 'whole' || place === 'both' ? [8, 8] : [Math.min(NOTE, h * 0.32), Math.min(HINT, h * 0.18)];
-  const s = Math.min(w / f.w, (h - note - hint) / f.h);
-  return { x: f.x + f.w / 2, y: f.y + f.h / 2 - (note - hint) / 2 / s, s };
-}
+const eyeAt = (place: Place, w: number, h: number): Eye => aim(FRAMES[place], w, h, place === 'whole' || place === 'both');
 
 function turned(ctx: CanvasRenderingContext2D): void {
   ctx.translate(2 * MIRROR, 0);
   ctx.scale(-1, 1);
-}
-
-/** A canvas for one part of the foot, in its units. */
-function plate({ x, y, w, h }: Box, q: number): CanvasRenderingContext2D {
-  const c = document.createElement('canvas');
-  c.width = Math.round(w * q);
-  c.height = Math.round(h * q);
-  const ctx = c.getContext('2d')!;
-  ctx.setTransform(q, 0, 0, q, -x * q, -y * q);
-  return ctx;
-}
-
-function inside(shape: Path2D, box: Box, step: number): Pt[] {
-  const out: Pt[] = [];
-  const probe = document.createElement('canvas').getContext('2d')!;
-  for (let y = box.y + step / 2; y < box.y + box.h; y += step) for (let x = box.x + step / 2; x < box.x + box.w; x += step) if (probe.isPointInPath(shape, x, y)) out.push([x, y]);
-  return out;
 }
 
 /** Black from walking barefoot. It fades while you rasp. */
@@ -809,7 +756,7 @@ class Shavings {
     for (const [i, k] of [[col - 1, 0.12], [col, 0.3], [col + 1, 0.12]]) this.tops[i] = Math.min(30, (this.tops[i] ?? 0) + f.size * k);
   }
 
-  draw(ctx: CanvasRenderingContext2D, w: number, h: number, dpr: number, cam: { x: number; y: number; s: number }): void {
+  draw(ctx: CanvasRenderingContext2D, w: number, h: number, dpr: number, cam: Eye): void {
     this.h = h;
     const key = `${w} ${h} ${dpr}`;
     if (this.waiting.n >= 1 && this.heap?.key !== key) {

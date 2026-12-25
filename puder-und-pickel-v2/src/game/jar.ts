@@ -3,7 +3,7 @@
 import type { PimpleKind } from './customer';
 
 /** what comes out of each of them, in millilitres */
-export const ML: Record<PimpleKind, number> = { pustel: 2, mitesser: 1, beule: 8, riesig: 20, zyste: 10, haar: 0, sieb: 15, made: 3, popel: 5 };
+export const ML: Record<PimpleKind, number> = { pustel: 2, mitesser: 1, beule: 8, riesig: 20, zyste: 10, haar: 0, sieb: 15, made: 3, popel: 5, vulkan: 60 };
 /** a full jar, and what Helga pays for it */
 export const JAR = 100;
 export const JAR_PRICE = 12;

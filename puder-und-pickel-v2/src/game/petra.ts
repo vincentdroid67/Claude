@@ -2,6 +2,7 @@
 
 import { BOTCHES, LETTERS, PER_LETTER, PETRA_DAY, PETRA_PAGES, PETRA_POINTS, PETRA_SIGN, SELF_MADE, type BotchKind } from '../data/petra';
 import { chance, makeRng, shuffle } from './rng';
+import { freest } from './busy';
 import { placeDecor, type SaveData } from './save';
 import type { Customer } from './customer';
 
@@ -69,16 +70,12 @@ export const botchAll = (c: Customer): Customer => botchUp(c, [...PETRA_KINDS], 
 
 const able = (c: Customer): boolean => !c.regular && c.trait !== 'eilig' && c.trait !== 'haertefall' && c.trait !== 'promi';
 
-/** How much there is to do already. A feast guest only when nobody else is free. */
-const work = (c: Customer): number => c.reqs.length + (c.look.smile || c.ear || c.feet ? 5 : 0) + (c.trait ? 20 : 0) + (c.feast ? 100 : 0);
-
 /** One customer of the day comes with a botched face. Own dice, so everybody else stays the same. */
 export function withBotch(day: number, customers: Customer[], seedBase: number, by?: Botcher): Customer[] {
   if (!by) return customers;
   const r = makeRng((seedBase * 701 + day * 9001) >>> 0);
-  const order = shuffle(r, customers.map((_, i) => i)).filter((i) => able(customers[i]));
-  if (!order.length) return customers;
-  const who = order.reduce((best, i) => (work(customers[i]) < work(customers[best]) ? i : best));
+  const who = freest(r, customers, able);
+  if (who === undefined) return customers;
   // every day something else is the worst
   const turn = seedBase + day;
   const main = PETRA_KINDS[turn % PETRA_KINDS.length];

@@ -1715,6 +1715,14 @@ button.sign::after {
   border-color: var(--ink);
   box-shadow: 0 3px 0 var(--ink);
 }
+/* six tattoos lie there the same way */
+.polish.motif svg {
+  width: 44px;
+  height: 45px;
+}
+.polish.motif[aria-disabled='true'] {
+  opacity: 0.4;
+}
 /* a yellow flag: this one is on the order */
 .tool.wanted {
   position: relative;

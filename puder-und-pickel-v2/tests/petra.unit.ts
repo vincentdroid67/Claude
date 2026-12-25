@@ -97,7 +97,7 @@ describe('who comes from Petra', () => {
     expect(share).toBeLessThan(0.55);
   });
 
-  const dayOf = (day: number, base: number, botch: 'petra' | 'selbst' | undefined, stars = 2): Customer[] => withTroubles(day, generateDay(day, STARTER_PRODUCTS, base, [], stars), STARTER_PRODUCTS, base, stars, botch);
+  const dayOf = (day: number, base: number, botch: 'petra' | 'selbst' | undefined, stars = 2): Customer[] => withTroubles(day, generateDay(day, STARTER_PRODUCTS, base, [], stars), STARTER_PRODUCTS, base, stars, { botch });
 
   it('is exactly one customer a day, with a line about her own face', () => {
     for (let base = 1; base <= 25; base++)

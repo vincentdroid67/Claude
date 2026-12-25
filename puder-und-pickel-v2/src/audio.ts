@@ -484,3 +484,20 @@ export function sfxSkitter(): void {
   if (!c) return;
   for (let i = 0; i < 4; i++) tone(c, c.currentTime + i * 0.034 + Math.random() * 0.01, 2600 + Math.random() * 1900, { type: 'square', peak: 0.03, attack: 0.001, decay: 0.012 });
 }
+
+// ------------------------------------------------------------------ at the back
+
+/** A tattoo needle: it hums like an angry bee, as long as it is on the skin. */
+export function sfxNeedle(): void {
+  const c = often('needle', 80);
+  if (!c) return;
+  tone(c, c.currentTime, 112 + Math.random() * 14, { type: 'sawtooth', peak: 0.055, attack: 0.02, decay: 0.1 });
+}
+
+/** Deep inside something is about to burst. near: 0 .. 1 */
+export function sfxRumble(near: number): void {
+  const c = often('rumble', 150);
+  if (!c) return;
+  tone(c, c.currentTime, 46 + near * 22, { peak: 0.22 + near * 0.25, attack: 0.04, decay: 0.2 });
+  noiseBurst(c, c.currentTime, { type: 'lowpass', freq: 110 + near * 130, q: 1, peak: 0.3 + near * 0.5, attack: 0.04, decay: 0.2 });
+}

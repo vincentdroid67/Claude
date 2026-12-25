@@ -10,12 +10,13 @@ import { strayHairs } from './strays';
 import { PAY_PER_STAR, PROMI_STAR } from './stars';
 import type { Look } from '../render/face';
 import { BROW_TYPES } from '../data/brows';
-import type { Scar } from './save';
+import type { SaveData, Scar } from './save';
 import type { FeastId } from './season';
-import { withBotch, type Botcher } from './petra';
+import { withBotch } from './petra';
+import { withBack } from './back';
 import type { BotchKind } from '../data/petra';
 
-export type PimpleKind = 'pustel' | 'mitesser' | 'beule' | 'riesig' | 'zyste' | 'haar' | 'sieb' | 'made' | 'popel';
+export type PimpleKind = 'pustel' | 'mitesser' | 'beule' | 'riesig' | 'zyste' | 'haar' | 'sieb' | 'made' | 'popel' | 'vulkan';
 
 export interface PimpleSpec {
   kind: PimpleKind;
@@ -74,6 +75,8 @@ export interface Customer {
   pores?: boolean;
   /** one ear is blocked */
   ear?: boolean;
+  /** her back is full of pimples and fur */
+  back?: boolean;
   /** her feet are a disaster */
   feet?: boolean;
   /** somebody did her make-up, and how! What went wrong, and whether it was Petra */
@@ -372,9 +375,17 @@ export function withStars(stars: number, customers: Customer[], owned: readonly 
   });
 }
 
+/** What was fixed when the day began: who has botched a face, and whether somebody shows you her back. */
+export type Guests = Pick<NonNullable<SaveData['plan']>, 'botch' | 'back'>;
+
 /** Everything that is wrong with the customers of a day, besides the pimples they came with. */
-export const withTroubles = (day: number, customers: Customer[], owned: readonly string[], seedBase: number, stars: number, botch?: Botcher): Customer[] =>
-  withBotch(day, withStars(stars, withFeet(day, withEar(day, withGross(day, withTeeth(day, customers, seedBase), seedBase), seedBase), seedBase, stars), owned, seedBase * 523 + day * 8011), seedBase, botch);
+export function withTroubles(day: number, customers: Customer[], owned: readonly string[], seedBase: number, stars: number, { botch, back }: Guests = {}): Customer[] {
+  const dirty = withEar(day, withGross(day, withTeeth(day, customers, seedBase), seedBase), seedBase);
+  // a back takes long: on such a day nobody else needs new feet
+  const bare = back ? withBack(day, dirty, seedBase) : dirty;
+  const all = bare === dirty ? withFeet(day, dirty, seedBase, stars) : bare;
+  return withBotch(day, withStars(stars, all, owned, seedBase * 523 + day * 8011), seedBase, botch);
+}
 
 /** Boogers are not pimples. */
 export const isSpot = (p: { kind: PimpleKind }): boolean => p.kind !== 'popel';
