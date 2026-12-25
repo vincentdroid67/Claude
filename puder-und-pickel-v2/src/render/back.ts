@@ -385,8 +385,9 @@ export class Back {
     }
     ctx.save();
     ctx.clip(BODY());
-    sim.draw(ctx, skin, !this.furLeft && this.smallLeft > 0 && this.smallLeft <= RINGS, null);
+    sim.draw(ctx, skin, false, null);
     ctx.restore();
+    if (!this.furLeft && this.smallLeft > 0 && this.smallLeft <= RINGS) sim.drawMarkers(ctx);
     for (const p of this.patches) p.draw(ctx);
     sim.drawOver(ctx);
     this.goo.drawFace(ctx);

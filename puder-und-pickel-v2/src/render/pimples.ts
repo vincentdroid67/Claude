@@ -856,6 +856,11 @@ export class PimpleSim {
   }
 
   /** A beautician's eyeliner circle around every pimple. */
+  /** Only the rings, for a back: there they may hang over the edge. The giant needs none. */
+  drawMarkers(ctx: CanvasRenderingContext2D): void {
+    for (const p of this.pimples) if (!p.popped && p.kind !== 'vulkan') this.drawMarker(ctx, p);
+  }
+
   private drawMarker(ctx: CanvasRenderingContext2D, p: Pimple): void {
     ctx.strokeStyle = 'rgba(42,26,36,0.55)';
     ctx.lineWidth = 1.1;

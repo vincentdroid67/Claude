@@ -195,6 +195,28 @@ Der Salon wächst mit. Jeder Kuss füllt den nächsten Stern.
 Solange der Fuß im Spiegel ist, wird der Raum dahinter unscharf.
 Wer am Handy „weniger Bewegung“ einstellt: Bei ihm wird der Fuß eingeblendet, ohne Kamerafahrt.
 
+## Das Petra-Update
+
+| Neu | Wie es aussieht | Warum so |
+|---|---|---|
+| Pfusch-Petra | Ihr Salon steht gegenüber, man sieht ihn durch dein Fenster. PETRA leuchtet in Neon | Eine Gegnerin gibt der Geschichte ein Ziel |
+| Das Schild | Mit jedem Buchstaben, der ausgeht, steht etwas anderes da: PETR, PET, PE, P | Man sieht den Sieg im Fenster und lacht jedes Mal neu |
+| Pfusch im Gesicht | Oranges Gesicht mit hartem Rand, schiefe Brauen vom Filzstift, Spinnen-Wimpern, Lippenstift bis auf die Backe | Man erkennt den Fehler sofort |
+| Wattepad | Es behält jede Farbe, die es abwischt. Erst wenn alles weg ist, geht es an die Pickel | Man sieht, dass es wirkt |
+| „Pickel-Post“ | Eine Seite für jeden Buchstaben | Die Zeitung kennt man schon von den Sternen |
+| Ende | Petra lernt bei dir und schenkt dir ihr altes Schild | Niemand bleibt böse |
+
+| Neu | Wie es aussieht | Warum so |
+|---|---|---|
+| Rücken | Die Kundin dreht sich um und trägt ein Handtuch. Die Kamera fährt nah ran. Nur Erwachsene | Viel Haut, viele Pickel. Der Rest bleibt bedeckt |
+| Fell und Wachs | Drei Stellen mit Fell. Streifen drauf, festreiben, mit einem Ruck abreißen. Am Ende hängen drei kleine Felle an der Leine | Das Abreißen ist der Moment. Langsam geht auch, zählt aber nicht für die Aufgabe |
+| Der Riese | Ein Berg mitten auf dem Rücken, mit dicken Adern. Er klopft wie ein Herz und kommt immer als Letzter dran | Man sieht ihn die ganze Zeit und freut sich drauf |
+| Kern | Fliegt auf dich zu und klatscht an den Spiegel. Zurück bleibt ein Krater | Nach so viel Arbeit muss es knallen |
+| Tattoo | Sechs Motive. Man malt mit der Nadel, dann läuft der Glanz darüber | Das ist die Belohnung: von eklig zu schön |
+
+Damit es flüssig läuft, wird der fertige Hintergrund als Bild gemerkt. Neu gemalt wird nur, was sich bewegt.
+Wer am Handy „weniger Bewegung“ einstellt: Bei ihm wird der Rücken eingeblendet, ohne Drehung und ohne Kamerafahrt.
+
 ## Zwei Sprachen
 
 | Entscheidung | Warum so |
@@ -222,5 +244,8 @@ So heißen die Dinge auf Englisch. Bitte immer dasselbe Wort nehmen:
 | Hornhaut | hard skin | Hühnerauge | corn |
 | Raspel, Spatel | grater, stick | Käseplatte | cheese board |
 | Pickel-Post | Pimple Post | Königin | Queen |
+| Pfusch-Petra | Botch-Job Petra | Pfusch | botch job |
+| Wachsstreifen | wax strip | Fell | fur |
+| der Riese (Rücken) | the giant | Tattoo stechen | do the tattoo |
 
 Auch auf Englisch gilt: kurze Sätze, einfache Wörter. Geschrieben wird amerikanisch (color, makeup).
