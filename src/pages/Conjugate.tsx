@@ -81,7 +81,6 @@ export function VerbFormsEditor({ wordId }: { wordId: string }) {
   const [forms, setForms] = useState<VerbForm[]>([]);
   const [tense, setTense] = useState<Tense>("presente");
   const [values, setValues] = useState(EMPTY);
-  const [focused, setFocused] = useState<Person>("yo");
   const [saved, setSaved] = useState(false);
 
   async function load(t: Tense) {
@@ -171,8 +170,6 @@ export function VerbFormsEditor({ wordId }: { wordId: string }) {
                 setValues((old) => ({ ...old, [p]: v }));
                 setSaved(false);
               }}
-              onFocus={() => setFocused(p)}
-              showKeys={focused === p}
             />
           </div>
         ))}

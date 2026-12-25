@@ -33,7 +33,7 @@ npm run build    # fertige App in den Ordner dist/ bauen
 | `src/lib/` | Lernlogik ohne Oberfläche: FSRS-Scheduler, Antwortprüfung, Sitzung, CSV, Statistik, Üben, Konjugation, Zusammenführen, Chatbot-Anleitung |
 | `src/db.ts` | Datenbank (Dexie / IndexedDB) mit Versionen und Migrationen, Backup |
 | `src/pages/` | Bildschirme: Start, Lernen, Üben (Prüfung, Hören, Fehler-Liste, Konjugieren), Wörter, Hinzufügen, Statistik, Einstellungen, Backup |
-| `src/components/ui.tsx` | Bausteine: Symbole, Akzent-Leiste, Lautsprecher, Unterschied-Anzeige, Leiste unten |
+| `src/components/ui.tsx` | Bausteine: Symbole, Eingabefeld, Lautsprecher, Unterschied-Anzeige, Leiste unten |
 | `src/components/quiz.tsx` | Bausteine für jede Abfrage: Frage, Vorschau, Lösung, Beispielsatz, Eselsbrücke, Ergebnis |
 | `tests/` | Unit-Tests (Vitest), auch für Datenbank-Upgrades |
 | `research.md` | 15 Studien zum Vokabellernen, mit Quellen, und was daraus in der App steckt |

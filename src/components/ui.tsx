@@ -1,7 +1,7 @@
 import { forwardRef, useImperativeHandle, useRef, type InputHTMLAttributes, type ReactNode } from "react";
 import { navigate, useSettings } from "../hooks";
 import { speak } from "../speech";
-import { applyAccentShortcut, insertAt, SPANISH_KEYS } from "../lib/accents";
+import { applyAccentShortcut } from "../lib/accents";
 import type { CheckResult } from "../lib/checkAnswer";
 import { spanishWithArticle } from "../lib/checkAnswer";
 import { FALSE_FRIEND_TAG, type Result, type Word } from "../lib/types";
@@ -150,17 +150,16 @@ export function FalseFriendBadge({ word }: { word: Word }) {
   );
 }
 
-// ---------- input with accent keys ----------
+// ---------- input with the accent shortcut ----------
 
+// No accent buttons: the iPhone/iPad keyboard has them (hold a letter), and the extra row was in the way.
 interface AccentInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" | "value"> {
   value: string;
   onChange: (value: string) => void;
-  keys?: string[];
-  showKeys?: boolean;
 }
 
 export const AccentInput = forwardRef<HTMLInputElement, AccentInputProps>(function AccentInput(
-  { value, onChange, keys = SPANISH_KEYS, showKeys = true, className = "", ...rest },
+  { value, onChange, className = "", ...rest },
   ref,
 ) {
   const settings = useSettings();
@@ -177,58 +176,30 @@ export const AccentInput = forwardRef<HTMLInputElement, AccentInputProps>(functi
     });
   };
 
-  const insertKey = (ch: string) => {
-    const el = inputRef.current;
-    const start = el?.selectionStart ?? value.length;
-    const end = el?.selectionEnd ?? value.length;
-    const r = insertAt(value, start, end, ch);
-    onChange(r.value);
-    setCaret(r.cursor);
-  };
-
   return (
-    <div>
-      <input
-        ref={inputRef}
-        className={`field ${className}`}
-        value={value}
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        onChange={(e) => {
-          const next = e.target.value;
-          const cursor = e.target.selectionStart ?? next.length;
-          if (settings.accentShortcuts && next.length === value.length + 1) {
-            const r = applyAccentShortcut(next, cursor);
-            if (r) {
-              onChange(r.value);
-              setCaret(r.cursor);
-              return;
-            }
+    <input
+      ref={inputRef}
+      className={`field ${className}`}
+      value={value}
+      autoComplete="off"
+      autoCorrect="off"
+      autoCapitalize="off"
+      spellCheck={false}
+      onChange={(e) => {
+        const next = e.target.value;
+        const cursor = e.target.selectionStart ?? next.length;
+        if (settings.accentShortcuts && next.length === value.length + 1) {
+          const r = applyAccentShortcut(next, cursor);
+          if (r) {
+            onChange(r.value);
+            setCaret(r.cursor);
+            return;
           }
-          onChange(next);
-        }}
-        {...rest}
-      />
-      {showKeys && !rest.readOnly && (
-        <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Sonderzeichen">
-          {keys.map((k) => (
-            <button
-              key={k}
-              type="button"
-              tabIndex={-1}
-              className="btn min-w-[2.1rem] rounded-[0.7rem] px-2 text-[1.1rem] font-semibold"
-              onPointerDown={(e) => e.preventDefault()} // keep focus in the field
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => insertKey(k)}
-            >
-              {k}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+        }
+        onChange(next);
+      }}
+      {...rest}
+    />
   );
 });
 

@@ -1,12 +1,9 @@
-// Accent helpers for typing (spec.md "Akzent-Leiste").
+// Accent shortcut for typing (spec.md "Akzente tippen").
 
 const ACUTE: Record<string, string> = {
   a: "á", e: "é", i: "í", o: "ó", u: "ú",
   A: "Á", E: "É", I: "Í", O: "Ó", U: "Ú",
 };
-
-export const SPANISH_KEYS = ["á", "é", "í", "ó", "ú", "ü", "ñ", "¿", "¡"];
-export const GERMAN_KEYS = ["ä", "ö", "ü", "ß"];
 
 /**
  * Typing shortcut: vowel + ' -> á, n + ~ -> ñ.
@@ -32,14 +29,4 @@ export function applyAccentShortcut(
     value: value.slice(0, cursor - 2) + replacement + value.slice(cursor),
     cursor: cursor - 1,
   };
-}
-
-/** Insert text at the caret position. */
-export function insertAt(
-  value: string,
-  start: number,
-  end: number,
-  text: string,
-): { value: string; cursor: number } {
-  return { value: value.slice(0, start) + text + value.slice(end), cursor: start + text.length };
 }

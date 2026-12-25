@@ -201,7 +201,7 @@ Die Richtung bestimmt, wie man antwortet (LRS):
 
 **Eintippen:**
 
-1. Bildschirm zeigt nur: Wort (groß), Wortart, Eingabefeld, Akzent-Leiste. Den deutschen Beispielsatz als Hilfe, wenn es einen gibt.
+1. Bildschirm zeigt nur: Wort (groß), Wortart, Eingabefeld. Den deutschen Beispielsatz als Hilfe, wenn es einen gibt.
 2. Nutzer tippt, `Enter` = prüfen.
 3. Ergebnis: ✓ richtig, ≈ fast richtig, ✗ falsch. Immer Symbol **und** Farbe **und** Wort.
 4. Lösung mit farbiger Unterschied-Anzeige, Beispielsatz, Audio. Nach ✗ zusätzlich die Eselsbrücke.
@@ -321,13 +321,12 @@ function checkAnswer(input: string, card: Card, word: Word, settings: Settings):
 
 ## Spanisch-spezifische Features
 
-Spanisch braucht vier Extras: Akzent-Tasten, Artikel, Konjugation und Audio.
+Spanisch braucht vier Extras: Akzente, Artikel, Konjugation und Audio.
 
-### Akzent-Leiste
+### Akzente tippen
 
-- Buttons direkt über dem Eingabefeld: á é í ó ú ü ñ ¿ ¡
-- Klick fügt das Zeichen an der Cursor-Position ein. Fokus bleibt im Feld.
-- Am PC zusätzlich: Vokal tippen, dann `'` → wird zu á/é/í/ó/ú. `n~` → ñ. Einstellbar, Standard an.
+- **Keine Akzent-Leiste** mehr (entfernt im Dezember 2026). Der Nutzer fand die Knopf-Reihe störend. Die iPhone-/iPad-Tastatur hat alle Akzente: Buchstaben lange drücken.
+- Abkürzung bleibt: Vokal tippen, dann `'` → wird zu á/é/í/ó/ú. `n~` → ñ. Einstellbar, Standard an.
 
 ### Artikel und Genus
 
@@ -510,7 +509,7 @@ Sieben Meilensteine, jeder ergibt eine benutzbare App. Stand Dec 18, 2026: **all
 
 1. ✓ **Grundgerüst:** Projekt-Setup, Datenmodell, IndexedDB, Formular "Wort hinzufügen", Wortliste.
 2. ✓ **Lernen:** Lernsitzung, Antwortprüfung, Scheduler. Unit-Tests für beides.
-3. ✓ **Spanisch + LRS:** Akzent-Leiste, Audio, Unterschied-Anzeige, LRS-Design, Einstellungen.
+3. ✓ **Spanisch + LRS:** Akzente, Audio, Unterschied-Anzeige, LRS-Design, Einstellungen.
 4. ✓ **Daten:** CSV-Import, JSON-Export/-Import, Backup-Erinnerung.
 5. ✓ **Überblick:** Startseite mit Zahlen, Statistik, Tagesziel, PWA (offline, installierbar).
 6. ✓ **Konjugation:** VerbForms, regelmäßige Formen im Presente auf Knopfdruck, eigener Abfragemodus.

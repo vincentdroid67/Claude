@@ -6,7 +6,6 @@ import { db, saveMnemonic } from "../db";
 import { navigate, useSettings } from "../hooks";
 import { speak } from "../speech";
 import { checkAnswer, spanishWithArticle, type CheckResult } from "../lib/checkAnswer";
-import { GERMAN_KEYS, SPANISH_KEYS } from "../lib/accents";
 import type { AnswerMode } from "../lib/session";
 import type { Card, Result, Word } from "../lib/types";
 import { WORD_TYPE_LABELS } from "../lib/types";
@@ -384,7 +383,6 @@ export function Question({ card, word, mode, top, onAnswer, onNext: next }: Ques
           <AccentInput
             value={input}
             onChange={setInput}
-            keys={esDe ? GERMAN_KEYS : SPANISH_KEYS}
             lang={esDe ? "de" : "es"}
             enterKeyHint="done"
             aria-label="Deine Antwort"

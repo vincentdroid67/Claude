@@ -5,7 +5,6 @@ import { navigate } from "../hooks";
 import { parseTags } from "../lib/csv";
 import { spanishWithArticle } from "../lib/checkAnswer";
 import { WORD_TYPE_LABELS, type Article, type Word, type WordType } from "../lib/types";
-import { GERMAN_KEYS } from "../lib/accents";
 import { AccentInput, PageHeader } from "../components/ui";
 
 interface FormState {
@@ -137,7 +136,7 @@ export default function WordForm({ editId }: { editId?: string }) {
 
         <div>
           <label className="label" htmlFor="german">Deutsch *</label>
-          <AccentInput id="german" value={form.german} onChange={(v) => set("german", v)} keys={GERMAN_KEYS} lang="de" />
+          <AccentInput id="german" value={form.german} onChange={(v) => set("german", v)} lang="de" />
           <p className="muted mt-1">Mehrere Bedeutungen mit ; trennen.</p>
         </div>
 
@@ -166,7 +165,7 @@ export default function WordForm({ editId }: { editId?: string }) {
 
         <div>
           <label className="label" htmlFor="exEs">Beispielsatz Spanisch</label>
-          <AccentInput id="exEs" value={form.exampleEs} onChange={(v) => set("exampleEs", v)} lang="es" showKeys={false} />
+          <AccentInput id="exEs" value={form.exampleEs} onChange={(v) => set("exampleEs", v)} lang="es" />
         </div>
         <div>
           <label className="label" htmlFor="exDe">Beispielsatz Deutsch</label>

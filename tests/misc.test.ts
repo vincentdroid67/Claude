@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAccentShortcut, insertAt } from "../src/lib/accents";
+import { applyAccentShortcut } from "../src/lib/accents";
 import { parseCsv } from "../src/lib/csv";
 import { boxCounts, estimatedRecall, forecast, planDay, streak } from "../src/lib/stats";
 import { DEFAULT_SETTINGS, type Card, type ReviewLog } from "../src/lib/types";
@@ -10,10 +10,6 @@ describe("accent shortcuts", () => {
     expect(applyAccentShortcut("cafe'", 5)).toEqual({ value: "café", cursor: 4 });
     expect(applyAccentShortcut("man~ana", 4)).toEqual({ value: "mañana", cursor: 3 });
     expect(applyAccentShortcut("cafe’", 5)).toEqual({ value: "café", cursor: 4 });
-  });
-  it("insertAt", () => {
-    expect(insertAt("maa", 2, 2, "ñ")).toEqual({ value: "maña", cursor: 3 });
-    expect(insertAt("mexa", 2, 3, "s")).toEqual({ value: "mesa", cursor: 3 });
   });
 });
 
