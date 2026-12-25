@@ -124,6 +124,10 @@ export async function updateWord(id: string, input: WordInput, now = Date.now())
     const before = await db.words.get(id);
     await db.words.update(id, { ...input, updatedAt: now });
     if (!before || before.spanish === input.spanish) return;
+    // A tense marked done while the old spelling could not be conjugated (data from an older version): fill it again.
+    const marked = before.autoTenses ?? [];
+    const kept = marked.filter((t) => conjugate(before.spanish, t));
+    if (kept.length !== marked.length) await db.words.update(id, { autoTenses: kept });
     // Spelling corrected: forms the app filled in follow it (keeping their progress). Forms you changed stay.
     const filled = await db.verbForms.where("wordId").equals(id).filter((f) => !!f.auto).toArray();
     for (const f of filled) {
@@ -219,7 +223,10 @@ export async function recordConjAnswer(
  * A changed form keeps its card (the learning progress stays).
  */
 export async function saveVerbForms(word: Word, tense: Tense, values: Partial<Record<Person, string>>, now = Date.now()): Promise<void> {
-  await db.transaction("rw", [db.verbForms, db.conjCards, db.logs], async () => {
+  await db.transaction("rw", [db.words, db.verbForms, db.conjCards, db.logs], async () => {
+    // You decided about this tense: the app does not fill it in later (an emptied field stays empty).
+    const marked = (await db.words.get(word.id))?.autoTenses ?? [];
+    if (!marked.includes(tense)) await db.words.update(word.id, { autoTenses: [...marked, tense] });
     const existing = (await db.verbForms.where("wordId").equals(word.id).toArray()).filter((f) => f.tense === tense);
     for (const person of PERSONS) {
       const form = (values[person] ?? "").trim().replace(/\s+/g, " ");
@@ -268,18 +275,21 @@ export async function autoFillVerbForms(tenses: Tense[], now = Date.now()): Prom
       const existing = await db.verbForms.where("wordId").equals(word.id).toArray();
       const paused = (await db.cards.where("wordId").equals(word.id).toArray()).some((c) => c.state === "suspended");
       const forms: VerbForm[] = [];
+      const done: Tense[] = [];
       for (const tense of todo) {
         const conj = conjugate(word.spanish, tense);
-        if (!conj) continue; // not a Spanish infinitive, e.g. "hay"
+        if (!conj) continue; // not a Spanish infinitive (e.g. "hay", or a typo): try again after a correction
+        done.push(tense);
         for (const person of PERSONS) {
           if (existing.some((f) => f.tense === tense && f.person === person)) continue;
           const form = conj[person];
           forms.push({ id: newId(), wordId: word.id, tense, person, form, irregular: isIrregular(word.spanish, tense, person, form), auto: true });
         }
       }
+      if (done.length === 0) continue;
       await db.verbForms.bulkAdd(forms);
       await db.conjCards.bulkAdd(forms.map((f): ConjCard => ({ id: f.id, wordId: word.id, state: paused ? "suspended" : "new", box: 0, due: now, lapses: 0, reps: 0 })));
-      await db.words.update(word.id, { autoTenses: [...(word.autoTenses ?? []), ...todo] });
+      await db.words.update(word.id, { autoTenses: [...(word.autoTenses ?? []), ...done] });
       added += forms.length;
     }
     return added;

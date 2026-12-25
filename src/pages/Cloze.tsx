@@ -26,7 +26,6 @@ export default function Cloze() {
 
   if (!data) return null;
   const allTags = sortTags(data.words.flatMap((w) => w.tags));
-  const available = buildGapRound(data.words, data.cards, tags, () => 0, Infinity).length;
 
   function start(pool: Word[], chosenTags: string[]) {
     setRound(buildGapRound(pool, data!.cards, chosenTags));
@@ -36,6 +35,7 @@ export default function Cloze() {
 
   // ---------- setup ----------
   if (!round) {
+    const available = buildGapRound(data.words, data.cards, tags, () => 0, Infinity).length; // only here, not during the round
     return (
       <div>
         <PageHeader title="Lückensätze" back="/practice" />
@@ -46,7 +46,7 @@ export default function Cloze() {
             <TagPicker tags={allTags} selected={tags} onChange={setTags} />
           </>
         )}
-        <p className="mt-3 text-mute">
+        <p className="mt-3 text-mute" role="status">
           {available === 0
             ? "Keine passenden Sätze. Ein Wort braucht einen spanischen Beispielsatz, in dem es vorkommt."
             : `${Math.min(available, GAPS_PER_ROUND)} Sätze in dieser Runde`}
@@ -95,11 +95,15 @@ export default function Cloze() {
 /** The gap: an empty line before the answer, the right word after it. */
 function GapSlot({ answer }: { answer: string | null }) {
   return (
-    <span
-      className={`inline-block min-w-[3.5em] border-b-[3px] border-jacaranda text-center ${answer ? "text-jacaranda" : ""}`}
-      aria-label={answer ?? "Lücke"}
-    >
-      {answer ?? "\u00a0"}
+    <span className={`inline-block min-w-[3.5em] border-b-[3px] border-jacaranda text-center ${answer ? "text-jacaranda" : ""}`}>
+      {answer ?? (
+        <>
+          <span className="sr-only" lang="de">
+            Lücke
+          </span>
+          <span aria-hidden>{"\u00a0"}</span>
+        </>
+      )}
     </span>
   );
 }
@@ -134,12 +138,12 @@ function ClozeQuestion({
   return (
     <Screen top={top}>
       <Prompt label="Lückensatz">
-        <p lang="es" className="text-[1.6rem] leading-snug font-semibold">
+        <p id="gap-sentence" lang="es" className="text-[1.6rem] leading-snug font-semibold">
           {gap.before}
           <GapSlot answer={check ? gap.answer : null} />
           {gap.after}
         </p>
-        <p className="mt-4 text-mute">
+        <p id="gap-sought" className="mt-4 text-mute">
           Gesucht: <span lang="de" className="font-semibold text-ink">{word.german}</span>
           {word.wordType === "verb" ? " (passende Form)" : ""}
         </p>
@@ -153,6 +157,7 @@ function ClozeQuestion({
             lang="es"
             enterKeyHint="done"
             aria-label="Fehlendes Wort"
+            aria-describedby="gap-sentence gap-sought"
             placeholder="Fehlendes Wort"
             className="text-[1.3rem]"
             autoFocus

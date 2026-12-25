@@ -96,6 +96,15 @@ const IRREGULAR: Record<string, Irregular> = {
     presente: ["río", "ríes", "ríe", "reímos", "reís", "ríen"],
     indefinido: ["reí", "reíste", "rio", "reímos", "reísteis", "rieron"],
   },
+  sonreír: {
+    presente: ["sonrío", "sonríes", "sonríe", "sonreímos", "sonreís", "sonríen"],
+    indefinido: ["sonreí", "sonreíste", "sonrió", "sonreímos", "sonreísteis", "sonrieron"], // sonrió has two syllables: accent
+  },
+  huir: {
+    // one-syllable forms are written without accent (RAE 2010): huis, hui
+    presente: ["huyo", "huyes", "huye", "huimos", "huis", "huyen"],
+    indefinido: ["hui", "huiste", "huyó", "huimos", "huisteis", "huyeron"],
+  },
   freír: {
     presente: ["frío", "fríes", "fríe", "freímos", "freís", "fríen"],
     indefinido: ["freí", "freíste", "frio", "freímos", "freísteis", "frieron"],
@@ -118,6 +127,7 @@ const COMPOUND_BASES = ["tener", "poner", "hacer", "venir", "traer", "salir", "c
 
 const E_IE = new Set([
   "pensar", "cerrar", "comenzar", "empezar", "despertar", "sentar", "recomendar", "nevar", "calentar", "confesar",
+  "acertar", "sembrar", "temblar", "enterrar", "quebrar",
   "gobernar", "atravesar", "apretar", "negar", "regar", "fregar", "tropezar", "merendar", "encerrar", "manifestar",
   "entender", "perder", "defender", "encender", "atender", "tender", "extender", "ascender", "descender",
   "sentir", "preferir", "mentir", "divertir", "convertir", "sugerir", "advertir", "herir", "hervir", "consentir",

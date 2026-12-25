@@ -152,7 +152,7 @@ export function SpanishWord({ word, className = "" }: { word: Word; className?: 
 export function Syllables({ text, second }: { text: string; second: string }) {
   return (
     <>
-      <span className="sr-only">{text}</span>
+      <span className="sr-only select-none">{text}</span>
       <span aria-hidden>
         {text.split(/(\s+)/).map((part, i) =>
           /^\s*$/.test(part)
@@ -357,6 +357,7 @@ export function TagPicker({ tags, selected, onChange }: { tags: string[]; select
 export function Choice({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button className={active ? "btn bg-jacaranda text-jacaranda-ink" : "btn"} onClick={onClick} aria-pressed={active}>
+      {active && <span aria-hidden>✓</span>}
       {children}
     </button>
   );

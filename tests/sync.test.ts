@@ -79,6 +79,23 @@ describe("mergeBackups (iPhone + iPad)", () => {
     expect([...m.cards, ...m.verbForms, ...m.conjCards].some((x) => x.wordId === "b")).toBe(false);
   });
 
+  it("verb form text: one you typed beats one the app filled in", () => {
+    const auto = (id: string, f: string) => form(id, "v", { form: f, auto: true });
+    // same form id on both devices: you corrected it on the other device
+    const m1 = mergeBackups(backup({ words: [word("v")], verbForms: [auto("f1", "teno")] }), backup({ words: [word("v")], verbForms: [form("f1", "v", { form: "tengo", auto: false })] }));
+    expect(m1.verbForms.map((f) => [f.id, f.form, f.auto])).toEqual([["f1", "tengo", false]]);
+    // other ids, same verb + tense + person: your local text stays, the app's text does not replace it
+    const m2 = mergeBackups(backup({ words: [word("v")], verbForms: [form("f1", "v", { form: "tengo" })] }), backup({ words: [word("v")], verbForms: [auto("f2", "teno")] }));
+    expect(m2.verbForms.map((f) => [f.id, f.form])).toEqual([["f1", "tengo"]]);
+  });
+
+  it("both from the app: the device with the newer verb spelling wins (a corrected verb)", () => {
+    const local = backup({ words: [word("v", { spanish: "tner", updatedAt: 1 })], verbForms: [form("f1", "v", { form: "tno", auto: true })] });
+    const incoming = backup({ words: [word("v", { spanish: "tener", updatedAt: 5 })], verbForms: [form("f2", "v", { form: "tengo", auto: true })] });
+    expect(mergeBackups(local, incoming).verbForms.map((f) => [f.id, f.form])).toEqual([["f1", "tengo"]]);
+    expect(mergeBackups(incoming, local).verbForms.map((f) => [f.id, f.form])).toEqual([["f2", "tengo"]]);
+  });
+
   it("tenses the app already filled in are kept from both devices", () => {
     const local = backup({ words: [word("v", { spanish: "tener", autoTenses: ["presente"], updatedAt: 9 })] });
     const incoming = backup({ words: [word("v", { spanish: "tener", autoTenses: ["indefinido"], updatedAt: 1 }), word("w", { spanish: "Tener" })] });

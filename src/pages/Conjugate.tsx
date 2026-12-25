@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, recordConjAnswer, saveVerbForms } from "../db";
+import { db, fillVerbForms, recordConjAnswer, saveVerbForms } from "../db";
 import { navigate, useSettings } from "../hooks";
 import { speak } from "../speech";
 import { checkConjugation, type CheckResult } from "../lib/checkAnswer";
@@ -37,7 +37,7 @@ export default function Conjugate() {
       ) : (
         <>
           {data.forms.length === 0 ? (
-            <p className="mb-6 text-mute">Die App trägt die Formen selbst ein. Das dauert nur einen Moment.</p>
+            <FillNow />
           ) : (
             <>
               <button className="btn-primary w-full" disabled={toDo === 0} onClick={() => navigate("/conj/learn")}>
@@ -65,6 +65,32 @@ export default function Conjugate() {
             ))}
           </ul>
         </>
+      )}
+    </div>
+  );
+}
+
+/** No forms yet: the app fills them in at the start; this button does it now and shows what went wrong. */
+function FillNow() {
+  const [msg, setMsg] = useState<string | null>(null);
+  async function fill() {
+    try {
+      const n = await fillVerbForms();
+      setMsg(n > 0 ? null : "Keine Formen gefunden. Steht das Verb in der Grundform da, z. B. „hablar“?");
+    } catch (e) {
+      setMsg(`✗ Das hat nicht geklappt: ${(e as Error).message}`);
+    }
+  }
+  return (
+    <div className="mb-8">
+      <p className="mb-3 text-mute">Die App trägt die Formen selbst ein.</p>
+      <button className="btn w-full" onClick={fill}>
+        Formen jetzt eintragen
+      </button>
+      {msg && (
+        <p className="mt-3 font-semibold" role="status">
+          {msg}
+        </p>
       )}
     </div>
   );

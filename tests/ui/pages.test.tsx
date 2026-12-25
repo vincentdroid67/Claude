@@ -126,6 +126,13 @@ describe("conjugation", () => {
     expect([tu.form, tu.auto]).toEqual(["tienes!", false]);
   });
 
+  it("no forms yet: Formen jetzt eintragen fills them in, or says why not", async () => {
+    await addWord({ ...tener, spanish: "hay" }); // no infinitive
+    renderApp("#/conj");
+    fireEvent.click(await button("Formen jetzt eintragen"));
+    expect(await screen.findByText(/Keine Formen gefunden/)).toBeTruthy();
+  });
+
   it("the overview lists the verbs and starts the practice", async () => {
     await addWord(tener);
     await autoFillVerbForms(["presente"]);

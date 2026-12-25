@@ -48,6 +48,9 @@ describe("conjugate: presente", () => {
     expect(conjugate("conducir", "presente")!.yo).toBe("conduzco");
     expect(conjugate("entender", "presente")!.yo).toBe("entiendo");
     expect(conjugate("distinguir", "presente")!.yo).toBe("distingo");
+    expect(["acertar", "sembrar", "temblar", "enterrar", "quebrar"].map((v) => conjugate(v, "presente")!.yo)).toEqual([
+      "acierto", "siembro", "tiemblo", "entierro", "quiebro",
+    ]);
   });
 
   it("reflexive verbs get me, te, se …", () => {
@@ -94,6 +97,14 @@ describe("conjugate: indefinido", () => {
     ["proponer", row("propuse", "propusiste", "propuso", "propusimos", "propusisteis", "propusieron")],
   ])("%s", (verb, forms) => {
     expect(six(verb, "indefinido")).toBe(forms);
+  });
+
+  it("accents: sonrió (two syllables), but hui and huis (one syllable, RAE 2010)", () => {
+    expect(conjugate("sonreír", "indefinido")!.el).toBe("sonrió");
+    expect(conjugate("reír", "indefinido")!.el).toBe("rio");
+    expect(conjugate("huir", "indefinido")!.yo).toBe("hui");
+    expect(conjugate("huir", "presente")!.vosotros).toBe("huis");
+    expect(conjugate("huir", "presente")!.yo).toBe("huyo");
   });
 
   it("spelling rules: busqué, llegué, empecé, averigüé; sintió", () => {

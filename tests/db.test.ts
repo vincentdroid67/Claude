@@ -108,14 +108,43 @@ describe("verb forms filled in by the app", () => {
     expect((await formsOf(tener.id))["presente:yo"]).toBeUndefined();
   });
 
-  it("never replaces a form you entered, and adds only what is missing", async () => {
+  it("never replaces a form you entered earlier, and adds only what is missing", async () => {
     useDatabase(new VocabDB("t-fill-keep"));
     const tener = await verb("tener");
-    await saveVerbForms(tener, "presente", { yo: "tengo" });
+    // typed in by hand with an older version of the app (no "done" mark yet)
+    await db.verbForms.add({ id: "old", wordId: tener.id, tense: "presente", person: "yo", form: "tengo", irregular: true });
     expect(await autoFillVerbForms(["presente"])).toBe(5);
     const forms = await formsOf(tener.id);
+    expect(forms["presente:yo"].id).toBe("old");
     expect(forms["presente:yo"].auto).toBeUndefined();
     expect(forms["presente:tu"].form).toBe("tienes");
+  });
+
+  it("saving a tense in the editor counts as decided: emptied fields are not filled in later", async () => {
+    useDatabase(new VocabDB("t-fill-decided"));
+    const tener = await verb("tener");
+    // futuro is not chosen in the settings yet; you fill it in by hand and leave vosotros empty
+    await saveVerbForms(tener, "futuro", { yo: "tendré", tu: "tendrás", el: "tendrá", nosotros: "tendremos", ellos: "tendrán" });
+    expect(await autoFillVerbForms(["futuro"])).toBe(0);
+    expect((await formsOf(tener.id))["futuro:vosotros"]).toBeUndefined();
+  });
+
+  it("a verb with a typo gets its forms once the spelling is corrected", async () => {
+    useDatabase(new VocabDB("t-fill-typo"));
+    const typo = await verb("hablr.");
+    expect(await autoFillVerbForms(["presente"])).toBe(0);
+    expect((await db.words.get(typo.id))?.autoTenses).toBeUndefined();
+    await updateWord(typo.id, { spanish: "hablar", german: "sprechen", article: null, wordType: "verb", tags: [] });
+    expect(await autoFillVerbForms(["presente"])).toBe(6);
+    expect((await formsOf(typo.id))["presente:yo"].form).toBe("hablo");
+  });
+
+  it("a typo verb marked done by the older version is filled in after the correction", async () => {
+    useDatabase(new VocabDB("t-fill-typo-old"));
+    const typo = await verb("hablr");
+    await db.words.update(typo.id, { autoTenses: ["presente"] }); // how the first version left it
+    await updateWord(typo.id, { spanish: "hablar", german: "sprechen", article: null, wordType: "verb", tags: [] });
+    expect(await autoFillVerbForms(["presente"])).toBe(6);
   });
 
   it("a newly chosen tense is added; paused words get paused cards", async () => {
@@ -137,7 +166,7 @@ describe("verb forms filled in by the app", () => {
     const hay = await verb("hay", "es gibt");
     expect(await autoFillVerbForms([])).toBe(0);
     expect(await autoFillVerbForms(["presente"])).toBe(0);
-    expect((await db.words.get(hay.id))?.autoTenses).toEqual(["presente"]);
+    expect((await db.words.get(hay.id))?.autoTenses).toBeUndefined(); // not marked: a corrected spelling gets its forms
   });
 
   it("fillVerbForms uses the tenses from the settings", async () => {
