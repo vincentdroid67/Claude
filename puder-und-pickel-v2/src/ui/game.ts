@@ -202,6 +202,16 @@ function photoOf(stage: Stage): string {
   return webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/jpeg', 0.75);
 }
 
+/** So many pixels a long word may stick into the padding of the speech bubble. */
+const TIGHT = 4;
+/** How many pixels the longest word of this text is too wide. */
+const missing = (e: HTMLElement): number => {
+  e.style.width = 'min-content';
+  const need = e.offsetWidth;
+  e.style.width = '';
+  return need - e.offsetWidth;
+};
+
 /** Rough outline of the head in face space: steam only works on the face. */
 const onFace = (fx: number, fy: number) => Math.hypot((fx - 200) / 115, (fy - 265) / 155) < 1;
 
@@ -653,8 +663,9 @@ export class Game {
     window.clearTimeout(this.bubbleTimer);
     const b = h('p', { class: 'bubble' }, text);
     this.bubbleBox.append(b);
-    // hyphens only when a word is too long for the bubble: whole words are easier to read
-    if (b.scrollWidth > b.clientWidth) {
+    // a long word may come closer to the edge. Hyphens only when that is not enough: whole words are easier to read
+    b.classList.toggle('long', missing(b) > 0);
+    if (missing(b) > TIGHT) {
       b.textContent = breakable(text);
       b.style.overflowWrap = 'break-word';
     }

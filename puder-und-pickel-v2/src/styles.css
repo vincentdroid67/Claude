@@ -1456,6 +1456,10 @@ button.sign::after {
   border-bottom-left-radius: 14px;
   transform: skewX(28deg);
 }
+/* a long word needs the room at the sides */
+.bubble.long {
+  padding-inline: 8px 7px;
+}
 .bubble.out {
   opacity: 0;
 }
