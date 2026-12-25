@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { checkReq, evaluate, kissesFor, EMPTY_ANALYSIS, type Analysis } from '../src/game/evaluate';
-import { atMouth, dirtyTeeth, feastCustomer, generateCustomer, generateDay, isSpot, runnyNose, withEar, withGross, withTeeth, type Customer, type PimpleSpec } from '../src/game/customer';
+import { atMouth, dirtyTeeth, feastCustomer, generateCustomer, generateDay, isSpot, runnyNose, withEar, withGross, withTeeth, withTroubles, type Customer, type PimpleSpec } from '../src/game/customer';
 import { squeezeFace } from '../src/game/squeeze';
 import { nightShift } from '../src/game/monsters';
 import { MONSTERS, NIGHT } from '../src/data/monsters';
@@ -18,6 +18,8 @@ import { REGULARS } from '../src/data/regulars';
 import { GAP, afterVisit, newRegularState, planDay, regularCustomer } from '../src/game/regulars';
 import { QUESTS, checkQuests, makeQuests, questDef } from '../src/game/quests';
 import { JAR, ML, jarsFilled } from '../src/game/jar';
+import { MAX_STARS, STAR_KISSES, missingKisses, starFill, starsFor } from '../src/game/stars';
+import { STARS } from '../src/data/stars';
 import { STICKERS, newStickers } from '../src/game/stickers';
 import { photoFileName } from '../src/ui/photo-card';
 import { BROW_TYPES, browParts, browShape } from '../src/data/brows';
@@ -470,7 +472,7 @@ describe('difficult customers', () => {
         for (const c of hard) seen.add(c.trait!);
       }
     }
-    expect([...seen].sort()).toEqual(TRAITS.map((t) => t.id).sort());
+    expect([...seen].sort()).toEqual(TRAITS.filter((t) => !t.stars).map((t) => t.id).sort());
   });
 
   it('are fair: each one fits its kind and can be done with what you own', () => {
@@ -501,6 +503,124 @@ describe('difficult customers', () => {
   });
 });
 
+describe('the stars of the salon', () => {
+  const ALL = [...PRODUCTS.filter((p) => p.price >= 0).map((p) => p.id), ...TOOLS.map((t) => t.id)];
+  /** The three customers of a day, with everything that is wrong with them. */
+  const dayOf = (day: number, base: number, stars: number, owned: readonly string[] = ALL) => withTroubles(day, generateDay(day, owned, base, [], stars), owned, base, stars);
+  const days = [0, 1, 2, 3, 4, 5].map((stars) => {
+    const list: { day: number; cs: Customer[] }[] = [];
+    for (let base = 1; base < 25; base++) for (let day = 3; day < 23; day++) list.push({ day, cs: dayOf(day, base, stars) });
+    return list;
+  });
+  const everybody = (stars: number) => days[stars].flatMap((d) => d.cs);
+  const average = (stars: number, f: (c: Customer) => number) => everybody(stars).reduce((n, c) => n + f(c), 0) / everybody(stars).length;
+
+  it('fill up with kisses', () => {
+    expect(STARS).toHaveLength(MAX_STARS);
+    expect([0, 19, 20, 49, 50, 219, 220, 9999].map(starsFor)).toEqual([0, 0, 1, 1, 2, 4, 5, 5]);
+    expect([starFill(1, 0), starFill(1, 10), starFill(1, 20), starFill(1, 80)]).toEqual([0, 0.5, 1, 1]);
+    expect([starFill(2, 10), starFill(2, 35), starFill(2, 50)]).toEqual([0, 0.5, 1]);
+    expect([missingKisses(1, 5), missingKisses(2, 47), missingKisses(2, 60)]).toEqual([15, 3, 0]);
+    for (const [i, n] of STAR_KISSES.entries()) expect(starsFor(n)).toBe(i + 1);
+  });
+
+  it('change nothing as long as there are none', () => {
+    for (let base = 1; base < 15; base++)
+      for (let day = 1; day < 20; day++) {
+        const plain = generateDay(day, ALL, base);
+        expect(withTroubles(day, plain, ALL, base, 0)).toEqual(withEar(day, withGross(day, withTeeth(day, plain, base), base), base));
+        expect(nightShift(day, 'winter', ALL, base, 0)).toEqual(nightShift(day, 'winter', ALL, base));
+      }
+    expect(everybody(0).some((c) => c.feet || c.trait === 'haertefall')).toBe(false);
+  });
+
+  it('bring somebody with terrible feet every day, but never in a hurry', () => {
+    for (const stars of [1, 2, 3, 4, 5])
+      for (const { cs } of days[stars]) {
+        const feet = cs.filter((c) => c.feet);
+        expect(feet).toHaveLength(1 + Math.max(0, cs.filter((c) => c.trait === 'haertefall').length - 1));
+        for (const c of cs) expect(c.reqs.filter((r) => r.kind === 'feet')).toHaveLength(c.feet ? 1 : 0);
+        for (const c of feet) expect(c.trait).not.toBe('eilig');
+      }
+  });
+
+  it('bring harder customers who pay more, star after star', () => {
+    for (const stars of [1, 2, 3, 4, 5]) {
+      expect(average(stars, (c) => c.pay * (TRAITS.find((t) => t.id === c.trait)?.payFactor ?? 1)), `${stars}: pay`).toBeGreaterThan(average(stars - 1, (c) => c.pay * (TRAITS.find((t) => t.id === c.trait)?.payFactor ?? 1)));
+      const hard = days[stars].map(({ cs }) => cs.filter((c) => c.trait));
+      for (const cs of hard) {
+        expect(cs.length).toBeLessThanOrEqual(stars < 2 ? 1 : 2);
+        expect(new Set(cs.map((c) => c.trait)).size).toBe(cs.length);
+      }
+      expect(hard.filter((cs) => cs.length > 0).length / hard.length, `${stars}: difficult ones`).toBeGreaterThan(0.95);
+      if (stars > 1) expect(hard.filter((cs) => cs.length > 1).length / hard.length, `${stars}: two of them`).toBeGreaterThan((stars - 1) * 0.2);
+    }
+    expect(average(5, (c) => c.pimples.length)).toBeGreaterThan(average(0, (c) => c.pimples.length) + 2);
+    const promis = (stars: number) => everybody(stars).filter((c) => c.trait === 'promi').length;
+    expect(promis(4)).toBeGreaterThan(promis(3) * 2);
+  });
+
+  it('stay fair: you can do every order, and every pimple has its place', () => {
+    // wishes that come with the stars never need something you do not own
+    for (let base = 1; base < 25; base++)
+      for (const stars of [1, 5]) {
+        const plain = generateDay(4, STARTER_PRODUCTS, base, [], stars);
+        dayOf(4, base, stars, STARTER_PRODUCTS).forEach((c, i) => expect(missingFor(c.reqs, STARTER_PRODUCTS)).toEqual(missingFor(plain[i].reqs, STARTER_PRODUCTS)));
+      }
+    const bad: string[] = [];
+    for (const stars of [1, 2, 3, 4, 5])
+      for (const c of everybody(stars)) {
+        const spots = c.pimples.filter(isSpot);
+        if (missingFor(c.reqs, ALL).length) bad.push(`${c.id}: something is missing`);
+        if (c.reqs.length > 12 || new Set(c.reqs.map((r) => r.kind)).size < c.reqs.length) bad.push(`${c.id}: wishes ${c.reqs.map((r) => r.kind)}`);
+        if (c.trait === 'eilig' && c.timeLimit !== hurryTime(c.reqs.length, c.pimples.length)) bad.push(`${c.id}: time`);
+        if (c.look.smile && spots.some((p) => atMouth(c.look, p))) bad.push(`${c.id}: a pimple at the mouth`);
+        spots.forEach((p, i) => spots.slice(i + 1).forEach((q) => Math.hypot(p.x - q.x, p.y - q.y) <= p.size + q.size && bad.push(`${c.id}: ${p.kind} on ${q.kind}`)));
+      }
+    expect(bad).toEqual([]);
+  });
+
+  it('a tough case brings everything at once, but only a little make-up', () => {
+    const worst = [2, 3, 4, 5].flatMap((stars) => everybody(stars).filter((c) => c.trait === 'haertefall'));
+    expect(worst.length).toBeGreaterThan(50);
+    expect(everybody(1).some((c) => c.trait === 'haertefall')).toBe(false);
+    for (const c of worst) {
+      expect([c.look.smile, c.ear, c.feet]).toEqual([true, true, true]);
+      expect(c.look.hair).not.toBe('kopftuch');
+      const kinds = c.pimples.map((p) => p.kind);
+      expect(kinds).toEqual(expect.arrayContaining(['riesig', 'sieb', 'made', 'popel']));
+      for (const kind of ['sieb', 'made', 'popel', 'riesig'] as const) expect(kinds.filter((k) => k === kind)).toHaveLength(1);
+      expect(c.reqs.map((r) => r.kind)).toEqual(expect.arrayContaining(['clean', 'teeth', 'ear', 'feet']));
+      expect(c.reqs.length).toBeLessThanOrEqual(7);
+    }
+  });
+
+  it('open the shop for the big conversions', () => {
+    const big = DECOR.filter((d) => d.stars);
+    expect(big.map((d) => d.stars)).toEqual([1, 2, 3, 4, 5]);
+    for (const d of big) {
+      const rich = { ...defaultSave(1), money: 99999 };
+      expect(buy({ ...rich, stars: d.stars! - 1 }, d.id)).toEqual({ ok: false, reason: 'stars' });
+      const got = buy({ ...rich, stars: d.stars! }, d.id);
+      expect(got.ok && got.save.decor.owned).toContain(d.id);
+      expect(d.text).toBeTruthy();
+    }
+  });
+
+  it('survive a save, and old saves earn theirs again', () => {
+    const d = { ...defaultSave(5), stars: 2, dayStars: 1 };
+    d.totals.kisses = 60;
+    expect(loadSaveOf(d)).toMatchObject({ stars: 2, dayStars: 1 });
+    // nobody has more stars than kisses, or begins the day with more than there are
+    expect(normalize({ ...d, stars: 5, dayStars: 5 })).toMatchObject({ stars: 2, dayStars: 2 });
+    expect(normalize({ ...d, stars: 'x', dayStars: -3 })).toMatchObject({ stars: 0, dayStars: 0 });
+    const old: Partial<SaveData> = JSON.parse(JSON.stringify(d));
+    delete old.stars;
+    delete old.dayStars;
+    expect(normalize(old)).toMatchObject({ stars: 0, dayStars: 0 });
+  });
+});
+
 describe('regulars', () => {
   it('only order things that exist', () => {
     for (const reg of REGULARS) for (const ch of reg.chapters) expect(OCCASIONS.some((o) => o.id === ch.occasion), `${reg.id}: ${ch.occasion}`).toBe(true);
@@ -509,8 +629,8 @@ describe('regulars', () => {
   it('come back one part after another, with a break in between', () => {
     const states: Record<string, RegularState> = {};
     const seen: Record<string, { day: number; chapter: number }[]> = {};
-    for (let day = 1; day <= 45; day++) {
-      const visits = planDay(day, states, 5);
+    for (let day = 1; day <= 60; day++) {
+      const visits = planDay(day, states, 5, MAX_STARS);
       expect(new Set(visits.map((v) => v.slot)).size).toBe(visits.length);
       for (const v of visits) {
         const reg = REGULARS.find((r) => r.id === v.id)!;
@@ -523,6 +643,24 @@ describe('regulars', () => {
       const list = seen[reg.id];
       expect(list.map((x) => x.chapter), reg.id).toEqual(reg.chapters.map((_, i) => i));
       for (let i = 1; i < list.length; i++) expect(list[i].day - list[i - 1].day).toBeGreaterThanOrEqual(GAP);
+    }
+  });
+
+  it('wait for the stars of the salon', () => {
+    for (const stars of [0, 2, 3, 4])
+      for (let base = 1; base < 20; base++)
+        for (let day = 1; day <= 30; day++) for (const v of planDay(day, {}, base, stars)) expect(REGULARS.find((r) => r.id === v.id)!.stars ?? 0).toBeLessThanOrEqual(stars);
+  });
+
+  it('the Queen comes with her crown, dirty teeth and smelly feet, and you can always do it', () => {
+    const queen = REGULARS.find((r) => r.id === 'kunigunde')!;
+    const owned = PRODUCTS.map((p) => p.id);
+    for (const chapter of [0, 1, 2]) {
+      const c = regularCustomer(queen, newRegularState(queen), chapter, 40, owned);
+      expect([c.look.band, c.look.smile, c.feet]).toEqual(['krone', true, true]);
+      expect(missingFor(c.reqs, owned)).toEqual([]);
+      expect(c.pimples.some((p) => atMouth(c.look, p))).toBe(false);
+      expect(c.pay).toBeGreaterThan(100);
     }
   });
 
@@ -803,6 +941,45 @@ describe('blocked ears', () => {
       expect(c.look.smile).toBeUndefined();
       expect(c.look.hair).not.toBe('kopftuch');
     }
+  });
+});
+
+describe('terrible feet', () => {
+  const visit = (day: number, base: number, stars: number) => withTroubles(day, generateDay(day, STARTER_PRODUCTS, base, [], stars), STARTER_PRODUCTS, base, stars);
+
+  it('count when they are clean and polished', () => {
+    const feet = (n: number) => checkReq({ kind: 'feet' }, a({ feet: n }));
+    expect(feet(1).done).toBe(true);
+    expect([0, 0.5, 0.8, 0.96].map((n) => feet(n).hint)).toEqual(['Vergessen', 'Noch nicht sauber', 'Nägel lackieren', 'Nägel lackieren']);
+    expect([0, 0.5, 0.8, 0.96].some((n) => feet(n).done)).toBe(false);
+    // so much work counts more than a little make-up
+    const skin = { total: 0, popped: 0, cleanPops: 0, messyPops: 0, mirrorGoo: 0 };
+    const reqs = [{ kind: 'feet' }, { kind: 'gloss' }] as const;
+    expect(evaluate([...reqs], a({ feet: 1 }), skin, 20).score).toBeGreaterThan(evaluate([...reqs], a({ gloss: 1 }), skin, 20).score);
+  });
+
+  it('bring their own tasks, but only when somebody with feet comes', () => {
+    const seen = new Set<string>();
+    for (let base = 1; base < 150; base++)
+      for (const stars of [0, 1, 5]) {
+        const customers = visit(6, base, stars);
+        for (const q of makeQuests({ day: 6, customers, owned: STARTER_PRODUCTS }, base)) {
+          if (q.id !== 'fuss' && q.id !== 'kaese') continue;
+          seen.add(q.id);
+          expect(customers.filter((c) => c.feet).length, `${q.id} without feet`).toBeGreaterThan(0);
+          expect(q.target).toBe(q.id === 'fuss' ? 1 : 4);
+          expect(checkQuests([q], { ...newCounters(), [questDef(q.id)!.key]: q.target }).fresh).toHaveLength(1);
+        }
+      }
+    expect([...seen].sort()).toEqual(['fuss', 'kaese']);
+  });
+
+  it('bring three stickers', () => {
+    const s = defaultSave(1);
+    const got = (n: Partial<SaveData['totals']>) => newStickers({ ...s, totals: { ...s.totals, ...n } });
+    expect(got({ fuesse: 1 })).toEqual(['fuss']);
+    expect([got({ huehneraugen: 4 }), got({ huehneraugen: 5 })]).toEqual([[], ['huehnerauge']]);
+    expect([got({ kaese: 29 }), got({ kaese: 30 })]).toEqual([[], ['kaese']]);
   });
 });
 

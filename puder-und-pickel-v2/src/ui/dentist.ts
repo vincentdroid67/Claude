@@ -130,6 +130,8 @@ export class Dentist {
   choose(tool: Step | 'cloth'): void {
     this.tool = tool;
     this.last = null;
+    // the other hand may still hold something
+    this.teeth.letGo();
     if (!this.near && tool !== 'cloth') this.begin();
     if (tool !== 'cloth') this.tool = tool;
     this.chair.hint(this.hintNow);

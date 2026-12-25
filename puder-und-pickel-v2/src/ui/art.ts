@@ -376,11 +376,72 @@ export const ICONS = {
     <g transform="rotate(42 78 24)"><ellipse cx="78.6" cy="25" rx="9" ry="15" fill="#CFC4B8"/><ellipse cx="78" cy="24" rx="8.4" ry="14.4" fill="#fff"/><path d="M71.5 18c4-3 9-3 13 0M70.5 26c5-3 10-3 15 0" stroke="#DDD3C8" stroke-width="1.8" fill="none"/></g>
     <g transform="rotate(42 25 82)"><ellipse cx="25.6" cy="81" rx="9.4" ry="14" fill="#7C4212"/><ellipse cx="25" cy="80" rx="8.6" ry="13.4" fill="#DD962A"/><path d="M18.5 73c4-3 9-3 13 0M17.5 81c5-3 10-3 15 0" stroke="#A9661A" stroke-width="1.8" fill="none"/><ellipse cx="22" cy="77" rx="2" ry="5" fill="#FFE9AE"/></g>
     <circle cx="20" cy="86" r="1.8" fill="#5A2E0C"/><circle cx="29" cy="78" r="1.4" fill="#5A2E0C"/>`),
+  /** a small grater on a red handle, with yellow skin on it */
+  grater: wrap(`${shadow(50, 26)}
+    <g transform="rotate(38 50 50)">
+      <rect x="43" y="52" width="15" height="42" rx="7" fill="#7C0A28"/>
+      <rect x="43" y="52" width="12" height="41" rx="6" fill="${CHERRY}"/>
+      <rect x="46" y="62" width="3" height="24" rx="1.5" fill="rgba(255,255,255,.4)"/>
+      <rect x="31" y="4" width="39" height="56" rx="14" fill="#7C0A28"/>
+      <rect x="31" y="4" width="36" height="55" rx="14" fill="${CHERRY}"/>
+      <rect x="35" y="8" width="28" height="47" rx="11" fill="#7C828C"/>
+      <rect x="35" y="8" width="26" height="46" rx="11" fill="#DCE0E6"/>
+      ${[16, 25, 34, 43].map((y, j) => [41, 49, 57].map((x) => `<ellipse cx="${x - (j % 2) * 3}" cy="${y}" rx="2.8" ry="2" fill="#4C545E"/><path d="M${x - 2.6 - (j % 2) * 3} ${y + 1.6}h5.2" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>`).join('')).join('')}
+    </g>
+    <path d="M14 82c5-5 11-3 13 1M24 90c4-6 10-5 13-1M10 70c3-4 7-4 9-1" stroke="#A97C35" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M14 81c5-5 11-3 13 1M24 89c4-6 10-5 13-1M10 69c3-4 7-4 9-1" stroke="#F3E2B0" stroke-width="3" fill="none" stroke-linecap="round"/>`),
+  /** for wine, and for corns */
+  corkscrew: wrap(`${shadow(50, 22)}
+    <rect x="16" y="13" width="68" height="17" rx="8.5" fill="#7C0A28"/>
+    <rect x="16" y="11" width="68" height="16" rx="8" fill="${CHERRY}"/>
+    <rect x="22" y="14" width="22" height="3.4" rx="1.7" fill="rgba(255,255,255,.45)"/>
+    <rect x="26" y="11" width="4" height="16" fill="${BRASS_L}"/><rect x="70" y="11" width="4" height="16" fill="${BRASS_L}"/>
+    <rect x="43" y="25" width="14" height="13" rx="3" fill="${BRASS_D}"/><rect x="43" y="25" width="11" height="13" rx="3" fill="${BRASS}"/>
+    <path d="M50 38v6c0 5 11 3 11 8s-22 4-22 10 21 3 21 9-18 3-18 9 9 3 8 9" stroke="#6F7580" stroke-width="6.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M49.4 37v6c0 5 11 3 11 8s-22 4-22 10 21 3 21 9-18 3-18 9 9 3 8 9" stroke="#DCE0E6" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`),
+  /** a wooden stick with a piece of cheese on it */
+  spatula: wrap(`${shadow(50, 26)}
+    <path d="M33 78L79 19" stroke="#A8793F" stroke-width="15" stroke-linecap="round"/>
+    <path d="M32 76.500L78 17.500" stroke="#EAC68C" stroke-width="12" stroke-linecap="round"/>
+    <path d="M40 68L74 24M46 70L78 28" stroke="#C99A5B" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M12 76c-2-8 5-14 12-13 4-6 14-5 17 1 7 2 9 9 5 14 0 7-7 11-13 9-6 5-14 2-15-3-4-1-6-4-6-8z" fill="#8F7426"/>
+    <path d="M12 74c-2-8 5-14 12-13 4-6 14-5 17 1 7 2 9 9 5 14 0 7-7 11-13 9-6 5-14 2-15-3-4-1-6-4-6-8z" fill="#E3C95E"/>
+    <path d="M17 71c1-4 5-6 9-5 3-4 9-3 11 0" stroke="#FBF1B4" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <ellipse cx="24" cy="76" rx="3.4" ry="2.8" fill="#A98B33"/><ellipse cx="35" cy="73" rx="2.6" ry="2.2" fill="#A98B33"/><ellipse cx="31" cy="82" rx="2.2" ry="1.8" fill="#A98B33"/>
+    <circle cx="41" cy="79" r="2.4" fill="#6E9A52"/><circle cx="37" cy="83" r="1.6" fill="#6E9A52"/>
+    <path d="M17 82c-6 3-9 0-8-4" stroke="#3E6FB8" stroke-width="2" fill="none" stroke-linecap="round"/>`),
+  /** an open bottle, the brush next to it */
+  polish: wrap(`${shadow(46, 32)}
+    <rect x="13" y="47" width="42" height="44" rx="11" fill="${darken(CHERRY, 0.3)}"/>
+    <rect x="13" y="45" width="42" height="43" rx="11" fill="${CHERRY}"/>
+    <path d="M21 58v18" stroke="rgba(255,255,255,.55)" stroke-width="5" stroke-linecap="round"/>
+    <rect x="25" y="34" width="18" height="13" rx="3" fill="#E9D8DE"/><rect x="25" y="38" width="18" height="3" fill="${CHERRY}"/>
+    <g transform="rotate(24 74 46)">
+      <rect x="66" y="6" width="16" height="42" rx="5" fill="${INK}"/><rect x="69" y="10" width="3.400" height="32" rx="1.700" fill="rgba(255,255,255,.35)"/>
+      <rect x="66" y="41" width="16" height="4" fill="${BRASS_L}"/>
+      <rect x="72" y="48" width="4" height="16" fill="#9AA0AA"/>
+      <path d="M71 62h6c2 6 3 12-3 19-6-7-5-13-3-19z" fill="${CHERRY}"/>
+      <path d="M73 66c-1 3-1 6 0 9" stroke="rgba(255,255,255,.6)" stroke-width="1.800" fill="none" stroke-linecap="round"/>
+    </g>`),
   zoomOut: wrap(`
     <circle cx="42" cy="42" r="23" fill="#CFE3E2" stroke="${INK}" stroke-width="8"/>
     <path d="M31 42h22" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>
     <path d="M59 59l20 20" stroke="${BRASS}" stroke-width="12" stroke-linecap="round"/>`),
 };
+
+/** One colour of nail polish, as a little bottle. */
+export function polishArt(color: string): string {
+  return `<svg viewBox="0 0 40 60" aria-hidden="true" focusable="false">
+    <ellipse cx="20" cy="56.500" rx="14" ry="2.600" fill="rgba(42,26,36,.22)"/>
+    <rect x="5" y="28" width="30" height="28" rx="8" fill="${darken(color, 0.32)}"/>
+    <rect x="5" y="27" width="30" height="27" rx="8" fill="${color}"/>
+    <rect x="9" y="32" width="4" height="15" rx="2" fill="rgba(255,255,255,.6)"/>
+    <rect x="14" y="22" width="12" height="6" rx="1" fill="#E9E0DC"/>
+    <rect x="12" y="3" width="16" height="21" rx="4" fill="${INK}"/>
+    <rect x="15" y="6" width="3" height="14" rx="1.500" fill="rgba(255,255,255,.35)"/>
+    <rect x="12" y="19" width="16" height="2.600" fill="${BRASS_L}"/>
+  </svg>`;
+}
 
 /** The jar for everything you squeeze out. Levels from 0 to 1: before and now. */
 export function jarArt(before: number, now: number): string {
@@ -461,6 +522,22 @@ const GLYPHS: Record<Glyph, string> = {
   door: `<rect x="29" y="24" width="42" height="52" rx="3" fill="#FFE2A0" stroke="${INK}" stroke-width="3"/><path d="M29 24l-9 7v50l9-5z" fill="#2F5F59" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M50 64c-8-6-12-10-12-15a6 6 0 0 1 12-1 6 6 0 0 1 12 1c0 5-4 9-12 15z" fill="${CHERRY}"/>`,
   rocket: `<path d="M50 20l4.6 13.4L68 38l-13.4 4.6L50 56l-4.6-13.4L32 38l13.4-4.6z" fill="#FFF6D6" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M50 62v17M30 52l-7 7M70 52l7 7M28 28l-6-5M72 28l6-5" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/><circle cx="50" cy="38" r="4" fill="${CHERRY}"/>`,
   book: `<path d="M50 34c-8-6-18-7-26-5v40c8-2 18-1 26 5 8-6 18-7 26-5V29c-8-2-18-1-26 5z" fill="#FFF6D6" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M50 34v40" stroke="${INK}" stroke-width="3"/><path d="M50 62c-5-4-7-6-7-9a3.5 3.5 0 0 1 7-1 3.5 3.5 0 0 1 7 1c0 3-2 5-7 9z" fill="${CHERRY}" transform="translate(-13 -6)"/>`,
+  foot: `<g transform="translate(9.5 10) scale(.83)"><path d="M37 78c-7-2-9-11-7-20 2-8 0-14 3-20 4-7 26-9 32 0 4 7-1 14-3 22-2 9-3 20-12 21-5 0-9-2-13-3z" fill="#F2C3A4" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+    ${[[34, 27, 7.5], [46.5, 21.5, 5.2], [56, 22.5, 4.6], [64, 27, 4.1], [70, 33.5, 3.6]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#F2C3A4" stroke="${INK}" stroke-width="2.6"/>`).join('')}
+    <path d="M41 66c4 4 9 4 12 0M42 45c5-2 11-2 15 0" stroke="#C98B6E" stroke-width="2.6" fill="none" stroke-linecap="round"/></g>`,
+  corn: `<path d="M34 46c2 18 9 26 15 33 7-8 14-17 17-33z" fill="#F6E7B6" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M43 58c1 6 3 10 5 13M56 57c-1 5-2 8-4 11" stroke="#C0463F" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <ellipse cx="50" cy="41" rx="22" ry="14" fill="#E9C878" stroke="${INK}" stroke-width="3"/><ellipse cx="50" cy="40" rx="13" ry="8" fill="#F8EBC2"/><ellipse cx="50" cy="40" rx="6.5" ry="4.2" fill="#6A4420"/><ellipse cx="47.5" cy="38.6" rx="2" ry="1.2" fill="#fff"/>`,
+  cheese: `<path d="M22 56L64 28c9 3 14 11 14 20v6z" fill="#FBE9A0" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M22 56h56v17H22z" fill="#F0C94A" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="36" cy="65" r="4.5" fill="#C9962C"/><circle cx="54" cy="68" r="3" fill="#C9962C"/><circle cx="66" cy="62" r="5" fill="#C9962C"/><ellipse cx="62" cy="43" rx="5.5" ry="4" fill="#DDBB55"/>
+    <path d="M34 47c5-5 9 3 13-2" stroke="#4F7FC0" stroke-width="2.2" fill="none" stroke-linecap="round"/>`,
+  plaster: `${[45, -45].map((a) => `<g transform="rotate(${a} 50 50)"><rect x="20" y="40" width="60" height="20" rx="10" fill="#EDB98E" stroke="${INK}" stroke-width="3"/><rect x="39" y="41.5" width="22" height="17" fill="#FBEBD6"/><g fill="#B97F55"><circle cx="28" cy="46" r="1.5"/><circle cx="28" cy="54" r="1.5"/><circle cx="33.5" cy="50" r="1.5"/><circle cx="72" cy="46" r="1.5"/><circle cx="72" cy="54" r="1.5"/><circle cx="66.5" cy="50" r="1.5"/></g></g>`).join('')}
+    <path d="M44 47l4 4M56 47l-4 4M44 56c4-3 8-3 12 0" stroke="${INK}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`,
+  paper: `<path d="M27 26h40v44c0 5 8 5 8 0V38h-8" fill="#DAD3C4" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M27 26h40v45c0 3 2 5 4 5H33c-4 0-6-2-6-6z" fill="#FBF6EE" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M33 34h28" stroke="${INK}" stroke-width="4.5"/><path d="M49 45h12M49 52h12M33 61h28M33 68h22" stroke="${INK}" stroke-width="2.4" opacity=".55"/>
+    <path d="M40 41.5l2.3 4.9 5.300.6-3.9 3.7 1 5.3-4.7-2.6-4.7 2.6 1-5.3-3.9-3.7 5.3-.6z" fill="${BRASS_L}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>`,
+  sofa: `<path d="M33 74l-2 7M67 74l2 7" stroke="${BRASS_D}" stroke-width="4.5" stroke-linecap="round"/><path d="M29 60c-4-18 0-28 9-30 5-1 7-6 12-6s7 5 12 6c9 2 13 12 9 30z" fill="#C4627A" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M40 34l10 10 10-10M34 44l8 8 8-8 8 8 8-8" fill="none" stroke="#873A50" stroke-width="1.8"/><path d="M31 74V62c0-7 5-8 9-8h20c4 0 9 1 9 8v12z" fill="#DD8799" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M23 75V57c0-8 12-8 12 0v18zM65 75V57c0-8 12-8 12 0v18z" fill="#A54A61" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`,
 };
 
 /** A round sticker for the album: in colour when you have it, grey when not. */
@@ -479,8 +556,32 @@ export function heartSvg(filled: boolean): string {
   return `<svg viewBox="0 0 24 22" aria-hidden="true" focusable="false" class="heart${filled ? ' on' : ''}"><path d="M12 21C5 15.5 1 12 1 7a5.5 5.5 0 0 1 11-1 5.5 5.5 0 0 1 11 1c0 5-4 8.5-11 14z" fill="${filled ? CHERRY : 'none'}" stroke="${filled ? CHERRY : 'rgba(42,26,36,.4)'}" stroke-width="2"/></svg>`;
 }
 
+const STAR_PATH = `M${Array.from({ length: 10 }, (_, i) => {
+  const [a, r] = [(i * Math.PI) / 5, i % 2 ? 4.9 : 10.4];
+  return `${(12 + Math.sin(a) * r).toFixed(2)} ${(13 - Math.cos(a) * r).toFixed(2)}`;
+}).join('L')}z`;
+
+/** A star of the salon: the empty one, and on top of it the golden one that shows as far as --fill says. */
+export function starSvg(): string {
+  const star = (cls: string, look: string, more = '') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${STAR_PATH}" ${look} stroke-linejoin="round"/>${more}</svg>`;
+  return (
+    star('star-empty', `fill="rgba(255,240,205,.1)" stroke="${BRASS_L}" stroke-opacity=".65" stroke-width="1.3"`) +
+    star('star-gold', `fill="#F4C04A" stroke="${BRASS_D}" stroke-width="1.3"`, '<path d="M12 5l1.9 4.6 4.6.6-9.500 2.600z" fill="#FFF1BE" opacity=".8"/>')
+  );
+}
+
 /** On the button of the night shift. */
 export const MOON = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 2.5a10 10 0 1 0 6 13.6A8.6 8.6 0 0 1 15.5 2.5z" fill="#F7E7B4"/><circle cx="8" cy="13" r="1.7" fill="#D9BF7E"/><circle cx="11.5" cy="18" r="1.2" fill="#D9BF7E"/></svg>`;
+
+/** Sits on top of the golden mirror. */
+export const CREST = `<svg viewBox="0 0 96 40" aria-hidden="true" focusable="false">
+  <path d="M48 36C34 38 24 34 16 27 10 22 5 24 6 29c1 4 6 4 7 1M48 36c14 2 24-2 32-9 6-5 11-3 10 2-1 4-6 4-7 1" fill="none" stroke="#8C6420" stroke-width="6.5" stroke-linecap="round"/>
+  <path d="M48 36C34 38 24 34 16 27 10 22 5 24 6 29c1 4 6 4 7 1M48 36c14 2 24-2 32-9 6-5 11-3 10 2-1 4-6 4-7 1" fill="none" stroke="#FFDC73" stroke-width="3.6" stroke-linecap="round"/>
+  <path d="M31 31L28 11l10 8L48 4l10 15 10-8-3 20c-10 3-24 3-34 0z" fill="#F6C64B" stroke="#8C6420" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M32.5 27.5c9 2.6 22 2.6 31 0" fill="none" stroke="#8C6420" stroke-width="1.8"/>
+  <circle cx="28" cy="10" r="2.8" fill="#FFF1BE" stroke="#8C6420" stroke-width="1.4"/><circle cx="48" cy="4.2" r="3" fill="#FFF1BE" stroke="#8C6420" stroke-width="1.4"/><circle cx="68" cy="10" r="2.8" fill="#FFF1BE" stroke="#8C6420" stroke-width="1.4"/>
+  <circle cx="48" cy="21.5" r="3.8" fill="${CHERRY}" stroke="#8C6420" stroke-width="1.2"/><circle cx="46.8" cy="20.2" r="1.1" fill="#fff" opacity=".8"/>
+</svg>`;
 
 /** Bulb for the mirror frame. */
 export function bulbSvg(color = '#FFF4D6'): string {
@@ -658,6 +759,53 @@ const ITEM_ART: Record<string, string> = {
     <path d="M50 13c3 11 10 19 18 25-11 3-25 3-36 0 8-6 15-14 18-25z" fill="#26603D"/>
     ${[[36, 72, CHERRY], [52, 75, BRASS_L], [66, 71, '#A9CBFF'], [42, 54, BRASS_L], [58, 53, CHERRY], [50, 36, '#A9CBFF']].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="4.2" fill="${c}"/>`).join('')}
     <path d="M50 3l3 7 7 .6-5.400 4.800 1.700 7.200-6.300-3.900-6.300 3.900 1.700-7.200-5.400-4.800 7-.6z" fill="#FFE08A" stroke="${BRASS_D}" stroke-width="1.500"/>`),
+  kaffeebar: wrap(`${shadow(50, 36)}
+    <path d="M34 15c-4-4 4-6 0-11M46 14c-4-4 4-6 0-11" fill="none" stroke="#C9B9B0" stroke-width="2.6" stroke-linecap="round"/>
+    <rect x="20" y="38" width="60" height="46" rx="4" fill="#7E0A29"/>
+    <rect x="16" y="30" width="68" height="24" rx="6" fill="${CHERRY}"/><rect x="21" y="34" width="34" height="3.5" rx="1.7" fill="#fff" opacity=".45"/>
+    <rect x="18" y="26" width="64" height="4" fill="${BRASS_L}"/>
+    ${[27, 42, 57, 72].map((x) => `<path d="M${x - 6} 16h12c0 6-2 10-6 10s-6-4-6-10z" fill="#fff" stroke="#D9CFC6" stroke-width="1.2"/>`).join('')}
+    <circle cx="71" cy="42" r="7" fill="${BRASS_L}"/><circle cx="71" cy="42" r="5" fill="#fff"/><path d="M71 42l3-3" stroke="${CHERRY}" stroke-width="1.8" stroke-linecap="round"/>
+    <rect x="33" y="54" width="14" height="6" rx="1.5" fill="#C9D0DA"/><rect x="37" y="58" width="24" height="4.5" rx="2.2" fill="${INK}"/>
+    <path d="M40 62v8" stroke="#5B3218" stroke-width="2.2"/>
+    <path d="M32 69h16c0 8-3 12-8 12s-8-4-8-12z" fill="#fff"/><path d="M48 71c5-1 5 6 0 6" fill="none" stroke="#fff" stroke-width="2.2"/><ellipse cx="40" cy="69.5" rx="7" ry="1.6" fill="#5B3218"/>
+    <rect x="10" y="82" width="80" height="8" rx="3" fill="#F2EEE9" stroke="#CFC4BC" stroke-width="1.2"/>`),
+  sessel: wrap(`${shadow(50, 38)}
+    <path d="M24 84l-3 8M76 84l3 8" stroke="${BRASS_D}" stroke-width="6" stroke-linecap="round"/>
+    <path d="M20 66C14 40 20 26 34 24c8-1 10-9 16-9s8 8 16 9c14 2 20 16 14 42z" fill="${BRASS_L}"/>
+    <path d="M24 66c-5-24 0-36 12-37.5 7-1 9-8 14-8s7 7 14 8C76 30 81 42 76 66z" fill="#C4627A"/>
+    <path d="M36 30l14 14 14-14M27 40l12 13 11-9 11 9 12-13" fill="none" stroke="#873A50" stroke-width="1.6" opacity=".7"/>
+    ${[[50, 31], [38, 41], [62, 41], [50, 48], [30, 52], [70, 52]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2" fill="#873A50"/>`).join('')}
+    <path d="M24 74c0-10 4-15 12-15h28c8 0 12 5 12 15z" fill="#DD8799"/>
+    <rect x="20" y="72" width="60" height="14" rx="4" fill="#A54A61"/><path d="M22 82h56" stroke="${BRASS_L}" stroke-width="3"/>
+    <path d="M12 86V62c0-11 15-11 15 0v24z" fill="#CB6C81" stroke="${BRASS_L}" stroke-width="2.6"/><path d="M73 86V62c0-11 15-11 15 0v24z" fill="#A54A61" stroke="${BRASS_L}" stroke-width="2.6"/>
+    <circle cx="19.5" cy="63" r="2.6" fill="#FFE08A"/><circle cx="80.5" cy="63" r="2.6" fill="#FFE08A"/>`),
+  aquarium: wrap(`${shadow(50, 36)}
+    <rect x="16" y="76" width="68" height="15" rx="2" fill="#6B4330"/><path d="M50 78v12" stroke="#4A2C1E" stroke-width="2"/>
+    <rect x="12" y="16" width="76" height="62" rx="4" fill="${INK}"/><rect x="16" y="21" width="68" height="52" fill="#3FA7BE"/><rect x="16" y="21" width="68" height="16" fill="#8FE0E2"/>
+    <path d="M24 73c-3-12 5-18 1-32M31 73c3-9-3-14 1-22" fill="none" stroke="#2F8F5B" stroke-width="4" stroke-linecap="round"/>
+    <path d="M78 73c3-9-4-13 0-22" fill="none" stroke="#4DB36F" stroke-width="4" stroke-linecap="round"/>
+    <path d="M16 70c20-5 44-4 68 0v3H16z" fill="#E3C48C"/>
+    <path d="M42 53c-6-7-9-6-10-5 2 3 2 7 0 10 1 1 5 2 10-5z" fill="#D9A94E"/><circle cx="54" cy="53" r="13" fill="#F0CF7C"/><ellipse cx="54" cy="59" rx="9" ry="4.5" fill="#fff" opacity=".35"/>
+    ${[[47, 45, 3], [55, 43.5, 2.4], [48, 55, 2.6], [66.5, 53, 3]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#D8475F"/><circle cx="${x}" cy="${y}" r="${r * 0.45}" fill="#FFF6D6"/>`).join('')}
+    <circle cx="61" cy="49" r="3.4" fill="#fff"/><circle cx="62" cy="49" r="1.8" fill="${INK}"/>
+    <path d="M36 31c-4-4-6-3-7-2 1 2 1 4 0 6 1 0 3 0 7-4z" fill="#FFC46B"/><ellipse cx="41" cy="31" rx="7" ry="4.2" fill="#FF9A3D"/><path d="M39 27.2v7.6" stroke="#fff" stroke-width="2"/>
+    <g fill="none" stroke="#fff" stroke-width="1.3" opacity=".85"><circle cx="73" cy="44" r="2"/><circle cx="75" cy="36" r="2.6"/><circle cx="72" cy="28" r="1.6"/></g>
+    <path d="M20 21h10L22 73h-6V46z" fill="#fff" opacity=".18"/>`),
+  kronleuchter: wrap(`<circle cx="50" cy="40" r="42" fill="#FFE7A8" opacity=".55"/>
+    <path d="M50 4v30" stroke="${BRASS_D}" stroke-width="3"/>
+    ${[[14, 44], [31, 48], [69, 48], [86, 44]].map(([x, y]) => `<path d="M50 58C${50 + (x - 50) * 0.4} 74 ${x} 72 ${x} ${y + 4}" fill="none" stroke="${BRASS}" stroke-width="3.6" stroke-linecap="round"/><path d="M${x - 6} ${y}h12c-1 5-3 7-6 7s-5-2-6-7z" fill="${BRASS_L}"/><rect x="${x - 2.5}" y="${y - 13}" width="5" height="13" fill="#FFF8E8"/><path d="M${x} ${y - 25}c4 5 3 11 0 11s-4-6 0-11z" fill="#FFB84A"/><path d="M${x} ${y - 20}c2 3 1.5 6 0 6s-2-3 0-6z" fill="#FFF6D0"/><path d="M${x} ${y + 9}c4 6 3 10 0 10s-4-4 0-10z" fill="#CDE7EF" stroke="#8FB4C2" stroke-width="1"/>`).join('')}
+    <path d="M14 53C20 68 27 68 31 57M69 57c4 11 11 11 17-4M31 57c6 13 32 13 38 0" fill="none" stroke="#9CC3D1" stroke-width="3.4" stroke-linecap="round" stroke-dasharray=".1 5"/>
+    <path d="M46 26c-8 9 0 13-5 22 0 8 5 11 9 15 4-4 9-7 9-15-5-9 3-13-5-22z" fill="${BRASS}"/><ellipse cx="47" cy="34" rx="1.6" ry="5" fill="#FFF0BE" opacity=".8"/>
+    <path d="M50 66c7 10 5 18 0 18s-7-8 0-18z" fill="#CDE7EF" stroke="#8FB4C2" stroke-width="1.2"/>`),
+  goldspiegel: wrap(`${shadow(50, 30)}
+    <rect x="18" y="18" width="64" height="73" rx="12" fill="#F2BF42" stroke="#A8761B" stroke-width="2.5"/>
+    <rect x="21.5" y="21.5" width="57" height="66" rx="9" fill="none" stroke="#FFE9A6" stroke-width="2"/>
+    <rect x="28" y="29" width="44" height="51" rx="4" fill="#BFD9DC" stroke="#A8761B" stroke-width="2"/>
+    <path d="M36 80l24-51h8L44 80zM52 80l20-42v9L57 80z" fill="#fff" opacity=".55"/>
+    ${[[23.5, 38], [23.5, 55], [23.5, 72], [76.5, 38], [76.5, 55], [76.5, 72], [38, 85.5], [62, 85.5]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#FFFBE8" stroke="#D9A02E" stroke-width="1"/>`).join('')}
+    <path d="M35 27l-5-17 12 7 8-13 8 13 12-7-5 17c-9 3-21 3-30 0z" fill="#F6C64B" stroke="${BRASS_D}" stroke-width="2.2" stroke-linejoin="round"/>
+    <circle cx="50" cy="19.5" r="3.6" fill="${CHERRY}"/><circle cx="30" cy="9.5" r="2.4" fill="#FFF1BE" stroke="${BRASS_D}"/><circle cx="50" cy="4.5" r="2.6" fill="#FFF1BE" stroke="${BRASS_D}"/><circle cx="70" cy="9.5" r="2.4" fill="#FFF1BE" stroke="${BRASS_D}"/>`),
 };
 
 /** Random terrazzo chips as a tiling SVG background. */

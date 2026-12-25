@@ -2,6 +2,7 @@
 // Drawn once into the cached background, in screen pixels.
 
 import type { View } from './window';
+import { chandelier, coffeeBar, tank } from './conversions';
 
 export interface Room {
   /** room top, room bottom */
@@ -21,14 +22,18 @@ const BRASS = '#B8862B';
 const INK = '#2A1A24';
 
 /** They have their own light: at night they stay as bright as before. */
-export const LAMPS: readonly string[] = ['neon', 'papierstern', 'christbaum', 'lichterkette'];
+export const LAMPS: readonly string[] = ['neon', 'papierstern', 'christbaum', 'lichterkette', 'kronleuchter'];
 
-export function drawRoomItems(ctx: CanvasRenderingContext2D, w: number, h: number, items: readonly string[]): void {
+/** `right`: something big stands at the right already, so the Christmas tree goes to the left, behind the plant. */
+export function drawRoomItems(ctx: CanvasRenderingContext2D, w: number, h: number, items: readonly string[], right: boolean): void {
   const u = Math.min(w, h) / 100; // one unit = 1 % of the shorter side
+  if (items.includes('kronleuchter')) chandelier(ctx, w * 0.52, u);
   if (items.includes('poster')) poster(ctx, w * 0.04, h * 0.06, u);
   if (items.includes('neon')) neon(ctx, w * 0.91, h * 0.09, u);
+  if (items.includes('aquarium')) tank(ctx, w, h, u);
+  if (items.includes('kaffeebar')) coffeeBar(ctx, w, h, u);
+  if (items.includes('christbaum')) firTree(ctx, w * (right ? 0.2 : 0.93), h * (right ? 0.93 : 0.97), u);
   if (items.includes('pflanze')) plant(ctx, w * 0.07, h, u);
-  if (items.includes('christbaum')) firTree(ctx, w * 0.93, h * 0.97, u);
   if (items.includes('papierstern')) paperStar(ctx, w * 0.3, h, u);
   if (items.includes('diskokugel')) disco(ctx, w * 0.74, h, u);
   if (items.includes('lichterkette')) lights(ctx, w, u);

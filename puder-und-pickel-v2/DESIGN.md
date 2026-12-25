@@ -172,6 +172,27 @@ Wer am Handy „weniger Bewegung“ einstellt: Bei ihm fällt die Made einfach r
 | Herbst | Pilzhexe, Vogelscheuche, Werwolf |
 | Halloween | Hexe, Zombie, Vampirin |
 
+## Das Sterne-Update
+
+Der Salon wächst mit. Jeder Kuss füllt den nächsten Stern.
+
+| Neu | Wie es aussieht | Warum so |
+|---|---|---|
+| Sterne | Ein dunkles Schild mit Messingrand. Der nächste Stern füllt sich langsam | Man sieht immer, wie weit es noch ist |
+| Neuer Stern | Groß am Spiegel, darunter ein Ausschnitt aus der „Pickel-Post“ mit einem Foto in Schwarz-Weiß | Das ist der eine Moment zum Feiern. Danach ist alles wieder ruhig |
+| Noch geheim | Leere Sterne verraten nur, wie viele Küsse fehlen | Man will wissen, was kommt |
+| Härtefall | Rotes Klebeband, wie bei den anderen schwierigen Kundinnen | Das Zeichen kennt man schon |
+| Umbauten | Echte Dinge im Raum: Kaffeebar, Samtsessel, Aquarium, Kronleuchter, goldener Spiegel mit Krone | Für viel Geld will man sehen, was man hat |
+| Käsefüße | Man riecht sie schon beim Hinsetzen: grüner Dampf steigt auf. Dann füllt ein Fuß den ganzen Spiegel | Ganz nah ist es am ekligsten |
+| Hornhaut | Eine gelbe Kruste mit blutigen Rissen. Die Späne bleiben unten liegen, darunter ist rosa Haut | Man sieht bei jedem Strich, was weg ist |
+| Hühnerauge | Ein roter Korkenzieher dreht es raus. Es ist viel länger, als man denkt, und hat Wurzeln | Man will wissen, wann es endlich zu Ende ist |
+| Käse | Gelbe Klumpen mit Fusseln, die Fäden ziehen. Eine Fliege summt herum | Man sieht, wie er klebt |
+| Käseplatte | Ein Holzbrett. Das Hühnerauge steckt mit einem Fähnchen darauf | Man will sehen, was rauskam |
+| Nagellack | Acht Farben. Der Lack glänzt nass, am Ende stehen beide Füße nebeneinander | Das ist die Belohnung: von eklig zu schön |
+
+Solange der Fuß im Spiegel ist, wird der Raum dahinter unscharf.
+Wer am Handy „weniger Bewegung“ einstellt: Bei ihm wird der Fuß eingeblendet, ohne Kamerafahrt.
+
 ## Zwei Sprachen
 
 | Entscheidung | Warum so |
@@ -194,5 +215,10 @@ So heißen die Dinge auf Englisch. Bitte immer dasselbe Wort nehmen:
 | Nur ausdrücken | just squeezing | Ohrenschmalz | earwax |
 | Nachtschicht | night shift | Pfropfen | plug |
 | Haken, Wattestäbchen | hook, cotton swab | Ohrenkneifer | earwig |
+| Umbau | upgrade | Härtefall | tough case |
+| Fußpflege | foot care | Käsefüße | cheesy feet |
+| Hornhaut | hard skin | Hühnerauge | corn |
+| Raspel, Spatel | grater, stick | Käseplatte | cheese board |
+| Pickel-Post | Pimple Post | Königin | Queen |
 
 Auch auf Englisch gilt: kurze Sätze, einfache Wörter. Geschrieben wird amerikanisch (color, makeup).

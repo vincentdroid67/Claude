@@ -1,11 +1,12 @@
 // The sticker album: things you did at least once, or often.
 
+import { DECOR } from '../data/decor';
 import { REGULARS } from '../data/regulars';
 import { JAR } from './jar';
 import type { SaveData } from './save';
 import type { Text } from '../i18n';
 
-export type Glyph = 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book' | 'mask' | 'strip' | 'brow' | 'face' | 'door' | 'rocket' | 'tooth' | 'leaf' | 'sieve' | 'maggot' | 'nose' | 'jar' | 'ear' | 'candle' | 'bug' | 'owl' | 'bat';
+export type Glyph = 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book' | 'mask' | 'strip' | 'brow' | 'face' | 'door' | 'rocket' | 'tooth' | 'leaf' | 'sieve' | 'maggot' | 'nose' | 'jar' | 'ear' | 'candle' | 'bug' | 'owl' | 'bat' | 'foot' | 'corn' | 'cheese' | 'plaster' | 'paper' | 'sofa';
 
 export interface Sticker {
   id: string;
@@ -52,6 +53,9 @@ export const STICKERS: Sticker[] = [
   { id: 'ohr', name: 'Hör mal!', hint: 'Putz ein dreckiges Ohr ganz sauber.', glyph: 'ear', color: '#A6E8C6', has: (s) => s.totals.ohren >= 1 },
   { id: 'schmalz', name: 'Kerzen-Fabrik', hint: 'Hol 30 Klumpen Ohrenschmalz raus.', glyph: 'candle', color: '#B9AFC9', has: (s) => s.totals.schmalz >= 30 },
   { id: 'kneifer', name: 'Ohrwurm', hint: 'Finde einen Ohrenkneifer.', glyph: 'bug', color: '#C7E3A5', has: (s) => s.totals.kneifer >= 1 },
+  { id: 'fuss', name: 'Barfuß-Fee', hint: 'Mach eklige Füße wieder schön.', glyph: 'foot', color: '#F3B7D3', has: (s) => s.totals.fuesse >= 1 },
+  { id: 'huehnerauge', name: 'Auge raus!', hint: 'Dreh 5 Hühneraugen raus.', glyph: 'corn', color: '#F59E8B', has: (s) => s.totals.huehneraugen >= 5 },
+  { id: 'kaese', name: 'Käseplatte', hint: 'Hol 30 Stück Käse zwischen Zehen raus.', glyph: 'cheese', color: '#A9CBFF', has: (s) => s.totals.kaese >= 30 },
   // the make-up
   { id: 'erster-kuss', name: 'Erster Kuss', hint: 'Bekomm deinen ersten Kuss.', glyph: 'kiss', color: '#F7D2D9', has: (s) => s.totals.kisses >= 1 },
   { id: 'kuesse-100', name: '100 Küsse', hint: 'Sammle 100 Küsse.', glyph: 'kiss', color: '#E87A93', has: (s) => s.totals.kisses >= 100 },
@@ -63,6 +67,9 @@ export const STICKERS: Sticker[] = [
   { id: 'frei-5', name: 'Nur zum Spaß', hint: 'Schmink 5-mal frei, ohne Auftrag.', glyph: 'face', color: '#F6E27F', has: (s) => s.totals.free >= 5 },
   { id: 'spiegel', name: 'Blitzblank', hint: 'Lass den Spiegel 10-mal ganz sauber.', glyph: 'mirror', color: '#BFE0E8', has: (s) => s.totals.cleanMirror >= 10 },
   // the salon
+  { id: 'stern-1', name: 'In der Zeitung', hint: 'Hol den ersten Stern für deinen Salon.', glyph: 'paper', color: '#F6E27F', has: (s) => s.stars >= 1 },
+  { id: 'stern-5', name: 'Fünf Sterne', hint: 'Hol alle 5 Sterne.', glyph: 'star', color: '#E2B85A', has: (s) => s.stars >= 5 },
+  { id: 'umbau', name: 'Purer Luxus', hint: 'Kauf alle 5 Umbauten.', glyph: 'sofa', color: '#BFE0E8', has: (s) => DECOR.every((d) => !d.stars || s.decor.owned.includes(d.id)) },
   { id: 'kundinnen-25', name: '25 Kundinnen', hint: 'Schmink 25 Kundinnen.', glyph: 'heart', color: '#F4B6C2', has: (s) => s.totals.customers >= 25 },
   { id: 'kundinnen-100', name: '100 Kundinnen', hint: 'Schmink 100 Kundinnen.', glyph: 'heart', color: '#D9506F', has: (s) => s.totals.customers >= 100 },
   { id: 'geld-500', name: 'Erste 500 €', hint: 'Verdien insgesamt 500 €.', glyph: 'coin', color: '#F2D27A', has: (s) => s.totals.earned >= 500 },
@@ -70,6 +77,7 @@ export const STICKERS: Sticker[] = [
   { id: 'woche', name: 'Eine Woche Salon', hint: 'Halte deinen Salon 7 Tage offen.', glyph: 'calendar', color: '#A9CBFF', has: (s) => s.day >= 8 },
   { id: 'deko', name: 'Schöner wohnen', hint: 'Stell 3 Extras in deinen Salon.', glyph: 'house', color: '#A6E8C6', has: (s) => s.decor.items.length >= 3 },
   { id: 'schwierig', name: 'Keine Angst', hint: 'Schaff 5 schwierige Kundinnen.', glyph: 'clock', color: '#F59E8B', has: (s) => s.totals.difficult >= 5 },
+  { id: 'haertefall', name: 'Härter als hart', hint: 'Schaff einen Härtefall.', glyph: 'plaster', color: '#C9A2E0', has: (s) => s.totals.haerte >= 1 },
   { id: 'promi', name: 'Promi-Glanz', hint: 'Schmink einen Promi.', glyph: 'crown', color: '#F3D58A', has: (s) => s.totals.promi >= 1 },
   { id: 'aufgaben', name: 'Fleißig', hint: 'Schaff 15 Tagesaufgaben.', glyph: 'list', color: '#C7E3A5', has: (s) => s.totals.questsDone >= 15 },
   { id: 'herzen', name: 'Lieblings-Salon', hint: 'Hol 5 Herzen bei einer Stammkundin.', glyph: 'heart', color: '#E05A7A', has: (s) => Object.values(s.regulars).some((r) => r.hearts >= 5) },
@@ -84,6 +92,9 @@ export const STICKERS: Sticker[] = [
   story('zeynep', 'Zeynep strahlt', 'Erleb Zeyneps ganze Geschichte.', '#C9E4D6'),
   story('amara', 'Amara ist ein Star', 'Erleb Amaras ganze Geschichte.', '#F2D27A'),
   story('helga', 'Helgas Gruselfilm', 'Erleb Helgas ganze Geschichte.', '#B9AFC9'),
+  story('steffi', 'Steffi im Ziel', 'Erleb Steffis ganze Geschichte.', '#A6E8C6'),
+  story('gundula', 'Gundula lächelt', 'Erleb Gundulas ganze Geschichte.', '#D7C4B0'),
+  story('kunigunde', 'Königlich gut', 'Erleb die ganze Geschichte der Königin.', '#C9A2E0'),
 ];
 
 /** Stickers you have earned but not yet stuck in. */

@@ -3,7 +3,7 @@
 import { MONSTERS, NIGHT, type MonsterId, type Wanted } from '../data/monsters';
 import type { View } from '../render/window';
 import { lighten } from './color';
-import { isSpot, placePimples, plant, runnyNose, type Customer } from './customer';
+import { isSpot, placePimples, plant, runnyNose, withStars, type Customer } from './customer';
 import { randomLook } from './look';
 import { missingFor, type Req } from './orders';
 import { chance, int, makeRng, pick, range, shuffle } from './rng';
@@ -62,7 +62,8 @@ export function monster(id: MonsterId, seed: number, owned: readonly string[]): 
 }
 
 /** Three monsters a night. They fit the season, and nobody comes twice in one night. */
-export function nightShift(day: number, view: View, owned: readonly string[], seedBase: number): Customer[] {
+export function nightShift(day: number, view: View, owned: readonly string[], seedBase: number, stars = 0): Customer[] {
   const crew = shuffle(makeRng((seedBase * 53 + day * 7001) >>> 0), [...NIGHT[view]]).slice(0, 3);
-  return crew.map((id, i) => monster(id, (seedBase * 131 + day * 9001 + i * 17) >>> 0, owned));
+  const monsters = crew.map((id, i) => monster(id, (seedBase * 131 + day * 9001 + i * 17) >>> 0, owned));
+  return withStars(stars, monsters, owned, seedBase * 541 + day * 8009);
 }

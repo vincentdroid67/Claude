@@ -85,7 +85,8 @@ export class EarDoctor {
   }
 
   choose(tool: EarStep | 'cloth'): void {
-    this.last = null;
+    // the other hand may still hold something
+    this.release();
     if (!this.near && tool !== 'cloth') this.begin();
     this.tool = tool;
     this.chair.hint(this.hintNow);
@@ -148,15 +149,20 @@ export class EarDoctor {
   up(finger: number): void {
     if (this.tool === 'cloth' && this.near && this.chair.stage.goo.coverage() < 0.03) return this.next();
     if (finger !== this.finger || !this.last) return;
-    this.last = null;
-    this.ear.letGo();
-    if (this.waiting) {
-      // no speech bubble in the way
-      this.chair.quiet();
-      this.chair.changed();
-      sfx.sfxPeel();
-    }
+    this.release();
     if (this.tool === 'haken') this.chair.hint(this.hintNow);
+  }
+
+  /** What hangs on the hook falls down. With the last piece the pad is full. */
+  private release(): void {
+    this.last = null;
+    if (!this.ear.holds) return;
+    this.ear.letGo();
+    if (!this.waiting) return;
+    // no speech bubble in the way
+    this.chair.quiet();
+    this.chair.changed();
+    sfx.sfxPeel();
   }
 
   private pulledOut(what: 'lump' | 'plug'): void {
@@ -177,14 +183,16 @@ export class EarDoctor {
   /** This step is done: the next tool jumps into your hand. */
   private next(): void {
     const { step } = this.ear;
-    if (!step || step === this.tool) return;
+    if (!step) return;
+    if (step !== this.tool) {
+      sfx.sfxClick();
+      buzz([20, 30, 20]);
+    }
     this.tool = step;
     this.last = null;
     this.shown = '';
     this.chair.hint(this.hintNow);
     this.chair.changed();
-    sfx.sfxClick();
-    buzz([20, 30, 20]);
   }
 
   private progress(left: number): void {

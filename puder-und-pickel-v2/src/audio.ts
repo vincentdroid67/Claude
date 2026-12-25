@@ -232,6 +232,18 @@ export function sfxPaper(): void {
   noiseBurst(c, c.currentTime, { type: 'bandpass', freq: 3000, q: 0.8, peak: 0.1, attack: 0.01, decay: 0.16, sweepTo: 1800 });
 }
 
+/** A new star for the salon: ta-daa! */
+export function sfxStar(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  for (const [at, f, len] of [[0, 784, 0.16], [0.13, 784, 0.12], [0.24, 1047, 1.3], [0.24, 1319, 1.3], [0.24, 1568, 1.3]]) {
+    tone(c, t + at, f, { type: 'triangle', peak: 0.15, attack: 0.01, decay: len });
+    tone(c, t + at, f * 2, { peak: 0.05, attack: 0.01, decay: len * 0.7 });
+  }
+  noiseBurst(c, t + 0.24, { type: 'highpass', freq: 6000, q: 0.7, peak: 0.08, attack: 0.005, decay: 0.7 });
+}
+
 /** Hoo, hoo-hoo: the night shift begins. */
 export function sfxOwl(): void {
   const c = ready();
@@ -426,6 +438,30 @@ export function sfxCork(): void {
   const t = c.currentTime;
   tone(c, t, 160, { peak: 0.75, attack: 0.004, decay: 0.13, to: 720 });
   noiseBurst(c, t + 0.02, { type: 'lowpass', freq: 900, q: 4, peak: 0.5, attack: 0.004, decay: 0.22, sweepTo: 240 });
+}
+
+// ------------------------------------------------------------------ at the feet
+
+/** Hard skin on a grater: dry and rough. */
+export function sfxRasp(): void {
+  const c = often('rasp', 75);
+  if (!c) return;
+  noiseBurst(c, c.currentTime, { type: 'bandpass', freq: 1300 + Math.random() * 900, q: 1.6, peak: 0.42, attack: 0.008, decay: 0.075, sweepTo: 900 });
+}
+
+/** The corkscrew turns in something hard. The further out, the higher. out: 0 .. 1 */
+export function sfxCreak(out: number): void {
+  const c = ready();
+  if (!c) return;
+  tone(c, c.currentTime, 190 + out * 210 + Math.random() * 40, { type: 'sawtooth', peak: 0.07, attack: 0.012, decay: 0.07, to: 260 + out * 260 });
+  noiseBurst(c, c.currentTime, { type: 'bandpass', freq: 700 + out * 500, q: 4, peak: 0.2, attack: 0.01, decay: 0.07 });
+}
+
+/** A wet little brush on a nail. */
+export function sfxPolish(): void {
+  const c = often('polish', 130);
+  if (!c) return;
+  noiseBurst(c, c.currentTime, { type: 'bandpass', freq: 1500 + Math.random() * 500, q: 1.5, peak: 0.13, attack: 0.03, decay: 0.1, sweepTo: 2300 });
 }
 
 /** Six little legs on glass. */

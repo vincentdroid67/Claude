@@ -3,7 +3,7 @@
 import { REGULARS, type Regular } from '../data/regulars';
 import { SKIN_TONES, type Look } from '../render/face';
 import { randomLook } from './look';
-import { generateCustomer, type Customer, type PimpleSpec, type SkinType } from './customer';
+import { dirtyFeet, dirtyTeeth, generateCustomer, type Customer, type PimpleSpec, type SkinType } from './customer';
 import { makeRng, chance, shuffle } from './rng';
 import type { RegularState, Scar } from './save';
 
@@ -24,8 +24,8 @@ export function newRegularState(reg: Regular): RegularState {
 }
 
 /** Which regulars come on a day. Newcomers first, then whoever waited longest. */
-export function planDay(day: number, regulars: Record<string, RegularState>, seedBase: number): Visit[] {
-  const ready = REGULARS.filter((reg) => day >= reg.unlockDay)
+export function planDay(day: number, regulars: Record<string, RegularState>, seedBase: number, stars = 0): Visit[] {
+  const ready = REGULARS.filter((reg) => day >= reg.unlockDay && stars >= (reg.stars ?? 0))
     .map((reg) => ({ reg, st: regulars[reg.id] }))
     .filter(({ reg, st }) => (st?.visits ?? 0) < reg.chapters.length && (!st || st.lastDay < 0 || day - st.lastDay >= GAP))
     .sort((a, b) => (a.st?.lastDay ?? -1) - (b.st?.lastDay ?? -1) || a.reg.unlockDay - b.reg.unlockDay);
@@ -51,6 +51,7 @@ export function regularLook(reg: Regular): Look {
     earrings: l.earrings,
     eyeColor: l.eyeColor,
     freckles: l.freckles ?? 0,
+    ...(l.band ? { band: l.band } : {}),
     age: reg.age,
   };
 }
@@ -63,7 +64,9 @@ export function regularCustomer(reg: Regular, st: RegularState, chapter: number,
   const ch = reg.chapters[chapter];
   const seed = (reg.seed * 31 + chapter * 7919 + day * 13) >>> 0;
   const more = reg.problemSkin && st.skin < 0.5 ? 2 : 0;
-  const c = generateCustomer(seed, day, owned, ch.occasion, { look: regularLook(reg), skinType: skinTypeOf(st.skin), more });
+  let c = generateCustomer(seed, day, owned, ch.occasion, { look: regularLook(reg), skinType: skinTypeOf(st.skin), more });
+  if (reg.dirtyTeeth) c = dirtyTeeth(c);
+  if (reg.smellyFeet) c = dirtyFeet(c);
   const wentBadly = chapter > 0 && st.lastKisses <= 1;
   return {
     ...c,
@@ -71,6 +74,7 @@ export function regularCustomer(reg: Regular, st: RegularState, chapter: number,
     name: reg.name,
     age: reg.age,
     title: ch.title,
+    pay: c.pay * (reg.pays ?? 1),
     wish: wentBadly && ch.wishBad ? ch.wishBad : ch.wish,
     scars: st.scars.map((s) => ({ ...s })),
     regular: { id: reg.id, chapter, of: reg.chapters.length },
