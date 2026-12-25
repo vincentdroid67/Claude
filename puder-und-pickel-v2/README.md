@@ -110,6 +110,8 @@ Neuer Text? Dann die englische Fassung in `src/data/en.ts` eintragen. Fehlt sie,
 
 **Neues App-Icon:** Nur die Bilder in `public/` tauschen. `vite.config.ts` hängt an jede Bild-Adresse einen Fingerabdruck.
 Daran merkt das Handy, dass es ein neues Icon gibt.
+Die Zeichnung steckt in `icon.svg`. Dort sind die Linien dicker (22 statt 16,5), damit man sie auch im Browser-Tab sieht.
+In `icon-maskable-512.png` geht der Hintergrund bis zum Rand. Der Kopf bleibt im sicheren Kreis in der Mitte.
 
 | Ordner | Inhalt |
 | --- | --- |
