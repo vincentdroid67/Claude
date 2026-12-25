@@ -16,7 +16,7 @@ Version 2 baut auf Version 1 auf. **Version 1 bleibt** im Ordner `puder-und-pick
 2. **Pickel ausdrücken:** Tippe auf einen Pickel. Halte dann den Finger auf dem Glas.
    Bleib im grünen Bereich. Zu fest tut weh und blutet. Mit zwei Fingern kneifen geht auch.
    Hängt ein Popel aus der Nase? Pack ihn am Ende und zieh ganz langsam.
-3. **Sauber machen:** „Abwischen“ nimmt Eiter und Blut vom Gesicht. „Spiegel“ putzt das Glas.
+3. **Sauber machen:** „Abwischen“ putzt nur die Haut. „Spiegel“ putzt nur das Glas.
 4. **Zähne, Ohren und Füße:** Manche Kundinnen kommen mit ekligen Zähnen, einem verstopften Ohr oder Käsefüßen.
    Dann putzt du, bis alles sauber ist.
 5. **Schminken:** Produkt wählen, Farbe wählen, mit dem Finger malen.

@@ -621,7 +621,7 @@ export function drawSkin(ctx: CanvasRenderingContext2D, g: FaceGeo): void {
   // natural cheek colour
   for (const c of g.cheeks) {
     const gr = ctx.createRadialGradient(c.x, c.y, 2, c.x, c.y, c.r * 1.25);
-    gr.addColorStop(0, rgba(s.blush, 0.32));
+    gr.addColorStop(0, rgba(s.blush, 0.2));
     gr.addColorStop(1, rgba(s.blush, 0));
     ctx.fillStyle = gr;
     ctx.fillRect(c.x - 50, c.y - 50, 100, 100);

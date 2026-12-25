@@ -127,7 +127,9 @@ Von dreckig und eklig zu schön: Der Weg dahin ist das Spiel.
 | Weiße Zähne | Sie funkeln, dann schließt sich der Mund zum Lächeln | Das ist die Belohnung, auch auf dem Foto |
 | Mundspalt | Liegt immer über Lippenstift und Gloss | Sonst sehen die Lippen aus wie ein Fleck |
 | Kontur | Fünf dunkle Brauntöne, weicher Rand vom Pinsel | Sie ist ein Schatten, kein Rouge |
-| Taschentuch | Nimmt Eiter und Blut mit und wird selbst dreckig | Man sieht, dass es wirkt |
+| Rouge und Bronzer | Der Ton richtet sich nach der Haut. Ein Strich reicht, dann sieht man ihn. Ganz zudecken kann er die Haut nie | In der Dose sieht jede Farbe gut aus. Auf der Haut darf sie nicht verschwinden |
+| Taschentuch | Nimmt Eiter und Blut mit und wird selbst dreckig. Es putzt nur die Haut | Man sieht, dass es wirkt |
+| Spritzer am Spiegel | Werfen einen Schatten auf das Gesicht. Weg gehen sie nur mit dem Lappen | So sieht man: Das klebt am Glas, nicht auf der Haut. Blut bleibt darum immer auf der Haut |
 
 Der Mund ist beim Zahnarzt-Schritt ganz nah. Darum wird er scharf gezeichnet und zwischengespeichert:
 Neu gemalt wird nur, was sich geändert hat.

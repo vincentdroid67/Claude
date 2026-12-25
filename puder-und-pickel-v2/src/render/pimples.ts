@@ -487,7 +487,8 @@ export class PimpleSim {
     } else {
       this.goo.spurt(p.x, p.y, 'pus', 13, 1, 0.55);
     }
-    if (p.blood) this.goo.spurt(p.x, p.y, 'blood', p.kind === 'riesig' ? 9 : p.kind === 'beule' ? 6 : 4, 0.7, 0.5);
+    // blood stays on the skin, so it goes when the face is wiped
+    if (p.blood) this.goo.spurt(p.x, p.y, 'blood', p.kind === 'riesig' ? 9 : p.kind === 'beule' ? 6 : 4, 0.7, 0);
     this.spill(p);
     this.active = null;
     this.pressure = Math.min(this.pressure, 0.5);
@@ -509,7 +510,7 @@ export class PimpleSim {
     for (let i = 0; i < DOTS[p.kind]; i++) {
       const a = r() * Math.PI * 2;
       const d = p.size * (1.3 + r() * 1.9);
-      p.dots.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, r: 0.5 + r() * r() * 2, kind: p.blood && r() < 0.3 ? 'blood' : pusOf(p.kind) });
+      p.dots.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, r: 0.5 + r() * r() * 2, kind: p.blood && r() < 0.45 ? 'blood' : pusOf(p.kind) });
     }
   }
 

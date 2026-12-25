@@ -179,7 +179,7 @@ export function checkReq(req: Req, a: Analysis): ReqResult {
       if (Math.max(...a.eyes.coverage) > 0.2 && a.eyes.family && LOUD_EYES.includes(a.eyes.family)) problems.push('Augen zu kräftig');
       if (a.glitter > 0 || a.gems > 0) problems.push('Kein Glitzer');
       if (a.lashes > 0) problems.push('Keine falschen Wimpern');
-      if (Math.max(...a.cheeks.coverage) > 0.9) problems.push('Weniger Rouge');
+      if (Math.max(...a.cheeks.coverage) > 0.95) problems.push('Weniger Rouge');
       if (Math.max(...a.liner.wing) > 0.35) problems.push('Kein Schwung');
       return res(1 - problems.length * 0.5, problems[0] ?? null);
     }

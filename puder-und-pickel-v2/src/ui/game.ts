@@ -27,6 +27,7 @@ import { checkReq, evaluate, EMPTY_ANALYSIS, type Analysis, type SkinStats, type
 import { JAR, JAR_PRICE, ML, jarsFilled } from '../game/jar';
 import { TREATMENTS, isTreatment, reqLabel, type Treatment } from '../game/orders';
 import { doorOn, feastOn, openDoor, openedDoors, viewOn, waitingDoors } from '../game/season';
+import { isPowder, powderTone } from '../game/powder';
 import { squeezeFace } from '../game/squeeze';
 import { nightShift } from '../game/monsters';
 import { starsFor } from '../game/stars';
@@ -1016,7 +1017,15 @@ export class Game {
     if (open.some(isSpot)) return tr(this.stats.popped ? 'Tippe auf den nächsten Pickel.' : 'Tippe auf einen Pickel.');
     if (open.length) return tr('Tippe auf die Nase.');
     if (this.squeeze) return tr('Alles leer! Die Nächste wartet schon.');
-    return this.openTreatment() ? this.todo() : tr('Geschafft! Jetzt noch sauber wischen.');
+    if (this.openTreatment()) return this.todo();
+    if (this.stage.pimples?.sticky) return tr('Geschafft! Jetzt noch sauber wischen.');
+    return tr(this.glassNext ? 'Die Haut ist sauber. Jetzt putz den Spiegel!' : 'Alles sauber! Weiter geht es.');
+  }
+
+  /** The skin is wiped, but it still sticks to the glass in front of it. Helga likes it that way. */
+  private get glassNext(): boolean {
+    const { pimples, goo } = this.stage;
+    return pimples?.left === 0 && !pimples.sticky && !this.squeeze && !this.lovesGoo() && goo.coverage() > 0.02;
   }
 
   /** What is left to do on the skin, in one short line. */
@@ -1034,9 +1043,10 @@ export class Game {
     if (!sim) return;
     clear(this.tableUi);
     const wish = this.openTreatment();
+    const next = wish ? TREATMENTS[wish] : this.glassNext ? 'cloth' : null;
     const tool = (id: SkinTool, icon: string, label: Text, done = false) =>
       button([h('span', { class: 'tool-art', html: icon }), h('span', { class: 'tool-label' }, tr(label))], () => this.setSkinTool(id), {
-        class: `tool${this.skinTool === id ? ' on' : ''}${wish && TREATMENTS[wish] === id ? ' wanted' : ''}`,
+        class: `tool${this.skinTool === id ? ' on' : ''}${next === id ? ' wanted' : ''}`,
         'aria-pressed': String(this.skinTool === id),
         disabled: done,
       });
@@ -1813,6 +1823,8 @@ export class Game {
     // the stencil has a shape, not a colour
     if (p.kind === 'stencil') return shade.family;
     if (shade.family === 'stern') return STAR + shade.hex;
+    const skin = this.cur?.look.skin.base;
+    if (skin && isPowder(p.kind)) return powderTone(skin, p.kind, shade);
     return shade.family === 'regenbogen' ? RAINBOW : shade.hex;
   }
 
@@ -2383,6 +2395,10 @@ export class Game {
         sim.release();
         this.steaming = null;
         this.stage.invalidate();
+        if (sim.left === 0 && (this.skinTool === 'tissue' || this.skinTool === 'cloth')) {
+          this.hint(this.nextHint());
+          this.renderSkinTable();
+        }
       } else if (sim.active?.grip) {
         if (id === this.gripId) sim.release();
       } else if (this.pointers.size === 1 && sim.pinchTarget !== null) {
@@ -2426,10 +2442,7 @@ export class Game {
         sfx.sfxSlime();
         buzz(8, 120);
       }
-      const r = Math.max(24, TISSUE * 1.2 * this.stage.scale());
-      // splashes on the glass look like they are on the face: they go with it. Only Helga wants to keep them
-      if (!this.lovesGoo()) this.stage.goo.wipe(from[0], from[1], pt.x, pt.y, r);
-      this.cursor = { x: pt.x, y: pt.y, r, kind: 'tissue' };
+      this.cursor = { x: pt.x, y: pt.y, r: Math.max(24, TISSUE * 1.2 * this.stage.scale()), kind: 'tissue' };
     } else if (tool === 'cloth') {
       this.stage.goo.wipe(from[0], from[1], pt.x, pt.y, 28);
       this.stage.steam.wipe(from[0], from[1], pt.x, pt.y, 28);

@@ -1,11 +1,12 @@
 // Make-up layers: painting with the finger, erasing, undo, and measuring what is on the face.
 
-import { BRUSHES, LAYER_BLEND, LAYER_ORDER, PRODUCTS, type Kind, type LayerId } from '../data/catalog';
+import { BRUSHES, LAYER_ALPHA, LAYER_BLEND, LAYER_ORDER, PRODUCTS, type Kind, type LayerId, type Shade } from '../data/catalog';
 import { drawMouthOnTop, px, setBrow, type FaceGeo } from './face';
 import { isBrowType, type BrowType } from '../data/brows';
 import type { Pimple } from './pimples';
 import { deltaE, hexToRgb, rgba, type RGB } from '../game/color';
 import type { Analysis } from '../game/evaluate';
+import { powderTone } from '../game/powder';
 import { makeRng } from '../game/rng';
 import type { Scar } from '../game/save';
 import { GlossShine, PearlShimmer, type Box } from './shine';
@@ -360,7 +361,7 @@ export class PaintLayers {
       else if (id === 'gloss') this.drawGloss(ctx, layer);
       else {
         ctx.globalCompositeOperation = LAYER_BLEND[id];
-        ctx.globalAlpha = id === 'foundation' ? 0.92 : 1;
+        ctx.globalAlpha = LAYER_ALPHA[id] ?? 1;
         ctx.drawImage(layer, 0, 0, W, H);
       }
       ctx.restore();
@@ -546,14 +547,14 @@ export class PaintLayers {
     return w > 0 ? [r / w, g / w, b / w] : null;
   }
 
-  private family(kind: Kind, color: RGB | null): string | null {
+  private family(kind: Kind, color: RGB | null, tone = (s: Shade): string => s.hex): string | null {
     if (!color) return null;
     let best: string | null = null;
     let bd = Infinity;
     for (const p of PRODUCTS) {
       if (p.kind !== kind) continue;
       for (const s of p.shades) {
-        const d = deltaE(color, hexToRgb(s.hex));
+        const d = deltaE(color, hexToRgb(tone(s)));
         if (d < bd) {
           bd = d;
           best = s.family;
@@ -618,8 +619,8 @@ export class PaintLayers {
       mascara: [...this.mascara] as [number, number],
       lashes: this.lashes.filter(Boolean).length,
       cheeks: {
-        coverage: [this.coverage(blush, 'cheekL', 40), this.coverage(blush, 'cheekR', 40)],
-        family: this.family('blush', this.avgColor(blush, ['cheekL', 'cheekR'])),
+        coverage: [this.coverage(blush, 'cheekL', 130), this.coverage(blush, 'cheekR', 130)],
+        family: this.family('blush', this.avgColor(blush, ['cheekL', 'cheekR']), (s) => powderTone(skinBase, 'blush', s)),
       },
       foundation: {
         coverage: this.coverage(found, 'face', 90),
