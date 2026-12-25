@@ -305,8 +305,9 @@ export function withTeeth(day: number, customers: Customer[], seedBase: number):
   if (day < 2) return customers;
   const r = makeRng((seedBase * 211 + day * 4003) >>> 0);
   const able = shuffle(r, customers.map((_, i) => i)).filter((i) => customers[i].trait !== 'eilig' && !customers[i].look.smile && dirtyTeeth(customers[i]).pimples.length > 0);
-  // if possible somebody without a long list
-  able.sort((a, b) => Number(customers[a].reqs.length > 5) - Number(customers[b].reqs.length > 5));
+  // if possible somebody without a long list, and never before everybody else when her back is bad too
+  const full = (c: Customer) => (c.reqs.length > 5 ? 1 : 0) + (c.back ? 2 : 0);
+  able.sort((a, b) => full(customers[a]) - full(customers[b]));
   const chosen = able.slice(0, chance(r, 0.35) ? 2 : 1);
   return customers.map((c, i) => (chosen.includes(i) ? dirtyTeeth(c) : c));
 }
@@ -318,11 +319,11 @@ export function dirtyEar(c: Customer): Customer {
   return { ...c, ear: true, reqs: [...c.reqs, { kind: 'ear' }], pay: c.pay + EAR_PAY };
 }
 
-/** From day 2 on somebody with a blocked ear comes on most days. Never in a hurry, not together with the teeth, and a headscarf stays on. */
+/** From day 2 on somebody with a blocked ear comes on most days. Never in a hurry, not together with the teeth or a bad back, and a headscarf stays on. */
 export function withEar(day: number, customers: Customer[], seedBase: number): Customer[] {
   if (day < 2) return customers;
   const r = makeRng((seedBase * 419 + day * 6007) >>> 0);
-  const able = shuffle(r, customers.map((_, i) => i)).filter((i) => customers[i].trait !== 'eilig' && !customers[i].ear && !customers[i].look.smile && customers[i].look.hair !== 'kopftuch');
+  const able = shuffle(r, customers.map((_, i) => i)).filter((i) => customers[i].trait !== 'eilig' && !customers[i].ear && !customers[i].back && !customers[i].look.smile && customers[i].look.hair !== 'kopftuch');
   if (!able.length || (day > 2 && chance(r, 0.2))) return customers;
   able.sort((a, b) => Number(customers[a].reqs.length > 5) - Number(customers[b].reqs.length > 5));
   return customers.map((c, i) => (i === able[0] ? dirtyEar(c) : c));
@@ -380,10 +381,10 @@ export type Guests = Pick<NonNullable<SaveData['plan']>, 'botch' | 'back'>;
 
 /** Everything that is wrong with the customers of a day, besides the pimples they came with. */
 export function withTroubles(day: number, customers: Customer[], owned: readonly string[], seedBase: number, stars: number, { botch, back }: Guests = {}): Customer[] {
-  const dirty = withEar(day, withGross(day, withTeeth(day, customers, seedBase), seedBase), seedBase);
-  // a back takes long: on such a day nobody else needs new feet
-  const bare = back ? withBack(day, dirty, seedBase) : dirty;
-  const all = bare === dirty ? withFeet(day, dirty, seedBase, stars) : bare;
+  // a back takes long: the others get the teeth and the ear, and on such a day nobody needs new feet
+  const bare = back ? withBack(day, customers, seedBase) : customers;
+  const dirty = withEar(day, withGross(day, withTeeth(day, bare, seedBase), seedBase), seedBase);
+  const all = bare === customers ? withFeet(day, dirty, seedBase, stars) : dirty;
   return withBotch(day, withStars(stars, all, owned, seedBase * 523 + day * 8011), seedBase, botch);
 }
 

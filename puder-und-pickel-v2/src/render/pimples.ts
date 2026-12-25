@@ -639,8 +639,8 @@ export class PimpleSim {
 
   // ------------------------------------------------------------------ drawing
 
-  /** Draws scars and pimples in face space (under the make-up). `head`: nothing runs over its edge. */
-  draw(ctx: CanvasRenderingContext2D, skinBase: string, markers: boolean, head: Path2D): void {
+  /** Draws scars and pimples in face space (under the make-up). `head`: nothing runs over its edge. Null: all of it is cut out already, that is faster. */
+  draw(ctx: CanvasRenderingContext2D, skinBase: string, markers: boolean, head: Path2D | null): void {
     for (const s of this.scars) drawScar(ctx, s, skinBase);
     for (const p of this.pimples) {
       if (p.popped) this.drawPopped(ctx, p, skinBase, head);
@@ -706,11 +706,11 @@ export class PimpleSim {
     }
   }
 
-  private drawRipe(ctx: CanvasRenderingContext2D, p: Pimple, skin: string, pressure: number, markers: boolean, head: Path2D): void {
+  private drawRipe(ctx: CanvasRenderingContext2D, p: Pimple, skin: string, pressure: number, markers: boolean, head: Path2D | null): void {
     const s = p.size;
     if (p.kind === 'vulkan') {
       ctx.save();
-      ctx.clip(head);
+      if (head) ctx.clip(head);
       drawGiant(ctx, { x: p.x, y: p.y, size: s, progress: p.progress, pressure }, skin, this.calm ? 0 : this.t);
       ctx.restore();
       return;
@@ -720,7 +720,7 @@ export class PimpleSim {
     const haloColor = p.kind === 'zyste' ? '#8E2F4A' : p.kind === 'sieb' ? '#A8283C' : '#C8363A';
     // only on the skin: the wall next to her cheek does not get red
     ctx.save();
-    ctx.clip(head);
+    if (head) ctx.clip(head);
     const halo = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, s * 2.8 * swell);
     halo.addColorStop(0, rgba(haloColor, red + pressure * 0.25));
     halo.addColorStop(1, rgba(haloColor, 0));
@@ -926,11 +926,11 @@ export class PimpleSim {
     ctx.stroke();
   }
 
-  private drawPopped(ctx: CanvasRenderingContext2D, p: Pimple, skin: string, head: Path2D): void {
+  private drawPopped(ctx: CanvasRenderingContext2D, p: Pimple, skin: string, head: Path2D | null): void {
     const s = p.size;
     // only on the skin: no drops hang in the air next to the cheek
     ctx.save();
-    ctx.clip(head);
+    if (head) ctx.clip(head);
     if (p.redness > 0.01) {
       const halo = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, s * (2 + p.redness * 1.5));
       halo.addColorStop(0, rgba('#C23535', 0.35 + p.redness * 0.45));

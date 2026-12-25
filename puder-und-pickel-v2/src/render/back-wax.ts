@@ -1,7 +1,7 @@
 // The fur on a back, and the warm wax that takes it off: lay a strip on it, rub, rip.
 
 import { plate, type Box } from './closeup';
-import { blob, crease } from './foot-art';
+import { blob, crease, lazy } from './foot-art';
 import { circle, clamp, ellipse, lerp, smoothClosed, smoothOpen, type Pt } from './geom';
 import { px, type Look } from './face';
 import { HeldUp } from './leftovers';
@@ -29,6 +29,26 @@ const Q = 3.5;
 const SHAPE: Pt[] = [[-55, -28], [-50, -33], [0, -31], [50, -33], [55, -28], [53, 0], [55, 28], [50, 33], [0, 31.4], [-50, 33], [-55, 28], [-53.4, 0]];
 const CLOTH = '#F4ECDD';
 const WAX = { base: '#DE9A35', light: '#F8D07A', dark: '#9C5F14' };
+
+/** The threads of the cloth around (0, 0), painted once: so many lines take too long for every picture. */
+const THREADS: Box = { x: -58, y: -36, w: 116, h: 72 };
+const weave = lazy(() => {
+  const { x, y, w, h } = THREADS;
+  const ctx = plate(THREADS, 6);
+  ctx.lineWidth = 0.4;
+  ctx.strokeStyle = 'rgba(255,252,240,0.4)';
+  ctx.beginPath();
+  for (let i = 2; i < w; i += 2.6) {
+    ctx.moveTo(x + i, y);
+    ctx.lineTo(x + i, y + h);
+  }
+  for (let i = 2; i < h; i += 2.6) {
+    ctx.moveTo(x, y + i);
+    ctx.lineTo(x + w, y + i);
+  }
+  ctx.stroke();
+  return ctx.canvas;
+});
 
 export type Pulled = 'zieht' | 'ratsch' | 'ab';
 
@@ -172,19 +192,7 @@ export class FurPatch {
     ctx.save();
     ctx.clip(this.path);
     for (const [dx, dy, rx, ry] of [[-26, -8, 30, 20], [16, 9, 36, 18], [34, -12, 20, 15], [-8, 14, 26, 12]]) blob(ctx, x + dx, y + dy, rx, ry, WAX.dark, 0.16 + k * 0.3);
-    // woven
-    ctx.lineWidth = 0.4;
-    ctx.strokeStyle = 'rgba(255,252,240,0.4)';
-    ctx.beginPath();
-    for (let i = -56; i <= 56; i += 2.6) {
-      ctx.moveTo(x + i, y - 36);
-      ctx.lineTo(x + i, y + 36);
-    }
-    for (let i = -34; i <= 34; i += 2.6) {
-      ctx.moveTo(x - 58, y + i);
-      ctx.lineTo(x + 58, y + i);
-    }
-    ctx.stroke();
+    ctx.drawImage(weave(), x + THREADS.x, y + THREADS.y, THREADS.w, THREADS.h);
     // it is not flat yet
     if (k < 1) for (const [dx, bend] of [[-32, 5], [-9, -4], [17, 5], [38, -4]]) crease(ctx, [[x + dx, y - 32], [x + dx + bend, y], [x + dx, y + 32]], 3.4 * (1 - k), '#7A5A34', 0.45);
     ctx.restore();

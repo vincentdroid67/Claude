@@ -79,7 +79,7 @@ describe('who has such a back', () => {
         found += hers.length;
         for (const c of hers) {
           expect(c.age).toBeGreaterThanOrEqual(18);
-          expect(['eilig', 'haertefall']).not.toContain(c.trait);
+          expect(['eilig', 'haertefall', 'waehlerisch']).not.toContain(c.trait);
           expect(c.feet).toBeUndefined();
           expect(c.reqs.filter((q) => q.kind === 'back')).toHaveLength(1);
         }
@@ -97,22 +97,43 @@ describe('who has such a back', () => {
       }
   });
 
+  it('leaves the ear and the teeth to the others, so that one of them does not get everything', () => {
+    let teeth = 0;
+    for (let base = 1; base <= 30; base++)
+      for (let day = BACK_DAY; day < BACK_DAY + 12; day++) {
+        const list = dayOf(day, base, true);
+        const hers = list.find((c) => c.back);
+        if (!hers) continue;
+        expect(hers.ear).toBeUndefined();
+        teeth += list.filter((c) => c !== hers && c.look.smile).length;
+        // dirty teeth as well only when nobody else can have them
+        if (hers.look.smile) expect(list.filter((c) => c !== hers && !c.look.smile && c.trait !== 'eilig')).toEqual([]);
+      }
+    // the day is not empty because of that
+    expect(teeth / 360).toBeGreaterThan(0.85);
+  });
+
   it('leaves the day alone when it is not the day for it', () => {
     expect(dayOf(9, 5, false)).toEqual(withTroubles(9, generateDay(9, STARTER_PRODUCTS, 5, [], 2), STARTER_PRODUCTS, 5, 2));
   });
 
-  it('is never a child, a regular or somebody in a hurry', () => {
+  it('is never a child, a regular, somebody in a hurry or somebody who wants too much already', () => {
     const three = generateDay(6, STARTER_PRODUCTS, 3).map((c) => ({ ...c, age: 30, trait: undefined }));
     const only = (change: Partial<Customer>) => withBack(6, three.map((c, i) => (i === 1 ? c : { ...c, ...change })), 3).map((c) => !!c.back);
     expect(only({ age: 17 })).toEqual([false, true, false]);
     expect(only({ regular: { id: 'lena', chapter: 0, of: 4 } })).toEqual([false, true, false]);
     expect(only({ trait: 'eilig' })).toEqual([false, true, false]);
     expect(only({ trait: 'haertefall' })).toEqual([false, true, false]);
+    expect(only({ trait: 'waehlerisch' })).toEqual([false, true, false]);
     expect(only({ feet: true })).toEqual([false, true, false]);
     // somebody with dirty teeth only when nobody else is free
     expect(only({ ear: true })).toEqual([false, true, false]);
-    const none = three.map((c) => ({ ...c, age: 15 }));
-    expect(withBack(6, none, 3)).toBe(none);
+    // and when all three are like that, nobody
+    const nobody: Partial<Customer>[] = [{ age: 17 }, { regular: { id: 'lena', chapter: 0, of: 4 } }, { trait: 'eilig' }, { trait: 'haertefall' }, { trait: 'waehlerisch' }, { feet: true }];
+    for (const change of nobody) {
+      const all = three.map((c) => ({ ...c, ...change }));
+      expect(withBack(6, all, 3)).toBe(all);
+    }
   });
 
   it('pays for it', () => {

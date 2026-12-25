@@ -58,7 +58,9 @@ export function badBack(c: Customer): Customer {
   return { ...c, back: true, reqs: [...c.reqs, { kind: 'back' }], pay: c.pay + BACK_PAY };
 }
 
-const able = (c: Customer): boolean => c.age >= ADULT && !c.regular && !c.feet && c.trait !== 'eilig' && c.trait !== 'haertefall';
+/** They have no time for it, or a long list already. */
+const NO_ROOM: readonly Customer['trait'][] = ['eilig', 'haertefall', 'waehlerisch'];
+const able = (c: Customer): boolean => c.age >= ADULT && !c.regular && !c.feet && !(c.trait && NO_ROOM.includes(c.trait));
 
 /** One customer of the day has such a back. When nobody can, the same list comes back. Own dice, so everybody else stays the same. */
 export function withBack(day: number, customers: Customer[], seedBase: number): Customer[] {

@@ -383,7 +383,10 @@ export class Back {
       tattoo.draw(ctx, luminance(skin) < 0.35 ? '#C9B4FF' : '#5B3FA0', this.dry);
       ctx.restore();
     }
-    sim.draw(ctx, skin, !this.furLeft && this.smallLeft > 0 && this.smallLeft <= RINGS, BODY());
+    ctx.save();
+    ctx.clip(BODY());
+    sim.draw(ctx, skin, !this.furLeft && this.smallLeft > 0 && this.smallLeft <= RINGS, null);
+    ctx.restore();
     for (const p of this.patches) p.draw(ctx);
     sim.drawOver(ctx);
     this.goo.drawFace(ctx);
