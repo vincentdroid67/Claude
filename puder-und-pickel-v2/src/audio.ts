@@ -244,6 +244,20 @@ export function sfxStar(): void {
   noiseBurst(c, t + 0.24, { type: 'highpass', freq: 6000, q: 0.7, peak: 0.08, attack: 0.005, decay: 0.7 });
 }
 
+/** A neon letter buzzes, and flickers on or out. */
+export function sfxNeon(out: boolean): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime + (out ? 0.45 : 0.1);
+  const flicker = out ? [[0, 0.3], [0.42, 0.07], [0.62, 0.2], [0.95, 0.05]] : [[0, 0.05], [0.18, 0.08], [0.38, 0.9]];
+  for (const [at, len] of flicker) {
+    tone(c, t + at, 100, { type: 'sawtooth', peak: 0.06, attack: 0.004, decay: len });
+    tone(c, t + at, 200, { type: 'square', peak: 0.025, attack: 0.004, decay: len });
+    noiseBurst(c, t + at, { type: 'highpass', freq: 5200, q: 0.8, peak: 0.12, attack: 0.001, decay: 0.03 });
+  }
+  if (out) noiseBurst(c, t + 1.06, { type: 'bandpass', freq: 2600, q: 1.2, peak: 0.3, attack: 0.001, decay: 0.14, sweepTo: 500 });
+}
+
 /** Hoo, hoo-hoo: the night shift begins. */
 export function sfxOwl(): void {
   const c = ready();

@@ -9,6 +9,7 @@ import type { FeastId } from './season';
 import { starsFor } from './stars';
 import type { View } from '../render/window';
 import { NIGHT } from '../data/monsters';
+import { PETRA_PAGES, PETRA_POINTS } from '../data/petra';
 import { phoneLanguage, type Lang } from '../i18n';
 
 export interface Photo {
@@ -73,6 +74,7 @@ export const COUNTER_KEYS = [
   'fuesse',
   'huehneraugen',
   'kaese',
+  'pfusch',
 ] as const;
 export type CounterKey = (typeof COUNTER_KEYS)[number];
 export type Counters = Record<CounterKey, number>;
@@ -129,14 +131,16 @@ export interface SaveData {
   settings: { sound: boolean; vibration: boolean; lang: Lang };
   decor: { owned: string[]; wall: string; table: string; bulbs: string; items: string[] };
   regulars: Record<string, RegularState>;
-  /** Which regulars come today and which feast it is, fixed when the day begins. */
-  plan: { day: number; visits: { id: string; chapter: number; slot: number }[]; feast?: FeastId } | null;
+  /** Which regulars come today, which feast it is and who botched a face, fixed when the day begins. */
+  plan: { day: number; visits: { id: string; chapter: number; slot: number }[]; feast?: FeastId; botch?: 'petra' | 'selbst' } | null;
   quests: { day: number; list: Quest[]; bonus: boolean };
   stickers: string[];
   /** faces you built yourself, newest first */
   faces: FaceDesign[];
   /** doors of the advent calendar, for one year */
   advent: { year: number; opened: number[] };
+  /** Botch-Petra across the street: the points she has lost, and how many pages about her you have read */
+  petra: { lost: number; read: number };
 }
 
 export const SAVE_KEY = 'puder-und-pickel:v2';
@@ -177,6 +181,7 @@ export function defaultSave(seedBase = Math.floor(Math.random() * 1e9), lang: La
     stickers: [],
     faces: [],
     advent: { year: 0, opened: [] },
+    petra: { lost: 0, read: 0 },
   };
 }
 
@@ -293,6 +298,7 @@ export function normalize(raw: unknown): SaveData {
   }
   const plan = obj(r.plan);
   const quests = obj(r.quests);
+  const petra = obj(r.petra);
   return {
     v: 2,
     day: Math.max(1, Math.floor(num(r.day, 1))),
@@ -329,6 +335,7 @@ export function normalize(raw: unknown): SaveData {
               .filter((v) => typeof v.id === 'string' && typeof v.chapter === 'number')
               .map((v) => ({ id: v.id as string, chapter: v.chapter as number, slot: typeof v.slot === 'number' && v.slot >= 0 && v.slot <= 2 ? Math.round(v.slot) : 1 })),
             ...(OCCASIONS.some((o) => o.feast && o.feast === plan.feast) ? { feast: plan.feast as FeastId } : {}),
+            ...(plan.botch === 'petra' || plan.botch === 'selbst' ? { botch: plan.botch } : {}),
           }
         : null,
     quests: {
@@ -346,6 +353,7 @@ export function normalize(raw: unknown): SaveData {
     stickers: strings(r.stickers),
     faces: faceList(r.faces),
     advent: adventState(r.advent),
+    petra: { lost: upTo(petra.lost, PETRA_POINTS), read: upTo(petra.read, PETRA_PAGES.length) },
   };
 }
 

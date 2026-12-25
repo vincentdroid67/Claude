@@ -7,6 +7,7 @@ import type { Photo } from '../game/save';
 import { language, tr } from '../i18n';
 import { kissSvg, starSvg } from './art';
 import { button, h } from './dom';
+import { newsCard, newspaper } from './paper';
 
 function progress(stars: number, kisses: number): string {
   if (stars >= MAX_STARS) return tr('Alle 5 Sterne! Mehr gibt es nicht.');
@@ -61,31 +62,14 @@ export function starSheet(stars: number, kisses: number): HTMLElement {
 }
 
 /** On the mirror: the newspaper writes about your salon. */
-export function starPaper(n: number, day: number, photo: Photo | undefined): HTMLElement {
-  return h(
-    'div',
-    { class: 'paper-cut' },
-    h('span', { class: 'tape-strip', 'aria-hidden': 'true' }),
-    h(
-      'article',
-      { class: 'paper' },
-      h('p', { class: 'paper-head' }, h('b', {}, tr('Pickel-Post')), h('span', {}, tr('Tag {n}', { n: day }))),
-      h('h2', { class: 'paper-title' }, tr(STARS[n - 1].headline)),
-      h('div', { class: 'paper-body' }, photo ? h('span', { class: 'paper-photo' }, h('img', { src: photo.img, alt: '' })) : null, h('span', { class: 'paper-lines', 'aria-hidden': 'true' })),
-    ),
-  );
-}
+export const starPaper = (n: number, day: number, photo: Photo | undefined): HTMLElement => newspaper(day, tr(STARS[n - 1].headline), photo?.img);
 
 /** On the table: what is new in the salon now. */
 export function starNews(n: number): HTMLElement {
   const info = STARS[n - 1];
-  const line = (bold: string, text: string) => h('p', {}, h('b', {}, bold), ' ', text);
-  return h(
-    'div',
-    { class: 'quests star-news' },
-    h('p', { class: 'quests-head' }, h('span', {}, tr('Neu in deinem Salon'))),
-    line(`${tr(info.title)}.`, tr(info.text)),
-    line(tr('Im Laden:'), tr(DECOR.find((d) => d.stars === n)!.name)),
-    line(tr('Alle zahlen {n} mehr.', { n: more() }), tr('Dafür sind sie schwieriger.')),
-  );
+  return newsCard(tr('Neu in deinem Salon'), [
+    [`${tr(info.title)}.`, tr(info.text)],
+    [tr('Im Laden:'), tr(DECOR.find((d) => d.stars === n)!.name)],
+    [tr('Alle zahlen {n} mehr.', { n: more() }), tr('Dafür sind sie schwieriger.')],
+  ]);
 }

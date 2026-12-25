@@ -52,6 +52,7 @@ export const QUESTS: QuestDef[] = [
   { id: 'schmalz', key: 'schmalz', reward: 10, text: (n) => tr('Hol {n} Klumpen Ohrenschmalz raus.', { n }), target: (c) => (c.customers.some((x) => x.ear) ? 5 : null) },
   { id: 'fuss', key: 'fuesse', reward: 15, text: () => tr('Mach eklige Füße wieder schön.'), target: (c) => (c.customers.some((x) => x.feet) ? 1 : null) },
   { id: 'kaese', key: 'kaese', reward: 10, text: (n) => tr('Hol {n} Stück Käse zwischen den Zehen raus.', { n }), target: (c) => (c.customers.some((x) => x.feet) ? 4 : null) },
+  { id: 'pfusch', key: 'pfusch', reward: 15, text: () => tr('Wisch einer Kundin den Pfusch ab.'), target: (c) => (c.customers.some((x) => x.botched) ? 1 : null) },
   { id: 'geld', key: 'earned', reward: 15, text: (n) => tr('Verdien heute {n} €.', { n }), target: (c) => Math.round(Math.min(120, 50 + c.day * 7) / 10) * 10 },
   { id: 'stamm', key: 'regulars', reward: 10, text: () => tr('Schmink deine Stammkundin.'), target: (c) => (c.customers.some((x) => x.regular) ? 1 : null) },
   { id: 'fest', key: 'feasts', reward: 15, text: () => tr('Mach deinen Fest-Gast hübsch.'), target: (c) => (c.customers.some((x) => x.feast) ? 1 : null) },

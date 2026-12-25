@@ -5,6 +5,7 @@ import type { Decor } from '../data/decor';
 import type { Glyph } from '../game/stickers';
 import { darken, lighten, mix, rgba } from '../game/color';
 import { browParts, browShape, type BrowType } from '../data/brows';
+import { LETTERS, PETRA_SIGN, TUBES } from '../data/petra';
 
 const INK = '#2A1A24';
 const BRASS = '#B8862B';
@@ -535,6 +536,9 @@ const GLYPHS: Record<Glyph, string> = {
   paper: `<path d="M27 26h40v44c0 5 8 5 8 0V38h-8" fill="#DAD3C4" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M27 26h40v45c0 3 2 5 4 5H33c-4 0-6-2-6-6z" fill="#FBF6EE" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
     <path d="M33 34h28" stroke="${INK}" stroke-width="4.5"/><path d="M49 45h12M49 52h12M33 61h28M33 68h22" stroke="${INK}" stroke-width="2.4" opacity=".55"/>
     <path d="M40 41.5l2.3 4.9 5.300.6-3.9 3.7 1 5.3-4.7-2.6-4.7 2.6 1-5.3-3.9-3.7 5.3-.6z" fill="${BRASS_L}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>`,
+  pad: `<circle cx="50" cy="50" r="25" fill="#FFFDF8" stroke="${INK}" stroke-width="3"/>
+    <path d="M33 47c4-10 15-14 23-9 6 4 1 10-6 11s-14 7-17-2z" fill="#F08A34"/><path d="M44 60c4-6 14-8 21-5 4 2 0 9-7 11s-18 0-14-6z" fill="#EE3D78"/><ellipse cx="62" cy="44" rx="6" ry="4.5" fill="#2C79EA" transform="rotate(-24 62 44)"/><path d="M34 56c2 3 4 5 7 6" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <circle cx="50" cy="50" r="20.5" fill="none" stroke="#C9B8B0" stroke-width="2" stroke-dasharray="3 3.4"/>`,
   sofa: `<path d="M33 74l-2 7M67 74l2 7" stroke="${BRASS_D}" stroke-width="4.5" stroke-linecap="round"/><path d="M29 60c-4-18 0-28 9-30 5-1 7-6 12-6s7 5 12 6c9 2 13 12 9 30z" fill="#C4627A" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
     <path d="M40 34l10 10 10-10M34 44l8 8 8-8 8 8 8-8" fill="none" stroke="#873A50" stroke-width="1.8"/><path d="M31 74V62c0-7 5-8 9-8h20c4 0 9 1 9 8v12z" fill="#DD8799" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
     <path d="M23 75V57c0-8 12-8 12 0v18zM65 75V57c0-8 12-8 12 0v18z" fill="#A54A61" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`,
@@ -701,6 +705,18 @@ export function decorArt(d: Decor): string {
   }
 }
 
+/** Petra's neon sign, 67 x 16. `goesOut`: the letter after the last one that is on is just dying. */
+const petraBoard = (lit: number, goesOut = false): string =>
+  `<rect x=".5" y=".5" width="66" height="15" rx="2.5" fill="#1B1220" stroke="#6E5668" stroke-width=".8"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">${TUBES.map((d, i) => {
+    const on = i < lit || (goesOut && i === lit);
+    return `<g transform="translate(${2.5 + i * 13} 2)"><path d="${d}" stroke="#5A4A58" stroke-width="1.5"/>${on ? `<g class="neon${i === lit ? ' dying' : ''}" style="--i:${i}"><path d="${d}" stroke="#FF3F92" stroke-opacity=".6" stroke-width="4.2"/><path d="${d}" stroke="#FFC3DD" stroke-width="1.5"/></g>` : ''}</g>`;
+  }).join('')}</g>`;
+
+export function petraSvg(lit: number, goesOut = false): string {
+  return `<svg viewBox="0 0 67 16" aria-hidden="true" focusable="false">${petraBoard(lit, goesOut)}</svg>`;
+}
+
 const ITEM_ART: Record<string, string> = {
   pflanze: wrap(`${shadow(50, 22)}
     <path d="M50 64C44 50 30 44 18 46c2 12 14 20 32 18z" fill="#4E9A58"/>
@@ -752,6 +768,8 @@ const ITEM_ART: Record<string, string> = {
       return `<path d="M50 54L${at(0, 40)}L${at(-0.5, 19)}z" fill="#FFD58A"/><path d="M50 54L${at(0, 40)}L${at(0.5, 19)}z" fill="#E8874A"/>`;
     }).join('')}
     <circle cx="50" cy="54" r="9" fill="#FFF3D0" opacity=".7"/>`),
+  [PETRA_SIGN]: wrap(`<path d="M20 22v18M80 10v20" stroke="${INK}" stroke-width="2.5"/><circle cx="20" cy="21" r="3" fill="${BRASS}"/><circle cx="80" cy="9" r="3" fill="${BRASS}"/>
+    <g transform="translate(50 48) rotate(-9) scale(1.42) translate(-33.5 -8)">${petraBoard(LETTERS)}</g>`),
   christbaum: wrap(`${shadow(50, 24)}
     <rect x="45" y="78" width="10" height="10" fill="#5A3A26"/><path d="M36 82h28l-3 10H39z" fill="${CHERRY}"/>
     <path d="M50 40c5 16 16 28 32 38-20 5-44 5-64 0 16-10 27-22 32-38z" fill="#26603D"/>

@@ -4,6 +4,7 @@ import type { HairStyle } from '../render/hair';
 import type { Earrings, Neckline } from '../render/face';
 import type { BandId } from '../render/headband';
 import type { BrowType } from './brows';
+import { PETRA_DAY } from './petra';
 import type { Text } from '../i18n';
 
 export interface Chapter {
@@ -52,6 +53,8 @@ export interface Regular {
   dirtyTeeth?: boolean;
   /** pays so many times as much */
   pays?: number;
+  /** Botch-Petra: comes only when her own salon is closed */
+  rival?: boolean;
 }
 
 export const REGULARS: Regular[] = [
@@ -311,6 +314,20 @@ export const REGULARS: Regular[] = [
       },
     ],
     ending: ['Hiermit bist du Königin. Königin der Pickel!', 'Ab in den Kerker! Nein, Spaß. Fast.'],
+  },
+  {
+    id: 'petra',
+    name: 'Petra',
+    age: 48,
+    about: 'Hatte den Salon gegenüber. Jetzt lernt sie bei dir.',
+    unlockDay: PETRA_DAY,
+    rival: true,
+    seed: 4848,
+    look: { tone: 1, hair: 'locken', hairColor: '#F0D27A', brow: 'schmal', browColor: '#6B4A34', top: '#E0338A', neckline: 'v', earrings: 'creolen', eyeColor: '#5E8C6A' },
+    skin: 0.2,
+    problemSkin: true,
+    chapters: [{ occasion: 'bewerbung', title: 'Bewerbung bei dir', wish: 'Ja, ich bin Petra. Ich suche Arbeit. Geschminkt habe ich mich selbst …' }],
+    ending: ['So geht das also! Wann kann ich anfangen?', 'Naja, das kann ich auch. Darf ich trotzdem bei dir lernen?'],
   },
 ];
 

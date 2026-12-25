@@ -20,6 +20,7 @@ import { PimpleSim } from './pimples';
 import { Goo, fillWith, type Projector } from './goo';
 import { Steam } from './steam';
 import { Care } from './care';
+import { Botch } from './botch';
 import { Dental } from './dental';
 import { Ear } from './ear';
 import { Feet, drawFootSmell } from './foot';
@@ -74,6 +75,8 @@ export class Stage implements Projector {
   pimples: PimpleSim | null = null;
   /** face mask, nose strip, stray brow hairs */
   care: Care | null = null;
+  /** what somebody else did to her face. It comes off before anything else */
+  botch: Botch | null = null;
   /** dirty teeth, for customers who show them */
   teeth: Dental | null = null;
   /** a blocked ear, it has its own close-up */
@@ -216,6 +219,7 @@ export class Stage implements Projector {
     this.paint = null;
     this.pimples = null;
     this.care = null;
+    this.botch = null;
     this.teeth = null;
     this.ear = null;
     this.feet = null;
@@ -244,6 +248,7 @@ export class Stage implements Projector {
     if (!this.customer || !this.geo) return;
     this.pimples = new PimpleSim(this.customer.pimples, this.goo, this.customer.scars, this.calm);
     this.care = new Care(this.geo, this.customer, this.calm);
+    this.botch = this.customer.botched ? new Botch(this.geo, this.customer.botched.kinds) : null;
     this.teeth = this.customer.look.smile ? new Dental(this.geo, this.goo, this.calm) : null;
     this.ear = this.customer.ear ? new Ear(this.geo, this.calm) : null;
     this.feet = this.customer.feet ? new Feet(this.geo, this.calm) : null;
@@ -308,7 +313,7 @@ export class Stage implements Projector {
     const st = canvas(w * dpr, h * dpr);
     const out = st.getContext('2d')!;
     out.scale(dpr, dpr);
-    drawStreet(out, w, h, this.room.view, this.room.night);
+    drawStreet(out, w, h, this.room.view, this.room.night, this.room.petra, this.room.items.includes('aquarium'));
     this.street = st;
     this.weather = new Weather(w, h, this.room.view);
     this.shoal = this.room.items.includes('aquarium') ? new Shoal(w, h) : null;
@@ -435,7 +440,7 @@ export class Stage implements Projector {
       }
     }
     this.onTick?.(dt);
-    if (this.pimples?.busy || this.care?.busy || this.teeth?.busy || this.ear?.busy || this.feet?.busy) animating = true;
+    if (this.pimples?.busy || this.care?.busy || this.botch?.busy || this.teeth?.busy || this.ear?.busy || this.feet?.busy) animating = true;
     if (this.goo.busy) {
       this.goo.update(dt, this);
       animating = true;
@@ -451,7 +456,7 @@ export class Stage implements Projector {
   }
 
   currentExpression(): Expression {
-    const e = this.held ?? this.expr;
+    const e = { ...(this.held ?? this.expr), shut: this.botch?.shut };
     if (this.blinkLeft > 0 && e.eyes === 'open') return { ...e, eyes: 'closed' };
     return e;
   }
@@ -540,8 +545,9 @@ export class Stage implements Projector {
       drawEyes(ctx, g, expr);
       drawBrows(ctx, g, expr);
     }
-    this.pimples?.draw(ctx, g.look.skin.base, this.markers && !this.care?.mask, g.head);
+    this.pimples?.draw(ctx, g.look.skin.base, this.markers && !this.care?.mask && !this.botch?.on, g.head);
     this.care?.draw(ctx, expr.browLift);
+    this.botch?.draw(ctx);
     this.teeth?.draw(ctx);
     this.paint?.composite(ctx, this.clock);
     this.pimples?.drawNose(ctx);
@@ -592,11 +598,12 @@ export class Stage implements Projector {
     drawBack(ctx, g);
     drawSkin(ctx, g);
     this.ear?.drawSmall(ctx, g);
-    const expr = this.paint ? { ...NEUTRAL, eyes: 'open' as const } : NEUTRAL;
+    const expr = { ...NEUTRAL, shut: this.botch?.shut };
     drawEyes(ctx, g, expr);
     drawBrows(ctx, g, expr);
     this.pimples?.draw(ctx, g.look.skin.base, false, g.head);
     this.care?.draw(ctx);
+    this.botch?.draw(ctx);
     this.teeth?.draw(ctx);
     this.paint?.composite(ctx);
     this.pimples?.drawNose(ctx);
@@ -654,10 +661,13 @@ export function quickPortrait(c: Customer, size: number, wall: [string, string] 
     ctx.fill();
   }
   if (slime) fillWith();
-  drawEyes(ctx, g, NEUTRAL);
-  drawBrows(ctx, g, NEUTRAL);
+  const botch = c.botched ? new Botch(g, c.botched.kinds) : null;
+  const expr = { ...NEUTRAL, shut: botch?.shut };
+  drawEyes(ctx, g, expr);
+  drawBrows(ctx, g, expr);
   drawStrays(ctx, c.strays ?? [], c.look.browColor);
-  drawAllLashes(ctx, g, NEUTRAL, [0, 0], '#141012');
+  botch?.draw(ctx);
+  drawAllLashes(ctx, g, expr, [0, 0], '#141012');
   drawHairFront(ctx, g);
   return out;
 }

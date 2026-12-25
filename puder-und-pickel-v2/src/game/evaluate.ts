@@ -40,6 +40,8 @@ export interface Analysis {
   ear: number;
   /** disgusting 0 .. 0.8 clean .. 1 with nail polish */
   feet: number;
+  /** a botched face: all still there 0 .. 1 wiped off */
+  botch: number;
 }
 
 export interface SkinStats {
@@ -81,6 +83,7 @@ export const EMPTY_ANALYSIS: Analysis = {
   teeth: 0,
   ear: 0,
   feet: 0,
+  botch: 0,
 };
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -173,6 +176,8 @@ export function checkReq(req: Req, a: Analysis): ReqResult {
       return res(a.ear, a.ear === 0 ? 'Vergessen' : 'Noch nicht sauber');
     case 'feet':
       return res(a.feet, a.feet === 0 ? 'Vergessen' : a.feet < 0.8 ? 'Noch nicht sauber' : 'Nägel lackieren');
+    case 'botch':
+      return res(a.botch, 'Mit dem Wattepad abreiben');
     case 'subtle': {
       const problems: Text[] = [];
       if (a.lips.coverage > 0.2 && a.lips.family && LOUD_LIPS.includes(a.lips.family)) problems.push('Lippen zu kräftig');

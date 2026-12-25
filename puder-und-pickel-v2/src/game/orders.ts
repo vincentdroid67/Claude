@@ -28,6 +28,7 @@ export type Req =
   | { kind: 'teeth' }
   | { kind: 'ear' }
   | { kind: 'feet' }
+  | { kind: 'botch' }
   | { kind: 'subtle' };
 
 /** Wishes for the skin, before the make-up: what tool each of them needs. */
@@ -83,6 +84,8 @@ export function reqLabel(r: Req): string {
       return tr('Sauberes Ohr');
     case 'feet':
       return tr('Schöne Füße');
+    case 'botch':
+      return tr('Pfusch abwischen');
     case 'subtle':
       return tr('Nicht zu viel');
   }
@@ -132,6 +135,7 @@ export function productsFor(r: Req): string[] {
     case 'teeth': // everything for it comes with the salon
     case 'ear':
     case 'feet':
+    case 'botch':
     case 'subtle':
       return [];
   }

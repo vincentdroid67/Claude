@@ -6,7 +6,7 @@ import { JAR } from './jar';
 import type { SaveData } from './save';
 import type { Text } from '../i18n';
 
-export type Glyph = 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book' | 'mask' | 'strip' | 'brow' | 'face' | 'door' | 'rocket' | 'tooth' | 'leaf' | 'sieve' | 'maggot' | 'nose' | 'jar' | 'ear' | 'candle' | 'bug' | 'owl' | 'bat' | 'foot' | 'corn' | 'cheese' | 'plaster' | 'paper' | 'sofa';
+export type Glyph = 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book' | 'mask' | 'strip' | 'brow' | 'face' | 'door' | 'rocket' | 'tooth' | 'leaf' | 'sieve' | 'maggot' | 'nose' | 'jar' | 'ear' | 'candle' | 'bug' | 'owl' | 'bat' | 'foot' | 'corn' | 'cheese' | 'plaster' | 'paper' | 'sofa' | 'pad';
 
 export interface Sticker {
   id: string;
@@ -56,6 +56,8 @@ export const STICKERS: Sticker[] = [
   { id: 'fuss', name: 'Barfuß-Fee', hint: 'Mach eklige Füße wieder schön.', glyph: 'foot', color: '#F3B7D3', has: (s) => s.totals.fuesse >= 1 },
   { id: 'huehnerauge', name: 'Auge raus!', hint: 'Dreh 5 Hühneraugen raus.', glyph: 'corn', color: '#F59E8B', has: (s) => s.totals.huehneraugen >= 5 },
   { id: 'kaese', name: 'Käseplatte', hint: 'Hol 30 Stück Käse zwischen Zehen raus.', glyph: 'cheese', color: '#A9CBFF', has: (s) => s.totals.kaese >= 30 },
+  { id: 'pfusch', name: 'Abgeschminkt', hint: 'Wisch einer Kundin den Pfusch ab.', glyph: 'pad', color: '#F7A072', has: (s) => s.totals.pfusch >= 1 },
+  { id: 'pfusch-10', name: 'Pfusch-Polizei', hint: 'Rette 10 verpfuschte Gesichter.', glyph: 'pad', color: '#8CB4E8', has: (s) => s.totals.pfusch >= 10 },
   // the make-up
   { id: 'erster-kuss', name: 'Erster Kuss', hint: 'Bekomm deinen ersten Kuss.', glyph: 'kiss', color: '#F7D2D9', has: (s) => s.totals.kisses >= 1 },
   { id: 'kuesse-100', name: '100 Küsse', hint: 'Sammle 100 Küsse.', glyph: 'kiss', color: '#E87A93', has: (s) => s.totals.kisses >= 100 },
@@ -95,6 +97,7 @@ export const STICKERS: Sticker[] = [
   story('steffi', 'Steffi im Ziel', 'Erleb Steffis ganze Geschichte.', '#A6E8C6'),
   story('gundula', 'Gundula lächelt', 'Erleb Gundulas ganze Geschichte.', '#D7C4B0'),
   story('kunigunde', 'Königlich gut', 'Erleb die ganze Geschichte der Königin.', '#C9A2E0'),
+  story('petra', 'Petra gibt auf', 'Bring Pfusch-Petra das Schminken bei.', '#F59E8B'),
 ];
 
 /** Stickers you have earned but not yet stuck in. */

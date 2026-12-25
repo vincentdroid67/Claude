@@ -12,6 +12,8 @@ import type { Look } from '../render/face';
 import { BROW_TYPES } from '../data/brows';
 import type { Scar } from './save';
 import type { FeastId } from './season';
+import { withBotch, type Botcher } from './petra';
+import type { BotchKind } from '../data/petra';
 
 export type PimpleKind = 'pustel' | 'mitesser' | 'beule' | 'riesig' | 'zyste' | 'haar' | 'sieb' | 'made' | 'popel';
 
@@ -74,6 +76,8 @@ export interface Customer {
   ear?: boolean;
   /** her feet are a disaster */
   feet?: boolean;
+  /** somebody did her make-up, and how! What went wrong, and whether it was Petra */
+  botched?: { kinds: BotchKind[]; petra: boolean };
   /** in a hurry: seconds you have */
   timeLimit?: number;
   /** a regular customer: which part of her story this is */
@@ -369,8 +373,8 @@ export function withStars(stars: number, customers: Customer[], owned: readonly 
 }
 
 /** Everything that is wrong with the customers of a day, besides the pimples they came with. */
-export const withTroubles = (day: number, customers: Customer[], owned: readonly string[], seedBase: number, stars: number): Customer[] =>
-  withStars(stars, withFeet(day, withEar(day, withGross(day, withTeeth(day, customers, seedBase), seedBase), seedBase), seedBase, stars), owned, seedBase * 523 + day * 8011);
+export const withTroubles = (day: number, customers: Customer[], owned: readonly string[], seedBase: number, stars: number, botch?: Botcher): Customer[] =>
+  withBotch(day, withStars(stars, withFeet(day, withEar(day, withGross(day, withTeeth(day, customers, seedBase), seedBase), seedBase), seedBase, stars), owned, seedBase * 523 + day * 8011), seedBase, botch);
 
 /** Boogers are not pimples. */
 export const isSpot = (p: { kind: PimpleKind }): boolean => p.kind !== 'popel';
