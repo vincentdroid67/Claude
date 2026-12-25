@@ -36,6 +36,7 @@ export default function Practice() {
           badge={counts && counts.exams > 0 ? <Badge className="bg-jacaranda/15 text-jacaranda">{counts.exams}</Badge> : undefined}
         />
         <LinkRow icon="practice" title="Prüfung üben" text="Nur Wörter einer Unidad. Zählt nicht für den Lernplan." onClick={() => navigate("/exam")} />
+        <LinkRow icon="edit" title="Lückensätze" text="Satz mit Lücke. Du tippst das fehlende Wort." onClick={() => navigate("/cloze")} />
         <LinkRow icon="ear" title="Hören" text="Wort hören, Bedeutung antippen. Ohne Schreiben." onClick={() => navigate("/listen")} />
         <LinkRow
           icon="mistake"
