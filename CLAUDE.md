@@ -17,8 +17,9 @@
 ## Arbeitsweise
 
 - Tests grün halten. Für neue Logik Tests ergänzen.
-- Testabdeckung: `npm run coverage`. Ziel: `src/lib` und `db.ts` bei mindestens 80 % (Zeilen, Zweige, Funktionen). Die Oberfläche (`.tsx`) prüft Playwright.
-- App mit Playwright auf iPhone- und iPad-Größe prüfen (Chromium; WebKit ist nicht installiert, nicht installieren).
+- Testabdeckung: `npm run coverage`. Ziel: `src/lib` und `db.ts` bei mindestens 80 % (Zeilen, Zweige, Funktionen), die ganze App mindestens 80 % Zeilen.
+- Bildschirm-Tests: `tests/ui/*.test.tsx` (jsdom + Testing Library, Kopfzeile `// @vitest-environment jsdom`, Hilfen in `tests/ui/helpers.tsx`).
+- App mit Playwright auf iPhone- und iPad-Größe prüfen: `npm run e2e` (baut, startet `vite preview`, rot bei jedem Problem). Live-Seite: `APP_URL=<url> node e2e/walkthrough.cjs`. Chromium; WebKit ist nicht installiert, nicht installieren.
 - `spec.md` aktualisieren, wenn sich Entscheidungen ändern.
 
 ## ECC (Plugin `ecc@ecc`, eingetragen in `.claude/settings.json`)
