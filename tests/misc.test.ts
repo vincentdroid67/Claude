@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyAccentShortcut } from "../src/lib/accents";
 import { parseCsv } from "../src/lib/csv";
-import { boxCounts, estimatedRecall, forecast, planDay, streak } from "../src/lib/stats";
-import { DEFAULT_SETTINGS, type Card, type ReviewLog } from "../src/lib/types";
+import { accuracy, boxCounts, estimatedRecall, forecast, hardestWords, planDay, streak } from "../src/lib/stats";
+import { DEFAULT_SETTINGS, type Card, type ReviewLog, type Word } from "../src/lib/types";
 
 describe("accent shortcuts", () => {
   it("a' -> á and n~ -> ñ", () => {
@@ -95,5 +95,40 @@ describe("stats", () => {
     expect(estimatedRecall([fresh], now, 4)).toBeCloseTo(1, 2);
     expect(estimatedRecall([old], now, 4)!).toBeLessThan(0.8);
     expect(estimatedRecall([card({ state: "new", box: 0 })], now, 4)).toBeNull();
+  });
+
+  it("accuracy: share of right answers in the last days; almost counts as right", () => {
+    const logs: ReviewLog[] = [
+      log("a", day(17, 10)),
+      { ...log("a", day(16)), result: "almost" },
+      { ...log("a", day(15)), result: "wrong" },
+      { ...log("a", day(5)), result: "wrong" }, // older than 7 days: not counted
+      { ...log("a", day(18)), result: "wrong" }, // after now: not counted
+    ];
+    expect(accuracy(logs, 7, now, 4)).toBeCloseTo(2 / 3);
+    expect(accuracy([], 7, now, 4)).toBeNull();
+  });
+
+  it("hardestWords adds up both directions, skips deleted words and keeps the limit", () => {
+    const word = (id: string): Word => ({ id, spanish: id, german: id, article: null, wordType: "noun", tags: [], createdAt: 0 });
+    const cards = [
+      card({ id: "1a", wordId: "w1", lapses: 2 }),
+      card({ id: "1b", wordId: "w1", direction: "de-es", lapses: 1 }),
+      card({ id: "2a", wordId: "w2", lapses: 4 }),
+      card({ id: "3a", wordId: "w3", lapses: 0 }),
+      card({ id: "9a", wordId: "deleted", lapses: 9 }),
+    ];
+    const words = [word("w1"), word("w2"), word("w3")];
+    expect(hardestWords(cards, words).map((h) => [h.word.id, h.lapses])).toEqual([
+      ["w2", 4],
+      ["w1", 3],
+    ]);
+    expect(hardestWords(cards, words, 1).map((h) => h.word.id)).toEqual(["w2"]);
+  });
+
+  it("planDay ignores today's answers of a deleted card", () => {
+    const fresh = [card({ id: "n1", wordId: "a", state: "new", box: 0, reps: 0 }), card({ id: "n2", wordId: "b", state: "new", box: 0, reps: 0 })];
+    const plan = planDay(fresh, [log("gone", day(17, 10))], [], { ...DEFAULT_SETTINGS, newCardsPerDay: 2 }, now);
+    expect(plan.newCards.map((c) => c.id)).toEqual(["n1", "n2"]);
   });
 });

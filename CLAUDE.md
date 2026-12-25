@@ -17,6 +17,7 @@
 ## Arbeitsweise
 
 - Tests grün halten. Für neue Logik Tests ergänzen.
+- Testabdeckung: `npm run coverage`. Ziel: `src/lib` und `db.ts` bei mindestens 80 % (Zeilen, Zweige, Funktionen). Die Oberfläche (`.tsx`) prüft Playwright.
 - App mit Playwright auf iPhone- und iPad-Größe prüfen (Chromium; WebKit ist nicht installiert, nicht installieren).
 - `spec.md` aktualisieren, wenn sich Entscheidungen ändern.
 

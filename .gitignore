@@ -4,6 +4,7 @@ dev-dist
 *.local
 .DS_Store
 *.tsbuildinfo
+coverage
 
 # Private word lists (repo is public)
 vokabeln-*.csv
