@@ -2,6 +2,7 @@ import { forwardRef, useImperativeHandle, useRef, type InputHTMLAttributes, type
 import { navigate, useSettings } from "../hooks";
 import { speak } from "../speech";
 import { applyAccentShortcut } from "../lib/accents";
+import { syllables } from "../lib/syllables";
 import type { CheckResult } from "../lib/checkAnswer";
 import { spanishWithArticle } from "../lib/checkAnswer";
 import { FALSE_FRIEND_TAG, type Result, type Word } from "../lib/types";
@@ -127,16 +128,43 @@ export function genderOf(word: Word): "m" | "f" | null {
 export function SpanishWord({ word, className = "" }: { word: Word; className?: string }) {
   const settings = useSettings();
   const g = genderOf(word);
-  const color = settings.genderColors && g ? (g === "m" ? "text-masc" : "text-fem") : "";
+  const gendered = settings.genderColors && g;
+  const color = gendered ? (g === "m" ? "text-masc" : "text-fem") : "";
+  const text = spanishWithArticle(word);
   return (
     <span className={className} lang="es">
-      <span className={color}>{spanishWithArticle(word)}</span>
+      <span className={color}>
+        {settings.syllableColors ? <Syllables text={text} second={gendered ? "text-ink" : "text-jacaranda"} /> : text}
+      </span>
       {g && (
         <span className="ml-[0.3em] align-super text-[max(0.8rem,0.35em)] font-semibold text-mute" title={g === "m" ? "maskulin" : "feminin"}>
           {g}
         </span>
       )}
     </span>
+  );
+}
+
+/**
+ * Syllables in two alternating colours (LRS reading aid): ven·ta·na. Every word starts with the first colour.
+ * Screen readers get the plain text.
+ */
+export function Syllables({ text, second }: { text: string; second: string }) {
+  return (
+    <>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden>
+        {text.split(/(\s+)/).map((part, i) =>
+          /^\s*$/.test(part)
+            ? part
+            : syllables(part).map((s, j) => (
+                <span key={`${i}-${j}`} className={j % 2 ? second : undefined}>
+                  {s}
+                </span>
+              )),
+        )}
+      </span>
+    </>
   );
 }
 
