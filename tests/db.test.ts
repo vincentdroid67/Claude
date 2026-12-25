@@ -14,6 +14,11 @@ import {
   getLastBackupAt,
   setLastBackupAt,
   requestPersistentStorage,
+  autoFillVerbForms,
+  fillVerbForms,
+  saveVerbForms,
+  saveSettings,
+  setSuspended,
 } from "../src/db";
 import { newId, type Word } from "../src/lib/types";
 
@@ -71,6 +76,89 @@ describe("words in the database", () => {
     expect(await findDuplicate("mesa", w.id)).toBeUndefined();
     expect(await findDuplicate("silla")).toBeUndefined();
     expect(await findDuplicate("   ")).toBeUndefined();
+  });
+});
+
+describe("verb forms filled in by the app", () => {
+  const verb = (spanish: string, german = "x") => addWord({ spanish, german, article: null, wordType: "verb", tags: [] });
+  const formsOf = async (wordId: string) =>
+    Object.fromEntries((await db.verbForms.where("wordId").equals(wordId).toArray()).map((f) => [`${f.tense}:${f.person}`, f]));
+
+  it("fills the presente of every verb, with a new card per form", async () => {
+    useDatabase(new VocabDB("t-fill"));
+    const tener = await verb("tener", "haben");
+    await addWord(mesa); // not a verb: no forms
+    expect(await autoFillVerbForms(["presente"], 1000)).toBe(6);
+    const forms = await formsOf(tener.id);
+    expect(Object.values(forms).map((f) => f.form).sort()).toEqual(["tengo", "tienes", "tiene", "tenemos", "tenéis", "tienen"].sort());
+    expect(forms["presente:yo"].auto).toBe(true);
+    expect(forms["presente:yo"].irregular).toBe(true); // tengo ≠ teno
+    const cards = await db.conjCards.toArray();
+    expect(cards).toHaveLength(6);
+    expect(cards.every((c) => c.state === "new" && c.due === 1000 && c.wordId === tener.id)).toBe(true);
+  });
+
+  it("runs once per verb and tense: an emptied field stays empty", async () => {
+    useDatabase(new VocabDB("t-fill-once"));
+    const tener = await verb("tener");
+    await autoFillVerbForms(["presente"]);
+    expect(await autoFillVerbForms(["presente"])).toBe(0);
+    await saveVerbForms((await db.words.get(tener.id))!, "presente", { yo: "", tu: "tienes", el: "tiene", nosotros: "tenemos", vosotros: "tenéis", ellos: "tienen" });
+    expect(await autoFillVerbForms(["presente"])).toBe(0);
+    expect((await formsOf(tener.id))["presente:yo"]).toBeUndefined();
+  });
+
+  it("never replaces a form you entered, and adds only what is missing", async () => {
+    useDatabase(new VocabDB("t-fill-keep"));
+    const tener = await verb("tener");
+    await saveVerbForms(tener, "presente", { yo: "tengo" });
+    expect(await autoFillVerbForms(["presente"])).toBe(5);
+    const forms = await formsOf(tener.id);
+    expect(forms["presente:yo"].auto).toBeUndefined();
+    expect(forms["presente:tu"].form).toBe("tienes");
+  });
+
+  it("a newly chosen tense is added; paused words get paused cards", async () => {
+    useDatabase(new VocabDB("t-fill-tense"));
+    const tener = await verb("tener");
+    const hablar = await verb("hablar");
+    await setSuspended(hablar.id, true);
+    await autoFillVerbForms(["presente"]);
+    expect(await autoFillVerbForms(["presente", "indefinido"])).toBe(12);
+    expect((await formsOf(tener.id))["indefinido:yo"].form).toBe("tuve");
+    const hablarCards = await db.conjCards.where("wordId").equals(hablar.id).toArray();
+    expect(hablarCards).toHaveLength(12);
+    expect(hablarCards.every((c) => c.state === "suspended")).toBe(true);
+    expect((await db.words.get(tener.id))?.autoTenses).toEqual(["presente", "indefinido"]);
+  });
+
+  it("no tenses or no infinitive: nothing is added", async () => {
+    useDatabase(new VocabDB("t-fill-none"));
+    const hay = await verb("hay", "es gibt");
+    expect(await autoFillVerbForms([])).toBe(0);
+    expect(await autoFillVerbForms(["presente"])).toBe(0);
+    expect((await db.words.get(hay.id))?.autoTenses).toEqual(["presente"]);
+  });
+
+  it("fillVerbForms uses the tenses from the settings", async () => {
+    useDatabase(new VocabDB("t-fill-settings"));
+    await verb("hablar");
+    await saveSettings({ conjTenses: ["presente", "futuro"] });
+    expect(await fillVerbForms()).toBe(12);
+  });
+
+  it("a corrected spelling fixes the forms the app filled in, not the ones you changed", async () => {
+    useDatabase(new VocabDB("t-fill-fix"));
+    const typo = await verb("tner");
+    await autoFillVerbForms(["presente"]);
+    // "tner" is no known irregular verb: regular forms "tno, tnes …"; you fix one by hand
+    await saveVerbForms((await db.words.get(typo.id))!, "presente", { yo: "tno", tu: "tienes", el: "tne", nosotros: "tnemos", vosotros: "tnéis", ellos: "tnen" });
+    await updateWord(typo.id, { spanish: "tener", german: "haben", article: null, wordType: "verb", tags: [] });
+    const forms = await formsOf(typo.id);
+    expect(forms["presente:yo"].form).toBe("tengo");
+    expect(forms["presente:tu"].form).toBe("tienes"); // changed by you: kept
+    expect(forms["presente:ellos"].form).toBe("tienen");
+    expect(await db.conjCards.count()).toBe(6); // the cards (and their progress) stay
   });
 });
 

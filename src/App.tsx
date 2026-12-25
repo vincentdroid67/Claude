@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db } from "./db";
+import { db, fillVerbFormsLater } from "./db";
 import { SettingsContext, useRoute } from "./hooks";
 import { DEFAULT_SETTINGS, type Settings } from "./lib/types";
 import Home from "./pages/Home";
@@ -27,6 +27,13 @@ export default function App() {
   useEffect(() => {
     document.documentElement.style.fontSize = `${settings.fontSize}px`;
   }, [settings.fontSize]);
+
+  // The app fills in the verb forms: at the start and when other tenses are chosen.
+  const tenses = settings.conjTenses.join(",");
+  const loaded = row !== undefined;
+  useEffect(() => {
+    if (loaded) fillVerbFormsLater();
+  }, [loaded, tenses]);
 
   // Pages read the settings once when they start (e.g. the day plan): wait until they are loaded.
   if (row === undefined) return null;

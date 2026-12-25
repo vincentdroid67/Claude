@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { addWord, db, findDuplicate, updateWord, type WordInput } from "../db";
+import { addWord, db, fillVerbFormsLater, findDuplicate, updateWord, type WordInput } from "../db";
 import { navigate } from "../hooks";
 import { parseTags } from "../lib/csv";
 import { spanishWithArticle } from "../lib/checkAnswer";
@@ -99,10 +99,12 @@ export default function WordForm({ editId }: { editId?: string }) {
       };
       if (editId) {
         await updateWord(editId, input);
+        fillVerbFormsLater();
         navigate("/words");
         return;
       }
       const word = await addWord(input);
+      fillVerbFormsLater(); // a new verb gets its forms right away
       setSaved(spanishWithArticle(word));
       setLastTags(form.tags);
       // Form stays open and empty for the next word (tags are kept: same lesson).

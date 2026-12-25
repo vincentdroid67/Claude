@@ -5,6 +5,7 @@ import { navigate, useSettings, useWakeTick } from "../hooks";
 import { daysBetween, formatDate, learningDayStart } from "../lib/dates";
 import { daysLeftText, examDayStart, upcomingExams } from "../lib/examPlan";
 import { planDay } from "../lib/stats";
+import { planConj } from "../lib/conjugation";
 import { Icon, ProgressBar } from "../components/ui";
 
 const BACKUP_REMINDER_DAYS = 14;
@@ -28,22 +29,24 @@ export default function Home() {
   const data = useLiveQuery(async () => {
     const now = Date.now();
     const since = learningDayStart(now, settings.dayStartsAtHour);
-    const [cards, words, logs, lastBackup, conjCards, exams] = await Promise.all([
+    const [cards, words, logs, lastBackup, conjCards, verbForms, exams] = await Promise.all([
       db.cards.toArray(),
       db.words.toArray(),
       db.logs.where("timestamp").aboveOrEqual(since).toArray(),
       getLastBackupAt(),
       db.conjCards.toArray(),
+      db.verbForms.toArray(),
       db.exams.toArray(),
     ]);
-    // Verb forms have their own practice (Üben → Konjugieren). Only due ones are shown here.
-    const formsDue = conjCards.filter((c) => c.state === "learning" || (c.state === "review" && c.due <= now)).length;
+    // Verb forms have their own round (button under "Lernen"): due forms + a few new ones.
+    const conj = planConj(conjCards, verbForms, now);
+    const formsToDo = conj.reviews.length + conj.fresh.length;
     const nextExam = upcomingExams(exams, now, settings.dayStartsAtHour)[0];
-    return { plan: planDay(cards, logs, words, settings, now, exams), wordCount: words.length, lastBackup, now, formsDue, nextExam };
+    return { plan: planDay(cards, logs, words, settings, now, exams), wordCount: words.length, lastBackup, now, formsToDo, nextExam };
   }, [settings, wake]);
 
   if (!data) return null;
-  const { plan, wordCount, lastBackup, now, formsDue, nextExam } = data;
+  const { plan, wordCount, lastBackup, now, formsToDo, nextExam } = data;
   const due = plan.reviews.length;
   const fresh = plan.newCards.length + plan.learning.length;
   const nothing = due + fresh === 0;
@@ -91,6 +94,13 @@ export default function Home() {
         </section>
       )}
 
+      {formsToDo > 0 && (
+        <button className="btn mt-3 w-full" onClick={() => navigate("/conj/learn")}>
+          <Icon name="verb" />
+          Verbformen üben ({formsToDo})
+        </button>
+      )}
+
       {wordCount > 0 && (
         <div className="mt-10">
           <ProgressBar label="Heute geschafft" value={plan.doneToday} max={plan.doneToday + due + fresh} />
@@ -104,17 +114,6 @@ export default function Home() {
             <span>
               <span className="block font-semibold">Test {daysLeftText(daysBetween(now, examDayStart(nextExam.date, settings.dayStartsAtHour), settings.dayStartsAtHour))}</span>
               <span className="block text-mute">{nextExam.tags.join(", ")}</span>
-            </span>
-          </button>
-        )}
-        {formsDue > 0 && (
-          <button className="panel flex w-full items-center gap-3 text-left" onClick={() => navigate("/conj")}>
-            <Icon name="verb" className="h-[1.3rem] w-[1.3rem] shrink-0 text-jacaranda" />
-            <span>
-              <span className="block font-semibold">Konjugieren</span>
-              <span className="block text-mute">
-                {formsDue} {formsDue === 1 ? "Verbform fällig" : "Verbformen fällig"}
-              </span>
             </span>
           </button>
         )}

@@ -2,6 +2,7 @@
 // No account, no server: the backup file travels by AirDrop.
 
 import type { Backup } from "../db";
+import type { Tense } from "./types";
 import { duplicateKey } from "./csv";
 
 const edited = (w: { createdAt: number; updatedAt?: number }) => w.updatedAt ?? w.createdAt;
@@ -69,13 +70,20 @@ export function mergeBackups(local: Backup, incoming: Backup): Backup {
     .filter((l) => knownCards.has(l.cardId));
 
   const later = <T extends { lastReviewed?: number }>(a: T, b: T) => (reviewed(b) > reviewed(a) ? b : a);
+  // Tenses the app already filled in, from both devices (so an emptied field stays empty after the merge).
+  const filledTenses = new Map<string, Tense[]>();
+  for (const w of [...local.words, ...incoming.words]) {
+    const id = wordId(w.id);
+    filledTenses.set(id, [...new Set([...(filledTenses.get(id) ?? []), ...(w.autoTenses ?? [])])]);
+  }
+  const words = unite(
+    local.words,
+    incoming.words.filter((w) => !wordMap.has(w.id)),
+    (a, b) => (edited(b) > edited(a) ? b : a),
+  ).map((w) => (filledTenses.get(w.id)?.length ? { ...w, autoTenses: filledTenses.get(w.id) } : w));
   return {
     ...local,
-    words: unite(
-      local.words,
-      incoming.words.filter((w) => !wordMap.has(w.id)),
-      (a, b) => (edited(b) > edited(a) ? b : a),
-    ),
+    words,
     cards: unite(local.cards, incomingCards, later),
     logs: unite(local.logs, incomingLogs),
     verbForms: unite(local.verbForms, incomingForms),

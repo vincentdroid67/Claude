@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { addWords, clearAll, db, exportAll, getLastBackupAt, importAll, parseBackup, setLastBackupAt, type Backup } from "../db";
+import { addWords, clearAll, db, exportAll, fillVerbFormsLater, getLastBackupAt, importAll, parseBackup, setLastBackupAt, type Backup } from "../db";
 import { CSV_HEADER, parseCsv, type CsvRow } from "../lib/csv";
 import { formatDate } from "../lib/dates";
 import { mergeBackups } from "../lib/merge";
@@ -128,6 +128,7 @@ export default function DataPage() {
     const local = await exportAll();
     const merged = mergeBackups(local, pending);
     await importAll(merged);
+    fillVerbFormsLater();
     setPending(null);
     setMsg(`✓ Zusammengeführt. Jetzt ${merged.words.length} Wörter (${merged.words.length - local.words.length} neu).`);
   });
@@ -137,6 +138,7 @@ export default function DataPage() {
     const local = await exportAll();
     if (!confirm(`Alle Daten auf diesem Gerät werden ersetzt.\n\nHier: ${counts(local)}.\nBackup: ${counts(pending)}.\n\nBackup einspielen?`)) return;
     await importAll(pending);
+    fillVerbFormsLater();
     await setLastBackupAt(Date.now());
     setPending(null);
     setMsg(`✓ Backup eingespielt (${pending.words.length} Wörter).`);
@@ -163,6 +165,7 @@ export default function DataPage() {
     if (!rows) return;
     const fresh = rows.filter((r) => r.status === "new" && r.word).map((r) => r.word!);
     const n = await addWords(fresh);
+    fillVerbFormsLater();
     setMsg(`✓ ${n} Wörter importiert.`);
     setRows(null);
     setCsvText("");

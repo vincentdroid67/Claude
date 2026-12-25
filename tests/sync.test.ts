@@ -79,6 +79,14 @@ describe("mergeBackups (iPhone + iPad)", () => {
     expect([...m.cards, ...m.verbForms, ...m.conjCards].some((x) => x.wordId === "b")).toBe(false);
   });
 
+  it("tenses the app already filled in are kept from both devices", () => {
+    const local = backup({ words: [word("v", { spanish: "tener", autoTenses: ["presente"], updatedAt: 9 })] });
+    const incoming = backup({ words: [word("v", { spanish: "tener", autoTenses: ["indefinido"], updatedAt: 1 }), word("w", { spanish: "Tener" })] });
+    const m = mergeBackups(local, incoming);
+    expect(m.words).toHaveLength(1);
+    expect(m.words[0].autoTenses?.sort()).toEqual(["indefinido", "presente"]);
+  });
+
   it("the same verb form added on both devices keeps the newer learning state and all logs", () => {
     const local = backup({ words: [word("v")], verbForms: [form("f1", "v")], conjCards: [conj("f1", "v", { lastReviewed: 1, reps: 1 })] });
     const incoming = backup({

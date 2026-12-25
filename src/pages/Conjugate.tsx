@@ -4,7 +4,8 @@ import { db, recordConjAnswer, saveVerbForms } from "../db";
 import { navigate, useSettings } from "../hooks";
 import { speak } from "../speech";
 import { checkConjugation, type CheckResult } from "../lib/checkAnswer";
-import { PERSON_LABELS, PERSONS, TENSE_LABELS, TENSES, planConj, regularPresente } from "../lib/conjugation";
+import { PERSON_LABELS, PERSONS, TENSE_LABELS, TENSES, planConj } from "../lib/conjugation";
+import { conjugate } from "../lib/conjugator";
 import { afterAnswer, afterPreview, createSession, nextItem, type SessionCard, type SessionItem, type SessionState } from "../lib/session";
 import type { ConjCard, Person, Result, Tense, VerbForm, Word } from "../lib/types";
 import { AccentInput, DiffView, Icon, PageHeader, ResultBanner, SpeakButton } from "../components/ui";
@@ -36,7 +37,7 @@ export default function Conjugate() {
       ) : (
         <>
           {data.forms.length === 0 ? (
-            <p className="mb-6 text-mute">Tippe auf ein Verb und trage seine Formen ein. Dann kannst du hier üben.</p>
+            <p className="mb-6 text-mute">Die App trägt die Formen selbst ein. Das dauert nur einen Moment.</p>
           ) : (
             <>
               <button className="btn-primary w-full" disabled={toDo === 0} onClick={() => navigate("/conj/learn")}>
@@ -45,7 +46,8 @@ export default function Conjugate() {
               <p className="mt-3 mb-8 text-mute">{toDo === 0 ? "Gerade ist nichts fällig." : `${toDo} Formen jetzt dran.`}</p>
             </>
           )}
-          <h2 className="mb-3 font-semibold">Verben</h2>
+          <h2 className="font-semibold">Verben</h2>
+          <p className="mb-3 text-mute">Tippe auf ein Verb, um eine Form zu prüfen oder zu ändern.</p>
           <ul className="divide-y divide-line overflow-hidden rounded-[1.25rem] bg-surface">
             {data.verbs.map((w) => (
               <li key={w.id}>
@@ -105,7 +107,7 @@ export function VerbFormsEditor({ wordId }: { wordId: string }) {
     );
   }
 
-  const regular = tense === "presente" ? regularPresente(word.spanish) : null;
+  const auto = conjugate(word.spanish, tense);
   const filledTenses = new Set(forms.map((f) => f.tense));
 
   async function save(e: FormEvent) {
@@ -140,19 +142,19 @@ export function VerbFormsEditor({ wordId }: { wordId: string }) {
         ))}
       </select>
 
-      {regular && (
+      {auto && (
         <div className="mt-5 rounded-[1rem] bg-raised p-4">
           <button
             type="button"
             className="btn w-full"
             onClick={() => {
-              setValues(regular);
+              setValues(auto);
               setSaved(false);
             }}
           >
-            Regelmäßig ausfüllen
+            Automatisch ausfüllen
           </button>
-          <p className="mt-2 text-mute">Prüfe danach jede Form. Unregelmäßige Verben (z. B. tener: tengo) musst du ändern.</p>
+          <p className="mt-2 text-mute">Die App kennt die meisten unregelmäßigen Verben. Stimmt eine Form nicht, ändere sie und tippe „Speichern“.</p>
         </div>
       )}
 

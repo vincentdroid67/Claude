@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { saveSettings } from "../db";
 import { navigate, useSettings } from "../hooks";
 import { speak, useSpanishVoice } from "../speech";
-import type { Settings, StudyMode } from "../lib/types";
+import type { Settings, StudyMode, Tense } from "../lib/types";
+import { TENSE_LABELS, TENSES } from "../lib/conjugation";
 import { Choice, Icon, PageHeader, Section, Toggle } from "../components/ui";
 
 function NumberField({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
@@ -24,6 +25,8 @@ export default function SettingsPage() {
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const save = (patch: Partial<Settings>) => void saveSettings(patch);
   const setMode = (studyMode: StudyMode) => save({ studyMode });
+  const toggleTense = (t: Tense) =>
+    save({ conjTenses: TENSES.filter((x) => (x === t ? !s.conjTenses.includes(t) : s.conjTenses.includes(x))) });
 
   useEffect(() => {
     navigator.storage?.persisted?.().then(setPersisted).catch(() => setPersisted(null));
@@ -45,6 +48,18 @@ export default function SettingsPage() {
           </div>
           <p className="mt-2 text-mute">Eintippen prüft Schreibweise und Artikel. Spanisch → Deutsch geht immer ohne Tippen.</p>
         </div>
+      </Section>
+
+      <Section title="Verbformen">
+        <p className="label">Diese Zeiten trägt die App bei jedem Verb ein</p>
+        <div className="grid grid-cols-2 gap-2">
+          {TENSES.map((t) => (
+            <Choice key={t} active={s.conjTenses.includes(t)} onClick={() => toggleTense(t)}>
+              {TENSE_LABELS[t]}
+            </Choice>
+          ))}
+        </div>
+        <p className="mt-2 text-mute">Pro Zeit 6 Formen je Verb. Abgewählt? Schon eingetragene Formen bleiben.</p>
       </Section>
 
       <Section title="Antwort prüfen">
@@ -77,6 +92,7 @@ export default function SettingsPage() {
           <input id="font" type="range" min={20} max={32} step={1} value={s.fontSize} className="h-[2.1rem] w-full" onChange={(e) => save({ fontSize: Number(e.target.value) })} />
         </div>
         <Toggle label="Farben: el blau, la rot" checked={s.genderColors} onChange={(v) => save({ genderColors: v })} />
+        <Toggle label="Silben farbig (ven·ta·na)" checked={s.syllableColors} onChange={(v) => save({ syllableColors: v })} />
       </Section>
 
       <Section title="Daten">
