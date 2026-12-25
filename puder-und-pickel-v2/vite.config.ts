@@ -46,6 +46,7 @@ export default defineConfig({
         navigateFallback: 'index.html',
         // a new version starts at once and does not wait until the app was closed completely
         skipWaiting: true,
+        importScripts: ['fresh-icon.js'],
       },
     }),
   ],
