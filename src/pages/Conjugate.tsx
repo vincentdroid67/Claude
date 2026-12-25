@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, recordConjAnswer, saveVerbForms } from "../db";
+import { db, fillVerbForms, recordConjAnswer, saveVerbForms } from "../db";
 import { navigate, useSettings } from "../hooks";
 import { speak } from "../speech";
 import { checkConjugation, type CheckResult } from "../lib/checkAnswer";
-import { PERSON_LABELS, PERSONS, TENSE_LABELS, TENSES, planConj, regularPresente } from "../lib/conjugation";
+import { PERSON_LABELS, PERSONS, TENSE_LABELS, TENSES, planConj } from "../lib/conjugation";
+import { conjugate } from "../lib/conjugator";
 import { afterAnswer, afterPreview, createSession, nextItem, type SessionCard, type SessionItem, type SessionState } from "../lib/session";
 import type { ConjCard, Person, Result, Tense, VerbForm, Word } from "../lib/types";
 import { AccentInput, DiffView, Icon, PageHeader, ResultBanner, SpeakButton } from "../components/ui";
@@ -36,7 +37,7 @@ export default function Conjugate() {
       ) : (
         <>
           {data.forms.length === 0 ? (
-            <p className="mb-6 text-mute">Tippe auf ein Verb und trage seine Formen ein. Dann kannst du hier üben.</p>
+            <FillNow />
           ) : (
             <>
               <button className="btn-primary w-full" disabled={toDo === 0} onClick={() => navigate("/conj/learn")}>
@@ -45,7 +46,8 @@ export default function Conjugate() {
               <p className="mt-3 mb-8 text-mute">{toDo === 0 ? "Gerade ist nichts fällig." : `${toDo} Formen jetzt dran.`}</p>
             </>
           )}
-          <h2 className="mb-3 font-semibold">Verben</h2>
+          <h2 className="font-semibold">Verben</h2>
+          <p className="mb-3 text-mute">Tippe auf ein Verb, um eine Form zu prüfen oder zu ändern.</p>
           <ul className="divide-y divide-line overflow-hidden rounded-[1.25rem] bg-surface">
             {data.verbs.map((w) => (
               <li key={w.id}>
@@ -63,6 +65,53 @@ export default function Conjugate() {
             ))}
           </ul>
         </>
+      )}
+    </div>
+  );
+}
+
+/** Verb forms to look at again: the form, then verb, person and tense. */
+export function FormRows({ forms, words }: { forms: VerbForm[]; words: Map<string, Word> }) {
+  return (
+    <ul className="divide-y divide-line rounded-[1.25rem] bg-surface">
+      {forms.map((f) => (
+        <li key={f.id} className="flex items-center gap-3 px-4 py-3">
+          <SpeakButton text={f.form} />
+          <div className="min-w-0 flex-1">
+            <div lang="es" className="font-semibold">
+              {f.form}
+            </div>
+            <div className="text-mute">
+              {words.get(f.wordId)?.spanish}, {PERSON_LABELS[f.person]}, {TENSE_LABELS[f.tense]}
+            </div>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** No forms yet: the app fills them in at the start; this button does it now and shows what went wrong. */
+function FillNow() {
+  const [msg, setMsg] = useState<string | null>(null);
+  async function fill() {
+    try {
+      const n = await fillVerbForms();
+      setMsg(n > 0 ? null : "Keine Formen gefunden. Steht das Verb in der Grundform da, z. B. „hablar“?");
+    } catch (e) {
+      setMsg(`✗ Das hat nicht geklappt: ${(e as Error).message}`);
+    }
+  }
+  return (
+    <div className="mb-8">
+      <p className="mb-3 text-mute">Die App trägt die Formen selbst ein.</p>
+      <button className="btn w-full" onClick={fill}>
+        Formen jetzt eintragen
+      </button>
+      {msg && (
+        <p className="mt-3 font-semibold" role="status">
+          {msg}
+        </p>
       )}
     </div>
   );
@@ -105,7 +154,7 @@ export function VerbFormsEditor({ wordId }: { wordId: string }) {
     );
   }
 
-  const regular = tense === "presente" ? regularPresente(word.spanish) : null;
+  const auto = conjugate(word.spanish, tense);
   const filledTenses = new Set(forms.map((f) => f.tense));
 
   async function save(e: FormEvent) {
@@ -140,19 +189,19 @@ export function VerbFormsEditor({ wordId }: { wordId: string }) {
         ))}
       </select>
 
-      {regular && (
+      {auto && (
         <div className="mt-5 rounded-[1rem] bg-raised p-4">
           <button
             type="button"
             className="btn w-full"
             onClick={() => {
-              setValues(regular);
+              setValues(auto);
               setSaved(false);
             }}
           >
-            Regelmäßig ausfüllen
+            Automatisch ausfüllen
           </button>
-          <p className="mt-2 text-mute">Prüfe danach jede Form. Unregelmäßige Verben (z. B. tener: tengo) musst du ändern.</p>
+          <p className="mt-2 text-mute">Die App kennt die meisten unregelmäßigen Verben. Stimmt eine Form nicht, ändere sie und tippe „Speichern“.</p>
         </div>
       )}
 
@@ -249,23 +298,7 @@ export function ConjLearn() {
         answers={tally.answers}
         good={tally.good}
         mistakes={
-          wrong.length > 0 && (
-            <ul className="divide-y divide-line rounded-[1.25rem] bg-surface">
-              {wrong.map((f) => (
-                <li key={f.id} className="flex items-center gap-3 px-4 py-3">
-                  <SpeakButton text={f.form} />
-                  <div className="min-w-0 flex-1">
-                    <div lang="es" className="font-semibold">
-                      {f.form}
-                    </div>
-                    <div className="text-mute">
-                      {words.get(f.wordId)?.spanish}, {PERSON_LABELS[f.person]}, {TENSE_LABELS[f.tense]}
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )
+          wrong.length > 0 && <FormRows forms={wrong} words={words} />
         }
       >
         <button className="btn-primary w-full" autoFocus onClick={() => navigate("/conj")}>
@@ -337,7 +370,7 @@ function ConjPreview({ form, verb, top, onNext }: { form: VerbForm; verb: Word; 
 }
 
 /** Type the form. Accents count here: habló is not hablo. */
-function ConjQuestion({
+export function ConjQuestion({
   form,
   verb,
   top,

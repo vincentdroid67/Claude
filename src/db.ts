@@ -9,6 +9,7 @@ import { fsrsScheduler, migrateCards } from "./lib/scheduler";
 import type { Result } from "./lib/types";
 import { duplicateKey } from "./lib/csv";
 import { PERSONS, regularPresente } from "./lib/conjugation";
+import { conjugate } from "./lib/conjugator";
 
 interface SettingsRow extends Settings {
   id: "main";
@@ -119,7 +120,21 @@ export async function addWords(inputs: WordInput[], now = Date.now()): Promise<n
 }
 
 export async function updateWord(id: string, input: WordInput, now = Date.now()): Promise<void> {
-  await db.words.update(id, { ...input, updatedAt: now });
+  await db.transaction("rw", db.words, db.verbForms, async () => {
+    const before = await db.words.get(id);
+    await db.words.update(id, { ...input, updatedAt: now });
+    if (!before || before.spanish === input.spanish) return;
+    // A tense marked done while the old spelling could not be conjugated (data from an older version): fill it again.
+    const marked = before.autoTenses ?? [];
+    const kept = marked.filter((t) => conjugate(before.spanish, t));
+    if (kept.length !== marked.length) await db.words.update(id, { autoTenses: kept });
+    // Spelling corrected: forms the app filled in follow it (keeping their progress). Forms you changed stay.
+    const filled = await db.verbForms.where("wordId").equals(id).filter((f) => !!f.auto).toArray();
+    for (const f of filled) {
+      const form = conjugate(input.spanish, f.tense)?.[f.person];
+      if (form) await db.verbForms.update(f.id, { form, irregular: isIrregular(input.spanish, f.tense, f.person, form) });
+    }
+  });
 }
 
 /** Save the mnemonic ("Eselsbrücke") of a word, e.g. right after a wrong answer. */
@@ -208,8 +223,10 @@ export async function recordConjAnswer(
  * A changed form keeps its card (the learning progress stays).
  */
 export async function saveVerbForms(word: Word, tense: Tense, values: Partial<Record<Person, string>>, now = Date.now()): Promise<void> {
-  const regular = tense === "presente" ? regularPresente(word.spanish) : null;
-  await db.transaction("rw", [db.verbForms, db.conjCards, db.logs], async () => {
+  await db.transaction("rw", [db.words, db.verbForms, db.conjCards, db.logs], async () => {
+    // You decided about this tense: the app does not fill it in later (an emptied field stays empty).
+    const marked = (await db.words.get(word.id))?.autoTenses ?? [];
+    if (!marked.includes(tense)) await db.words.update(word.id, { autoTenses: [...marked, tense] });
     const existing = (await db.verbForms.where("wordId").equals(word.id).toArray()).filter((f) => f.tense === tense);
     for (const person of PERSONS) {
       const form = (values[person] ?? "").trim().replace(/\s+/g, " ");
@@ -222,9 +239,10 @@ export async function saveVerbForms(word: Word, tense: Tense, values: Partial<Re
         }
         continue;
       }
-      const irregular = regular ? regular[person] !== form.toLowerCase() : false;
+      const irregular = isIrregular(word.spanish, tense, person, form);
       if (old) {
-        await db.verbForms.put({ ...old, form, irregular });
+        // Changed by you: the app no longer touches this form.
+        await db.verbForms.put({ ...old, form, irregular, auto: old.auto && old.form === form });
       } else {
         const id = newId();
         await db.verbForms.add({ id, wordId: word.id, tense, person, form, irregular });
@@ -232,6 +250,60 @@ export async function saveVerbForms(word: Word, tense: Tense, values: Partial<Re
       }
     }
   });
+}
+
+/** Only known for presente: the form differs from the plain regular one ("tengo" vs "teno"). */
+function isIrregular(spanish: string, tense: Tense, person: Person, form: string): boolean {
+  const regular = tense === "presente" ? regularPresente(spanish) : null;
+  return regular ? regular[person] !== form.toLowerCase() : false;
+}
+
+/**
+ * The app fills in the verb forms (spec.md "Konjugationsmodus"): every verb, every tense in `tenses`, once.
+ * Existing forms are never touched. Afterwards the tense counts as done (word.autoTenses),
+ * so a field you emptied stays empty. Paused words get paused verb-form cards.
+ * Returns how many forms were added.
+ */
+export async function autoFillVerbForms(tenses: Tense[], now = Date.now()): Promise<number> {
+  if (tenses.length === 0) return 0;
+  return db.transaction("rw", [db.words, db.cards, db.verbForms, db.conjCards], async () => {
+    const verbs = await db.words.filter((w) => w.wordType === "verb").toArray();
+    let added = 0;
+    for (const word of verbs) {
+      const todo = tenses.filter((t) => !word.autoTenses?.includes(t));
+      if (todo.length === 0) continue;
+      const existing = await db.verbForms.where("wordId").equals(word.id).toArray();
+      const paused = (await db.cards.where("wordId").equals(word.id).toArray()).some((c) => c.state === "suspended");
+      const forms: VerbForm[] = [];
+      const done: Tense[] = [];
+      for (const tense of todo) {
+        const conj = conjugate(word.spanish, tense);
+        if (!conj) continue; // not a Spanish infinitive (e.g. "hay", or a typo): try again after a correction
+        done.push(tense);
+        for (const person of PERSONS) {
+          if (existing.some((f) => f.tense === tense && f.person === person)) continue;
+          const form = conj[person];
+          forms.push({ id: newId(), wordId: word.id, tense, person, form, irregular: isIrregular(word.spanish, tense, person, form), auto: true });
+        }
+      }
+      if (done.length === 0) continue;
+      await db.verbForms.bulkAdd(forms);
+      await db.conjCards.bulkAdd(forms.map((f): ConjCard => ({ id: f.id, wordId: word.id, state: paused ? "suspended" : "new", box: 0, due: now, lapses: 0, reps: 0 })));
+      await db.words.update(word.id, { autoTenses: [...(word.autoTenses ?? []), ...done] });
+      added += forms.length;
+    }
+    return added;
+  });
+}
+
+/** autoFillVerbForms with the tenses from the settings. */
+export async function fillVerbForms(now = Date.now()): Promise<number> {
+  return autoFillVerbForms((await getSettings()).conjTenses, now);
+}
+
+/** fillVerbForms in the background (after saving words). A failure is logged; the next app start tries again. */
+export function fillVerbFormsLater(): void {
+  fillVerbForms().catch((e) => console.warn("Verbformen konnten nicht eingetragen werden:", e));
 }
 
 // ---------- test dates ----------

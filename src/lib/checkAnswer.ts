@@ -299,6 +299,12 @@ export function checkAnswer(
   return { result, expected, diff: diffStrings(input, expected), hints };
 }
 
+/** Gap sentences: the word as it stands in the sentence. Missing accents and small typos are "almost" (LRS). */
+export function checkGap(input: string, expected: string, tolerance = 1): CheckResult {
+  const m = matchCandidates(input, [expected], normalize, tolerance, false);
+  return { result: normalize(input) ? m.result : "wrong", expected, diff: diffStrings(input, expected), hints: m.hints };
+}
+
 /** Conjugation mode: accents are mandatory ("habló" ≠ "hablo"). */
 export function checkConjugation(input: string, expectedForm: string): CheckResult {
   const m = matchCandidates(input, expandAlternatives(expectedForm), normalize, 0, true);

@@ -30,10 +30,11 @@ npm run build    # fertige App in den Ordner dist/ bauen
 
 | Ordner | Inhalt |
 |---|---|
-| `src/lib/` | Lernlogik ohne Oberfläche: FSRS-Scheduler, Antwortprüfung, Sitzung, CSV, Statistik, Üben, Konjugation, Zusammenführen, Chatbot-Anleitung |
+| `src/lib/` | Lernlogik ohne Oberfläche: FSRS-Scheduler, Antwortprüfung, Sitzung, CSV, Statistik, Üben, Konjugation (`conjugator.ts`: Formen automatisch), Lückensätze, Silben, Zusammenführen, Chatbot-Anleitung |
 | `src/db.ts` | Datenbank (Dexie / IndexedDB) mit Versionen und Migrationen, Backup |
 | `src/pages/` | Bildschirme: Start, Lernen, Üben (Prüfung, Hören, Fehler-Liste, Konjugieren), Wörter, Hinzufügen, Statistik, Einstellungen, Backup |
 | `src/components/ui.tsx` | Bausteine: Symbole, Eingabefeld, Lautsprecher, Unterschied-Anzeige, Leiste unten |
 | `src/components/quiz.tsx` | Bausteine für jede Abfrage: Frage, Vorschau, Lösung, Beispielsatz, Eselsbrücke, Ergebnis |
-| `tests/` | Unit-Tests (Vitest), auch für Datenbank-Upgrades |
+| `tests/` | Unit-Tests (Vitest), auch für Datenbank-Upgrades; `tests/ui/`: Bildschirm-Tests im simulierten Browser |
+| `e2e/` | `npm run e2e`: Rundgang durch alle Bildschirme auf iPhone- und iPad-Größe (Playwright) |
 | `research.md` | 15 Studien zum Vokabellernen, mit Quellen, und was daraus in der App steckt |

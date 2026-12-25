@@ -2,6 +2,7 @@
 // No account, no server: the backup file travels by AirDrop.
 
 import type { Backup } from "../db";
+import type { Tense } from "./types";
 import { duplicateKey } from "./csv";
 
 const edited = (w: { createdAt: number; updatedAt?: number }) => w.updatedAt ?? w.createdAt;
@@ -24,7 +25,8 @@ function unite<T extends { id: string }>(local: T[], incoming: T[], pick: (a: T,
  *   Its cards, verb forms and logs from the other device move over to the local word.
  * - cards and verb-form cards: the one answered last wins (it has the newest learning state).
  * - review logs: all of them.
- * - verb forms: the same verb + tense + person is kept once (local text wins, the learning state is merged).
+ * - verb forms: the same verb + tense + person is kept once; the learning state is merged.
+ *   Text: one you typed beats one the app filled in; both from the app: the newer verb spelling wins; else local.
  * - test dates: from both devices.
  * - settings: stay as they are on this device.
  * Limit: something deleted on one device comes back if the other device still has it.
@@ -57,11 +59,25 @@ export function mergeBackups(local: Backup, incoming: Backup): Backup {
   const localFormIds = new Set(local.verbForms.map((f) => f.id));
   const localFormByKey = new Map(local.verbForms.map((f) => [formKey(f), f.id]));
   const incomingForms: Backup["verbForms"] = [];
+  const otherVersion = new Map<string, Backup["verbForms"][number]>(); // local form id -> the other device's form
   for (const f of incoming.verbForms.map((f) => ({ ...f, wordId: wordId(f.wordId) }))) {
-    const mine = localFormIds.has(f.id) ? undefined : localFormByKey.get(formKey(f));
-    if (mine) cardMap.set(f.id, mine);
-    else incomingForms.push(f);
+    const mine = localFormIds.has(f.id) ? f.id : localFormByKey.get(formKey(f));
+    if (!mine) {
+      incomingForms.push(f);
+      continue;
+    }
+    if (mine !== f.id) cardMap.set(f.id, mine);
+    otherVersion.set(mine, f);
   }
+  // Which text of a form wins: one you typed beats one the app filled in.
+  // Both from the app: the device whose verb spelling is newer (a corrected verb has corrected forms).
+  const localWords = new Map(local.words.map((w) => [w.id, w]));
+  const incomingWordNewer = new Set(incoming.words.filter((w) => localWords.has(w.id) && edited(w) > edited(localWords.get(w.id)!)).map((w) => w.id));
+  const formText = (mine: Backup["verbForms"][number]) => {
+    const other = otherVersion.get(mine.id);
+    if (!other || !mine.auto || (other.auto && !incomingWordNewer.has(mine.wordId))) return mine;
+    return { ...mine, form: other.form, irregular: other.irregular, auto: other.auto };
+  };
   const incomingConj = incoming.conjCards.map((c) => ({ ...c, id: cardMap.get(c.id) ?? c.id, wordId: wordId(c.wordId) }));
   const knownCards = new Set([...local.cards, ...incomingCards, ...local.conjCards, ...incomingConj].map((c) => c.id));
   const incomingLogs = incoming.logs
@@ -69,16 +85,24 @@ export function mergeBackups(local: Backup, incoming: Backup): Backup {
     .filter((l) => knownCards.has(l.cardId));
 
   const later = <T extends { lastReviewed?: number }>(a: T, b: T) => (reviewed(b) > reviewed(a) ? b : a);
+  // Tenses already filled in or decided, from both devices. (A form deleted on one device still comes back
+  // if the other device has it: the general limit of merging.)
+  const filledTenses = new Map<string, Tense[]>();
+  for (const w of [...local.words, ...incoming.words]) {
+    const id = wordId(w.id);
+    filledTenses.set(id, [...new Set([...(filledTenses.get(id) ?? []), ...(w.autoTenses ?? [])])]);
+  }
+  const words = unite(
+    local.words,
+    incoming.words.filter((w) => !wordMap.has(w.id)),
+    (a, b) => (edited(b) > edited(a) ? b : a),
+  ).map((w) => (filledTenses.get(w.id)?.length ? { ...w, autoTenses: filledTenses.get(w.id) } : w));
   return {
     ...local,
-    words: unite(
-      local.words,
-      incoming.words.filter((w) => !wordMap.has(w.id)),
-      (a, b) => (edited(b) > edited(a) ? b : a),
-    ),
+    words,
     cards: unite(local.cards, incomingCards, later),
     logs: unite(local.logs, incomingLogs),
-    verbForms: unite(local.verbForms, incomingForms),
+    verbForms: [...local.verbForms.map(formText), ...incomingForms],
     conjCards: unite(local.conjCards, incomingConj, later),
     exams: unite(local.exams, incoming.exams),
   };

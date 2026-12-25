@@ -2,8 +2,9 @@
 // - Exam (Prüfung): chosen Unidades, every word once, does not touch the learning plan.
 // - Listening (Hören): hear the Spanish word, pick the German meaning out of 4.
 // - Mistakes (Fehler-Liste): words you often get wrong.
+// - Free practice (Frei üben): random words and verb forms, nothing is saved.
 
-import type { Card, Direction, ReviewLog, Result, Word } from "./types";
+import type { Card, ConjCard, Direction, ReviewLog, Result, VerbForm, Word } from "./types";
 import { normalize } from "./checkAnswer";
 import { createSession, nextItem, shuffle } from "./session";
 
@@ -49,6 +50,57 @@ export function buildExam(words: Word[], cards: Card[], direction: ExamDirection
     order.push(byId.get(r.item.cardId)!);
   }
   return order;
+}
+
+export type FreeContent = "words" | "forms" | "both";
+export type FreeItem = { kind: "word"; card: Card } | { kind: "form"; form: VerbForm };
+export const FREE_ROUND_SIZE = 20;
+
+const wordOf = (item: FreeItem) => (item.kind === "word" ? item.card.wordId : item.form.wordId);
+
+/**
+ * Free practice ("Frei üben"): random questions from everything you have, learned or not.
+ * Words, verb forms or both (then about half and half). Paused words stay out.
+ * The same word never comes twice in a row. Nothing is saved: the plan and the statistics stay as they are.
+ */
+export function buildFreeRound(
+  words: Word[],
+  cards: Card[],
+  forms: VerbForm[],
+  conjCards: ConjCard[],
+  tags: string[],
+  content: FreeContent,
+  random: () => number = Math.random,
+  size = FREE_ROUND_SIZE,
+): FreeItem[] {
+  const pool = new Set((tags.length ? wordsWithTags(words, cards, tags) : activeWords(words, cards)).map((w) => w.id));
+  const pausedForms = new Set(conjCards.filter((c) => c.state === "suspended").map((c) => c.id));
+  const wordItems: FreeItem[] =
+    content === "forms" ? [] : shuffle(cards.filter((c) => pool.has(c.wordId) && c.state !== "suspended"), random).map((card) => ({ kind: "word", card }));
+  const formItems: FreeItem[] =
+    content === "words" ? [] : shuffle(forms.filter((f) => pool.has(f.wordId) && !pausedForms.has(f.id)), random).map((form) => ({ kind: "form", form }));
+  const wanted = content === "both" ? Math.ceil(size / 2) : size;
+  const nWords = Math.min(wordItems.length, Math.max(wanted, size - formItems.length));
+  const nForms = Math.min(formItems.length, size - nWords);
+  return spreadOut(shuffle([...wordItems.slice(0, nWords), ...formItems.slice(0, nForms)], random));
+}
+
+/** Order so that the same word never comes twice in a row: next is the word with the most questions left. */
+function spreadOut(items: FreeItem[]): FreeItem[] {
+  const left = [...items];
+  const out: FreeItem[] = [];
+  while (left.length) {
+    const prev = out.length ? wordOf(out[out.length - 1]) : null;
+    const count = new Map<string, number>();
+    for (const x of left) count.set(wordOf(x), (count.get(wordOf(x)) ?? 0) + 1);
+    let best = -1;
+    for (let i = 0; i < left.length; i++) {
+      if (wordOf(left[i]) === prev) continue;
+      if (best < 0 || count.get(wordOf(left[i]))! > count.get(wordOf(left[best]))!) best = i;
+    }
+    out.push(left.splice(Math.max(best, 0), 1)[0]); // only one word left: it has to repeat
+  }
+  return out;
 }
 
 export interface Score {

@@ -123,7 +123,12 @@ interface Settings {
   accentShortcuts: boolean;   // a' → á, n~ → ñ; Standard true
   genderColors: boolean;      // el blau, la rot; Standard true
   examSpacing: number;        // vor einem Test: Abstand = Anteil der Restzeit, Standard 0.2
+  conjTenses: Tense[];        // diese Zeiten trägt die App bei jedem Verb ein, Standard ["presente"]
+  syllableColors: boolean;    // spanische Wörter in farbigen Silben, Standard true
 }
+// Word.autoTenses?: Tense[]  – Zeiten, die bei diesem Verb erledigt sind (eingetragen oder im Editor gespeichert)
+// VerbForm.auto?: boolean    – Form stammt von der App und wurde nicht von Hand geändert
+// Keine neuen Indizes: keine neue Dexie-Version nötig.
 ```
 
 `darkMode` ist weg: Die App ist nur noch dunkel (siehe „LRS und Barrierefreiheit“).
@@ -337,9 +342,14 @@ Spanisch braucht vier Extras: Akzente, Artikel, Konjugation und Audio.
 ### Konjugationsmodus
 
 - Abfrage: Verb „tener“, Person „yo“, Zeit „Presente“ → Eingabe „tengo“. Immer Eintippen, Akzent ist Pflicht.
-- **Formen eintragen:** Üben → Konjugieren → Verb antippen. Zeit wählen (Presente, Indefinido, Imperfecto, Futuro, Perfecto), sechs Felder, „Speichern“. Leere Felder werden nicht abgefragt.
-- **Regelmäßige Verben** (-ar, -er, -ir) im Presente: Button „Regelmäßig ausfüllen“. Der Nutzer prüft und tippt „Speichern“. Reflexive Verben bekommen me / te / se / nos / os / se. Rechtschreib-Regel g → j bei yo (escoger → escojo).
-- **Unregelmäßige Formen** gibt der Nutzer selbst ein. Die App erzeugt sie nie automatisch.
+- **Die App trägt die Formen selbst ein** (Entscheidung geändert am 25.12.2026 auf Wunsch des Nutzers: „Warum muss ICH die Konjugationen eintragen?“). Früher: nur regelmäßiges Presente auf Knopfdruck, unregelmäßige Formen von Hand.
+  - `src/lib/conjugator.ts`: 5 Zeiten, regelmäßige Endungen, Rechtschreib-Regeln (busqué, conozco, cojo, sigo), Stammwechsel (pienso, duermo, pido, juego), etwa 100 unregelmäßige Verben und ihre Zusammensetzungen (mantener, proponer, deshacer), reflexive Verben (me ducho), Zusatzwörter (tener que → tengo que), gustar-Verben (me gusta, te gusta …).
+  - Welche Zeiten: Einstellungen → Verbformen, Standard nur Presente.
+  - Wann: beim Start der App, nach dem Speichern eines Wortes, nach CSV-Import und Backup.
+  - Jede Zeit nur einmal pro Verb (`autoTenses`). Vorhandene Formen fasst die App nie an. Ein im Editor geleertes Feld bleibt leer. Ein Tippfehler im Verb („hablr“) gibt keine Formen; nach der Korrektur kommen sie.
+  - Schreibweise korrigiert: Formen der App folgen, mit Lernstand. Von Hand geänderte Formen bleiben.
+  - **Risiko:** Ein seltenes unregelmäßiges Verb, das in keiner Liste steht, wird regelmäßig gebildet und damit falsch. Darum bleibt der Editor: „Automatisch ausfüllen“ und jede Form änderbar.
+- **Editor:** Üben → Konjugieren → Verb antippen. Zeit wählen, sechs Felder, „Speichern“. Leere Felder werden nicht abgefragt. Speichern zählt die Zeit als erledigt.
 - `irregular` wird beim Speichern berechnet: nur im Presente bekannt (Form ≠ regelmäßige Form). Nach der Antwort steht dann „unregelmäßig“.
 - Eine geänderte Form behält ihren Lernstand. Ein geleertes Feld löscht Form, Karte und Log.
 - Sitzung: fällige Formen, Formen in `learning`, dazu höchstens 12 neue (Verb für Verb, yo bis ellos). Neue Formen: erst Vorschau, dann 2× richtig, wie bei Wörtern.
@@ -373,6 +383,8 @@ Die Oberfläche zeigt pro Bildschirm nur eine Aufgabe und so wenig Text wie mög
 | Ruhe | Keine Animationen, die ablenken; kein Zeitdruck oder Countdown |
 | Schreiben | Spanisch → Deutsch ohne Tippen (Umdrehen). Hör-Modus ganz ohne Schreiben |
 | Navigation | Leiste unten: Start, Üben, Wörter, Statistik. Beim Abfragen ausgeblendet: ein Bildschirm, eine Aufgabe |
+| Silben farbig | Spanische Wörter in Silben, abwechselnd zwei Farben: weiß/lila, bei el/la-Wörtern Geschlechter-Farbe/weiß (`src/lib/syllables.ts`). Abschaltbar. Ehrlich: Nutzen für LRS ist nicht sicher belegt |
+| Doppeltipp | 400 ms nach einem Knopfwechsel zählt kein Tipp. So speichert ein Doppeltipp keine Antwort, die nicht gegeben wurde |
 
 **Begriff: WCAG AA** ist ein Standard für gut lesbare Webseiten, z. B. genug Kontrast zwischen Schrift und Hintergrund.
 
@@ -464,9 +476,9 @@ Die Startseite beantwortet nur eine Frage: Was lerne ich heute?
 - Große Zahl: fällige Karten, darunter „und N neue Wörter“.
 - Ein großer Button **"Lernen"**. Darunter „Heute geschafft“ mit Fortschrittsbalken.
 - Steht ein Test an: Hinweis „Test in N Tagen“ mit den Unidades.
-- Sind Verbformen fällig: kleiner Hinweis „Konjugieren – N Verbformen fällig“.
+- Unter „Lernen“: Knopf **„Verbformen üben (N)“** (fällige Formen + höchstens 12 neue). Startet direkt die Verb-Runde.
 - Leiste unten: Start, Üben, Wörter, Statistik. Einstellungen über das Symbol oben rechts.
-- Nichts fällig → "Alles erledigt" + Datum der nächsten fälligen Karte.
+- Nichts fällig → "Alles erledigt" + Datum der nächsten fälligen Karte + großer Knopf **„Frei üben“**.
 
 ### Statistik
 
@@ -485,6 +497,8 @@ Eigener Tab neben dem normalen Lernplan. Vier Modi:
 |---|---|---|
 | **Prüfungstermin** | Datum und Unidades eintragen. Siehe „Prüfungstermin“. | **Ja**, die Wörter kommen öfter dran. |
 | **Prüfung üben** | Eine oder mehrere Unidades (Tag „Unidad N“) wählen, Richtung wählen (es→de, de→es, beide). Alle Wörter dieser Tags, egal ob fällig. Am Ende: Prozent und Liste der falschen Wörter, „Falsche nochmal üben“. | **Nein.** Karten und Logs bleiben unverändert. |
+| **Lückensätze** | Der eigene Beispielsatz mit Lücke: „La ___ es grande.“ → „mesa“. Das Wort wird auch als Mehrzahl, anderes Geschlecht oder Verbform gefunden („Tengo“, „he hablado“). Unidad wählen oder alle, 20 pro Runde. Fehlender Akzent oder kleiner Tippfehler = fast richtig. Danach ganzer Satz + Übersetzung. | **Nein**, wie „Prüfung üben“. |
+| **Frei üben** | Zufällige Fragen aus allem, was gespeichert ist, auch Gelerntes: Wörter, Verbformen oder beides (dann etwa halb und halb). Unidad wählen oder alle. 20 pro Runde, „Noch eine Runde“. Nie dasselbe Wort zweimal hintereinander. Wunsch des Nutzers (25.12.2026): nach den Tageswörtern weiterlernen. | **Nein.** Nichts wird gespeichert, auch nicht die Statistik. |
 | **Hören** | Die App spricht das spanische Wort (es-ES). Bedeutung aus 4 antippen. Kein Lesen, kein Schreiben. Höchstens 20 pro Runde. Ohne spanische Stimme steht das Wort zusätzlich da. | **Nein.** Wiedererkennen ist leichter als Abrufen, der Plan würde zu optimistisch. |
 | **Fehler-Liste** | Wörter mit mindestens 2 falschen Antworten (beide Richtungen zusammen). Nach 3× richtig hintereinander fliegen sie raus. „Alle üben“. | **Ja.** Wie normales Lernen. |
 | **Konjugieren** | Siehe „Konjugationsmodus“. | **Ja**, mit eigenen Karten. |
@@ -514,6 +528,7 @@ Sieben Meilensteine, jeder ergibt eine benutzbare App. Stand Dec 18, 2026: **all
 5. ✓ **Überblick:** Startseite mit Zahlen, Statistik, Tagesziel, PWA (offline, installierbar).
 6. ✓ **Konjugation:** VerbForms, regelmäßige Formen im Presente auf Knopfdruck, eigener Abfragemodus.
 7. ✓ **Profi:** Prüfungstermin mit Planung, Prüfung üben pro Unidad, FSRS (`ts-fsrs`) als Standard statt Option, Hören, Fehler-Liste, Sync per Zusammenführen.
+8. ✓ **Dezember 2026:** Verbformen automatisch (auch unregelmäßig), „Verbformen üben“ auf der Startseite, Lückensätze, Silben farbig, Bildschirm-Tests (jsdom) und `npm run e2e` (Playwright, iPhone + iPad).
 
 ## Akzeptanzkriterien und Testfälle
 
@@ -558,6 +573,14 @@ Diese Fälle müssen als automatische Tests laufen. Ein Meilenstein ist erst fer
 | `regularPresente("ducharse")` | me ducho … se duchan |
 | `regularPresente("tener que")` | `null` (keine einfache Grundform) |
 | Verbform geleert | Form, Karte und Log gelöscht; andere Formen behalten ihren Lernstand |
+| `conjugate("tener", "presente")` | tengo, tienes, tiene, tenemos, tenéis, tienen (alle Zeiten: `tests/conjugator.test.ts`) |
+| Neues Verb gespeichert | Formen der gewählten Zeiten kommen dazu, einmal; pausiertes Wort → pausierte Karten |
+| Verb mit Tippfehler, dann korrigiert | erst keine Formen, nach der Korrektur alle |
+| Abgleich: Form von Hand vs. Form der App | die von Hand gewinnt; beide von der App: neuere Schreibweise des Verbs |
+| Lückensatz „Tengo dos hermanos.“ (tener) | „___ dos hermanos.“, Lösung „Tengo“; „estar“ trifft nicht „Esta“ |
+| `syllables("ventana")` | ven · ta · na (36 Wörter: `tests/syllables.test.ts`) |
+| Doppeltipp auf „Umdrehen“ | nur umgedreht, keine Antwort gespeichert (`tests/ui/quiz.test.tsx`, `npm run e2e`) |
+| Frei üben, eine Runde | gelernte und neue Wörter, Verbformen; pausierte nicht; nie zweimal dasselbe Wort hintereinander; Karten, Logs und Statistik unverändert |
 | Wort löschen | auch seine Verbformen, Konjugations-Karten und Logs weg |
 | Zusammenführen | neuere Änderung gewinnt; zuletzt abgefragte Karte gewinnt; gleiches Wort nur einmal; Einstellungen lokal; mit sich selbst = unverändert |
 | Chatbot-Anleitung | enthält genau `CSV_HEADER`; ihr Beispiel importiert ohne Fehler |

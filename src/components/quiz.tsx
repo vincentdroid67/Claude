@@ -434,6 +434,12 @@ export function Summary({
   children?: ReactNode;
 }) {
   const pct = answers ? Math.round((good / answers) * 100) : 0;
+  // The last answer's button sits where "Fertig" appears: a double tap must not skip the result.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setReady(true), TAP_GUARD_MS);
+    return () => clearTimeout(t);
+  }, []);
   return (
     <Screen top={<TopBar />}>
       <h1 className="mt-8 text-[2.4rem] leading-tight font-bold">{title}</h1>
@@ -447,7 +453,9 @@ export function Summary({
           {mistakes}
         </section>
       )}
-      <Actions>{children}</Actions>
+      <Actions>
+        <div className={ready ? undefined : "pointer-events-none"}>{children}</div>
+      </Actions>
     </Screen>
   );
 }

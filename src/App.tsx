@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db } from "./db";
+import { db, fillVerbFormsLater } from "./db";
 import { SettingsContext, useRoute } from "./hooks";
 import { DEFAULT_SETTINGS, type Settings } from "./lib/types";
 import Home from "./pages/Home";
@@ -12,6 +12,8 @@ import SettingsPage from "./pages/SettingsPage";
 import DataPage from "./pages/DataPage";
 import Practice from "./pages/Practice";
 import Exam from "./pages/Exam";
+import Cloze from "./pages/Cloze";
+import Free from "./pages/Free";
 import Listen from "./pages/Listen";
 import Mistakes, { MistakesLearn } from "./pages/Mistakes";
 import Conjugate, { ConjLearn, VerbFormsEditor } from "./pages/Conjugate";
@@ -28,6 +30,13 @@ export default function App() {
     document.documentElement.style.fontSize = `${settings.fontSize}px`;
   }, [settings.fontSize]);
 
+  // The app fills in the verb forms: at the start and when other tenses are chosen.
+  const tenses = settings.conjTenses.join(",");
+  const loaded = row !== undefined;
+  useEffect(() => {
+    if (loaded) fillVerbFormsLater();
+  }, [loaded, tenses]);
+
   // Pages read the settings once when they start (e.g. the day plan): wait until they are loaded.
   if (row === undefined) return null;
 
@@ -41,6 +50,8 @@ export default function App() {
   else if (route === "/data") page = <DataPage />;
   else if (route === "/practice") page = <Practice />;
   else if (route === "/exam") page = <Exam />;
+  else if (route === "/cloze") page = <Cloze />;
+  else if (route === "/free") page = <Free />;
   else if (route === "/listen") page = <Listen />;
   else if (route === "/mistakes") page = <Mistakes />;
   else if (route === "/mistakes/learn") page = <MistakesLearn />;

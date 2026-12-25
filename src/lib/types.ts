@@ -15,6 +15,7 @@ export interface Word {
   tags: string[];
   createdAt: number;
   updatedAt?: number; // last edit, used when two devices merge their backups
+  autoTenses?: Tense[]; // verbs: tenses the app already filled in (an emptied field stays empty)
 }
 
 export type Direction = "es-de" | "de-es";
@@ -49,6 +50,7 @@ export interface VerbForm {
   person: Person;
   form: string; // "tengo"
   irregular: boolean; // only known for presente: differs from the regular form
+  auto?: boolean; // filled in by the app and not changed by the user since
 }
 
 /** Learning state of one verb form. id = the VerbForm's id. Same scheduler as word cards. */
@@ -88,6 +90,8 @@ export interface Settings {
   accentShortcuts: boolean; // a' -> á, n~ -> ñ
   genderColors: boolean; // el = blue, la = red
   examSpacing: number; // before a test: gap = this share of the time left (0.1–0.3)
+  conjTenses: Tense[]; // the app fills in these tenses for every verb
+  syllableColors: boolean; // Spanish words in coloured syllables (LRS aid)
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -103,6 +107,8 @@ export const DEFAULT_SETTINGS: Settings = {
   accentShortcuts: true,
   genderColors: true,
   examSpacing: 0.2,
+  conjTenses: ["presente"],
+  syllableColors: true,
 };
 
 export const WORD_TYPE_LABELS: Record<WordType, string> = {
