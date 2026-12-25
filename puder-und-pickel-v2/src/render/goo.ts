@@ -21,6 +21,8 @@ export const GOO_COLORS: Record<GooKind, GooColor> = {
   rotz: { base: '#B4BC4C', light: '#F1F5BE', dark: '#69701F' },
 };
 
+const SHADOW = 'rgba(40,14,10,0.3)';
+
 const HUMAN = structuredClone(GOO_COLORS);
 /** there is a monster in front of the mirror */
 export let slimed = false;
@@ -302,8 +304,14 @@ export class Goo {
       }
       g.fill();
     };
+    // it sticks to the glass, a bit in front of the face: that is why it throws a shadow
+    g.shadowColor = SHADOW;
+    g.shadowBlur = r * 0.3 * this.dpr;
+    g.shadowOffsetX = r * 0.22 * this.dpr;
+    g.shadowOffsetY = r * 0.36 * this.dpr;
     g.fillStyle = rgba(c.dark, 0.85);
     shape(1.5, 2.5);
+    g.shadowColor = 'transparent';
     g.fillStyle = rgba(c.base, 0.95);
     shape(0, 0);
     // lumps in the pus: the really gross bit

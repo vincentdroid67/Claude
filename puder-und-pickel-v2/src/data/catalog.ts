@@ -294,7 +294,7 @@ export const PRODUCTS: Product[] = [
     category: 'wangen',
     price: 25,
     drawing: 'compact',
-    shades: [s('r3', 'Beere', '#B0425F', 'beere'), s('r4', 'Koralle', '#E8644F', 'koralle'), s('r5', 'Bronze', '#B5774A', 'bronze')],
+    shades: [s('r3', 'Beere', '#B0425F', 'beere'), s('r4', 'Koralle', '#E8644F', 'koralle'), s('r5', 'Bronzer', '#B5774A', 'bronze')],
   },
   // Lippen
   {
@@ -497,7 +497,7 @@ export const BRUSHES: Record<Kind, Brush> = {
   foundation: { layer: 'foundation', radius: 26, alpha: 0.16, soft: 0.7, spacing: 0.3 },
   concealer: { layer: 'concealer', radius: 7, alpha: 0.5, soft: 0.55, spacing: 0.25 },
   contour: { layer: 'contour', radius: 13, alpha: 0.34, soft: 0.95, spacing: 0.3 },
-  blush: { layer: 'blush', radius: 18, alpha: 0.11, soft: 1, spacing: 0.3 },
+  blush: { layer: 'blush', radius: 21, alpha: 0.36, soft: 1, spacing: 0.3 },
   highlight: { layer: 'highlight', radius: 14, alpha: 0.17, soft: 1, spacing: 0.3 },
   shadow: { layer: 'shadow', radius: 9, alpha: 0.2, soft: 0.8, spacing: 0.25 },
   liner: { layer: 'liner', radius: 2.1, alpha: 0.95, soft: 0.15, spacing: 0.3 },
@@ -519,7 +519,7 @@ export const LAYER_BLEND: Record<LayerId, GlobalCompositeOperation> = {
   foundation: 'source-over',
   concealer: 'source-over',
   contour: 'multiply',
-  blush: 'multiply',
+  blush: 'source-over',
   highlight: 'screen',
   shadow: 'source-over',
   brow: 'source-over',
@@ -528,3 +528,6 @@ export const LAYER_BLEND: Record<LayerId, GlobalCompositeOperation> = {
   gloss: 'screen',
   deco: 'source-over',
 };
+
+/** These never cover the skin completely, however often you paint. */
+export const LAYER_ALPHA: Partial<Record<LayerId, number>> = { foundation: 0.92, blush: 0.8 };

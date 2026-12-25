@@ -3,6 +3,7 @@
 
 import { chance, makeRng, pick, range, type Rng } from '../game/rng';
 import { darken, lighten, mix, rgba } from '../game/color';
+import { petraSign } from './sign';
 
 export type View = 'winter' | 'fruehling' | 'sommer' | 'herbst' | 'silvester' | 'halloween';
 type Falls = 'schnee' | 'blueten' | 'blaetter' | 'gluehwuermchen' | 'raketen';
@@ -122,7 +123,8 @@ function asleep(s: Scene): Scene {
   };
 }
 
-export function drawStreet(ctx: Ctx, w: number, h: number, view: View, night = false): void {
+/** `petra`: so many letters of her sign across the street are on. `tank`: the fish stand in front of the door. */
+export function drawStreet(ctx: Ctx, w: number, h: number, view: View, night = false, petra?: number, tank = false): void {
   const s = night ? asleep(SCENES[view]) : SCENES[view];
   const b = windowBox(w, h);
   const r = makeRng(20);
@@ -148,9 +150,11 @@ export function drawStreet(ctx: Ctx, w: number, h: number, view: View, night = f
   ctx.fillRect(0, street, w, bottom - street);
   ctx.fillStyle = 'rgba(0,0,0,0.12)';
   ctx.fillRect(0, street + (bottom - street) * 0.35, w, 2);
-  lamp(ctx, w * 0.93, street + b.h * 0.05, b.h * 0.5);
+  const door = petra !== undefined && !tank;
+  lamp(ctx, w * (door ? 0.985 : 0.93), street + b.h * 0.05, b.h * 0.5);
   tree(ctx, makeRng(5), w * 0.125, street + b.h * 0.06, b.h * 0.62, s);
   if (night) owl(ctx, b.x + b.w * 0.2, street - b.h * 0.3, w * 0.034);
+  if (petra !== undefined) petraSign(ctx, door ? { x: w * 0.915, y: h * 0.31, long: h * 0.27, upright: true } : { x: w * 0.655, y: h * 0.225, long: w * 0.2 }, petra);
   if (s.moon) for (const [x, y, k] of [[0.16, 0.12, 1], [0.24, 0.22, 0.7], [0.5, 0.08, 0.8]]) bat(ctx, b.x + b.w * x, b.y + b.h * y, w * 0.03 * k);
 }
 

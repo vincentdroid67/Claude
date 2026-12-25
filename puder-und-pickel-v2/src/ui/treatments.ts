@@ -9,7 +9,7 @@ import * as sfx from '../audio';
 import { buzz } from '../haptics';
 import { tr, type Text } from '../i18n';
 
-export type SkinTool = 'finger' | 'tissue' | 'cloth' | ToolId;
+export type SkinTool = 'finger' | 'tissue' | 'cloth' | 'pad' | ToolId;
 
 /** What the treatments need from the game around them. */
 export interface Salon {
@@ -87,7 +87,7 @@ export class Treatments {
   /** Returns true when this touch belongs to a treatment. */
   down(tool: SkinTool, x: number, y: number, finger: number): boolean {
     const care = this.care;
-    if (!care || tool === 'cloth') return false;
+    if (!care || tool === 'cloth' || tool === 'pad') return false;
     if (this.doing) return true;
     this.doing = this.start(tool, x, y);
     this.finger = finger;

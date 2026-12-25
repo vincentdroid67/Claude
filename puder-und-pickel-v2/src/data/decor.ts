@@ -8,7 +8,7 @@ export interface Decor {
   id: string;
   slot: DecorSlot;
   name: Text;
-  price: number; // 0 = you start with it, -1 = only from the advent calendar
+  price: number; // 0 = you start with it, -1 = only as a present
   /** wall: [wall, wall dark, room top, room bottom]. bulbs: glow colour per bulb, repeating. */
   colors: string[];
   /** a big conversion: only for a salon with so many stars */
@@ -44,6 +44,7 @@ export const DECOR: Decor[] = [
   { id: 'diskokugel', slot: 'item', name: 'Diskokugel', price: 70, colors: [] },
   { id: 'papierstern', slot: 'item', name: 'Papierstern', price: -1, colors: [] },
   { id: 'christbaum', slot: 'item', name: 'Christbaum', price: -1, colors: [] },
+  { id: 'petra-schild', slot: 'item', name: 'Petras altes Schild', price: -1, colors: [] },
   { id: 'kaffeebar', slot: 'item', name: 'Kaffeebar', price: 400, colors: [], stars: 1, text: 'Jede Kundin gibt 5 € mehr Trinkgeld.' },
   { id: 'sessel', slot: 'item', name: 'Samtsessel', price: 1000, colors: [], stars: 2, text: 'Sie sitzt bequem. Beim Drücken ist der grüne Bereich größer.' },
   { id: 'aquarium', slot: 'item', name: 'Aquarium', price: 2000, colors: [], stars: 3, text: 'Eilige Kundinnen schauen den Fischen zu. Du hast 30 Sekunden mehr.' },

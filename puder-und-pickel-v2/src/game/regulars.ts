@@ -5,6 +5,7 @@ import { SKIN_TONES, type Look } from '../render/face';
 import { randomLook } from './look';
 import { dirtyFeet, dirtyTeeth, generateCustomer, type Customer, type PimpleSpec, type SkinType } from './customer';
 import { makeRng, chance, shuffle } from './rng';
+import { botchAll } from './petra';
 import type { RegularState, Scar } from './save';
 
 /** Days between two visits of the same regular. */
@@ -23,12 +24,12 @@ export function newRegularState(reg: Regular): RegularState {
   return { visits: 0, lastDay: -1, hearts: 1, skin: reg.skin, scars: [], lastKisses: 2 };
 }
 
-/** Which regulars come on a day. Newcomers first, then whoever waited longest. */
-export function planDay(day: number, regulars: Record<string, RegularState>, seedBase: number, stars = 0): Visit[] {
-  const ready = REGULARS.filter((reg) => day >= reg.unlockDay && stars >= (reg.stars ?? 0))
+/** Which regulars come on a day. Newcomers first, then whoever waited longest. `broke`: Petra has closed her salon, she comes before all others. */
+export function planDay(day: number, regulars: Record<string, RegularState>, seedBase: number, stars = 0, broke = false): Visit[] {
+  const ready = REGULARS.filter((reg) => day >= reg.unlockDay && stars >= (reg.stars ?? 0) && (!reg.rival || broke))
     .map((reg) => ({ reg, st: regulars[reg.id] }))
     .filter(({ reg, st }) => (st?.visits ?? 0) < reg.chapters.length && (!st || st.lastDay < 0 || day - st.lastDay >= GAP))
-    .sort((a, b) => (a.st?.lastDay ?? -1) - (b.st?.lastDay ?? -1) || a.reg.unlockDay - b.reg.unlockDay);
+    .sort((a, b) => Number(!!b.reg.rival) - Number(!!a.reg.rival) || (a.st?.lastDay ?? -1) - (b.st?.lastDay ?? -1) || a.reg.unlockDay - b.reg.unlockDay);
   const r = makeRng((seedBase * 17 + day * 389) >>> 0);
   const n = Math.min(ready.length, day >= 6 && chance(r, 0.5) ? 2 : 1);
   const slots = shuffle(r, [0, 1, 2]);
@@ -68,7 +69,7 @@ export function regularCustomer(reg: Regular, st: RegularState, chapter: number,
   if (reg.dirtyTeeth) c = dirtyTeeth(c);
   if (reg.smellyFeet) c = dirtyFeet(c);
   const wentBadly = chapter > 0 && st.lastKisses <= 1;
-  return {
+  const her: Customer = {
     ...c,
     id: `r-${reg.id}-${chapter}`,
     name: reg.name,
@@ -79,6 +80,7 @@ export function regularCustomer(reg: Regular, st: RegularState, chapter: number,
     scars: st.scars.map((s) => ({ ...s })),
     regular: { id: reg.id, chapter, of: reg.chapters.length },
   };
+  return reg.rival ? botchAll(her) : her;
 }
 
 /** What a visit leaves behind: hearts, better or worse skin, scars. */

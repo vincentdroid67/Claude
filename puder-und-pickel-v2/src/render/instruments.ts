@@ -1,4 +1,4 @@
-// What you hold in your hand at the mouth, at the ear and at the foot. The tip is where the finger is, the handle points down to the hand.
+// What you hold in your hand at the mouth, at the ear, at the back and at the foot. The tip is where the finger is, the handle points down to the hand.
 
 import { ellipse, type Pt } from './geom';
 import type { Step } from './dental';
@@ -6,6 +6,9 @@ import type { EarStep } from './ear';
 import type { FeetStep } from './foot';
 import { waxColor } from './wax';
 import { mix } from '../game/color';
+
+/** at the back only the needle is one of them */
+type Instrument = Step | EarStep | FeetStep | 'nadel';
 
 const steelOf = (ctx: CanvasRenderingContext2D, w: number) => {
   const g = ctx.createLinearGradient(-w, 0, w, 0);
@@ -21,7 +24,7 @@ const BOX = { x: -17, y: -17, w: 60, h: 78 };
 let ready: { key: string; canvas: HTMLCanvasElement } | null = null;
 
 /** s: css pixels per face unit, t: seconds, for what moves by itself. dirty: 0 .. 1, only for the cotton swab. color: of the nail polish */
-export function drawInstrument(ctx: CanvasRenderingContext2D, tool: Step | EarStep | FeetStep, x: number, y: number, s: number, t: number, dirty = 0, color = '#B3123B'): void {
+export function drawInstrument(ctx: CanvasRenderingContext2D, tool: Instrument, x: number, y: number, s: number, t: number, dirty = 0, color = '#B3123B'): void {
   if (tool === 'wasser') return;
   if (tool === 'licht') {
     // the light lies on the teeth, so you see where it works
@@ -48,12 +51,12 @@ export function drawInstrument(ctx: CanvasRenderingContext2D, tool: Step | EarSt
     paint(c, tool, brown, color);
     ready = { key, canvas };
   }
-  const shake = tool === 'buerste' ? Math.sin(t * 46) * 0.35 * s : 0;
+  const shake = tool === 'buerste' || tool === 'nadel' ? Math.sin(t * 46) * 0.35 * s : 0;
   ctx.drawImage(ready.canvas, x + BOX.x * s + shake, y + BOX.y * s, BOX.w * s, BOX.h * s);
 }
 
 /** The tip is at (0, 0). */
-function paint(ctx: CanvasRenderingContext2D, tool: Step | EarStep | FeetStep, dirty: number, color: string): void {
+function paint(ctx: CanvasRenderingContext2D, tool: Instrument, dirty: number, color: string): void {
   ctx.rotate(-0.62);
   ctx.shadowColor = 'rgba(30,10,20,0.4)';
   ctx.shadowBlur = 7;
@@ -273,6 +276,44 @@ function paint(ctx: CanvasRenderingContext2D, tool: Step | EarStep | FeetStep, d
       ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,0.5)';
       ctx.fill(ellipse(-1, 3.6, 0.5, 2.2, 0.1));
+      break;
+    }
+    case 'nadel': {
+      // a tattoo machine: a needle in a steel tube, a grip, two copper coils and the cable
+      ctx.strokeStyle = '#3A2A34';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(4, 46);
+      ctx.bezierCurveTo(15, 48, 11, 60, 21, 62);
+      ctx.stroke();
+      shape([[-0.35, 0], [0.35, 0], [1.5, 7], [1.7, 14], [-1.7, 14], [-1.5, 7]], steelOf(ctx, 1.6));
+      const grip = ctx.createLinearGradient(-4.4, 0, 4.4, 0);
+      grip.addColorStop(0, '#6A5A66');
+      grip.addColorStop(0.4, '#3A2A34');
+      grip.addColorStop(1, '#150C12');
+      round(-4.4, 12.5, 8.8, 17, 3, grip);
+      const frame = ctx.createLinearGradient(-6, 0, 9, 0);
+      frame.addColorStop(0, '#E2486E');
+      frame.addColorStop(0.5, '#B3123B');
+      frame.addColorStop(1, '#7C0A28');
+      round(-6, 29, 15, 24, 3.4, frame);
+      ctx.shadowColor = 'transparent';
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      for (let v = 15.5; v < 28; v += 3) ctx.fillRect(-4.4, v, 8.8, 0.9);
+      for (const u of [-3.6, 2.4]) {
+        const coil = ctx.createLinearGradient(u, 0, u + 4.6, 0);
+        coil.addColorStop(0, '#F0B27A');
+        coil.addColorStop(0.5, '#C8743A');
+        coil.addColorStop(1, '#7E4218');
+        round(u, 32.5, 4.6, 14.5, 1, coil);
+        ctx.fillStyle = 'rgba(80,36,10,0.55)';
+        for (let v = 34; v < 46.4; v += 1.5) ctx.fillRect(u, v, 4.6, 0.45);
+      }
+      ctx.fillStyle = '#D9DFE5';
+      ctx.fillRect(-4.6, 30.2, 12.2, 1.6);
+      ctx.fillStyle = '#E2B85A';
+      ctx.fill(ellipse(1.4, 50, 1.5, 1.5));
       break;
     }
     case 'licht': {

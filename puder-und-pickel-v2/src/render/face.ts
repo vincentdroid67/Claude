@@ -142,6 +142,8 @@ export interface Expression {
   browLift: number; // 0 .. 1
   /** Gaze offset in units, small. */
   look: Pt;
+  /** this eye stays closed, whatever the other one does (0 = the left one) */
+  shut?: 0 | 1;
 }
 
 export const NEUTRAL: Expression = { eyes: 'open', browLift: 0, look: [0, 0] };
@@ -621,7 +623,7 @@ export function drawSkin(ctx: CanvasRenderingContext2D, g: FaceGeo): void {
   // natural cheek colour
   for (const c of g.cheeks) {
     const gr = ctx.createRadialGradient(c.x, c.y, 2, c.x, c.y, c.r * 1.25);
-    gr.addColorStop(0, rgba(s.blush, 0.32));
+    gr.addColorStop(0, rgba(s.blush, 0.2));
     gr.addColorStop(1, rgba(s.blush, 0));
     ctx.fillStyle = gr;
     ctx.fillRect(c.x - 50, c.y - 50, 100, 100);
@@ -650,7 +652,7 @@ export function drawSkin(ctx: CanvasRenderingContext2D, g: FaceGeo): void {
 }
 
 export function drawEyes(ctx: CanvasRenderingContext2D, g: FaceGeo, expr: Expression = NEUTRAL): void {
-  for (const eye of g.eyes) drawEye(ctx, g, eye, expr);
+  g.eyes.forEach((eye, i) => drawEye(ctx, g, eye, expr.shut === i && expr.eyes === 'open' ? { ...expr, eyes: 'closed' } : expr));
 }
 
 export function drawBrows(ctx: CanvasRenderingContext2D, g: FaceGeo, expr: Expression = NEUTRAL): void {
@@ -923,6 +925,7 @@ export function drawAllLashes(
 ): void {
   if (expr.eyes !== 'open') return;
   g.eyes.forEach((e, i) => {
+    if (expr.shut === i) return;
     drawLashes(ctx, e, mascara[i], mascaraColor);
     if (falseLashes[i]) drawFalseLashes(ctx, e);
   });

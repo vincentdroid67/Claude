@@ -630,7 +630,8 @@ describe('regulars', () => {
     const states: Record<string, RegularState> = {};
     const seen: Record<string, { day: number; chapter: number }[]> = {};
     for (let day = 1; day <= 60; day++) {
-      const visits = planDay(day, states, 5, MAX_STARS);
+      // Petra from across the street has to close on day 20
+      const visits = planDay(day, states, 5, MAX_STARS, day >= 20);
       expect(new Set(visits.map((v) => v.slot)).size).toBe(visits.length);
       for (const v of visits) {
         const reg = REGULARS.find((r) => r.id === v.id)!;

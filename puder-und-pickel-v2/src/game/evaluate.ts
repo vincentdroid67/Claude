@@ -38,8 +38,12 @@ export interface Analysis {
   teeth: number;
   /** blocked 0 .. 1 clean */
   ear: number;
+  /** a disaster 0 .. 0.75 clean .. 1 with a tattoo */
+  back: number;
   /** disgusting 0 .. 0.8 clean .. 1 with nail polish */
   feet: number;
+  /** a botched face: all still there 0 .. 1 wiped off */
+  botch: number;
 }
 
 export interface SkinStats {
@@ -80,7 +84,9 @@ export const EMPTY_ANALYSIS: Analysis = {
   care: { mask: false, strip: false, strays: 0, straysLeft: 0 },
   teeth: 0,
   ear: 0,
+  back: 0,
   feet: 0,
+  botch: 0,
 };
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -171,15 +177,19 @@ export function checkReq(req: Req, a: Analysis): ReqResult {
       return res(a.teeth, a.teeth === 0 ? 'Vergessen' : a.teeth < 0.7 ? 'Noch nicht sauber' : 'Noch zu gelb');
     case 'ear':
       return res(a.ear, a.ear === 0 ? 'Vergessen' : 'Noch nicht sauber');
+    case 'back':
+      return res(a.back, a.back === 0 ? 'Vergessen' : a.back < 0.75 ? 'Noch nicht sauber' : 'Tattoo stechen');
     case 'feet':
       return res(a.feet, a.feet === 0 ? 'Vergessen' : a.feet < 0.8 ? 'Noch nicht sauber' : 'Nägel lackieren');
+    case 'botch':
+      return res(a.botch, 'Mit dem Wattepad abreiben');
     case 'subtle': {
       const problems: Text[] = [];
       if (a.lips.coverage > 0.2 && a.lips.family && LOUD_LIPS.includes(a.lips.family)) problems.push('Lippen zu kräftig');
       if (Math.max(...a.eyes.coverage) > 0.2 && a.eyes.family && LOUD_EYES.includes(a.eyes.family)) problems.push('Augen zu kräftig');
       if (a.glitter > 0 || a.gems > 0) problems.push('Kein Glitzer');
       if (a.lashes > 0) problems.push('Keine falschen Wimpern');
-      if (Math.max(...a.cheeks.coverage) > 0.9) problems.push('Weniger Rouge');
+      if (Math.max(...a.cheeks.coverage) > 0.95) problems.push('Weniger Rouge');
       if (Math.max(...a.liner.wing) > 0.35) problems.push('Kein Schwung');
       return res(1 - problems.length * 0.5, problems[0] ?? null);
     }
@@ -212,7 +222,7 @@ const LINES: Record<0 | 1 | 2 | 3, Text[]> = {
 
 export function evaluate(reqs: Req[], a: Analysis, skin: SkinStats, basePay: number, pickLine = 0, strict = false): Verdict {
   const results = reqs.map((r) => checkReq(r, a));
-  const weights = results.map((r) => (['clean', 'teeth', 'ear', 'feet'].includes(r.req.kind) ? 1.5 : 1));
+  const weights = results.map((r) => (['clean', 'teeth', 'ear', 'back', 'feet'].includes(r.req.kind) ? 1.5 : 1));
   const total = weights.reduce((s, w) => s + w, 0) || 1;
   const score = results.reduce((s, r, i) => s + r.score * weights[i], 0) / total;
   const kisses = kissesFor(score, strict);

@@ -8,7 +8,7 @@ import { darken, lighten, luminance, mix, rgba } from '../game/color';
 type Ctx = CanvasRenderingContext2D;
 
 /** Path2D exists only in the browser, the tests load the game too. */
-const lazy = <T>(make: () => T): (() => T) => {
+export const lazy = <T>(make: () => T): (() => T) => {
   let made: T | null = null;
   return () => (made ??= make());
 };
@@ -28,7 +28,7 @@ function soleTones(s: SkinTone): Tones {
 }
 
 /** Soft from the edge to the middle, inside `path`. */
-function rim(ctx: Ctx, path: Path2D, color: string, w: number, strength: number): void {
+export function rim(ctx: Ctx, path: Path2D, color: string, w: number, strength: number): void {
   ctx.save();
   ctx.clip(path);
   // so many that no steps show, however near you look
@@ -41,7 +41,8 @@ function rim(ctx: Ctx, path: Path2D, color: string, w: number, strength: number)
   ctx.restore();
 }
 
-function blob(ctx: Ctx, x: number, y: number, rx: number, ry: number, color: string, strength: number, turn = 0): void {
+/** Soft light or shade. */
+export function blob(ctx: Ctx, x: number, y: number, rx: number, ry: number, color: string, strength: number, turn = 0): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(turn);
@@ -55,7 +56,8 @@ function blob(ctx: Ctx, x: number, y: number, rx: number, ry: number, color: str
   ctx.restore();
 }
 
-function crease(ctx: Ctx, pts: Pt[], w: number, color: string, strength: number): void {
+/** A line in the skin, thin at both ends. */
+export function crease(ctx: Ctx, pts: Pt[], w: number, color: string, strength: number): void {
   ctx.fillStyle = rgba(color, strength);
   ctx.fill(ribbon(pts, pts.map((_, i) => (i && i < pts.length - 1 ? w : 0.4))));
 }

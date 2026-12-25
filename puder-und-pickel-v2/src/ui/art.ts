@@ -5,6 +5,7 @@ import type { Decor } from '../data/decor';
 import type { Glyph } from '../game/stickers';
 import { darken, lighten, mix, rgba } from '../game/color';
 import { browParts, browShape, type BrowType } from '../data/brows';
+import { LETTERS, PETRA_SIGN, TUBES } from '../data/petra';
 
 const INK = '#2A1A24';
 const BRASS = '#B8862B';
@@ -314,6 +315,28 @@ export const ICONS = {
     <path d="M50 46c8-7 20-9 31-5 6 2 8 7 8 13s-3 11-9 13c-10 3-21 1-30-5-9 6-20 8-30 5-6-2-9-7-9-13s2-11 8-13c11-4 23-2 31 5z" fill="#C6D2CB" transform="translate(0 4)"/>
     <path d="M50 46c8-7 20-9 31-5 6 2 8 7 8 13s-3 11-9 13c-10 3-21 1-30-5-9 6-20 8-30 5-6-2-9-7-9-13s2-11 8-13c11-4 23-2 31 5z" fill="#F7F7F2" stroke="#8CC7A1" stroke-width="3"/>
     ${[[24, 52], [33, 58], [40, 50], [50, 56], [59, 50], [67, 58], [76, 52], [29, 46], [71, 46]].map(([x, y]) => `<path d="M${x - 2.6} ${y}q1-9 3.4-13q1.6 5 1.8 13z" fill="#E4D18F" stroke="#A9975A" stroke-width="1"/><ellipse cx="${x}" cy="${y}" rx="2.8" ry="1.6" fill="#4A3524"/>`).join('')}`),
+  /** a cloth strip full of wax and hair, one corner comes loose */
+  wax: wrap(`${shadow(50, 32)}
+    <path d="M18 60L58 24a6 6 0 0 1 9 1l14 21a6 6 0 0 1-1 8L42 87a6 6 0 0 1-9-1L17 68a6 6 0 0 1 1-8z" fill="#9C5F14"/>
+    <path d="M18 56L58 20a6 6 0 0 1 9 1l14 21a6 6 0 0 1-1 8L42 83a6 6 0 0 1-9-1L17 64a6 6 0 0 1 1-8z" fill="#DE9A35"/>
+    <path d="M26 57l32-29a4 4 0 0 1 6 1l3 5-34 31z" fill="#F8D07A" opacity=".85"/>
+    <path d="M30 70c3-6 1-10 6-13M38 74c-1-7 4-9 3-15M44 66c4-4 2-9 7-12M47 74c0-6 6-7 6-13M54 61c4-3 2-9 6-11M58 66c1-5 6-6 7-12M36 63c-4-1-5-5-9-4M62 54c4-2 4-6 9-7M50 50c-2-4 1-7-1-11M57 44c-1-4 3-6 2-10M42 57c-4-2-3-6-6-8M64 45c1-4 5-4 6-8" stroke="#3B2418" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    <path d="M67 21l14 21c-8 3-17-1-20-8-2-6 1-12 6-13z" fill="#FFF9EC" stroke="#D9C6A4" stroke-width="2" stroke-linejoin="round"/>`),
+  /** a tattoo machine and a drop of ink */
+  needle: wrap(`${shadow(48, 28)}
+    <path d="M78 26c10 2 6 12 14 13" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <g transform="rotate(45 50 50)">
+      <path d="M49 97h2l3-19h-8z" fill="#9AA2AC"/>
+      <rect x="40" y="50" width="20" height="29" rx="6" fill="${INK}"/>
+      <path d="M40 57h20M40 64h20M40 71h20" stroke="#8C7B86" stroke-width="2.4"/>
+      <rect x="35" y="10" width="34" height="42" rx="7" fill="${CHERRY}"/>
+      <path d="M41 14v34" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".35"/>
+      <rect x="42" y="18" width="10" height="25" rx="2" fill="#D98A4E"/>
+      <rect x="55" y="18" width="10" height="25" rx="2" fill="#D98A4E"/>
+      <path d="M42 23h10M42 28h10M42 33h10M42 38h10M55 23h10M55 28h10M55 33h10M55 38h10" stroke="#8A4A1E" stroke-width="1.8"/>
+    </g>
+    <path d="M17 71c5 7 7 10 7 14a7 7 0 0 1-14 0c0-4 2-7 7-14z" fill="#5B3FA0"/>
+    <path d="M14 85a3 3 0 0 0 2 3" stroke="#C9B4FF" stroke-width="2.4" fill="none" stroke-linecap="round"/>`),
   /** a wooden toothpick with a bit of spinach on it */
   toothpick: wrap(`${shadow(50, 26)}
     <path d="M27 83l52-61 4 3-50 62z" fill="#A8793F"/>
@@ -522,6 +545,18 @@ const GLYPHS: Record<Glyph, string> = {
   door: `<rect x="29" y="24" width="42" height="52" rx="3" fill="#FFE2A0" stroke="${INK}" stroke-width="3"/><path d="M29 24l-9 7v50l9-5z" fill="#2F5F59" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M50 64c-8-6-12-10-12-15a6 6 0 0 1 12-1 6 6 0 0 1 12 1c0 5-4 9-12 15z" fill="${CHERRY}"/>`,
   rocket: `<path d="M50 20l4.6 13.4L68 38l-13.4 4.6L50 56l-4.6-13.4L32 38l13.4-4.6z" fill="#FFF6D6" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M50 62v17M30 52l-7 7M70 52l7 7M28 28l-6-5M72 28l6-5" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/><circle cx="50" cy="38" r="4" fill="${CHERRY}"/>`,
   book: `<path d="M50 34c-8-6-18-7-26-5v40c8-2 18-1 26 5 8-6 18-7 26-5V29c-8-2-18-1-26 5z" fill="#FFF6D6" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M50 34v40" stroke="${INK}" stroke-width="3"/><path d="M50 62c-5-4-7-6-7-9a3.5 3.5 0 0 1 7-1 3.5 3.5 0 0 1 7 1c0 3-2 5-7 9z" fill="${CHERRY}" transform="translate(-13 -6)"/>`,
+  back: `<path d="M41 18h18v9c0 4 4 5 11 7 8 2 11 8 10 17l-3 27H23l-3-27c-1-9 2-15 10-17 7-2 11-3 11-7z" fill="#E7B496" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M50 38v24M34 45c1 6 4 9 9 11M66 45c-1 6-4 9-9 11" stroke="#C98B6E" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    ${[[33, 63, 3.4], [43, 66, 2.6], [59, 65, 3.6], [68, 60, 2.8], [57, 44, 2.6]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#D9506F"/><circle cx="${x}" cy="${y - 0.6}" r="${r * 0.45}" fill="#FFF6D6"/>`).join('')}
+    <path d="M22 70h56l1 10H21z" fill="#FFFDF8" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`,
+  wax: `<g transform="rotate(-24 50 50)">${[31, 38, 45, 52, 59, 66].map((x, i) => `<path d="M${x} 62c${i % 2 ? 3 : -3} 5 1 9 ${i % 2 ? -2 : 3} 13" stroke="${INK}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`).join('')}
+    <rect x="24" y="34" width="52" height="29" rx="6" fill="#FBF6EE" stroke="${INK}" stroke-width="3"/><path d="M30 63v-6c0-9 40-9 40 0v6z" fill="#E88AA0"/><path d="M32 41h24" stroke="#DAD3C4" stroke-width="3" stroke-linecap="round"/></g>
+    <path d="M72 20l5-7M80 29l8-3M62 16l1-8" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`,
+  volcano: `<path d="M22 74c8-4 12-14 16-25h24c4 11 8 21 16 25-8 5-48 5-56 0z" fill="#E88A7E" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><ellipse cx="50" cy="49" rx="12.5" ry="4.5" fill="#7A1A28" stroke="${INK}" stroke-width="2.6"/>
+    <path d="M41 49c-1-7-9-10-6-17 2-5 8-4 10-1 0-6 3-10 7-10s7 5 6 10c4-3 9-1 10 4 1 6-8 8-9 14-3 3-14 3-18 0z" fill="#D9CF6A" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M46 38c1-4 3-6 5-6" stroke="#FFF6D6" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <circle cx="28" cy="24" r="3.6" fill="#D9CF6A" stroke="${INK}" stroke-width="2.4"/><circle cx="73" cy="22" r="3" fill="#D9CF6A" stroke="${INK}" stroke-width="2.4"/>`,
+  needle: `<path d="M27 74L44 57" stroke="${INK}" stroke-width="3.4" stroke-linecap="round"/><g transform="rotate(45 50 50)"><path d="M45 50h10l-2 11h-6z" fill="#C3C7CF" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/><rect x="42" y="18" width="16" height="33" rx="5" fill="${CHERRY}" stroke="${INK}" stroke-width="3"/><path d="M42 27h16M42 42h16" stroke="${BRASS_L}" stroke-width="3"/></g>
+    <path d="M25 63c-3-4-9-1-7 4 1 3 5 6 8 7M30 80c4 3 8 0 7-4" stroke="#5B3FA0" stroke-width="3.4" fill="none" stroke-linecap="round"/>`,
   foot: `<g transform="translate(9.5 10) scale(.83)"><path d="M37 78c-7-2-9-11-7-20 2-8 0-14 3-20 4-7 26-9 32 0 4 7-1 14-3 22-2 9-3 20-12 21-5 0-9-2-13-3z" fill="#F2C3A4" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
     ${[[34, 27, 7.5], [46.5, 21.5, 5.2], [56, 22.5, 4.6], [64, 27, 4.1], [70, 33.5, 3.6]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#F2C3A4" stroke="${INK}" stroke-width="2.6"/>`).join('')}
     <path d="M41 66c4 4 9 4 12 0M42 45c5-2 11-2 15 0" stroke="#C98B6E" stroke-width="2.6" fill="none" stroke-linecap="round"/></g>`,
@@ -535,6 +570,9 @@ const GLYPHS: Record<Glyph, string> = {
   paper: `<path d="M27 26h40v44c0 5 8 5 8 0V38h-8" fill="#DAD3C4" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M27 26h40v45c0 3 2 5 4 5H33c-4 0-6-2-6-6z" fill="#FBF6EE" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
     <path d="M33 34h28" stroke="${INK}" stroke-width="4.5"/><path d="M49 45h12M49 52h12M33 61h28M33 68h22" stroke="${INK}" stroke-width="2.4" opacity=".55"/>
     <path d="M40 41.5l2.3 4.9 5.300.6-3.9 3.7 1 5.3-4.7-2.6-4.7 2.6 1-5.3-3.9-3.7 5.3-.6z" fill="${BRASS_L}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>`,
+  pad: `<circle cx="50" cy="50" r="25" fill="#FFFDF8" stroke="${INK}" stroke-width="3"/>
+    <path d="M33 47c4-10 15-14 23-9 6 4 1 10-6 11s-14 7-17-2z" fill="#F08A34"/><path d="M44 60c4-6 14-8 21-5 4 2 0 9-7 11s-18 0-14-6z" fill="#EE3D78"/><ellipse cx="62" cy="44" rx="6" ry="4.5" fill="#2C79EA" transform="rotate(-24 62 44)"/><path d="M34 56c2 3 4 5 7 6" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <circle cx="50" cy="50" r="20.5" fill="none" stroke="#C9B8B0" stroke-width="2" stroke-dasharray="3 3.4"/>`,
   sofa: `<path d="M33 74l-2 7M67 74l2 7" stroke="${BRASS_D}" stroke-width="4.5" stroke-linecap="round"/><path d="M29 60c-4-18 0-28 9-30 5-1 7-6 12-6s7 5 12 6c9 2 13 12 9 30z" fill="#C4627A" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
     <path d="M40 34l10 10 10-10M34 44l8 8 8-8 8 8 8-8" fill="none" stroke="#873A50" stroke-width="1.8"/><path d="M31 74V62c0-7 5-8 9-8h20c4 0 9 1 9 8v12z" fill="#DD8799" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
     <path d="M23 75V57c0-8 12-8 12 0v18zM65 75V57c0-8 12-8 12 0v18z" fill="#A54A61" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`,
@@ -701,6 +739,18 @@ export function decorArt(d: Decor): string {
   }
 }
 
+/** Petra's neon sign, 67 x 16. `goesOut`: the letter after the last one that is on is just dying. */
+const petraBoard = (lit: number, goesOut = false): string =>
+  `<rect x=".5" y=".5" width="66" height="15" rx="2.5" fill="#1B1220" stroke="#6E5668" stroke-width=".8"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">${TUBES.map((d, i) => {
+    const on = i < lit || (goesOut && i === lit);
+    return `<g transform="translate(${2.5 + i * 13} 2)"><path d="${d}" stroke="#5A4A58" stroke-width="1.5"/>${on ? `<g class="neon${i === lit ? ' dying' : ''}" style="--i:${i}"><path d="${d}" stroke="#FF3F92" stroke-opacity=".6" stroke-width="4.2"/><path d="${d}" stroke="#FFC3DD" stroke-width="1.5"/></g>` : ''}</g>`;
+  }).join('')}</g>`;
+
+export function petraSvg(lit: number, goesOut = false): string {
+  return `<svg viewBox="0 0 67 16" aria-hidden="true" focusable="false">${petraBoard(lit, goesOut)}</svg>`;
+}
+
 const ITEM_ART: Record<string, string> = {
   pflanze: wrap(`${shadow(50, 22)}
     <path d="M50 64C44 50 30 44 18 46c2 12 14 20 32 18z" fill="#4E9A58"/>
@@ -752,6 +802,8 @@ const ITEM_ART: Record<string, string> = {
       return `<path d="M50 54L${at(0, 40)}L${at(-0.5, 19)}z" fill="#FFD58A"/><path d="M50 54L${at(0, 40)}L${at(0.5, 19)}z" fill="#E8874A"/>`;
     }).join('')}
     <circle cx="50" cy="54" r="9" fill="#FFF3D0" opacity=".7"/>`),
+  [PETRA_SIGN]: wrap(`<path d="M20 22v18M80 10v20" stroke="${INK}" stroke-width="2.5"/><circle cx="20" cy="21" r="3" fill="${BRASS}"/><circle cx="80" cy="9" r="3" fill="${BRASS}"/>
+    <g transform="translate(50 48) rotate(-9) scale(1.42) translate(-33.5 -8)">${petraBoard(LETTERS)}</g>`),
   christbaum: wrap(`${shadow(50, 24)}
     <rect x="45" y="78" width="10" height="10" fill="#5A3A26"/><path d="M36 82h28l-3 10H39z" fill="${CHERRY}"/>
     <path d="M50 40c5 16 16 28 32 38-20 5-44 5-64 0 16-10 27-22 32-38z" fill="#26603D"/>

@@ -3,6 +3,8 @@
 
 import type { View } from './window';
 import { chandelier, coffeeBar, tank } from './conversions';
+import { petraSign } from './sign';
+import { LETTERS, PETRA_SIGN } from '../data/petra';
 
 export interface Room {
   /** room top, room bottom */
@@ -13,6 +15,8 @@ export interface Room {
   /** what the street outside looks like */
   view: View;
   night?: boolean;
+  /** Botch-Petra across the street: so many letters of her sign are on */
+  petra?: number;
 }
 
 export const DEFAULT_ROOM: Room = { wall: ['#2F5F59', '#1A3936'], light: '#FFE2A0', items: [], view: 'sommer' };
@@ -22,7 +26,7 @@ const BRASS = '#B8862B';
 const INK = '#2A1A24';
 
 /** They have their own light: at night they stay as bright as before. */
-export const LAMPS: readonly string[] = ['neon', 'papierstern', 'christbaum', 'lichterkette', 'kronleuchter'];
+export const LAMPS: readonly string[] = ['neon', 'papierstern', 'christbaum', 'lichterkette', 'kronleuchter', PETRA_SIGN];
 
 /** `right`: something big stands at the right already, so the Christmas tree goes to the left, behind the plant. */
 export function drawRoomItems(ctx: CanvasRenderingContext2D, w: number, h: number, items: readonly string[], right: boolean): void {
@@ -30,6 +34,7 @@ export function drawRoomItems(ctx: CanvasRenderingContext2D, w: number, h: numbe
   if (items.includes('kronleuchter')) chandelier(ctx, w * 0.52, u);
   if (items.includes('poster')) poster(ctx, w * 0.04, h * 0.06, u);
   if (items.includes('neon')) neon(ctx, w * 0.91, h * 0.09, u);
+  if (items.includes(PETRA_SIGN)) petraSign(ctx, { x: w * 0.092, y: h * 0.36, long: h * 0.26, upright: true, tilt: -0.05 }, LETTERS);
   if (items.includes('aquarium')) tank(ctx, w, h, u);
   if (items.includes('kaffeebar')) coffeeBar(ctx, w, h, u);
   if (items.includes('christbaum')) firTree(ctx, w * (right ? 0.2 : 0.93), h * (right ? 0.93 : 0.97), u);

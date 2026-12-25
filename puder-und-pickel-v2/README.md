@@ -16,9 +16,9 @@ Version 2 baut auf Version 1 auf. **Version 1 bleibt** im Ordner `puder-und-pick
 2. **Pickel ausdrücken:** Tippe auf einen Pickel. Halte dann den Finger auf dem Glas.
    Bleib im grünen Bereich. Zu fest tut weh und blutet. Mit zwei Fingern kneifen geht auch.
    Hängt ein Popel aus der Nase? Pack ihn am Ende und zieh ganz langsam.
-3. **Sauber machen:** „Abwischen“ nimmt Eiter und Blut vom Gesicht. „Spiegel“ putzt das Glas.
-4. **Zähne, Ohren und Füße:** Manche Kundinnen kommen mit ekligen Zähnen, einem verstopften Ohr oder Käsefüßen.
-   Dann putzt du, bis alles sauber ist.
+3. **Sauber machen:** „Abwischen“ putzt nur die Haut. „Spiegel“ putzt nur das Glas.
+4. **Zähne, Ohren, Rücken und Füße:** Manche Kundinnen kommen mit ekligen Zähnen, einem verstopften Ohr,
+   einem Rücken voller Pickel oder Käsefüßen. Dann arbeitest du, bis alles sauber ist.
 5. **Schminken:** Produkt wählen, Farbe wählen, mit dem Finger malen.
    Der Zettel hakt erledigte Wünsche ab.
 6. **Klingel drücken:** Die Kundin gibt dir bis zu drei Küsse. Du bekommst Lohn und Trinkgeld.
@@ -50,10 +50,10 @@ Küsse aus alten Spielständen zählen mit.
 | **Laden mit 4 Fächern** | Make-up (auch Luxus), Werkzeug, Deko, Umbau. |
 | **Deko** | Wandfarbe, Tisch, Glühbirnen, Pflanze, Poster, Lichterkette, Neon, Diskokugel. |
 | **Schwierige Kundinnen** | Ab Tag 3: eilig, Notfall, wählerisch. Ab Tag 4: empfindlich. Ab Tag 6: Promi. Ab dem zweiten Stern: Härtefall. Mehr Lohn, aber schwerer. |
-| **Stammkundinnen** | Ab Tag 2. Neun Frauen mit eigener Geschichte. Sie kommen wieder. Drei davon kommen erst, wenn dein Salon genug Sterne hat. |
+| **Stammkundinnen** | Ab Tag 2. Zehn Frauen mit eigener Geschichte. Sie kommen wieder. Eine davon ist Pfusch-Petra. Drei davon kommen erst, wenn dein Salon genug Sterne hat. |
 | **Herzen und Narben** | Gute Arbeit gibt Herzen. Grob gedrückte Pickel werden zu Narben. Saubere Besuche heilen sie. |
 | **Tagesaufgaben** | Drei pro Tag. Schaffst du alle drei, gibt es ein Geschenk. |
-| **Album** | 67 Sticker, die Geschichten der Stammkundinnen und deine Fotos. |
+| **Album** | 74 Sticker, die Geschichten der Stammkundinnen und deine Fotos. |
 | **Augenbrauen** | Neun Typen, von dünn bis Monobraue. Mit der Schablone malst du eine neue Form. |
 | **Gesichtsmaske** | Aufstreichen, trocknen lassen, abziehen. Rote Stellen werden blasser. |
 | **Mitesser-Streifen** | Auf die Nase kleben, festreiben, abreißen. |
@@ -66,6 +66,8 @@ Küsse aus alten Spielständen zählen mit.
 | **Nur ausdrücken** | Auf dem Titel. Ein schlimmes Gesicht nach dem anderen, ohne Auftrag und ohne Geld. Dein Rekord zählt in Millilitern. |
 | **Ohren putzen** | Ab Tag 2, an den meisten Tagen bei einer Kundin. Zieh Klumpen und Pfropfen mit dem Haken raus. Dann reibst du mit dem Wattestäbchen nach. Manchmal wohnt da jemand. |
 | **Füße pflegen** | Ab dem ersten Stern, jeden Tag bei einer Kundin. Hornhaut abraspeln, Hühnerauge rausdrehen, Käse zwischen den Zehen rausholen. Am Ende lackierst du die Nägel. |
+| **Pfusch-Petra** | Ab Tag 4. Sie hat gegenüber einen Salon und verpfuscht Gesichter. Ihre Kundinnen kommen zu dir: Wisch alles ab und schmink sie richtig. Jeder Kuss kostet Petra einen Punkt. Nach 5 Punkten geht ein Buchstabe an ihrem Schild aus. Ist alles dunkel, kommt sie selbst zu dir. |
+| **Rücken** | Ab Tag 5 bei einer Kundin, später etwa an jedem zweiten Tag. Haare mit Wachs abreißen, 18 Pickel drücken, dann den Riesen in der Mitte. Abwischen und ein Tattoo malen. Es gibt sechs Motive. |
 | **Umbauten** | Fünf große Dinge für viel Geld. Vier davon helfen beim Spielen, der goldene Spiegel macht auch deine Fotos golden. |
 | **Nachtschicht** | Die Monster passen zur Jahreszeit im Fenster. Im Winter kommen zum Beispiel Eishexe, Frost-Zombie, Yeti und Schnee-Vampirin. Es gibt 19 Monster, jedes mit eigenem Schleim. |
 | **Kontur** | Fünf Brauntöne, von Karamell bis Espresso. Du trägst sie mit dem Pinsel auf. |
@@ -116,9 +118,9 @@ In `icon-maskable-512.png` geht der Hintergrund bis zum Rand. Der Kopf bleibt im
 
 | Ordner | Inhalt |
 | --- | --- |
-| `src/render/` | Gesichter, Haare, Haarreifen, Make-up-Ebenen, Pickel, Made und Rotz, Behandlungen, Mund und Zähne, Ohren, Füße, Monster, Deko, Umbauten, Fenster und Wetter |
-| `src/game/` | Kundinnen, Monster, Aufträge, Bewertung, Sterne, Stammkundinnen, Aufgaben, Sticker, Feste, eigene Gesichter, Speicherstand |
-| `src/data/` | Produkte, Werkzeug, Deko, Anlässe, Augenbrauen, Stammkundinnen, schwierige Kundinnen, Sterne, Monster, alle Texte auf Englisch (`en.ts`) |
+| `src/render/` | Gesichter, Haare, Haarreifen, Make-up-Ebenen, Pickel, Made und Rotz, Behandlungen, Mund und Zähne, Ohren, Rücken, Wachs und Tattoos, Füße, Pfusch im Gesicht, Monster, Deko, Umbauten, Fenster und Wetter |
+| `src/game/` | Kundinnen, Monster, Aufträge, Bewertung, Sterne, Petras Punkte, Rücken, Stammkundinnen, Aufgaben, Sticker, Feste, eigene Gesichter, Speicherstand |
+| `src/data/` | Produkte, Werkzeug, Deko, Anlässe, Augenbrauen, Stammkundinnen, schwierige Kundinnen, Sterne, Monster, Petra, Tattoos, alle Texte auf Englisch (`en.ts`) |
 | `src/ui/` | Alle Bildschirme und die Zeichnungen der Produkte |
 | `tests/` | Tests (`*.unit.ts`) |
 | `DESIGN.md` | Warum das Spiel so aussieht |

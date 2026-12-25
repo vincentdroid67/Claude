@@ -218,6 +218,8 @@ button.sign::after {
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  /* too long for a very short phone: then the lines at the bottom are cut, not the sign */
+  justify-content: safe center;
   gap: min(24px, 2.6dvh);
 }
 .star-page .sign {
@@ -318,6 +320,61 @@ button.sign::after {
   /* the last line of a paragraph is shorter */
   clip-path: polygon(0 0, 100% 0, 100% 42%, 60% 42%, 60% 48%, 100% 48%, 100% 92%, 38% 92%, 38% 100%, 0 100%);
 }
+/* the neon sign of Botch-Petra, big above the newspaper and small on the receipt */
+.petra-sign {
+  width: min(84%, 320px);
+  margin: 0;
+}
+.petra-sign svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.star-page .petra-sign {
+  filter: drop-shadow(0 0 14px rgba(255, 63, 146, 0.45));
+}
+/* its letters come on one after another, and go out one after another */
+.petra-sign.fresh .neon {
+  animation: neon-on 0.55s calc(0.12s * var(--i) + 0.1s) both;
+}
+.neon.dying {
+  opacity: 0;
+  animation: neon-off 1.5s 0.45s both;
+}
+@keyframes neon-on {
+  0%,
+  35%,
+  60% {
+    opacity: 0;
+  }
+  20%,
+  50%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes neon-off {
+  0%,
+  28%,
+  42%,
+  64% {
+    opacity: 1;
+  }
+  20%,
+  35%,
+  58%,
+  71%,
+  100% {
+    opacity: 0;
+  }
+}
+.petra-line {
+  align-items: center;
+}
+.petra-line .petra-sign {
+  flex: none;
+  width: 92px;
+}
 .star-news p + p {
   margin: 0;
   padding: 3px 0;
@@ -377,6 +434,14 @@ button.sign::after {
 }
 .feast-tape {
   background: #2b3a6e;
+}
+/* like her neon sign, and on the other side: a difficult customer may have been there, too */
+.petra-tape {
+  right: auto;
+  left: 10px;
+  color: #ffc3dd;
+  background: #1b1220;
+  transform: rotate(-3deg);
 }
 .line.hearts {
   align-items: center;
@@ -1391,6 +1456,10 @@ button.sign::after {
   border-bottom-left-radius: 14px;
   transform: skewX(28deg);
 }
+/* a long word needs the room at the sides */
+.bubble.long {
+  padding-inline: 8px 7px;
+}
 .bubble.out {
   opacity: 0;
 }
@@ -1596,6 +1665,18 @@ button.sign::after {
 .tools.fair .tool {
   flex: 1 1 auto;
 }
+/* only one makes sense now */
+.tools.one {
+  justify-content: center;
+}
+.tools.one .tool {
+  flex: 0 1 150px;
+}
+.tools.one .tool-art svg {
+  width: 84px;
+  height: 84px;
+  margin: -14px 0 -4px;
+}
 /* six or seven tools: two rows */
 .tools.two-rows {
   display: grid;
@@ -1637,6 +1718,14 @@ button.sign::after {
   background: rgba(251, 246, 238, 0.75);
   border-color: var(--ink);
   box-shadow: 0 3px 0 var(--ink);
+}
+/* six tattoos lie there the same way */
+.polish.motif svg {
+  width: 44px;
+  height: 45px;
+}
+.polish.motif[aria-disabled='true'] {
+  opacity: 0.4;
 }
 /* a yellow flag: this one is on the order */
 .tool.wanted {

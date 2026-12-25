@@ -10,10 +10,13 @@ import { strayHairs } from './strays';
 import { PAY_PER_STAR, PROMI_STAR } from './stars';
 import type { Look } from '../render/face';
 import { BROW_TYPES } from '../data/brows';
-import type { Scar } from './save';
+import type { SaveData, Scar } from './save';
 import type { FeastId } from './season';
+import { withBotch } from './petra';
+import { withBack } from './back';
+import type { BotchKind } from '../data/petra';
 
-export type PimpleKind = 'pustel' | 'mitesser' | 'beule' | 'riesig' | 'zyste' | 'haar' | 'sieb' | 'made' | 'popel';
+export type PimpleKind = 'pustel' | 'mitesser' | 'beule' | 'riesig' | 'zyste' | 'haar' | 'sieb' | 'made' | 'popel' | 'vulkan';
 
 export interface PimpleSpec {
   kind: PimpleKind;
@@ -72,8 +75,12 @@ export interface Customer {
   pores?: boolean;
   /** one ear is blocked */
   ear?: boolean;
+  /** her back is full of pimples and fur */
+  back?: boolean;
   /** her feet are a disaster */
   feet?: boolean;
+  /** somebody did her make-up, and how! What went wrong, and whether it was Petra */
+  botched?: { kinds: BotchKind[]; petra: boolean };
   /** in a hurry: seconds you have */
   timeLimit?: number;
   /** a regular customer: which part of her story this is */
@@ -298,8 +305,9 @@ export function withTeeth(day: number, customers: Customer[], seedBase: number):
   if (day < 2) return customers;
   const r = makeRng((seedBase * 211 + day * 4003) >>> 0);
   const able = shuffle(r, customers.map((_, i) => i)).filter((i) => customers[i].trait !== 'eilig' && !customers[i].look.smile && dirtyTeeth(customers[i]).pimples.length > 0);
-  // if possible somebody without a long list
-  able.sort((a, b) => Number(customers[a].reqs.length > 5) - Number(customers[b].reqs.length > 5));
+  // if possible somebody without a long list, and never before everybody else when her back is bad too
+  const full = (c: Customer) => (c.reqs.length > 5 ? 1 : 0) + (c.back ? 2 : 0);
+  able.sort((a, b) => full(customers[a]) - full(customers[b]));
   const chosen = able.slice(0, chance(r, 0.35) ? 2 : 1);
   return customers.map((c, i) => (chosen.includes(i) ? dirtyTeeth(c) : c));
 }
@@ -311,11 +319,11 @@ export function dirtyEar(c: Customer): Customer {
   return { ...c, ear: true, reqs: [...c.reqs, { kind: 'ear' }], pay: c.pay + EAR_PAY };
 }
 
-/** From day 2 on somebody with a blocked ear comes on most days. Never in a hurry, not together with the teeth, and a headscarf stays on. */
+/** From day 2 on somebody with a blocked ear comes on most days. Never in a hurry, not together with the teeth or a bad back, and a headscarf stays on. */
 export function withEar(day: number, customers: Customer[], seedBase: number): Customer[] {
   if (day < 2) return customers;
   const r = makeRng((seedBase * 419 + day * 6007) >>> 0);
-  const able = shuffle(r, customers.map((_, i) => i)).filter((i) => customers[i].trait !== 'eilig' && !customers[i].ear && !customers[i].look.smile && customers[i].look.hair !== 'kopftuch');
+  const able = shuffle(r, customers.map((_, i) => i)).filter((i) => customers[i].trait !== 'eilig' && !customers[i].ear && !customers[i].back && !customers[i].look.smile && customers[i].look.hair !== 'kopftuch');
   if (!able.length || (day > 2 && chance(r, 0.2))) return customers;
   able.sort((a, b) => Number(customers[a].reqs.length > 5) - Number(customers[b].reqs.length > 5));
   return customers.map((c, i) => (i === able[0] ? dirtyEar(c) : c));
@@ -368,9 +376,17 @@ export function withStars(stars: number, customers: Customer[], owned: readonly 
   });
 }
 
+/** What was fixed when the day began: who has botched a face, and whether somebody shows you her back. */
+export type Guests = Pick<NonNullable<SaveData['plan']>, 'botch' | 'back'>;
+
 /** Everything that is wrong with the customers of a day, besides the pimples they came with. */
-export const withTroubles = (day: number, customers: Customer[], owned: readonly string[], seedBase: number, stars: number): Customer[] =>
-  withStars(stars, withFeet(day, withEar(day, withGross(day, withTeeth(day, customers, seedBase), seedBase), seedBase), seedBase, stars), owned, seedBase * 523 + day * 8011);
+export function withTroubles(day: number, customers: Customer[], owned: readonly string[], seedBase: number, stars: number, { botch, back }: Guests = {}): Customer[] {
+  // a back takes long: the others get the teeth and the ear, and on such a day nobody needs new feet
+  const bare = back ? withBack(day, customers, seedBase) : customers;
+  const dirty = withEar(day, withGross(day, withTeeth(day, bare, seedBase), seedBase), seedBase);
+  const all = bare === customers ? withFeet(day, dirty, seedBase, stars) : dirty;
+  return withBotch(day, withStars(stars, all, owned, seedBase * 523 + day * 8011), seedBase, botch);
+}
 
 /** Boogers are not pimples. */
 export const isSpot = (p: { kind: PimpleKind }): boolean => p.kind !== 'popel';
