@@ -13,6 +13,7 @@ import DataPage from "./pages/DataPage";
 import Practice from "./pages/Practice";
 import Exam from "./pages/Exam";
 import Cloze from "./pages/Cloze";
+import Free from "./pages/Free";
 import Listen from "./pages/Listen";
 import Mistakes, { MistakesLearn } from "./pages/Mistakes";
 import Conjugate, { ConjLearn, VerbFormsEditor } from "./pages/Conjugate";
@@ -50,6 +51,7 @@ export default function App() {
   else if (route === "/practice") page = <Practice />;
   else if (route === "/exam") page = <Exam />;
   else if (route === "/cloze") page = <Cloze />;
+  else if (route === "/free") page = <Free />;
   else if (route === "/listen") page = <Listen />;
   else if (route === "/mistakes") page = <Mistakes />;
   else if (route === "/mistakes/learn") page = <MistakesLearn />;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { activeWords, buildExam, listenChoices, mistakeList, score, sortTags, wordsWithTags } from "../src/lib/practice";
-import type { Card, ReviewLog, Result, Word } from "../src/lib/types";
+import { activeWords, buildExam, buildFreeRound, FREE_ROUND_SIZE, listenChoices, mistakeList, score, sortTags, wordsWithTags, type FreeItem } from "../src/lib/practice";
+import type { Card, ConjCard, ReviewLog, Result, VerbForm, Word } from "../src/lib/types";
 
 const word = (id: string, p: Partial<Word> = {}): Word => ({ id, spanish: id, german: `de-${id}`, article: null, wordType: "noun", tags: [], createdAt: 0, ...p });
 const cardsOf = (w: Word, state: Card["state"] = "review"): Card[] =>
@@ -115,5 +115,51 @@ describe("mistakes list", () => {
   it("paused words are left out", () => {
     const paused = cards.map((c) => (c.wordId === "a" ? { ...c, state: "suspended" as const } : c));
     expect(mistakeList([a], paused, [log("a-es-de", "wrong"), log("a-es-de", "wrong")])).toEqual([]);
+  });
+});
+
+describe("free practice (Frei üben)", () => {
+  const form = (id: string, wordId: string): VerbForm => ({ id, wordId, tense: "presente", person: "yo", form: id, irregular: false });
+  const conj = (id: string, wordId: string, state: ConjCard["state"] = "new"): ConjCard => ({ id, wordId, state, box: 0, due: 0, lapses: 0, reps: 0 });
+  const many = Array.from({ length: 15 }, (_, i) => word(`w${i}`, { tags: [i < 5 ? "Unidad 1" : "Unidad 2"] }));
+  const manyCards = many.flatMap((w) => cardsOf(w));
+  const verb = word("tener", { wordType: "verb", tags: ["Unidad 1"] });
+  const forms = Array.from({ length: 6 }, (_, i) => form(`f${i}`, "tener"));
+  const conjCards = forms.map((f) => conj(f.id, "tener"));
+  const kinds = (items: FreeItem[]) => items.map((x) => x.kind);
+  const wordOf = (x: FreeItem) => (x.kind === "word" ? x.card.wordId : x.form.wordId);
+
+  it("takes learned and new words alike, at most one round", () => {
+    const learned = cardsOf(word("old"), "review");
+    const fresh = cardsOf(word("new"), "new");
+    const round = buildFreeRound([word("old"), word("new")], [...learned, ...fresh], [], [], [], "words", rnd);
+    expect(round.map((x) => (x.kind === "word" ? x.card.id : "")).sort()).toEqual([...learned, ...fresh].map((c) => c.id).sort());
+    expect(buildFreeRound(many, manyCards, [], [], [], "words", rnd)).toHaveLength(FREE_ROUND_SIZE);
+  });
+
+  it("words, verb forms or both (about half and half)", () => {
+    const all = [...many, verb];
+    const cards = [...manyCards, ...cardsOf(verb)];
+    expect(new Set(kinds(buildFreeRound(all, cards, forms, conjCards, [], "words", rnd)))).toEqual(new Set(["word"]));
+    expect(kinds(buildFreeRound(all, cards, forms, conjCards, [], "forms", rnd))).toEqual(Array(6).fill("form"));
+    const both = buildFreeRound(all, cards, forms, conjCards, [], "both", rnd);
+    expect(both).toHaveLength(FREE_ROUND_SIZE);
+    expect(kinds(both).filter((k) => k === "form")).toHaveLength(6); // only 6 forms exist: the rest are words
+  });
+
+  it("only the chosen Unidad; paused words and paused forms stay out", () => {
+    const unidad1 = buildFreeRound([...many, verb], [...manyCards, ...cardsOf(verb)], forms, conjCards, ["Unidad 1"], "words", rnd);
+    expect(unidad1.every((x) => ["w0", "w1", "w2", "w3", "w4", "tener"].includes(wordOf(x)))).toBe(true);
+    const pausedWord = cardsOf(word("p"), "suspended");
+    expect(buildFreeRound([word("p")], pausedWord, [], [], [], "words", rnd)).toEqual([]);
+    const pausedForms = conjCards.map((c) => ({ ...c, state: "suspended" as const }));
+    expect(buildFreeRound([verb], cardsOf(verb), forms, pausedForms, [], "forms", rnd)).toEqual([]);
+  });
+
+  it("the same word never comes twice in a row", () => {
+    for (let n = 0; n < 20; n++) {
+      const round = buildFreeRound(many.slice(0, 6), manyCards.slice(0, 12), [], [], [], "words", rnd);
+      for (let i = 1; i < round.length; i++) expect(wordOf(round[i])).not.toBe(wordOf(round[i - 1]));
+    }
   });
 });

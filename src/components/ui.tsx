@@ -67,7 +67,7 @@ export function PageHeader({ title, back, children }: { title: string; back?: st
 
 const TABS: { path: string; label: string; icon: IconName; also?: string[] }[] = [
   { path: "/", label: "Start", icon: "home" },
-  { path: "/practice", label: "Üben", icon: "practice", also: ["/mistakes", "/conj", "/exam", "/listen", "/cloze"] },
+  { path: "/practice", label: "Üben", icon: "practice", also: ["/mistakes", "/conj", "/exam", "/listen", "/cloze", "/free"] },
   { path: "/words", label: "Wörter", icon: "words", also: ["/add", "/edit/"] },
   { path: "/stats", label: "Statistik", icon: "chart" },
 ];

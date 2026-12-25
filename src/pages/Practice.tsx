@@ -37,6 +37,7 @@ export default function Practice() {
         />
         <LinkRow icon="practice" title="Prüfung üben" text="Nur Wörter einer Unidad. Zählt nicht für den Lernplan." onClick={() => navigate("/exam")} />
         <LinkRow icon="edit" title="Lückensätze" text="Satz mit Lücke. Du tippst das fehlende Wort." onClick={() => navigate("/cloze")} />
+        <LinkRow icon="play" title="Frei üben" text="Zufällige Wörter und Verbformen. Zählt nicht." onClick={() => navigate("/free")} />
         <LinkRow icon="ear" title="Hören" text="Wort hören, Bedeutung antippen. Ohne Schreiben." onClick={() => navigate("/listen")} />
         <LinkRow
           icon="mistake"

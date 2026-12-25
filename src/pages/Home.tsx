@@ -79,7 +79,17 @@ export default function Home() {
         <section className="mt-10">
           <h1 className="text-[2.4rem] leading-tight font-bold">Alles erledigt.</h1>
           {plan.nextDue && <p className="mt-2 text-mute">Nächste Wiederholung: {formatDate(plan.nextDue)}</p>}
-          <button className="btn mt-8 w-full" onClick={() => navigate("/add")}>
+          {/* Due verb forms come first: free practice does not count. */}
+          {formsToDo > 0 && (
+            <button className="btn-primary mt-8 w-full" onClick={() => navigate("/conj/learn")}>
+              <Icon name="verb" />
+              Verbformen üben ({formsToDo})
+            </button>
+          )}
+          <button className={formsToDo > 0 ? "btn mt-3 w-full" : "btn-primary mt-8 w-full"} onClick={() => navigate("/free")}>
+            Frei üben
+          </button>
+          <button className="btn mt-3 w-full" onClick={() => navigate("/add")}>
             Neues Wort hinzufügen
           </button>
         </section>
@@ -94,7 +104,7 @@ export default function Home() {
         </section>
       )}
 
-      {formsToDo > 0 && (
+      {formsToDo > 0 && !nothing && (
         <button className="btn mt-3 w-full" onClick={() => navigate("/conj/learn")}>
           <Icon name="verb" />
           Verbformen üben ({formsToDo})

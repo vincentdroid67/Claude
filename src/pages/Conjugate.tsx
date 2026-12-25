@@ -70,6 +70,27 @@ export default function Conjugate() {
   );
 }
 
+/** Verb forms to look at again: the form, then verb, person and tense. */
+export function FormRows({ forms, words }: { forms: VerbForm[]; words: Map<string, Word> }) {
+  return (
+    <ul className="divide-y divide-line rounded-[1.25rem] bg-surface">
+      {forms.map((f) => (
+        <li key={f.id} className="flex items-center gap-3 px-4 py-3">
+          <SpeakButton text={f.form} />
+          <div className="min-w-0 flex-1">
+            <div lang="es" className="font-semibold">
+              {f.form}
+            </div>
+            <div className="text-mute">
+              {words.get(f.wordId)?.spanish}, {PERSON_LABELS[f.person]}, {TENSE_LABELS[f.tense]}
+            </div>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** No forms yet: the app fills them in at the start; this button does it now and shows what went wrong. */
 function FillNow() {
   const [msg, setMsg] = useState<string | null>(null);
@@ -277,23 +298,7 @@ export function ConjLearn() {
         answers={tally.answers}
         good={tally.good}
         mistakes={
-          wrong.length > 0 && (
-            <ul className="divide-y divide-line rounded-[1.25rem] bg-surface">
-              {wrong.map((f) => (
-                <li key={f.id} className="flex items-center gap-3 px-4 py-3">
-                  <SpeakButton text={f.form} />
-                  <div className="min-w-0 flex-1">
-                    <div lang="es" className="font-semibold">
-                      {f.form}
-                    </div>
-                    <div className="text-mute">
-                      {words.get(f.wordId)?.spanish}, {PERSON_LABELS[f.person]}, {TENSE_LABELS[f.tense]}
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )
+          wrong.length > 0 && <FormRows forms={wrong} words={words} />
         }
       >
         <button className="btn-primary w-full" autoFocus onClick={() => navigate("/conj")}>
@@ -365,7 +370,7 @@ function ConjPreview({ form, verb, top, onNext }: { form: VerbForm; verb: Word; 
 }
 
 /** Type the form. Accents count here: habló is not hablo. */
-function ConjQuestion({
+export function ConjQuestion({
   form,
   verb,
   top,

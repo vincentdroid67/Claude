@@ -478,7 +478,7 @@ Die Startseite beantwortet nur eine Frage: Was lerne ich heute?
 - Steht ein Test an: Hinweis „Test in N Tagen“ mit den Unidades.
 - Unter „Lernen“: Knopf **„Verbformen üben (N)“** (fällige Formen + höchstens 12 neue). Startet direkt die Verb-Runde.
 - Leiste unten: Start, Üben, Wörter, Statistik. Einstellungen über das Symbol oben rechts.
-- Nichts fällig → "Alles erledigt" + Datum der nächsten fälligen Karte.
+- Nichts fällig → "Alles erledigt" + Datum der nächsten fälligen Karte + großer Knopf **„Frei üben“**.
 
 ### Statistik
 
@@ -498,6 +498,7 @@ Eigener Tab neben dem normalen Lernplan. Vier Modi:
 | **Prüfungstermin** | Datum und Unidades eintragen. Siehe „Prüfungstermin“. | **Ja**, die Wörter kommen öfter dran. |
 | **Prüfung üben** | Eine oder mehrere Unidades (Tag „Unidad N“) wählen, Richtung wählen (es→de, de→es, beide). Alle Wörter dieser Tags, egal ob fällig. Am Ende: Prozent und Liste der falschen Wörter, „Falsche nochmal üben“. | **Nein.** Karten und Logs bleiben unverändert. |
 | **Lückensätze** | Der eigene Beispielsatz mit Lücke: „La ___ es grande.“ → „mesa“. Das Wort wird auch als Mehrzahl, anderes Geschlecht oder Verbform gefunden („Tengo“, „he hablado“). Unidad wählen oder alle, 20 pro Runde. Fehlender Akzent oder kleiner Tippfehler = fast richtig. Danach ganzer Satz + Übersetzung. | **Nein**, wie „Prüfung üben“. |
+| **Frei üben** | Zufällige Fragen aus allem, was gespeichert ist, auch Gelerntes: Wörter, Verbformen oder beides (dann etwa halb und halb). Unidad wählen oder alle. 20 pro Runde, „Noch eine Runde“. Nie dasselbe Wort zweimal hintereinander. Wunsch des Nutzers (25.12.2026): nach den Tageswörtern weiterlernen. | **Nein.** Nichts wird gespeichert, auch nicht die Statistik. |
 | **Hören** | Die App spricht das spanische Wort (es-ES). Bedeutung aus 4 antippen. Kein Lesen, kein Schreiben. Höchstens 20 pro Runde. Ohne spanische Stimme steht das Wort zusätzlich da. | **Nein.** Wiedererkennen ist leichter als Abrufen, der Plan würde zu optimistisch. |
 | **Fehler-Liste** | Wörter mit mindestens 2 falschen Antworten (beide Richtungen zusammen). Nach 3× richtig hintereinander fliegen sie raus. „Alle üben“. | **Ja.** Wie normales Lernen. |
 | **Konjugieren** | Siehe „Konjugationsmodus“. | **Ja**, mit eigenen Karten. |
@@ -579,6 +580,7 @@ Diese Fälle müssen als automatische Tests laufen. Ein Meilenstein ist erst fer
 | Lückensatz „Tengo dos hermanos.“ (tener) | „___ dos hermanos.“, Lösung „Tengo“; „estar“ trifft nicht „Esta“ |
 | `syllables("ventana")` | ven · ta · na (36 Wörter: `tests/syllables.test.ts`) |
 | Doppeltipp auf „Umdrehen“ | nur umgedreht, keine Antwort gespeichert (`tests/ui/quiz.test.tsx`, `npm run e2e`) |
+| Frei üben, eine Runde | gelernte und neue Wörter, Verbformen; pausierte nicht; nie zweimal dasselbe Wort hintereinander; Karten, Logs und Statistik unverändert |
 | Wort löschen | auch seine Verbformen, Konjugations-Karten und Logs weg |
 | Zusammenführen | neuere Änderung gewinnt; zuletzt abgefragte Karte gewinnt; gleiches Wort nur einmal; Einstellungen lokal; mit sich selbst = unverändert |
 | Chatbot-Anleitung | enthält genau `CSV_HEADER`; ihr Beispiel importiert ohne Fehler |

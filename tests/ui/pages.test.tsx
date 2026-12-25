@@ -232,6 +232,33 @@ describe("more practice rounds", () => {
   });
 });
 
+describe("free practice (Frei üben)", () => {
+  it("a round of words and verb forms; nothing is saved", async () => {
+    await addWord(mesa);
+    await addWord(tener);
+    await autoFillVerbForms(["presente"]);
+    const before = JSON.stringify([await db.cards.toArray(), await db.conjCards.toArray()]);
+    renderApp("#/free");
+    expect(await screen.findByText("Was üben?")).toBeTruthy();
+    expect(await screen.findByText("10 Fragen in dieser Runde")).toBeTruthy(); // 4 word cards + 6 forms
+    fireEvent.click(screen.getByRole("button", { name: "Frei üben starten" }));
+    await answerUntil("Runde fertig.");
+    expect(await db.logs.count()).toBe(0);
+    expect(JSON.stringify([await db.cards.toArray(), await db.conjCards.toArray()])).toBe(before);
+    expect(screen.getByRole("button", { name: "Noch eine Runde" })).toBeTruthy();
+  });
+
+  it("when everything is done, the start page offers Frei üben", async () => {
+    const w = await addWord(mesa);
+    const tomorrow = Date.now() + 86400000;
+    await db.cards.where("wordId").equals(w.id).modify({ state: "review", box: 2, due: tomorrow, reps: 3, lastReviewed: Date.now() - 1000 });
+    renderApp("#/");
+    expect(await screen.findByText("Alles erledigt.")).toBeTruthy();
+    fireEvent.click(await button("Frei üben"));
+    expect(await screen.findByRole("heading", { level: 1, name: "Frei üben" })).toBeTruthy();
+  });
+});
+
 describe("every page opens", () => {
   it.each([
     ["#/practice", "Üben"],

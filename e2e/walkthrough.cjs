@@ -253,6 +253,23 @@ async function run(deviceName, tag) {
   ok(tag, `cloze finished after ${gaps} answers`, await page.getByText("Runde fertig.").count());
   await shot("cloze-done");
 
+  // free practice: random words and verb forms, nothing is saved
+  const logsBefore = await page.evaluate(() => new Promise((res) => {
+    const r = indexedDB.open("vokabeltrainer");
+    r.onsuccess = () => { const q = r.result.transaction("logs").objectStore("logs").count(); q.onsuccess = () => { res(q.result); r.result.close(); }; };
+  }));
+  await page.goto(URL + "#/free");
+  await page.waitForTimeout(300);
+  await shot("free-setup");
+  await page.getByRole("button", { name: "Frei üben starten" }).click();
+  ok(tag, "free finished", await play("free", "Runde fertig."));
+  const logsAfter = await page.evaluate(() => new Promise((res) => {
+    const r = indexedDB.open("vokabeltrainer");
+    r.onsuccess = () => { const q = r.result.transaction("logs").objectStore("logs").count(); q.onsuccess = () => { res(q.result); r.result.close(); }; };
+  }));
+  ok(tag, `free practice saved nothing (${logsBefore} → ${logsAfter} logs)`, logsBefore === logsAfter);
+  await shot("free-done");
+
   // test date
   await page.goto(URL + "#/exam-date");
   await page.waitForTimeout(300);
