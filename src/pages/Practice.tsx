@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db";
-import { navigate, useSettings } from "../hooks";
+import { navigate, useSettings, useWakeTick } from "../hooks";
 import { mistakeList } from "../lib/practice";
 import { planConj } from "../lib/conjugation";
 import { upcomingExams } from "../lib/examPlan";
@@ -10,6 +10,7 @@ import { LinkRow, PageHeader } from "../components/ui";
 /** Overview of the extra practice modes. The daily plan stays on the start page. */
 export default function Practice() {
   const settings = useSettings();
+  const wake = useWakeTick();
   const counts = useLiveQuery(async () => {
     const [words, cards, logs, conjCards, forms, exams] = await Promise.all([
       db.words.toArray(),
@@ -21,7 +22,7 @@ export default function Practice() {
     ]);
     const conj = planConj(conjCards, forms, Date.now());
     return { mistakes: mistakeList(words, cards, logs).length, conj: conj.reviews.length + conj.fresh.length, exams: upcomingExams(exams, Date.now(), settings.dayStartsAtHour).length };
-  }, [settings.dayStartsAtHour]);
+  }, [settings.dayStartsAtHour, wake]);
 
   return (
     <div>

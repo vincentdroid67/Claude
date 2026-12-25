@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, deleteExam, saveExam, saveSettings } from "../db";
-import { navigate, useSettings } from "../hooks";
+import { navigate, useSettings, useWakeTick } from "../hooks";
 import { addDays, formatDate, learningDayKey, learningDayStart } from "../lib/dates";
 import { EXAM_SPACINGS, daysLeftText, examDayStart, examStatus, upcomingExams } from "../lib/examPlan";
 import { sortTags } from "../lib/practice";
@@ -16,12 +16,14 @@ const SPACING_LABELS: Record<number, string> = { 0.1: "Öfter", 0.2: "Normal", 0
 export default function ExamDates() {
   const settings = useSettings();
   const h = settings.dayStartsAtHour;
+  const wake = useWakeTick();
   const data = useLiveQuery(async () => {
     const [exams, words, cards] = await Promise.all([db.exams.toArray(), db.words.toArray(), db.cards.toArray()]);
     return { exams, words, cards, now: Date.now() };
-  }, []);
+  }, [wake]);
   const [date, setDate] = useState("");
   const [tags, setTags] = useState<string[]>([]);
+  const saving = useRef(false);
 
   // Tests that are over are no longer needed.
   useEffect(() => {
@@ -36,10 +38,16 @@ export default function ExamDates() {
   const tomorrow = learningDayKey(addDays(learningDayStart(now, h), 1), h);
 
   async function add() {
-    await saveExam(date, tags);
-    setDate("");
-    setTags([]);
-    window.scrollTo(0, 0); // the new date is at the top
+    if (saving.current) return; // a double tap must not save the date twice
+    saving.current = true;
+    try {
+      await saveExam(date, tags);
+      setDate("");
+      setTags([]);
+      window.scrollTo(0, 0); // the new date is at the top
+    } finally {
+      saving.current = false;
+    }
   }
 
   return (

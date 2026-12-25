@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getLastBackupAt } from "../db";
-import { navigate, useSettings } from "../hooks";
+import { navigate, useSettings, useWakeTick } from "../hooks";
 import { daysBetween, formatDate, learningDayStart } from "../lib/dates";
 import { daysLeftText, examDayStart, upcomingExams } from "../lib/examPlan";
 import { planDay } from "../lib/stats";
@@ -23,6 +23,7 @@ function today(): string {
 export default function Home() {
   const settings = useSettings();
   const [hideInstall, setHideInstall] = useState(() => localStorage.getItem("hideInstallHint") === "1");
+  const wake = useWakeTick();
 
   const data = useLiveQuery(async () => {
     const now = Date.now();
@@ -39,7 +40,7 @@ export default function Home() {
     const formsDue = conjCards.filter((c) => c.state === "learning" || (c.state === "review" && c.due <= now)).length;
     const nextExam = upcomingExams(exams, now, settings.dayStartsAtHour)[0];
     return { plan: planDay(cards, logs, words, settings, now, exams), wordCount: words.length, lastBackup, now, formsDue, nextExam };
-  }, [settings]);
+  }, [settings, wake]);
 
   if (!data) return null;
   const { plan, wordCount, lastBackup, now, formsDue, nextExam } = data;

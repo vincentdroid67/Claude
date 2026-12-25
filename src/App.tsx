@@ -20,12 +20,16 @@ import { TabBar } from "./components/ui";
 
 export default function App() {
   const route = useRoute();
-  const row = useLiveQuery(() => db.settings.get("main"), []);
+  // undefined = still loading, null = never saved (then the defaults apply)
+  const row = useLiveQuery(() => db.settings.get("main").then((r) => r ?? null), []);
   const settings: Settings = { ...DEFAULT_SETTINGS, ...(row ?? {}) };
 
   useEffect(() => {
     document.documentElement.style.fontSize = `${settings.fontSize}px`;
   }, [settings.fontSize]);
+
+  // Pages read the settings once when they start (e.g. the day plan): wait until they are loaded.
+  if (row === undefined) return null;
 
   let page;
   if (route === "/learn") page = <Learn />;

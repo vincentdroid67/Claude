@@ -86,7 +86,7 @@ em, i { font-style: normal; }
   }
 
   .field {
-    @apply min-h-[2.3rem] w-full rounded-[0.8rem] border-2 border-edge bg-[#110f19] px-3 py-2 text-ink placeholder:text-mute/70;
+    @apply min-h-[2.3rem] w-full rounded-[0.8rem] border-2 border-edge bg-[#110f19] px-3 py-2 text-ink placeholder:text-mute/80;
   }
   .field:focus { @apply border-jacaranda outline-none; }
 

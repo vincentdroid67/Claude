@@ -11,10 +11,14 @@ void requestPersistentStorage();
 // Updates: the service worker loads a new version by itself ("autoUpdate").
 // Then the page reloads to show it, but never in the middle of a quiz
 // (every answer is saved anyway, but a jump back would be confusing).
-const inQuiz = () => document.querySelector("[data-screen]") !== null;
+// Also not while something is typed but not saved yet (new word, verb forms, pasted list).
+const typedFields = "input:not([type]), input[type=text], input[type=search], textarea";
+const busy = () =>
+  document.querySelector("[data-screen]") !== null ||
+  [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(typedFields)].some((el) => !el.readOnly && el.value.trim() !== "");
 let reloadWhenFree = false;
 function reloadIfFree() {
-  if (inQuiz()) reloadWhenFree = true;
+  if (busy()) reloadWhenFree = true;
   else window.location.reload();
 }
 window.addEventListener("hashchange", () => {

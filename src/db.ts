@@ -75,8 +75,11 @@ export async function getSettings(): Promise<Settings> {
 }
 
 export async function saveSettings(patch: Partial<Settings>): Promise<void> {
-  const current = await getSettings();
-  await db.settings.put({ ...current, ...patch, id: "main" });
+  // One transaction: two quick changes (e.g. tapping + twice) must not overwrite each other.
+  await db.transaction("rw", db.settings, async () => {
+    const current = await getSettings();
+    await db.settings.put({ ...current, ...patch, id: "main" });
+  });
 }
 
 // ---------- words ----------

@@ -42,6 +42,7 @@ export default function WordForm({ editId }: { editId?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [lastTags, setLastTags] = useState("");
   const spanishRef = useRef<HTMLInputElement>(null);
+  const saving = useRef(false);
   const allTags = useLiveQuery(async () => [...new Set((await db.words.toArray()).flatMap((w) => w.tags))].sort(), []);
 
   useEffect(() => {
@@ -84,27 +85,33 @@ export default function WordForm({ editId }: { editId?: string }) {
       setConfirmDuplicate(true);
       return;
     }
-    const input: WordInput = {
-      spanish,
-      german: form.german.trim(),
-      wordType: form.wordType,
-      article: form.wordType === "noun" && article ? (article as Article) : null,
-      exampleEs: form.exampleEs.trim() || undefined,
-      exampleDe: form.exampleDe.trim() || undefined,
-      mnemonic: form.mnemonic.trim() || undefined,
-      tags: parseTags(form.tags),
-    };
-    if (editId) {
-      await updateWord(editId, input);
-      navigate("/words");
-      return;
+    if (saving.current) return; // a double tap must not save the word twice
+    saving.current = true;
+    try {
+      const input: WordInput = {
+        spanish,
+        german: form.german.trim(),
+        wordType: form.wordType,
+        article: form.wordType === "noun" && article ? (article as Article) : null,
+        exampleEs: form.exampleEs.trim() || undefined,
+        exampleDe: form.exampleDe.trim() || undefined,
+        mnemonic: form.mnemonic.trim() || undefined,
+        tags: parseTags(form.tags),
+      };
+      if (editId) {
+        await updateWord(editId, input);
+        navigate("/words");
+        return;
+      }
+      const word = await addWord(input);
+      setSaved(spanishWithArticle(word));
+      setLastTags(form.tags);
+      // Form stays open and empty for the next word (tags are kept: same lesson).
+      setForm({ ...EMPTY, wordType: form.wordType, tags: form.tags });
+      spanishRef.current?.focus();
+    } finally {
+      saving.current = false;
     }
-    const word = await addWord(input);
-    setSaved(spanishWithArticle(word));
-    setLastTags(form.tags);
-    // Form stays open and empty for the next word (tags are kept: same lesson).
-    setForm({ ...EMPTY, wordType: form.wordType, tags: form.tags });
-    spanishRef.current?.focus();
   }
 
   return (

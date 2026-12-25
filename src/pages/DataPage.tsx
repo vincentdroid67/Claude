@@ -8,29 +8,40 @@ import { CHATBOT_PROMPT } from "../lib/chatbotPrompt";
 import { Icon, PageHeader, Section } from "../components/ui";
 
 async function readFile(): Promise<string | null> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const input = document.createElement("input");
     input.type = "file";
     input.accept = ".csv,.txt,.json,text/csv,application/json,text/plain";
     input.onchange = async () => {
       const f = input.files?.[0];
-      resolve(f ? await f.text() : null);
+      if (!f) return resolve(null);
+      try {
+        resolve(await f.text());
+      } catch (e) {
+        reject(e);
+      }
     };
     input.click();
   });
 }
 
-/** Save a file. On iPhone/iPad the share sheet works best ("In Dateien sichern"). */
-async function saveFile(name: string, text: string) {
+/**
+ * Save a file. On iPhone/iPad the share sheet works best ("In Dateien sichern").
+ * "saved": shared or downloaded. "check": the share sheet failed, a download was tried instead
+ * (on iPhone/iPad that may not work, so do not claim success). "cancelled": closed by the user.
+ */
+async function saveFile(name: string, text: string): Promise<"saved" | "check" | "cancelled"> {
   const file = new File([text], name, { type: "application/json" });
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
   const isTouch = navigator.maxTouchPoints > 0;
+  let shareFailed = false;
   if (isTouch && nav.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: name });
-      return true;
+      return "saved";
     } catch (e) {
-      if ((e as Error).name === "AbortError") return false;
+      if ((e as Error).name === "AbortError") return "cancelled";
+      shareFailed = true;
     }
   }
   const url = URL.createObjectURL(file);
@@ -41,8 +52,10 @@ async function saveFile(name: string, text: string) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
-  return true;
+  return shareFailed ? "check" : "saved";
 }
+
+const counts = (b: Backup) => `${b.words.length} Wörter, ${b.verbForms.length} Verbformen, ${b.exams.length} Prüfungstermine`;
 
 /** Copy to the clipboard. Older iOS Safari needs the hidden-textarea way. */
 async function copyText(text: string): Promise<boolean> {
@@ -77,44 +90,57 @@ export default function DataPage() {
   const [copied, setCopied] = useState<boolean | null>(null);
   const lastBackup = useLiveQuery(() => getLastBackupAt(), []);
 
-  async function onExport() {
+  /** Run an action and show what went wrong. All writes are transactions: on an error nothing changed. */
+  const run = (action: () => Promise<void>) => async () => {
+    try {
+      await action();
+    } catch (e) {
+      setMsg(`✗ Das hat nicht geklappt: ${(e as Error).message}. Deine Daten sind unverändert.`);
+    }
+  };
+
+  const onExport = run(async () => {
     const backup = await exportAll();
     const date = new Date().toISOString().slice(0, 10);
-    const ok = await saveFile(`vokabeln-backup-${date}.json`, JSON.stringify(backup, null, 1));
-    if (ok) {
+    const result = await saveFile(`vokabeln-backup-${date}.json`, JSON.stringify(backup, null, 1));
+    if (result === "saved") {
       await setLastBackupAt(Date.now());
       setMsg(`✓ Backup gespeichert (${backup.words.length} Wörter).`);
+    } else if (result === "check") {
+      setMsg("Teilen ging nicht. Die Datei wurde als Download angeboten. Prüfe in der App Dateien unter Downloads, ob sie da ist.");
     }
-  }
+  });
 
-  async function onImportBackup() {
+  const onImportBackup = run(async () => {
     const text = await readFile();
-    if (!text) return;
+    if (text === null) return;
+    if (!text.trim()) return setMsg("✗ Die Datei ist leer.");
     try {
       setPending(parseBackup(text));
       setMsg(null);
     } catch (e) {
       setMsg(`✗ ${(e as Error).message}`);
     }
-  }
+  });
 
-  async function onMerge() {
+  const onMerge = run(async () => {
     if (!pending) return;
     const local = await exportAll();
     const merged = mergeBackups(local, pending);
     await importAll(merged);
     setPending(null);
     setMsg(`✓ Zusammengeführt. Jetzt ${merged.words.length} Wörter (${merged.words.length - local.words.length} neu).`);
-  }
+  });
 
-  async function onReplace() {
+  const onReplace = run(async () => {
     if (!pending) return;
-    if (!confirm(`Alle Daten auf diesem Gerät werden ersetzt.\nBackup mit ${pending.words.length} Wörtern einspielen?`)) return;
+    const local = await exportAll();
+    if (!confirm(`Alle Daten auf diesem Gerät werden ersetzt.\n\nHier: ${counts(local)}.\nBackup: ${counts(pending)}.\n\nBackup einspielen?`)) return;
     await importAll(pending);
     await setLastBackupAt(Date.now());
     setPending(null);
     setMsg(`✓ Backup eingespielt (${pending.words.length} Wörter).`);
-  }
+  });
 
   async function onCopyPrompt() {
     setCopied(await copyText(CHATBOT_PROMPT));
@@ -125,28 +151,29 @@ export default function DataPage() {
     setRows(parseCsv(text, existing));
   }
 
-  async function onCsvFile() {
+  const onCsvFile = run(async () => {
     const text = await readFile();
-    if (!text) return;
+    if (text === null) return;
+    if (!text.trim()) return setMsg("✗ Die Datei ist leer.");
     setCsvText(text);
     await preview(text);
-  }
+  });
 
-  async function onCsvImport() {
+  const onCsvImport = run(async () => {
     if (!rows) return;
     const fresh = rows.filter((r) => r.status === "new" && r.word).map((r) => r.word!);
     const n = await addWords(fresh);
     setMsg(`✓ ${n} Wörter importiert.`);
     setRows(null);
     setCsvText("");
-  }
+  });
 
-  async function onClear() {
+  const onClear = run(async () => {
     if (!confirm("Wirklich ALLE Wörter und Lernstände löschen?")) return;
     if (!confirm("Sicher? Das geht nicht rückgängig. Hast du ein Backup?")) return;
     await clearAll();
     setMsg("✓ Alles gelöscht.");
-  }
+  });
 
   const count = (s: CsvRow["status"]) => rows?.filter((r) => r.status === s).length ?? 0;
 
@@ -206,9 +233,14 @@ mesa;"Tisch; Schreibtisch";la;noun;La mesa es grande.;Der Tisch ist groß.;Unida
         <button className="btn w-full" onClick={onCsvFile}>Datei wählen</button>
         <label className="label" htmlFor="csv">oder hier einfügen (auch die ganze Chatbot-Antwort):</label>
         <textarea id="csv" className="field min-h-[6rem] font-mono text-[0.9rem]" value={csvText} onChange={(e) => setCsvText(e.target.value)} autoCorrect="off" autoCapitalize="off" spellCheck={false} />
-        <button className="btn w-full" disabled={!csvText.trim()} onClick={() => preview(csvText)}>Vorschau</button>
+        <button className="btn w-full" disabled={!csvText.trim()} onClick={run(() => preview(csvText))}>Vorschau</button>
 
-        {rows && (
+        {rows && rows.length === 0 && (
+          <p className="text-bad" role="status">
+            Keine Vokabel gefunden. Jede Vokabel braucht eine eigene Zeile, die Teile getrennt mit ;.
+          </p>
+        )}
+        {rows && rows.length > 0 && (
           <div className="space-y-3">
             <p className="font-semibold">
               {count("new")} neu, {count("duplicate")} doppelt, {count("error")} fehlerhaft

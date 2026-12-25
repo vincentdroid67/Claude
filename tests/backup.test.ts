@@ -41,4 +41,24 @@ describe("backup", () => {
     expect(() => parseBackup("{}")).toThrow();
     expect(() => parseBackup("not json")).toThrow();
   });
+
+  it("a broken backup changes nothing (the import is one transaction)", async () => {
+    useDatabase(new VocabDB("test-broken-import"));
+    await addWord({ spanish: "mesa", german: "Tisch", article: "la", wordType: "noun", tags: [] });
+    const good = await exportAll(1);
+    // two cards with the same id: the second bulkAdd fails after the tables were cleared
+    const broken = { ...good, cards: [good.cards[0], good.cards[0]] };
+    await expect(importAll(broken)).rejects.toThrow();
+    expect(await db.words.count()).toBe(1);
+    expect(await db.cards.count()).toBe(2);
+  });
+});
+
+describe("settings", () => {
+  it("two quick changes are both saved", async () => {
+    useDatabase(new VocabDB("test-settings-race"));
+    await Promise.all([saveSettings({ fontSize: 30 }), saveSettings({ newCardsPerDay: 3 }), saveSettings({ studyMode: "type" })]);
+    const s = await getSettings();
+    expect([s.fontSize, s.newCardsPerDay, s.studyMode]).toEqual([30, 3, "type"]);
+  });
 });

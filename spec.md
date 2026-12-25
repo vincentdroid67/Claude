@@ -449,9 +449,9 @@ Darum (bis ich etwas anderes entscheide): Backup-Datei per AirDrop und **Zusamme
 Regeln beim Zusammenführen (`mergeBackups` in `src/lib/merge.ts`):
 
 - Wörter von beiden Geräten. Gleiche id → die neuere Änderung (`updatedAt`) gewinnt.
-- Gleiches Wort auf beiden Geräten neu angelegt (gleiches Spanisch, andere id) → nur einmal, das lokale.
+- Gleiches Wort auf beiden Geräten neu angelegt (gleiches Spanisch, andere id), z. B. dieselbe Liste auf iPhone und iPad importiert → nur einmal, unter der lokalen id. Karten, Verbformen und Logs vom anderen Gerät ziehen zum lokalen Wort um. So geht kein Lernstand verloren.
 - Karten: die zuletzt abgefragte gewinnt (`lastReviewed`). Logs: alle.
-- Verbformen: gleiche Verb + Zeit + Person nur einmal.
+- Verbformen: gleiche Verb + Zeit + Person nur einmal (lokaler Text). Beim Lernstand gewinnt die zuletzt abgefragte Karte.
 - Prüfungstermine: von beiden Geräten.
 - Einstellungen bleiben, wie sie auf dem Gerät sind.
 - Grenze: Ein Wort, das nur auf einem Gerät gelöscht wurde, kommt zurück.

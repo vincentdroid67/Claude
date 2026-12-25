@@ -1,7 +1,8 @@
 // Building blocks for every quiz screen: normal learning, exam, mistakes, listening.
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { saveMnemonic } from "../db";
+import { useLiveQuery } from "dexie-react-hooks";
+import { db, saveMnemonic } from "../db";
 import { navigate, useSettings } from "../hooks";
 import { speak } from "../speech";
 import { checkAnswer, spanishWithArticle, type CheckResult } from "../lib/checkAnswer";
@@ -57,7 +58,7 @@ export function Prompt({ label, children }: { label: string; children: ReactNode
 
 /** The one big thing on the screen: the word you are asked about. */
 export function BigWord({ children }: { children: ReactNode }) {
-  return <h1 className="text-[clamp(2.3rem,11vw,3.4rem)] leading-[1.1] font-[650] tracking-tight break-words">{children}</h1>;
+  return <h1 className="text-[clamp(2.3rem,11vw,3.4rem)] leading-[1.1] font-[650] tracking-wide break-words">{children}</h1>;
 }
 
 export function Stat({ value, label }: { value: ReactNode; label: string }) {
@@ -108,7 +109,10 @@ export function Example({ text, lang, translation }: { text: string; lang: "es" 
  */
 export function MnemonicBox({ word }: { word: Word }) {
   const [text, setText] = useState(word.mnemonic ?? "");
-  const [saved, setSaved] = useState(word.mnemonic ?? "");
+  // Read it from the database: the word can come back later in the same round, after you saved one.
+  const stored = useLiveQuery(() => db.words.get(word.id), [word.id]);
+  const [justSaved, setSaved] = useState("");
+  const saved = justSaved || (stored ? (stored.mnemonic ?? "") : (word.mnemonic ?? ""));
   const [editing, setEditing] = useState(false);
 
   if (saved && !editing) {
@@ -171,8 +175,12 @@ export function Solution({ word, showSpanish, wrong = false }: { word: Word; sho
 }
 
 /** First look at a new word: everything at once, then "Weiter". */
-export function Preview({ word, top, onNext }: { word: Word; top: ReactNode; onNext: () => void }) {
+export function Preview({ word, top, onNext: next }: { word: Word; top: ReactNode; onNext: () => void }) {
   const settings = useSettings();
+  const settled = useSettled([]);
+  const onNext = () => {
+    if (settled()) next();
+  };
   useEffect(() => {
     if (settings.autoPlayAudio) speak(spanishWithArticle(word), settings.speechRate);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -234,13 +242,26 @@ interface QuestionProps {
   onNext: () => void;
 }
 
+/** Taps this soon after the buttons changed are ignored (a double tap must not answer for you). */
+export const TAP_GUARD_MS = 400;
+
+/** `settled()` is true once TAP_GUARD_MS have passed since mount and since `deps` last changed. */
+function useSettled(deps: unknown[]) {
+  const changedAt = useRef(0);
+  useEffect(() => {
+    changedAt.current = performance.now();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  return () => performance.now() - changedAt.current >= TAP_GUARD_MS;
+}
+
 /**
  * Ask one card.
  * - flip: think, "Umdrehen", rate yourself (✗ / ✓). The rating moves on right away.
  * - type: type, "Prüfen", see result + diff + solution, "Weiter".
  * Give it a new `key` for every question, so its state starts fresh.
  */
-export function Question({ card, word, mode, top, onAnswer, onNext }: QuestionProps) {
+export function Question({ card, word, mode, top, onAnswer, onNext: next }: QuestionProps) {
   const settings = useSettings();
   const [answered, setAnswered] = useState(false);
   const [missed, setMissed] = useState(false); // flip mode: "Nicht gewusst" was tapped
@@ -249,6 +270,12 @@ export function Question({ card, word, mode, top, onAnswer, onNext }: QuestionPr
   const esDe = card.direction === "es-de";
   const spanish = spanishWithArticle(word);
 
+  // The buttons change in place ("Umdrehen" → "Nicht gewusst | Gewusst" → "Weiter" → next card).
+  const settled = useSettled([answered, missed]);
+  const onNext = () => {
+    if (settled()) next();
+  };
+
   // Spanish → German: you hear the word first.
   useEffect(() => {
     if (esDe && settings.autoPlayAudio) speak(spanish, settings.speechRate);
@@ -256,17 +283,17 @@ export function Question({ card, word, mode, top, onAnswer, onNext }: QuestionPr
   }, []);
 
   function reveal() {
-    if (answered) return;
+    if (answered || !settled()) return;
     setAnswered(true);
     if (!esDe && settings.autoPlayAudio) speak(spanish, settings.speechRate);
   }
 
   /** "Gewusst" moves on right away. "Nicht gewusst" first shows the solution and the mnemonic. */
   function rate(result: Result) {
-    if (!answered || missed) return;
+    if (!answered || missed || !settled()) return;
     onAnswer(result, "");
     if (result === "wrong") setMissed(true);
-    else onNext();
+    else next();
   }
 
   function submit(e: FormEvent) {

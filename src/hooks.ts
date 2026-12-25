@@ -17,6 +17,22 @@ export function useRoute(): string {
   return route;
 }
 
+/**
+ * Changes every time the app comes back to the screen. iPhone/iPad keep the app open for days,
+ * so queries about "today" use it as a dependency to be fresh the next morning.
+ */
+export function useWakeTick(): number {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const onChange = () => {
+      if (document.visibilityState === "visible") setTick((t) => t + 1);
+    };
+    document.addEventListener("visibilitychange", onChange);
+    return () => document.removeEventListener("visibilitychange", onChange);
+  }, []);
+  return tick;
+}
+
 export function navigate(path: string) {
   window.location.hash = path;
 }

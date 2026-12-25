@@ -45,21 +45,52 @@ describe("mergeBackups (iPhone + iPad)", () => {
     expect(mergeBackups(incoming, local).cards[0].box).toBe(3);
   });
 
-  it("the same word added on both devices is kept once, with its own cards", () => {
-    const local = backup({ words: [word("a", { spanish: "mesa" })], cards: [card("ca", "a")] });
+  it("the same word added on both devices is kept once; the learning progress of both moves over", () => {
+    // e.g. the same CSV list imported on iPhone and iPad, then learned on both
+    const local = backup({
+      words: [word("a", { spanish: "mesa" })],
+      cards: [card("ca", "a", { lastReviewed: 5, box: 1 }), card("ca2", "a", { direction: "de-es", lastReviewed: 50, box: 4 })],
+      logs: [log("la", "ca")],
+    });
     const incoming = backup({
       words: [word("b", { spanish: "Mesa " })],
-      cards: [card("cb", "b")],
-      logs: [log("lb", "cb")],
+      cards: [card("cb", "b", { lastReviewed: 9, box: 3 }), card("cb2", "b", { direction: "de-es", lastReviewed: 20, box: 2 })],
+      logs: [log("lb", "cb"), log("lb2", "cb2")],
       verbForms: [form("fb", "b")],
-      conjCards: [conj("fb", "b")],
+      conjCards: [conj("fb", "b", { lastReviewed: 3 })],
     });
     const m = mergeBackups(local, incoming);
     expect(ids(m.words)).toEqual(["a"]);
-    expect(ids(m.cards)).toEqual(["ca"]);
-    expect(m.logs).toEqual([]);
-    expect(m.verbForms).toEqual([]);
-    expect(m.conjCards).toEqual([]);
+    // one card per direction, under the local ids; the one answered last wins
+    expect(m.cards.map((c) => [c.id, c.wordId, c.box]).sort()).toEqual([
+      ["ca", "a", 3],
+      ["ca2", "a", 4],
+    ]);
+    // all logs are kept and point to the local cards
+    expect(m.logs.map((l) => [l.id, l.cardId]).sort()).toEqual([
+      ["la", "ca"],
+      ["lb", "ca"],
+      ["lb2", "ca2"],
+    ]);
+    // verb forms from the other device move to the local word
+    expect(m.verbForms.map((f) => [f.id, f.wordId])).toEqual([["fb", "a"]]);
+    expect(m.conjCards.map((c) => [c.id, c.wordId])).toEqual([["fb", "a"]]);
+    // nothing points to the dropped word id
+    expect([...m.cards, ...m.verbForms, ...m.conjCards].some((x) => x.wordId === "b")).toBe(false);
+  });
+
+  it("the same verb form added on both devices keeps the newer learning state and all logs", () => {
+    const local = backup({ words: [word("v")], verbForms: [form("f1", "v")], conjCards: [conj("f1", "v", { lastReviewed: 1, reps: 1 })] });
+    const incoming = backup({
+      words: [word("v")],
+      verbForms: [form("f2", "v")],
+      conjCards: [conj("f2", "v", { lastReviewed: 8, reps: 4 })],
+      logs: [log("l2", "f2")],
+    });
+    const m = mergeBackups(local, incoming);
+    expect(ids(m.verbForms)).toEqual(["f1"]);
+    expect(m.conjCards).toEqual([conj("f1", "v", { lastReviewed: 8, reps: 4 })]);
+    expect(m.logs.map((l) => l.cardId)).toEqual(["f1"]);
   });
 
   it("verb forms: union, same verb + tense + person kept once; settings stay local", () => {

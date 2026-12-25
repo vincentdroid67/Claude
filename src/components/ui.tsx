@@ -86,7 +86,7 @@ export function TabBar({ route }: { route: string }) {
               key={t.path}
               onClick={() => navigate(t.path)}
               aria-current={active ? "page" : undefined}
-              className={`flex min-h-[2.9rem] flex-col items-center justify-center gap-0.5 text-[0.82rem] font-semibold ${active ? "text-jacaranda" : "text-mute"}`}
+              className={`flex min-h-[2.9rem] flex-col items-center justify-center gap-0.5 border-t-[3px] text-[0.82rem] ${active ? "border-jacaranda font-bold text-jacaranda" : "border-transparent font-semibold text-mute"}`}
             >
               <Icon name={t.icon} />
               {t.label}
