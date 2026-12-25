@@ -5,7 +5,7 @@ import { navigate, useSettings } from "../hooks";
 import { speak } from "../speech";
 import { checkConjugation, type CheckResult } from "../lib/checkAnswer";
 import { PERSON_LABELS, PERSONS, TENSE_LABELS, TENSES, planConj } from "../lib/conjugation";
-import { conjugate } from "../lib/conjugator";
+import { conjugate, explainForm } from "../lib/conjugator";
 import { afterAnswer, afterPreview, createSession, nextItem, type SessionCard, type SessionItem, type SessionState } from "../lib/session";
 import type { ConjCard, Person, Result, Tense, VerbForm, Word } from "../lib/types";
 import { AccentInput, DiffView, Icon, PageHeader, ResultBanner, SpeakButton } from "../components/ui";
@@ -66,6 +66,25 @@ export default function Conjugate() {
           </ul>
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * After a wrong answer: why the form looks like that (stem change, spelling rule, irregular …).
+ * Only when the saved form is the app's own: a form you changed by hand may follow no rule.
+ */
+function WhyBox({ form, verb }: { form: VerbForm; verb: Word }) {
+  const appForm = conjugate(verb.spanish, form.tense)?.[form.person];
+  const why = appForm?.toLowerCase() === form.form.toLowerCase() ? explainForm(verb.spanish, form.tense, form.person) : null;
+  if (!why) return null;
+  return (
+    <div className="mt-5 flex items-start gap-3 rounded-[1rem] bg-almost/10 px-4 py-3">
+      <Icon name="bulb" className="mt-1 h-[1.1rem] w-[1.1rem] shrink-0 text-almost" />
+      <div>
+        <p className="font-semibold text-almost">Darum</p>
+        <p>{why}</p>
+      </div>
     </div>
   );
 }
@@ -427,6 +446,7 @@ export function ConjQuestion({
         {check.result !== "correct" && <DiffView check={check} />}
       </div>
       <FormSolution form={form} />
+      {check.result !== "correct" && <WhyBox form={form} verb={verb} />}
       <Actions>
         <button className="btn-primary w-full" autoFocus onClick={onNext}>
           Weiter

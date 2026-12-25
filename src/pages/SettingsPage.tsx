@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
 import { saveSettings } from "../db";
-import { navigate, useSettings } from "../hooks";
+import { navigate, usePersisted, useSettings } from "../hooks";
 import { speak, useSpanishVoice } from "../speech";
 import type { Settings, StudyMode, Tense } from "../lib/types";
 import { TENSE_LABELS, TENSES } from "../lib/conjugation";
@@ -22,15 +21,11 @@ function NumberField({ label, value, min, max, onChange }: { label: string; valu
 export default function SettingsPage() {
   const s = useSettings();
   const voice = useSpanishVoice();
-  const [persisted, setPersisted] = useState<boolean | null>(null);
+  const persisted = usePersisted();
   const save = (patch: Partial<Settings>) => void saveSettings(patch);
   const setMode = (studyMode: StudyMode) => save({ studyMode });
   const toggleTense = (t: Tense) =>
     save({ conjTenses: TENSES.filter((x) => (x === t ? !s.conjTenses.includes(t) : s.conjTenses.includes(x))) });
-
-  useEffect(() => {
-    navigator.storage?.persisted?.().then(setPersisted).catch(() => setPersisted(null));
-  }, []);
 
   return (
     <div>
@@ -96,7 +91,17 @@ export default function SettingsPage() {
       </Section>
 
       <Section title="Daten">
-        <p>Speicher: {persisted ? <b className="text-good">✓ dauerhaft</b> : <span>normal</span>}</p>
+        <p>
+          Speicher:{" "}
+          {persisted === true ? (
+            <b className="text-good">✓ dauerhaft geschützt</b>
+          ) : persisted === false ? (
+            <b className="text-bad">✗ nicht geschützt</b>
+          ) : (
+            <span>unbekannt</span>
+          )}
+        </p>
+        {persisted === false && <p className="text-mute">Ist der Speicher voll, kann iOS deine Daten löschen. Mach regelmäßig ein Backup.</p>}
         <button className="btn w-full" onClick={() => navigate("/data")}>
           <Icon name="save" /> Backup und Import
         </button>

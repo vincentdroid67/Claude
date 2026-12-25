@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { answerUntil, renderApp } from "./helpers";
-import { addWord, autoFillVerbForms, db, getLastBackupAt, getSettings, recordAnswer } from "../../src/db";
+import { addWord, autoFillVerbForms, db, getLastBackupAt, getSettings, recordAnswer, setLastBackupAt } from "../../src/db";
 import { conjugate } from "../../src/lib/conjugator";
 import { PERSON_LABELS } from "../../src/lib/conjugation";
 import { DEFAULT_SETTINGS, type Person, type Word } from "../../src/lib/types";
@@ -229,6 +229,49 @@ describe("more practice rounds", () => {
     renderApp("#/practice");
     fireEvent.click(await button(/Lückensätze/));
     expect(await screen.findByRole("heading", { level: 1, name: "Lückensätze" })).toBeTruthy();
+  });
+});
+
+describe("storage warning", () => {
+  /** What the browser says about protecting our data. */
+  const storage = (persisted: boolean) =>
+    Object.defineProperty(navigator, "storage", { value: { persisted: async () => persisted }, configurable: true });
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, "storage");
+  });
+
+  it("not protected and no backup: a red warning on the start page and in the settings", async () => {
+    storage(false);
+    await addWord(mesa);
+    renderApp("#/");
+    expect(await screen.findByText("Daten nicht geschützt")).toBeTruthy();
+    cleanup();
+    renderApp("#/settings");
+    expect(await screen.findByText("✗ nicht geschützt")).toBeTruthy();
+  });
+
+  it("protected: no warning; after a recent backup nothing at all", async () => {
+    storage(true);
+    await addWord(mesa);
+    await setLastBackupAt(Date.now() - 86400000);
+    renderApp("#/");
+    expect(await button("Lernen")).toBeTruthy();
+    expect(screen.queryByText("Daten nicht geschützt")).toBeNull();
+    expect(screen.queryByText("Backup machen")).toBeNull();
+  });
+});
+
+describe("verb explanations", () => {
+  it("a wrong verb form shows why it looks like that", async () => {
+    await addWord(tener);
+    await autoFillVerbForms(["presente"]);
+    renderApp("#/free"); // verb forms only: the question comes right away (no preview)
+    fireEvent.click(await button("Nur Verbformen"));
+    fireEvent.click(screen.getByRole("button", { name: "Frei üben starten" }));
+    fireEvent.change(await screen.findByLabelText("Deine Antwort"), { target: { value: "xx" } });
+    fireEvent.click(screen.getByRole("button", { name: "Prüfen" }));
+    expect(await screen.findByText("Darum")).toBeTruthy();
+    expect(screen.getByText(/Unregelmäßig im Presente: tengo, tienes/)).toBeTruthy();
   });
 });
 

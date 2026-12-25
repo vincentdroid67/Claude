@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conjugate } from "../src/lib/conjugator";
+import { conjugate, explainForm } from "../src/lib/conjugator";
 import type { Tense } from "../src/lib/types";
 
 /** The six forms as one string: "tengo tienes tiene tenemos tenéis tienen". */
@@ -147,5 +147,44 @@ describe("conjugate: imperfecto, futuro, perfecto", () => {
     expect(conjugate("morir", "perfecto")!.el).toBe("ha muerto");
     expect(conjugate("ducharse", "perfecto")!.yo).toBe("me he duchado");
     expect(conjugate("gustar", "perfecto")!.yo).toBe("me ha gustado");
+  });
+});
+
+describe("explainForm: why a form looks like that", () => {
+  it.each([
+    ["pensar", "presente", "yo", "pensar: e → ie. Nicht bei nosotros und vosotros."],
+    ["pensar", "presente", "nosotros", "Kein e → ie bei nosotros und vosotros. Regelmäßig: pens- + o, as, a, amos, áis, an."],
+    ["dormir", "presente", "ellos", "dormir: o → ue. Nicht bei nosotros und vosotros."],
+    ["elegir", "presente", "yo", "elegir: e → i. Nicht bei nosotros und vosotros. yo: g wird zu j vor o (elijo)."],
+    ["conocer", "presente", "yo", "yo: c wird zu zc (conozco)."],
+    ["enviar", "presente", "tu", "Akzent auf dem í. Nicht bei nosotros und vosotros."],
+    ["construir", "presente", "el", "i wird zu y. Nicht bei nosotros und vosotros."],
+    ["hablar", "presente", "tu", "Regelmäßig: habl- + o, as, a, amos, áis, an."],
+    ["tener", "presente", "yo", "Unregelmäßig im Presente: tengo, tienes, tiene, tenemos, tenéis, tienen."],
+    ["mantener", "presente", "yo", "Unregelmäßig im Presente: mantengo, mantienes, mantiene, mantenemos, mantenéis, mantienen. mantener geht wie tener."],
+    ["buscar", "indefinido", "yo", "yo: c wird zu qu vor e (busqué)."],
+    ["empezar", "indefinido", "yo", "yo: z wird zu c vor e (empecé)."],
+    ["leer", "indefinido", "el", "i wird zu y bei él und ellos (leyó)."],
+    ["sentir", "indefinido", "ellos", "sentir: e → i bei él und ellos im Indefinido (sintieron)."],
+    ["dormir", "indefinido", "el", "dormir: o → u bei él und ellos im Indefinido (durmió)."],
+    ["traducir", "indefinido", "yo", "-ducir: Indefinido mit j und ohne Akzent (traduje)."],
+    ["tener", "indefinido", "yo", "Unregelmäßig im Indefinido: tuve, tuviste, tuvo …"],
+    ["comer", "indefinido", "nosotros", "Regelmäßig: com- + í, iste, ió, imos, isteis, ieron."],
+    ["ser", "imperfecto", "yo", "Im Imperfecto sind nur ser, ir und ver unregelmäßig: era, eras, era …"],
+    ["hablar", "imperfecto", "yo", "Regelmäßig: habl- + aba, abas, aba, ábamos, abais, aban."],
+    ["tener", "futuro", "yo", "Futuro mit eigenem Stamm: tendr- + é, ás, á, emos, éis, án."],
+    ["hablar", "futuro", "yo", "Regelmäßig: hablar + é, ás, á, emos, éis, án."],
+    ["hacer", "perfecto", "yo", "Unregelmäßiges Partizip: hecho. Davor he, has, ha, hemos, habéis, han."],
+    ["escribir", "perfecto", "yo", "Unregelmäßiges Partizip: escrito. Davor he, has, ha, hemos, habéis, han."],
+    ["comer", "perfecto", "yo", "he, has, ha, hemos, habéis, han + comido."],
+    ["gustar", "presente", "yo", "Wem etwas gefällt: me, te, le, nos, os, les + gusta."],
+    ["ducharse", "presente", "yo", "Regelmäßig: duch- + o, as, a, amos, áis, an. Reflexiv: me, te, se, nos, os, se kommt davor."],
+  ] as const)("%s, %s, %s", (verb, tense, person, why) => {
+    expect(explainForm(verb, tense, person)).toBe(why);
+  });
+
+  it("no infinitive → null", () => {
+    expect(explainForm("mesa", "presente", "yo")).toBeNull();
+    expect(explainForm("", "presente", "yo")).toBeNull();
   });
 });

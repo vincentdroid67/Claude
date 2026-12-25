@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getLastBackupAt } from "../db";
-import { navigate, useSettings, useWakeTick } from "../hooks";
+import { navigate, usePersisted, useSettings, useWakeTick } from "../hooks";
+import { backupAdvice } from "../lib/backupAdvice";
 import { daysBetween, formatDate, learningDayStart } from "../lib/dates";
 import { daysLeftText, examDayStart, upcomingExams } from "../lib/examPlan";
 import { planDay } from "../lib/stats";
 import { planConj } from "../lib/conjugation";
 import { Icon, ProgressBar } from "../components/ui";
 
-const BACKUP_REMINDER_DAYS = 14;
 
 function isIosBrowser(): boolean {
   const ua = navigator.userAgent;
@@ -25,6 +25,7 @@ export default function Home() {
   const settings = useSettings();
   const [hideInstall, setHideInstall] = useState(() => localStorage.getItem("hideInstallHint") === "1");
   const wake = useWakeTick();
+  const persisted = usePersisted();
 
   const data = useLiveQuery(async () => {
     const now = Date.now();
@@ -50,8 +51,7 @@ export default function Home() {
   const due = plan.reviews.length;
   const fresh = plan.newCards.length + plan.learning.length;
   const nothing = due + fresh === 0;
-  const needsBackup =
-    wordCount > 0 && (lastBackup === null || now - lastBackup > BACKUP_REMINDER_DAYS * 24 * 3600 * 1000);
+  const advice = backupAdvice(wordCount, persisted, lastBackup, now);
 
   return (
     <div>
@@ -127,7 +127,16 @@ export default function Home() {
             </span>
           </button>
         )}
-        {needsBackup && (
+        {advice === "unprotected" && (
+          <button className="panel flex w-full items-center gap-3 border-2 border-bad/60 text-left" onClick={() => navigate("/data")}>
+            <Icon name="warn" className="h-[1.3rem] w-[1.3rem] shrink-0 text-bad" />
+            <span>
+              <span className="block font-semibold text-bad">Daten nicht geschützt</span>
+              <span className="block text-mute">Ist der Speicher voll, kann iOS deine Daten löschen. Mach jetzt ein Backup.</span>
+            </span>
+          </button>
+        )}
+        {advice === "reminder" && (
           <button className="panel flex w-full items-center gap-3 text-left" onClick={() => navigate("/data")}>
             <Icon name="save" className="h-[1.3rem] w-[1.3rem] shrink-0 text-almost" />
             <span>

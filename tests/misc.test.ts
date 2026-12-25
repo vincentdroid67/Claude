@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyAccentShortcut } from "../src/lib/accents";
+import { backupAdvice } from "../src/lib/backupAdvice";
 import { parseCsv } from "../src/lib/csv";
 import { accuracy, boxCounts, estimatedRecall, forecast, hardestWords, planDay, streak } from "../src/lib/stats";
 import { DEFAULT_SETTINGS, type Card, type ReviewLog, type Word } from "../src/lib/types";
@@ -130,5 +131,26 @@ describe("stats", () => {
     const fresh = [card({ id: "n1", wordId: "a", state: "new", box: 0, reps: 0 }), card({ id: "n2", wordId: "b", state: "new", box: 0, reps: 0 })];
     const plan = planDay(fresh, [log("gone", day(17, 10))], [], { ...DEFAULT_SETTINGS, newCardsPerDay: 2 }, now);
     expect(plan.newCards.map((c) => c.id)).toEqual(["n1", "n2"]);
+  });
+});
+
+describe("backup advice on the start page", () => {
+  const now = new Date(2026, 11, 25, 12).getTime();
+  const daysAgo = (d: number) => now - d * 86400000;
+
+  it("not protected: a red warning after 7 days without backup", () => {
+    expect(backupAdvice(10, false, null, now)).toBe("unprotected");
+    expect(backupAdvice(10, false, daysAgo(8), now)).toBe("unprotected");
+    expect(backupAdvice(10, false, daysAgo(3), now)).toBeNull();
+  });
+
+  it("protected or unknown: the normal reminder after 14 days", () => {
+    expect(backupAdvice(10, true, daysAgo(8), now)).toBeNull();
+    expect(backupAdvice(10, true, daysAgo(15), now)).toBe("reminder");
+    expect(backupAdvice(10, null, null, now)).toBe("reminder");
+  });
+
+  it("no words: nothing to back up", () => {
+    expect(backupAdvice(0, false, null, now)).toBeNull();
   });
 });

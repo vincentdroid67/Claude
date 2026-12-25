@@ -33,6 +33,22 @@ export function useWakeTick(): number {
   return tick;
 }
 
+/** Does the browser protect our data from being deleted? null = still checking or the browser cannot tell. */
+export function usePersisted(): boolean | null {
+  const [persisted, setPersisted] = useState<boolean | null>(null);
+  useEffect(() => {
+    let active = true;
+    navigator.storage
+      ?.persisted?.()
+      .then((p) => active && setPersisted(p))
+      .catch(() => active && setPersisted(null));
+    return () => {
+      active = false;
+    };
+  }, []);
+  return persisted;
+}
+
 export function navigate(path: string) {
   window.location.hash = path;
 }
