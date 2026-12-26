@@ -15,7 +15,7 @@ import { FEET_STEPS, type FeetStep } from '../render/foot';
 import type { CoverTool } from '../render/covers/cover';
 import type { Critter } from '../render/maggot';
 import type { PimpleKind } from '../game/customer';
-import { ADVENT_PRODUCTS, CATEGORIES, PRODUCTS, RARE_PRODUCTS, productById, tierOf, type Category, type Kind, type Product } from '../data/catalog';
+import { CATEGORIES, PRODUCTS, RARE_PRODUCTS, productById, tierOf, type Category, type Kind, type Product } from '../data/catalog';
 import { TOOLS, type ToolId } from '../data/tools';
 import { SENSITIVE_ZONE, traitById } from '../data/traits';
 import { regularById } from '../data/regulars';
@@ -36,7 +36,7 @@ import { customersToday, planned } from '../game/day';
 import { checkReq, evaluate, EMPTY_ANALYSIS, type Analysis, type SkinStats, type Verdict } from '../game/evaluate';
 import { JAR, JAR_PRICE, ML, jarsFilled } from '../game/jar';
 import { TREATMENTS, isTreatment, reqLabel, type Treatment } from '../game/orders';
-import { doorOn, openDoor, openedDoors, viewOn, waitingDoors } from '../game/season';
+import { viewOn } from '../game/season';
 import { isPowder, powderTone } from '../game/powder';
 import { squeezeFace } from '../game/squeeze';
 import { nightShift } from '../game/monsters';
@@ -54,7 +54,6 @@ import { MAX_FACES, designLook, faceCustomer, newFace, surpriseFace, type FaceDe
 import { button, clear, euro, h, reducedMotion, reveal, wait } from './dom';
 import { download, pickFile } from './files';
 import { photoCard, photoFileName } from './photo-card';
-import { calendar, calendarTag } from './advent';
 import { builderTable, nameNote } from './builder';
 import { Treatments, type SkinTool } from './treatments';
 import { Dentist, TOOL_NAMES, type Chair } from './dentist';
@@ -399,10 +398,9 @@ export class Game {
         this.persist();
         this.renewNow();
       } else if (this.phase === 'title' && this.sheet.hidden) {
-        // the app may have slept for days: another season, another guest, another door
+        // the app may have slept for days: another season, another guest
         this.applyDecor();
         this.loadDay();
-        this.hangCalendar();
       }
     });
     window.addEventListener('popstate', () => {
@@ -708,7 +706,6 @@ export class Game {
         this.save.totals.customers > 0 ? this.sign() : null,
       ),
     );
-    this.hangCalendar();
     clear(this.tableUi);
     const fresh = this.save.totals.customers === 0 && this.save.today.length === 0 && this.save.day === 1;
     this.tableUi.append(
@@ -732,33 +729,6 @@ export class Game {
       ),
     );
     this.renewNow();
-  }
-
-  /** In December a small advent calendar hangs on the mirror. */
-  private hangCalendar(): void {
-    this.centerBox.querySelector('.advent-tag')?.remove();
-    const now = new Date();
-    const door = doorOn(now);
-    if (door) this.centerBox.append(calendarTag(door, waitingDoors(this.save, now), () => this.openAdvent(door)));
-  }
-
-  private openAdvent(today: number): void {
-    const open = (door: number) => {
-      const res = openDoor(this.save, door, new Date());
-      if (!res) return null;
-      // a new sticker is told when the calendar is closed
-      this.save = this.rewards(res.save);
-      this.persist();
-      if (decorById(res.gift.item ?? '')) this.applyDecor();
-      sfx.sfxPaper();
-      window.setTimeout(() => (res.got === 'money' ? sfx.sfxCoins(3) : sfx.sfxKiss()), reducedMotion() ? 0 : 420);
-      buzz(20);
-      return res;
-    };
-    this.openSheet(tr('Adventskalender'), calendar(today, openedDoors(this.save, new Date()), open), () => {
-      this.hangCalendar();
-      void this.showNews();
-    });
   }
 
   // ================================================================ appointment book
@@ -3053,7 +3023,7 @@ export class Game {
         }
       }
       body.append(h('h3', {}, tr('Seltene Schätze')), h('p', { class: 'shop-note' }, tr('Kann man nicht kaufen. Schaff alle 3 Tagesaufgaben, dann bekommst du eins geschenkt.')));
-      for (const p of [...RARE_PRODUCTS, ...ADVENT_PRODUCTS.filter((x) => this.save.owned.includes(x.id))]) {
+      for (const p of RARE_PRODUCTS) {
         const owned = this.save.owned.includes(p.id);
         body.append(row(art(productArt(p.drawing, colorsOf(p))), productText(p), h('span', { class: `tag ${owned ? 'owned' : 'reward'}` }, tr(owned ? 'Hast du' : 'Geschenk')), owned));
       }

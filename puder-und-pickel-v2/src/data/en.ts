@@ -649,22 +649,6 @@ export const EN = {
   'Noch keine Fotos. Nach jeder Kundin kommt hier ein Foto rein.': 'No photos yet. You get one after every customer.',
   'Foto von {name} ansehen': 'Look at the photo of {name}',
 
-  // ================================================================ advent calendar
-  Adventskalender: 'Advent calendar',
-  'Adventskalender: {n} Türchen {n|wartet|warten}': 'Advent calendar: {n} {n|door is|doors are} waiting',
-  '{price} für dich.': '{price} for you.',
-  '{name} hast du schon. Dafür gibt es {price}.': '{name}: you already have it. So you get {price}.',
-  '{name}! Ist schon im Salon.': '{name}! It’s already in the salon.',
-  '{name}! Liegt jetzt bei deinem Make-up.': '{name}! It’s with your makeup now.',
-  'Morgen geht das nächste Türchen auf.': 'The next door opens tomorrow.',
-  'Alle Türchen sind offen. Frohe Weihnachten!': 'All the doors are open. Merry Christmas!',
-  'Brennt Licht? Dann mach das Türchen auf.': 'Is the light on? Then open the door.',
-  'Türchen {n}: offen': 'Door {n}: open',
-  'Türchen {n}: du kannst es aufmachen': 'Door {n}: you can open it',
-  'Türchen {n}: noch zu': 'Door {n}: still closed',
-  'Türchen {n}: {gift}': 'Door {n}: {gift}',
-  'Türchen {n} geht erst am {n}. Dezember auf.': 'Door {n} won’t open until December {n}.',
-
   // ================================================================ daily tasks
   'Drück {n} Pickel sauber aus.': 'Pop {n} {n|pimple|pimples} cleanly.',
   'Zieh {n} Mitesser raus.': 'Pull out {n} {n|blackhead|blackheads}.',
@@ -815,8 +799,6 @@ export const EN = {
   'Hol 5 Herzen bei einer Stammkundin.': 'Get 5 hearts from a regular.',
   'Feste feiern': 'Party time',
   'Schmink 5 Fest-Gäste.': 'Do makeup for 5 holiday guests.',
-  'Türchen auf': 'Open the door',
-  'Mach im Dezember 12 Türchen auf.': 'Open 12 calendar doors in December.',
   'Lenas Hochzeit': 'Lena’s wedding',
   'Erleb Lenas ganze Geschichte.': 'See Lena’s whole story.',
   'Mais Abschluss': 'Mai’s graduation',

@@ -163,8 +163,6 @@ export interface SaveData {
   stickers: string[];
   /** faces you built yourself, newest first */
   faces: FaceDesign[];
-  /** doors of the advent calendar, for one year */
-  advent: { year: number; opened: number[] };
   /** Botch-Petra across the street: the points she has lost, and how many pages about her you have read */
   petra: { lost: number; read: number };
   /** the ones you have made so far */
@@ -211,7 +209,6 @@ export function defaultSave(seedBase = Math.floor(Math.random() * 1e9), lang: La
     quests: { day: 0, list: [], bonus: false },
     stickers: [],
     faces: [],
-    advent: { year: 0, opened: [] },
     petra: { lost: 0, read: 0 },
     tattoos: [],
     place: 'salon',
@@ -319,12 +316,6 @@ function tripList(raw: unknown, total: number): SaveData['trips'] {
   return Object.fromEntries(AWAY.map((p) => [p.id, trip(p.id)])) as SaveData['trips'];
 }
 
-function adventState(raw: unknown): SaveData['advent'] {
-  const r = obj(raw);
-  const opened = Array.isArray(r.opened) ? r.opened.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 24) : [];
-  return { year: num(r.year, 0), opened: [...new Set(opened)] };
-}
-
 /** Accepts anything (also a save of version 1) and returns a valid save, keeping what is usable. */
 export function normalize(raw: unknown): SaveData {
   const d = defaultSave();
@@ -404,7 +395,6 @@ export function normalize(raw: unknown): SaveData {
     },
     stickers: strings(r.stickers),
     faces: faceList(r.faces),
-    advent: adventState(r.advent),
     petra: { lost: upTo(petra.lost, PETRA_POINTS), read: upTo(petra.read, PETRA_PAGES.length) },
     tattoos: MOTIFS.filter((m) => strings(r.tattoos).includes(m)),
     place,

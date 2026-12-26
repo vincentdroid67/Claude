@@ -75,7 +75,6 @@ Küsse aus alten Spielständen zählen mit.
 | **Foto teilen** | Vorher und nachher auf einem Bild. Auf dem Zettel nach dem Schminken oder im Album. |
 | **Jahreszeiten** | Durch das Fenster siehst du Schnee, Blüten, Laub oder Feuerwerk. Es zählt das echte Datum. |
 | **Feste** | Neujahr, Valentinstag, Fasching, Ostern, Oktoberfest, Halloween, Advent, Silvester. Dann kommt jeden Spieltag ein Fest-Gast. |
-| **Adventskalender** | Im Dezember, unten rechts am Spiegel. 24 Türchen. Nachholen geht bis zum 31. Dezember. |
 | **Zwei Sprachen** | Einstellungen, dann „Sprache“: Deutsch oder English. Ein neues Spiel nimmt die Sprache vom Handy. |
 
 ## Spielstand

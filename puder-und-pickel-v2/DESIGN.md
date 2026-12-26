@@ -110,7 +110,6 @@ Hältst du das Handy quer, passt kein Spiegel mehr. Dann hängt nur ein gelber Z
 | Fenster | Das Schaufenster des Salons, immer dieselbe Straße | Der Raum hat jetzt ein Draußen |
 | Wetter | Nur hinter dem Glas. Nah am Gesicht hält es an | Es soll nicht vom Schminken ablenken |
 | Fest-Gast | Blaues Klebeband auf dem Zettel, Haarreif auf dem Kopf | Man sieht sofort, worum es geht |
-| Adventskalender | Ein Papierhaus: die Front des Salons. Die Fensterläden sind die Türchen | Licht heißt: Das darfst du aufmachen |
 
 Wer am Handy „weniger Bewegung“ einstellt, sieht den Schnee als stilles Bild.
 

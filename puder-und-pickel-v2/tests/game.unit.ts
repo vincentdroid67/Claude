@@ -10,7 +10,7 @@ import { buy, defaultSave, getStore, loadSave, newCounters, normalize, placeDeco
 import { packSave, unpackSave } from '../src/game/backup';
 import { DECOR } from '../src/data/decor';
 import { tableTop } from '../src/ui/art';
-import { ADVENT_PRODUCTS, BRUSHES, LAYER_BLEND, RARE_PRODUCTS, STARTER_PRODUCTS, PRODUCTS } from '../src/data/catalog';
+import { BRUSHES, LAYER_BLEND, RARE_PRODUCTS, STARTER_PRODUCTS, PRODUCTS } from '../src/data/catalog';
 import { OCCASIONS } from '../src/data/occasions';
 import { TOOLS } from '../src/data/tools';
 import { PROMI_NAMES, PROMI_OCCASIONS, TRAITS, hurryTime } from '../src/data/traits';
@@ -24,7 +24,7 @@ import { STICKERS, newStickers } from '../src/game/stickers';
 import { photoFileName } from '../src/ui/photo-card';
 import { BROW_TYPES, browParts, browShape } from '../src/data/brows';
 import { FACE_GROUPS, MAX_FACES, designLook, faceList, newFace, randomParts, surpriseFace } from '../src/game/faces';
-import { FEASTS, GIFTS, doorOn, easter, feastOn, openDoor, openedDoors, viewOn, waitingDoors } from '../src/game/season';
+import { FEASTS, easter, feastOn, viewOn } from '../src/game/season';
 import { BAND_IDS } from '../src/render/headband';
 import { SKIN_TONES } from '../src/render/face';
 import { PimpleSim } from '../src/render/pimples';
@@ -788,71 +788,41 @@ describe('feasts and seasons', () => {
         }
   });
 
+  it('survive a broken save', () => {
+    expect(normalize({ plan: { day: 3, visits: [], feast: 'quatsch' } }).plan).toEqual({ day: 3, visits: [] });
+    expect(normalize({ plan: { day: 3, visits: [], feast: 'advent' } }).plan!.feast).toBe('advent');
+  });
+
   it('stay away on normal days', () => {
     const feasts = OCCASIONS.filter((o) => o.feast).map((o) => o.id);
     for (let base = 1; base < 40; base++) for (let day = 1; day <= 12; day++) for (const c of generateDay(day, PRODUCTS.map((p) => p.id), base)) expect(feasts).not.toContain(c.occasion);
   });
 });
 
-describe('advent calendar', () => {
-  const on = (day: string) => new Date(`${day}T12:00:00`);
-  const save = defaultSave(1);
+describe('what was in the advent calendar', () => {
+  const makeup = ['zimt-gloss', 'lippen-gluehwein', 'eis-glitzer', 'stern-strass', 'palette-winter'];
+  const decor = ['papierstern', 'birnen-zucker', 'christbaum'];
 
-  it('has 24 doors, and its things are nowhere else', () => {
-    expect(GIFTS).toHaveLength(24);
-    const items = GIFTS.flatMap((g) => g.item ?? []);
-    expect(new Set(items).size).toBe(items.length);
-    for (const p of ADVENT_PRODUCTS) expect(items).toContain(p.id);
-    for (const id of items) expect([...PRODUCTS, ...DECOR].find((x) => x.id === id)!.price).toBeLessThan(0);
-    for (const p of RARE_PRODUCTS) expect(items).not.toContain(p.id);
-    for (const g of GIFTS) expect(g.money).toBeGreaterThan(0);
+  it('stays with everybody who has opened a door', () => {
+    const base = defaultSave(1);
+    const old = {
+      ...base,
+      money: 80,
+      owned: [...base.owned, ...makeup],
+      decor: { ...base.decor, owned: [...base.decor.owned, ...decor], bulbs: 'birnen-zucker', items: ['papierstern', 'christbaum'] },
+      stickers: ['tuerchen'],
+      advent: { year: 2026, opened: [1, 4, 6, 24] },
+    };
+    const now = normalize(JSON.parse(JSON.stringify(old)));
+    expect(now.money).toBe(80);
+    expect(now.owned).toEqual(old.owned);
+    expect(now.decor).toEqual(old.decor);
+    expect(now).not.toHaveProperty('advent');
   });
 
-  it('opens a door only once and never too early', () => {
-    const day = on('2026-12-05');
-    expect(openDoor(save, 6, day)).toBeNull();
-    const first = openDoor(save, 5, day)!;
-    expect(first.save.money).toBe(save.money + 10);
-    expect(waitingDoors(first.save, day)).toBe(4);
-    expect(openDoor(first.save, 5, day)).toBeNull();
-    expect(openDoor(save, 0, day)).toBeNull();
-    // the phone was set back in time
-    const late = openDoor(first.save, 20, on('2026-12-20'))!.save;
-    expect(waitingDoors(late, day)).toBe(4);
-    expect(waitingDoors(late, on('2026-12-03'))).toBe(3);
-  });
-
-  it('is there in December only, and you can catch up until New Year', () => {
-    expect(doorOn(on('2026-11-30'))).toBeNull();
-    expect(doorOn(on('2026-12-31'))).toBe(24);
-    expect(doorOn(on('2027-01-01'))).toBeNull();
-    expect(openDoor(save, 3, on('2027-01-01'))).toBeNull();
-    expect(openDoor(save, 24, on('2026-12-31'))!.save.decor.items).toContain('christbaum');
-  });
-
-  it('puts things into the salon, and pays for what you have next year', () => {
-    const day = on('2026-12-24');
-    let s = save;
-    for (let n = 1; n <= 24; n++) s = openDoor(s, n, day)!.save;
-    expect(waitingDoors(s, day)).toBe(0);
-    for (const g of GIFTS) if (g.item) expect([...s.owned, ...s.decor.owned]).toContain(g.item);
-    expect(s.decor.bulbs).toBe('birnen-zucker');
-    expect(loadSaveOf(s)).toEqual(s);
-    expect(newStickers(s)).toContain('tuerchen');
-    const next = on('2027-12-24');
-    expect(openedDoors(s, next)).toEqual([]);
-    const again = openDoor(s, 4, next)!;
-    expect(again.got).toBe('money');
-    expect(again.save.money).toBe(s.money + 20);
-    expect(again.save.owned).toEqual(s.owned);
-  });
-
-  it('survives broken saves', () => {
-    const s = normalize({ advent: { year: 2026, opened: [1, 1, 99, 'x', 2.5] }, plan: { day: 3, visits: [], feast: 'quatsch' } });
-    expect(s.advent).toEqual({ year: 2026, opened: [1] });
-    expect(s.plan).toEqual({ day: 3, visits: [] });
-    expect(normalize({ plan: { day: 3, visits: [], feast: 'advent' } }).plan!.feast).toBe('advent');
-    expect(normalize({}).advent.opened).toEqual([]);
+  it('can still be yours: make-up for the daily tasks, decor in the shop', () => {
+    for (const id of makeup) expect(RARE_PRODUCTS.map((p) => p.id)).toContain(id);
+    for (const id of decor) expect(buy({ ...defaultSave(1), money: 100 }, id).ok, id).toBe(true);
   });
 });
 

@@ -1,8 +1,6 @@
-// What time of year it is: feasts, the view from the window, the advent calendar.
+// What time of year it is: feasts and the view from the window.
 
 import type { View } from '../render/window';
-import { placeDecor, type SaveData } from './save';
-import { decorById } from '../data/decor';
 
 /** Days as whole numbers, so that summer time cannot shift anything. */
 const dayNo = (y: number, month: number, day: number): number => Date.UTC(y, month - 1, day) / 86_400_000;
@@ -54,70 +52,4 @@ export function viewOn(date: Date): View {
   if ((month === 12 && day >= 30) || (month === 1 && day === 1)) return 'silvester';
   if (feastOn(date) === 'halloween') return 'halloween';
   return month === 12 || month <= 2 ? 'winter' : month <= 5 ? 'fruehling' : month <= 8 ? 'sommer' : 'herbst';
-}
-
-// ---------------------------------------------------------------- advent calendar
-
-export interface Gift {
-  /** a product or a piece of decor */
-  item?: string;
-  /** money, also instead of something you already own */
-  money: number;
-}
-
-/** What is behind the doors 1 to 24. The things in here cannot be bought. */
-export const GIFTS: Gift[] = [
-  { money: 10 },
-  { money: 10 },
-  { money: 15 },
-  { item: 'zimt-gloss', money: 20 },
-  { money: 10 },
-  { item: 'papierstern', money: 20 },
-  { money: 10 },
-  { item: 'lippen-gluehwein', money: 20 },
-  { money: 10 },
-  { money: 15 },
-  { item: 'birnen-zucker', money: 20 },
-  { money: 10 },
-  { item: 'eis-glitzer', money: 20 },
-  { money: 10 },
-  { money: 15 },
-  { item: 'stern-strass', money: 20 },
-  { money: 10 },
-  { money: 15 },
-  { money: 10 },
-  { item: 'palette-winter', money: 20 },
-  { money: 15 },
-  { money: 20 },
-  { money: 20 },
-  { item: 'christbaum', money: 30 },
-];
-
-/** The last door you may open today. Null outside December. You can catch up until New Year's Eve. */
-export function doorOn(date: Date): number | null {
-  return date.getMonth() === 11 ? Math.min(24, date.getDate()) : null;
-}
-
-/** The doors you opened this year. */
-export const openedDoors = (save: SaveData, date: Date): readonly number[] => (save.advent.year === date.getFullYear() ? save.advent.opened : []);
-
-/** Doors you could open now. */
-export function waitingDoors(save: SaveData, date: Date): number {
-  const last = doorOn(date) ?? 0;
-  // someone who sets the phone back in time has already opened later doors
-  return last - openedDoors(save, date).filter((d) => d <= last).length;
-}
-
-export const ownsGift = (save: SaveData, item: string): boolean => save.owned.includes(item) || save.decor.owned.includes(item);
-
-/** Opens a door: the gift goes straight into the salon. Null when it stays shut. */
-export function openDoor(save: SaveData, door: number, date: Date): { save: SaveData; gift: Gift; got: 'item' | 'money' } | null {
-  const last = doorOn(date);
-  const opened = openedDoors(save, date);
-  const gift = GIFTS[door - 1];
-  if (!gift || last === null || door > last || opened.includes(door)) return null;
-  const next = { ...save, advent: { year: date.getFullYear(), opened: [...opened, door] } };
-  if (!gift.item || ownsGift(save, gift.item)) return { save: { ...next, money: save.money + gift.money }, gift, got: 'money' };
-  if (!decorById(gift.item)) return { save: { ...next, owned: [...save.owned, gift.item] }, gift, got: 'item' };
-  return { save: placeDecor({ ...next, decor: { ...save.decor, owned: [...save.decor.owned, gift.item] } }, gift.item), gift, got: 'item' };
 }

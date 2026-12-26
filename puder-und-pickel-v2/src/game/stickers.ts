@@ -10,7 +10,7 @@ import type { Text } from '../i18n';
 
 /** the ones for the other places are drawn in away-glyphs.ts */
 export type AwayGlyph = 'postcard' | 'starfish' | 'peel' | 'urchin' | 'barnacle' | 'jellyfish' | 'mic' | 'ten' | 'cup';
-export type Glyph = AwayGlyph | 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book' | 'mask' | 'strip' | 'brow' | 'face' | 'door' | 'rocket' | 'tooth' | 'leaf' | 'sieve' | 'maggot' | 'nose' | 'jar' | 'ear' | 'candle' | 'bug' | 'owl' | 'bat' | 'foot' | 'corn' | 'cheese' | 'plaster' | 'paper' | 'sofa' | 'pad' | 'back' | 'wax' | 'volcano' | 'needle';
+export type Glyph = AwayGlyph | 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book' | 'mask' | 'strip' | 'brow' | 'face' | 'rocket' | 'tooth' | 'leaf' | 'sieve' | 'maggot' | 'nose' | 'jar' | 'ear' | 'candle' | 'bug' | 'owl' | 'bat' | 'foot' | 'corn' | 'cheese' | 'plaster' | 'paper' | 'sofa' | 'pad' | 'back' | 'wax' | 'volcano' | 'needle';
 
 export interface Sticker {
   id: string;
@@ -92,7 +92,6 @@ export const STICKERS: Sticker[] = [
   { id: 'aufgaben', name: 'Fleißig', hint: 'Schaff 15 Tagesaufgaben.', glyph: 'list', color: '#C7E3A5', has: (s) => s.totals.questsDone >= 15 },
   { id: 'herzen', name: 'Lieblings-Salon', hint: 'Hol 5 Herzen bei einer Stammkundin.', glyph: 'heart', color: '#E05A7A', has: (s) => Object.values(s.regulars).some((r) => r.hearts >= 5) },
   { id: 'feste', name: 'Feste feiern', hint: 'Schmink 5 Fest-Gäste.', glyph: 'rocket', color: '#8CB4E8', has: (s) => s.totals.feasts >= 5 },
-  { id: 'tuerchen', name: 'Türchen auf', hint: 'Mach im Dezember 12 Türchen auf.', glyph: 'door', color: '#E2687A', has: (s) => s.advent.opened.length >= 12 },
   { id: 'nacht', name: 'Nachteule', hint: 'Schmink 3 Monster in der Nachtschicht.', glyph: 'owl', color: '#8C9BD9', has: (s) => s.totals.monster >= 3 },
   { id: 'monster-20', name: 'Monster-Salon', hint: 'Schmink 20 Monster.', glyph: 'bat', color: '#B9AFC9', has: (s) => s.totals.monster >= 20 },
   // the other places
