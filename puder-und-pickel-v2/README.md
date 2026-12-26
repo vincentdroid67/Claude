@@ -25,13 +25,14 @@ Version 2 baut auf Version 1 auf. **Version 1 bleibt** im Ordner `puder-und-pick
 7. **Sterne:** Jeder Kuss füllt den nächsten Stern für deinen Salon.
 8. **Laden:** Kauf Make-up, Werkzeug und Deko. Mit Sternen kannst du auch umbauen.
 9. **Nachtschicht:** Nach Feierabend kommen drei Monster. Oder du startest gleich den nächsten Tag.
+10. **Reisen:** Ab dem zweiten Stern fährt dein Salon an den Strand, danach ins Spukschloss.
 
 ## Die Sterne
 
 | Stern | So viele Küsse brauchst du | Das kommt dazu | Neuer Umbau im Laden |
 | --- | --- | --- | --- |
 | 1 | 20 | Fußpflege | Kaffeebar, 400 € |
-| 2 | 50 | Härtefälle: alles auf einmal, doppelter Lohn | Samtsessel, 1.000 € |
+| 2 | 50 | Härtefälle: alles auf einmal, doppelter Lohn. Dazu die Reise an den Strand | Samtsessel, 1.000 € |
 | 3 | 95 | Zwei neue Stammkundinnen: Steffi und Gundula | Aquarium, 2.000 € |
 | 4 | 150 | Ganz oft Promis | Kronleuchter, 3.500 € |
 | 5 | 220 | Die Königin kommt heimlich | Goldener Spiegel, 5.000 € |
@@ -39,6 +40,44 @@ Version 2 baut auf Version 1 auf. **Version 1 bleibt** im Ordner `puder-und-pick
 Mit jedem Stern zahlen alle 12 % mehr. Dafür haben sie mehr Pickel und mehr Wünsche.
 Ein neuer Stern gilt ab dem nächsten Tag. War heute noch niemand da, gilt er sofort.
 Küsse aus alten Spielständen zählen mit.
+
+## Die Reise
+
+Tippe im Terminbuch auf „Reisen“. Das geht vor der ersten Kundin oder nach der letzten. Zurück geht es immer.
+
+| | Strand | Spukschloss |
+| --- | --- | --- |
+| **Offen** | ab 2 Sternen zu Hause | wenn du alle Wettkämpfe am Strand gewonnen hast |
+| **Sterne dort** | 3 Seesterne: 20, 50 und 95 Küsse | 3 Kürbisse: 20, 50 und 95 Küsse |
+| **Ekel von Anfang an** | Sonnenbrand, Seeigel-Stacheln | Mumie, Spinnen |
+| **Ekel ab Stern 1 und 2** | Seepocken, dann Quallen | Hexen-Warzen, dann Geister-Schleim |
+| **Stammkundinnen** | Jule, Karla, Ondina | Nofi, Hulda, Vlada |
+| **Wettkämpfe** | Sonnenuntergang, Piratenbraut, Meerjungfrau | Zombie-Braut, Vampir-Gräfin, Königin der Nacht |
+| **Nachts kommen** | die Sommer-Monster | die Halloween-Monster |
+
+Küsse zählen dort, wo du sie bekommst. Petra, die Feste und der Rücken sind nur zu Hause.
+
+**Der neue Ekel** kommt runter, bevor du die Pickel siehst. Zwei Kundinnen am Tag bringen ihn mit.
+
+| Ekel | Erst | Dann |
+| --- | --- | --- |
+| Sonnenbrand | Haut langsam abziehen | Kühl-Gel aufstreichen |
+| Seeigel | Stacheln gerade rausziehen | Essig auf die schwarzen Spitzen |
+| Seepocken | mit dem Spachtel abkratzen | Essig auf die weißen Ringe |
+| Qualle | erst die Arme abziehen, dann die Qualle | Essig auf die roten Streifen |
+| Mumie | Stoff hin und her abwickeln | Staub wegpinseln |
+| Spinnen | Netze mit dem Stab aufwickeln | Eier ganz langsam rausziehen |
+| Hexen-Warzen | mit Eis-Spray einfrieren | mit dem Hammer zerklopfen |
+| Geister-Schleim | mit dem Sauger absaugen | rausziehen, was noch klebt |
+
+**Der Wettkampf:** Jeder Stern vor Ort bringt einen neuen. Er ist am Abend, wenn alle Kundinnen fertig sind.
+
+- Es gibt ein Thema und drei Richterinnen. Jede gibt bis zu 10 Punkte.
+- 60 % der Punkte sind für das Thema, 40 % für das, was die Richterin mag. Was das ist, steht unter dem Plakat.
+- Zwei andere Salons treten auch an. Bei gleich vielen Punkten gewinnst du.
+- 1. Platz: 100 € und ein Pokal. 2. Platz: 30 €. 3. Platz: 10 €.
+- Einmal am Tag. Wer verliert, versucht es morgen noch mal.
+- Die Pokale stehen zu Hause am Fenster.
 
 ## Neu in Version 2
 
@@ -48,12 +87,12 @@ Küsse aus alten Spielständen zählen mit.
 | **Pinzette** | Zieht Haare raus. Langsam ziehen, sonst reißt das Haar ab. |
 | **Dampftuch** | Macht die Haut weich. Eine Zyste geht nur nach dem Dampf auf. |
 | **Laden mit 4 Fächern** | Make-up (auch Luxus), Werkzeug, Deko, Umbau. |
-| **Deko** | Wandfarbe, Tisch, Glühbirnen, Pflanze, Poster, Lichterkette, Neon, Diskokugel. |
+| **Deko** | Wandfarbe, Tisch, Glühbirnen, Pflanze, Poster, Lichterkette, Neon, Diskokugel, Papierstern, Christbaum. |
 | **Schwierige Kundinnen** | Ab Tag 3: eilig, Notfall, wählerisch. Ab Tag 4: empfindlich. Ab Tag 6: Promi. Ab dem zweiten Stern: Härtefall. Mehr Lohn, aber schwerer. |
-| **Stammkundinnen** | Ab Tag 2. Zehn Frauen mit eigener Geschichte. Sie kommen wieder. Eine davon ist Pfusch-Petra. Drei davon kommen erst, wenn dein Salon genug Sterne hat. |
+| **Stammkundinnen** | Ab Tag 2. Zehn Frauen zu Hause und sechs auf der Reise, jede mit eigener Geschichte. Sie kommen wieder. Eine davon ist Pfusch-Petra. Drei zu Hause kommen erst, wenn dein Salon genug Sterne hat. |
 | **Herzen und Narben** | Gute Arbeit gibt Herzen. Grob gedrückte Pickel werden zu Narben. Saubere Besuche heilen sie. |
-| **Tagesaufgaben** | Drei pro Tag. Schaffst du alle drei, gibt es ein Geschenk. |
-| **Album** | 74 Sticker, die Geschichten der Stammkundinnen und deine Fotos. |
+| **Tagesaufgaben** | Drei pro Tag. Schaffst du alle drei, gibt es ein Geschenk. Neun seltene Produkte bekommst du nur so. |
+| **Album** | 95 Sticker, die Geschichten der Stammkundinnen und deine Fotos. |
 | **Augenbrauen** | Neun Typen, von dünn bis Monobraue. Mit der Schablone malst du eine neue Form. |
 | **Gesichtsmaske** | Aufstreichen, trocknen lassen, abziehen. Rote Stellen werden blasser. |
 | **Mitesser-Streifen** | Auf die Nase kleben, festreiben, abreißen. |
@@ -108,6 +147,10 @@ Kein Framework, nur TypeScript, Canvas und SVG.
 **Texte in zwei Sprachen:** Im Code und im Spielstand steht immer der deutsche Text.
 `tr('Noch {n} Pickel.', { n })` zeigt ihn in der gewählten Sprache an.
 Neuer Text? Dann die englische Fassung in `src/data/en.ts` eintragen. Fehlt sie, meldet `npm run build` einen Fehler.
+Die Texte vom Strand und den Wettkämpfen stehen in `en-places.ts`, die vom Spukschloss in `en-castle.ts`.
+
+**Neuer Ort:** Fang in `src/data/places.ts` an. Dazu kommen der Ekel (`covers.ts`), die Wettkämpfe (`contests.ts`), Anlässe,
+Stammkundinnen und ein Bild in `src/render/scenes.ts`. Fehlt etwas, sagen es `npm run build` oder die Tests.
 
 **Neues App-Icon:** Nur die Bilder in `public/` tauschen. `vite.config.ts` hängt an jede Bild-Adresse einen Fingerabdruck.
 Daran merkt das Handy, dass es ein neues Icon gibt.
@@ -117,9 +160,9 @@ In `icon-maskable-512.png` geht der Hintergrund bis zum Rand. Der Kopf bleibt im
 
 | Ordner | Inhalt |
 | --- | --- |
-| `src/render/` | Gesichter, Haare, Haarreifen, Make-up-Ebenen, Pickel, Made und Rotz, Behandlungen, Mund und Zähne, Ohren, Rücken, Wachs und Tattoos, Füße, Pfusch im Gesicht, Monster, Deko, Umbauten, Fenster und Wetter |
-| `src/game/` | Kundinnen, Monster, Aufträge, Bewertung, Sterne, Petras Punkte, Rücken, Stammkundinnen, Aufgaben, Sticker, Feste, eigene Gesichter, Speicherstand |
-| `src/data/` | Produkte, Werkzeug, Deko, Anlässe, Augenbrauen, Stammkundinnen, schwierige Kundinnen, Sterne, Monster, Petra, Tattoos, alle Texte auf Englisch (`en.ts`) |
+| `src/render/` | Gesichter, Haare, Haarreifen, Make-up-Ebenen, Pickel, Made und Rotz, Behandlungen, Mund und Zähne, Ohren, Rücken, Wachs und Tattoos, Füße, Pfusch im Gesicht, Monster, Deko, Umbauten, Fenster und Wetter, Strand, Spukschloss, Wettkampf-Bühne. In `covers/` liegt der Ekel von der Reise |
+| `src/game/` | Kundinnen, Monster, Aufträge, Bewertung, Sterne, Orte, Wettkämpfe, Petras Punkte, Rücken, Stammkundinnen, Aufgaben, Sticker, Feste, eigene Gesichter, Speicherstand |
+| `src/data/` | Produkte, Werkzeug, Deko, Anlässe, Augenbrauen, Stammkundinnen, schwierige Kundinnen, Sterne, Orte, Wettkämpfe, Monster, Petra, Tattoos, alle Texte auf Englisch (`en*.ts`) |
 | `src/ui/` | Alle Bildschirme und die Zeichnungen der Produkte |
 | `tests/` | Tests (`*.unit.ts`) |
 | `DESIGN.md` | Warum das Spiel so aussieht |

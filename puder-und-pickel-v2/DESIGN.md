@@ -216,6 +216,49 @@ Wer am Handy „weniger Bewegung“ einstellt: Bei ihm wird der Fuß eingeblende
 Damit es flüssig läuft, wird der fertige Hintergrund als Bild gemerkt. Neu gemalt wird nur, was sich bewegt.
 Wer am Handy „weniger Bewegung“ einstellt: Bei ihm wird der Rücken eingeblendet, ohne Drehung und ohne Kamerafahrt.
 
+## Das Reise-Update
+
+Der Salon fährt weg. Der goldene Spiegel kommt mit, alles dahinter ist neu.
+
+| Neu | Wie es aussieht | Warum so |
+|---|---|---|
+| Reisen | Postkarten mit einem Bild vom Ort. Ist er noch zu, steht darauf, was fehlt | Man will wissen, wohin es geht |
+| Fahrt | Ein rosa Wagen mit dem Spiegel auf dem Dach fährt vorbei. In seinem Staub wechselt der Ort | Der Salon zieht um, nicht die App |
+| Strand | Eine offene Strandbude, dahinter Meer, Leuchtturm und Möwen. Der Tisch ist aus Treibholz | Hell und weit, das Gegenteil vom Salon |
+| Spukschloss | Ein lila Saal mit Mond, Fledermäusen, Ritter, Sarg und Gespenst. Der Tisch ist aus Steinplatten | Gruselig, aber zum Lachen |
+| Sterne vor Ort | Seesterne am Strand, Kürbisse im Schloss, auf demselben Messingschild | Das Schild kennt man schon |
+| Ekel im Gesicht | Er sitzt überall und kommt vor den Pickeln runter | Erst das Neue, dann das, was man schon kann |
+| Zwei Werkzeuge | Immer erst eins, dann das andere. Das nächste springt von selbst in die Hand | Acht neue Dinge, aber nur eine Regel |
+| Zu wild | Die Haut reißt, der Stachel bricht, das Ei platzt. Es geht immer weiter, nur ekliger | Fehler sollen lustig sein, nie eine Sackgasse |
+| Das Ding am Ende | Alles, was runterkam, hängt am Spiegel und lebt | Man will sehen, was rauskam |
+
+| Ekel | Was am Ende am Spiegel hängt |
+|---|---|
+| Sonnenbrand | Ihr zweites Gesicht, ganz aus Haut |
+| Seeigel | Der Seeigel, wieder ganz |
+| Seepocken | Eine Kette aus Muscheln, die winken |
+| Qualle | Ein Glas, darin pumpt die Qualle |
+| Mumie | Ein Knäuel mit dem Abdruck von ihrem Gesicht. Oben läuft ein Käfer |
+| Spinnen | Zuckerwatte aus Netz. Oben sitzt die Mama |
+| Hexen-Warzen | Die größte Warze im Eiswürfel. Sie schaut dich an |
+| Geister-Schleim | Ein Tank voll Schleim, darin winkt ein Gespenst |
+
+Der Wettkampf ist das große Ende an jedem Ort:
+
+| Neu | Wie es aussieht | Warum so |
+|---|---|---|
+| Plakat | Hängt vor einem schweren Vorhang, mit den Fotos der drei Richterinnen | Man sieht: Heute Abend ist etwas anders |
+| Richterinnen | Drei Köpfe hinter ihrem Tisch. Jede hält ihre Karte hoch, eine nach der anderen | Das Warten macht es spannend |
+| Punkte | Dein Geld ist so lange nicht zu sehen | Sonst wüsste man vorher, wer gewinnt |
+| Sieg | Konfetti, und der Pokal kommt von oben | Einmal darf es laut sein |
+| Pokale | Stehen zu Hause auf der Fensterbank, mit Seestern oder Kürbis | Zu Hause sieht man, wo man war |
+
+Den Adventskalender gibt es nicht mehr. Seine fünf Produkte sind jetzt Geschenke für die Tagesaufgaben.
+Papierstern, rot-weiße Birnen und Christbaum kann man kaufen. Wer sie schon hat, behält sie.
+
+Damit es auch auf schwachen Handys flüssig läuft, wird alles, was still liegt, als Bild gemerkt.
+Wer am Handy „weniger Bewegung“ einstellt: Bei ihm fährt kein Wagen, und nichts zappelt.
+
 ## Zwei Sprachen
 
 | Entscheidung | Warum so |
@@ -246,5 +289,16 @@ So heißen die Dinge auf Englisch. Bitte immer dasselbe Wort nehmen:
 | Pfusch-Petra | Botch-Job Petra | Pfusch | botch job |
 | Wachsstreifen | wax strip | Fell | fur |
 | der Riese (Rücken) | the giant | Tattoo stechen | do the tattoo |
+| Reisen, Hinfahren | travel, go there | Wettkampf | contest |
+| Strand, Seestern | beach, starfish | Richterin | judge |
+| Spukschloss, Kürbis | haunted castle, pumpkin | Pokal | trophy |
+| Sonnenbrand | sunburn | Kühl-Gel | cooling gel |
+| Seeigel-Stacheln | sea urchin spines | Essig | vinegar |
+| Seepocken, Muscheln | barnacles, shells | Spachtel | scraper |
+| Qualle | jellyfish | Pinzette | tweezers |
+| Mumie, Stoff | mummy, cloth | Pinsel | brush |
+| Netz, Spinnen-Ei | web, spider egg | Stab | stick |
+| Hexen-Warzen | witch warts | Eis-Spray, Hammer | ice spray, hammer |
+| Geister-Schleim | ghost slime | Sauger | pump |
 
 Auch auf Englisch gilt: kurze Sätze, einfache Wörter. Geschrieben wird amerikanisch (color, makeup).
