@@ -2,6 +2,9 @@
 // {n} is filled in. {n|pimple|pimples} is the word for one or for many. How it works: see i18n.ts.
 // Keep it short, simple and American: makeup, color, booger.
 
+import { EN_CASTLE } from './en-castle';
+import { EN_PLACES } from './en-places';
+
 export const EN = {
   // ================================================================ title, chrome, settings
   'Puder & Pickel 2': 'Powder & Pimples 2',
@@ -647,22 +650,6 @@ export const EN = {
   'Noch keine Fotos. Nach jeder Kundin kommt hier ein Foto rein.': 'No photos yet. You get one after every customer.',
   'Foto von {name} ansehen': 'Look at the photo of {name}',
 
-  // ================================================================ advent calendar
-  Adventskalender: 'Advent calendar',
-  'Adventskalender: {n} Türchen {n|wartet|warten}': 'Advent calendar: {n} {n|door is|doors are} waiting',
-  '{price} für dich.': '{price} for you.',
-  '{name} hast du schon. Dafür gibt es {price}.': '{name}: you already have it. So you get {price}.',
-  '{name}! Ist schon im Salon.': '{name}! It’s already in the salon.',
-  '{name}! Liegt jetzt bei deinem Make-up.': '{name}! It’s with your makeup now.',
-  'Morgen geht das nächste Türchen auf.': 'The next door opens tomorrow.',
-  'Alle Türchen sind offen. Frohe Weihnachten!': 'All the doors are open. Merry Christmas!',
-  'Brennt Licht? Dann mach das Türchen auf.': 'Is the light on? Then open the door.',
-  'Türchen {n}: offen': 'Door {n}: open',
-  'Türchen {n}: du kannst es aufmachen': 'Door {n}: you can open it',
-  'Türchen {n}: noch zu': 'Door {n}: still closed',
-  'Türchen {n}: {gift}': 'Door {n}: {gift}',
-  'Türchen {n} geht erst am {n}. Dezember auf.': 'Door {n} won’t open until December {n}.',
-
   // ================================================================ daily tasks
   'Drück {n} Pickel sauber aus.': 'Pop {n} {n|pimple|pimples} cleanly.',
   'Zieh {n} Mitesser raus.': 'Pull out {n} {n|blackhead|blackheads}.',
@@ -813,8 +800,6 @@ export const EN = {
   'Hol 5 Herzen bei einer Stammkundin.': 'Get 5 hearts from a regular.',
   'Feste feiern': 'Party time',
   'Schmink 5 Fest-Gäste.': 'Do makeup for 5 holiday guests.',
-  'Türchen auf': 'Open the door',
-  'Mach im Dezember 12 Türchen auf.': 'Open 12 calendar doors in December.',
   'Lenas Hochzeit': 'Lena’s wedding',
   'Erleb Lenas ganze Geschichte.': 'See Lena’s whole story.',
   'Mais Abschluss': 'Mai’s graduation',
@@ -1035,11 +1020,12 @@ export const EN = {
   'Pickel, Zähne, Ohr und Füße: alles auf einmal! Dafür zahlt sie das Doppelte.': 'Pimples, teeth, ear and feet: all at once! But she pays double.',
 
   // ================================================================ the stars of the salon
-  '{n} von {of} Sternen': '{n} of {of} stars',
+  '{stars}: {n} von {of}': '{stars}: {n} of {of}',
   Weiter: 'Next',
-  'Noch {n} {n|Kuss|Küsse} bis Stern {star}.': '{n} more {n|kiss|kisses} to star {star}.',
-  'Stern {star} ist voll!': 'Star {star} is full!',
-  'Alle 5 Sterne! Mehr gibt es nicht.': 'All 5 stars! There are no more.',
+  Stern: 'Star',
+  'Noch {n} {n|Kuss|Küsse} bis {star} {nr}.': '{n} more {n|kiss|kisses} to {star} {nr}.',
+  '{star} {nr} ist voll!': '{star} {nr} is full!',
+  'Alle {n} {stars}! Mehr gibt es nicht.': 'All {n} {stars}! There are no more.',
   'Küsse füllen die Sterne. Mit jedem Stern zahlen alle {n} mehr. Dafür werden sie schwieriger.': 'Kisses fill the stars. With every star everybody pays {n} more. But they get more difficult.',
   'Küsse füllen die Sterne von deinem Salon!': 'Kisses fill the stars of your salon!',
   'Noch geheim': 'Still a secret',
@@ -1538,4 +1524,8 @@ export const EN = {
   'Blind Date': 'Blind date',
   'Ich sehe mich im Spiegel nicht. Sag mir, wie ich aussehe!': 'I can’t see myself in the mirror. Tell me how I look!',
   'Mein Date mag Knoblauch. Hilfe!': 'My date likes garlic. Help!',
+
+  // ================================================================ the other places
+  ...EN_PLACES,
+  ...EN_CASTLE,
 };

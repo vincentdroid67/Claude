@@ -56,8 +56,6 @@ export interface Product {
   shades: Shade[];
   /** The colour comes from the customer's skin ("passt sich an"). */
   matchesSkin?: boolean;
-  /** only behind a door of the advent calendar */
-  advent?: boolean;
 }
 
 export const CATEGORIES: { id: Category; name: Text }[] = [
@@ -407,14 +405,12 @@ export const PRODUCTS: Product[] = [
     drawing: 'gloss',
     shades: [s('g2', 'Goldglanz', '#F3D58A', 'klar')],
   },
-  // From the advent calendar
   {
     id: 'zimt-gloss',
     name: 'Zimt-Gloss',
     kind: 'gloss',
     category: 'lippen',
     price: -1,
-    advent: true,
     drawing: 'gloss',
     shades: [s('g3', 'Zimt', '#D08A5E', 'klar')],
   },
@@ -424,7 +420,6 @@ export const PRODUCTS: Product[] = [
     kind: 'lipstick',
     category: 'lippen',
     price: -1,
-    advent: true,
     drawing: 'tube',
     shades: [s('p12', 'Glühwein', '#7D1433', 'beere'), s('p13', 'Zuckerstange', '#DB2B3F', 'rot')],
   },
@@ -434,7 +429,6 @@ export const PRODUCTS: Product[] = [
     kind: 'glitter',
     category: 'extras',
     price: -1,
-    advent: true,
     drawing: 'jar',
     shades: [s('x4', 'Eis', '#BFE4FF', 'silber')],
   },
@@ -444,7 +438,6 @@ export const PRODUCTS: Product[] = [
     kind: 'gems',
     category: 'extras',
     price: -1,
-    advent: true,
     drawing: 'pot',
     // "stern": small stars instead of round stones
     shades: [s('y6', 'Goldstern', '#F3C94B', 'stern'), s('y7', 'Silberstern', '#E4ECF6', 'stern')],
@@ -455,7 +448,6 @@ export const PRODUCTS: Product[] = [
     kind: 'shadow',
     category: 'augen',
     price: -1,
-    advent: true,
     drawing: 'palette',
     shades: [
       s('h1', 'Schneeflocke', '#E4EAF4', 'silber'),
@@ -467,8 +459,7 @@ export const PRODUCTS: Product[] = [
 ];
 
 /** Presents for doing all daily tasks. */
-export const RARE_PRODUCTS = PRODUCTS.filter((p) => p.price < 0 && !p.advent);
-export const ADVENT_PRODUCTS = PRODUCTS.filter((p) => p.advent);
+export const RARE_PRODUCTS = PRODUCTS.filter((p) => p.price < 0);
 
 /** Shop tiers, shown as a small label on each product. */
 export function tierOf(p: Product): 'Basis' | 'Profi' | 'Luxus' | 'Selten' {

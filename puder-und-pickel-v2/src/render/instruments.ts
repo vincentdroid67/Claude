@@ -1,14 +1,16 @@
-// What you hold in your hand at the mouth, at the ear, at the back and at the foot. The tip is where the finger is, the handle points down to the hand.
+// What you hold in your hand at the mouth, at the ear, at the back, at the foot and at other places. The tip is where the finger is, the handle points down to the hand.
 
 import { ellipse, type Pt } from './geom';
 import type { Step } from './dental';
 import type { EarStep } from './ear';
 import type { FeetStep } from './foot';
+import type { CoverTool } from './covers/cover';
 import { waxColor } from './wax';
+import { CASTLE_TOOLS, drawCastleTool, type CastleTool } from './castle-tools';
 import { mix } from '../game/color';
 
 /** at the back only the needle is one of them */
-type Instrument = Step | EarStep | FeetStep | 'nadel';
+type Instrument = Step | EarStep | FeetStep | 'nadel' | Exclude<CoverTool, 'finger'>;
 
 const steelOf = (ctx: CanvasRenderingContext2D, w: number) => {
   const g = ctx.createLinearGradient(-w, 0, w, 0);
@@ -23,7 +25,9 @@ const BOX = { x: -17, y: -17, w: 60, h: 78 };
 /** the one in your hand is painted once, with its soft shadow */
 let ready: { key: string; canvas: HTMLCanvasElement } | null = null;
 
-/** s: css pixels per face unit, t: seconds, for what moves by itself. dirty: 0 .. 1, only for the cotton swab. color: of the nail polish */
+const ofTheCastle = (tool: Instrument): tool is CastleTool => CASTLE_TOOLS.some((t) => t === tool);
+
+/** s: css pixels per face unit, t: seconds, for what moves by itself. dirty: 0 .. 1, how much is on it or in it. color: of the nail polish */
 export function drawInstrument(ctx: CanvasRenderingContext2D, tool: Instrument, x: number, y: number, s: number, t: number, dirty = 0, color = '#B3123B'): void {
   if (tool === 'wasser') return;
   if (tool === 'licht') {
@@ -39,8 +43,8 @@ export function drawInstrument(ctx: CanvasRenderingContext2D, tool: Instrument, 
     ctx.restore();
   }
   const scale = s * ctx.getTransform().a;
-  const brown = Math.round(dirty * 5) / 5;
-  const key = `${tool} ${scale} ${brown} ${color}`;
+  const amount = Math.round(dirty * 20) / 20;
+  const key = `${tool} ${scale} ${amount} ${color}`;
   if (ready?.key !== key) {
     const canvas = document.createElement('canvas');
     canvas.width = Math.ceil(BOX.w * scale);
@@ -48,10 +52,10 @@ export function drawInstrument(ctx: CanvasRenderingContext2D, tool: Instrument, 
     const c = canvas.getContext('2d')!;
     c.scale(scale, scale);
     c.translate(-BOX.x, -BOX.y);
-    paint(c, tool, brown, color);
+    paint(c, tool, amount, color);
     ready = { key, canvas };
   }
-  const shake = tool === 'buerste' || tool === 'nadel' ? Math.sin(t * 46) * 0.35 * s : 0;
+  const shake = tool === 'buerste' || tool === 'nadel' || tool === 'sauger' ? Math.sin(t * 46) * 0.35 * s : 0;
   ctx.drawImage(ready.canvas, x + BOX.x * s + shake, y + BOX.y * s, BOX.w * s, BOX.h * s);
 }
 
@@ -62,6 +66,7 @@ function paint(ctx: CanvasRenderingContext2D, tool: Instrument, dirty: number, c
   ctx.shadowBlur = 7;
   ctx.shadowOffsetY = 3;
   ctx.lineJoin = 'round';
+  if (ofTheCastle(tool)) return drawCastleTool(ctx, tool, dirty);
   const shape = (pts: Pt[], fill: string | CanvasGradient) => {
     ctx.fillStyle = fill;
     ctx.beginPath();
@@ -91,6 +96,110 @@ function paint(ctx: CanvasRenderingContext2D, tool: Instrument, dirty: number, c
         ctx.lineTo(1.1, v);
         ctx.stroke();
       }
+      break;
+    }
+    case 'zange': {
+      // two arms of steel, one red ring
+      for (const side of [1, -1]) shape([[0, 0], [side * 0.7, 0.4], [side * 2.7, 13], [side * 3.4, 30], [side * 2.4, 52], [0, 56], [side * 0.5, 40], [side * 1.3, 26], [side * 0.9, 12]], side > 0 ? '#7C848E' : steelOf(ctx, 3.4));
+      ctx.shadowColor = 'transparent';
+      round(-3.1, 42, 6.2, 3, 1.2, '#B3123B');
+      round(-2.4, 51, 4.8, 6.5, 2.2, '#6C757F');
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      ctx.fill(ellipse(-2.2, 24, 0.4, 8, 0.03));
+      break;
+    }
+    case 'spachtel': {
+      shape([[-7.6, 0], [7.6, 0], [6.6, 3.4], [2.2, 15], [-2.2, 15], [-6.6, 3.4]], steelOf(ctx, 7.6));
+      ctx.shadowColor = 'transparent';
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.fillRect(-7.5, 0, 15, 0.7);
+      // what is left of the last shell
+      for (const [a, b, d] of [[-4, 2.6, 1.3], [-1, 1.8, 0.9], [3.4, 2.4, 1.1]]) {
+        ctx.fillStyle = '#A79C8C';
+        ctx.fill(ellipse(a, b, d, d * 0.7));
+        ctx.fillStyle = '#EDE6DA';
+        ctx.fill(ellipse(a - 0.2, b - 0.2, d * 0.7, d * 0.45));
+      }
+      ctx.shadowColor = 'rgba(30,10,20,0.4)';
+      round(-1.5, 14, 3, 8, 0.8, steelOf(ctx, 1.5));
+      const red = ctx.createLinearGradient(-3.6, 0, 3.6, 0);
+      red.addColorStop(0, '#E2486E');
+      red.addColorStop(0.5, '#B3123B');
+      red.addColorStop(1, '#7C0A28');
+      round(-3.4, 21, 6.8, 38, 3, red);
+      ctx.shadowColor = 'transparent';
+      round(-2.2, 25, 1.4, 26, 0.7, 'rgba(255,255,255,0.35)');
+      break;
+    }
+    case 'gel': {
+      // a leaf of aloe, cut open: the gel is inside
+      const leaf = ctx.createLinearGradient(-7, 0, 7, 0);
+      leaf.addColorStop(0, '#8CC46A');
+      leaf.addColorStop(0.45, '#4F9A45');
+      leaf.addColorStop(1, '#2C6A34');
+      ctx.fillStyle = leaf;
+      ctx.beginPath();
+      ctx.moveTo(-7.2, 0);
+      ctx.bezierCurveTo(-7.6, 18, -5, 40, 0.6, 61);
+      ctx.bezierCurveTo(5.4, 40, 7.8, 18, 7.2, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      // little teeth along both edges
+      ctx.fillStyle = '#C6E39A';
+      for (let v = 6; v < 52; v += 6)
+        for (const side of [-1, 1]) {
+          const at = side * (7.3 * (1 - (v / 64) ** 2));
+          ctx.beginPath();
+          ctx.moveTo(at, v);
+          ctx.lineTo(at + side * 1.6, v + 1.2);
+          ctx.lineTo(at - side * 0.2, v + 2.4);
+          ctx.fill();
+        }
+      ctx.fillStyle = 'rgba(224,244,190,0.55)';
+      ctx.fill(ellipse(-3.2, 20, 0.9, 13, -0.05));
+      ctx.fillStyle = '#2F6E36';
+      ctx.fill(ellipse(0, 0.4, 7.4, 4.4));
+      const wet = ctx.createRadialGradient(-2, -1.4, 0.5, 0, 0, 7);
+      wet.addColorStop(0, '#F4FFF6');
+      wet.addColorStop(0.55, '#B9EBCF');
+      wet.addColorStop(1, '#7FCFAE');
+      ctx.fillStyle = wet;
+      ctx.fill(ellipse(0, 0, 6.6, 3.7));
+      ctx.fill(ellipse(-3.4, 3.4, 1.5, 3.2, 0.12));
+      ctx.fill(ellipse(-3.6, 7.4, 1.1, 1.4));
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.fill(ellipse(-2.6, -1.1, 1.9, 0.8, -0.2));
+      ctx.fill(ellipse(-3.9, 6.9, 0.3, 0.5));
+      break;
+    }
+    case 'essig': {
+      // the nozzle is a little away: you must see what you hit
+      const mist = ctx.createLinearGradient(0, 0, 0, 11);
+      mist.addColorStop(0, 'rgba(255,255,236,0)');
+      mist.addColorStop(0.5, 'rgba(255,255,236,0.5)');
+      mist.addColorStop(1, 'rgba(255,255,236,0.75)');
+      ctx.shadowColor = 'transparent';
+      shape([[-6.4, 0], [6.4, 0], [0.9, 11], [-0.9, 11]], mist);
+      ctx.shadowColor = 'rgba(30,10,20,0.4)';
+      shape([[6.2, 13.5], [8.6, 14], [8.2, 25], [5.8, 24]], '#7C0A28');
+      round(-2.4, 10.6, 8.8, 7.4, 2, '#B3123B');
+      round(-1.4, 17, 5.6, 7, 1, '#EFE7DC');
+      const glass = ctx.createLinearGradient(-8, 0, 10, 0);
+      glass.addColorStop(0, 'rgba(250,246,214,0.95)');
+      glass.addColorStop(0.5, 'rgba(232,218,146,0.95)');
+      glass.addColorStop(1, 'rgba(184,160,84,0.95)');
+      ctx.fillStyle = glass;
+      ctx.beginPath();
+      ctx.roundRect(-7.6, 23, 18, 36, [6, 6, 3, 3]);
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      round(-7.6, 33, 18, 14, 0, '#FFFDF4');
+      ctx.fillStyle = '#5E9A3C';
+      for (const [a, b, turn] of [[-1, 40, -0.6], [3.4, 40, 0.6]]) ctx.fill(ellipse(a, b, 3.4, 1.7, turn));
+      ctx.fillStyle = '#C8323C';
+      ctx.fill(ellipse(1.2, 42, 2.4, 2.2));
+      round(-5.8, 26, 1.6, 30, 0.8, 'rgba(255,255,255,0.75)');
       break;
     }
     case 'kratzer': {

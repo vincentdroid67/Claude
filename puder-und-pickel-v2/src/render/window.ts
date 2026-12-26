@@ -44,6 +44,11 @@ function windowBox(w: number, h: number): Box {
   return { x: w * 0.045, y: h * 0.06, w: w * 0.735, h: h * 0.51 };
 }
 
+/** Below this line there is only wall (share of the height). */
+export const STREET_END = 0.57;
+/** What stands on the window sill stands here. */
+export const SILL = 0.584;
+
 /** Every piece of glass you can look through. */
 function panes(w: number, h: number): Box[] {
   const b = windowBox(w, h);
@@ -186,7 +191,7 @@ function owl(ctx: Ctx, x: number, y: number, s: number): void {
   ctx.fill();
 }
 
-function moon(ctx: Ctx, x: number, y: number, r: number): void {
+export function moon(ctx: Ctx, x: number, y: number, r: number): void {
   const g = ctx.createRadialGradient(x, y, r * 0.8, x, y, r * 3);
   g.addColorStop(0, 'rgba(255,236,180,0.45)');
   g.addColorStop(1, 'rgba(255,236,180,0)');

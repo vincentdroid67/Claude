@@ -4,7 +4,7 @@ import { shuffle, type Rng } from './rng';
 import type { Customer } from './customer';
 
 /** How much there is to do already. A feast guest only when nobody else is free. */
-const work = (c: Customer): number => c.reqs.length + (c.look.smile || c.ear || c.back || c.feet ? 5 : 0) + (c.trait ? 20 : 0) + (c.feast ? 100 : 0);
+const work = (c: Customer): number => c.reqs.length + (c.look.smile || c.ear || c.back || c.feet || c.cover ? 5 : 0) + (c.trait ? 20 : 0) + (c.feast ? 100 : 0);
 
 /** Which of those who can has the least to do. Undefined: nobody can. */
 export function freest(r: Rng, customers: readonly Customer[], can: (c: Customer) => boolean): number | undefined {
