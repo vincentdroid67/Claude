@@ -67,6 +67,22 @@ describe("start plan", () => {
     expect(s.sessions).toEqual(old.sessions);
     expect(old.sessions).toHaveLength(1);
   });
+  it("goes on with the weights of the sample plan, unless they were lighter than the new plan", () => {
+    const lifted = (w: number) => {
+      const s: State = { ...start(), planned: undefined };
+      return addStartPlan(finish(changeSet(s, s.days[0], s.days[0].exercises[1], 0, { w, done: true })));
+    };
+    const bench = startPlan()[0].exercises[0];
+    expect(plain(openSets(lifted(60), bench))[0]).toEqual([60, 8]);
+    expect(lifted(60).sessions[0].entries[0]).toMatchObject({ exId: "bankdruecken", name: "Bankdrücken", sets: sets(60, 8) });
+    expect(plain(openSets(lifted(20), bench))[0]).toEqual([30, 8]);
+    expect(lifted(20).sessions).toHaveLength(1);
+  });
+  it("leaves days alone that were changed to training without weight", () => {
+    const [a, b] = oldSample();
+    const changed = { ...a, exercises: a.exercises.map((e) => ({ ...e, bodyweight: true })) };
+    expect(addStartPlan({ ...emptyState(), days: [changed, b] }).days.map((d) => d.name)).toEqual(["Tag 1", "Tag 2", "Ganzkörper A"]);
+  });
   it("does not end a running workout", () => {
     let s: State = { ...start(), planned: undefined };
     s = addStartPlan(changeSet(s, s.days[0], s.days[0].exercises[0], 0, { done: true }));
@@ -154,6 +170,14 @@ describe("workout", () => {
     expect(progress({ ...emptyState(), sessions: [session(1, 60, 8), session(2, 65, 8)] }, "x")).toEqual({ unit: "kg", kind: {}, points: [{ date: 1, value: 60 }, { date: 2, value: 65 }] });
     expect(progress({ ...emptyState(), sessions: [session(1, 0, 8)] }, "x")).toEqual({ unit: "Wdh.", kind: {}, points: [{ date: 1, value: 8 }] });
   });
+  it("remembers the kind when the exercise is deleted during the workout, and a correction counts for all sets", () => {
+    let s = addStartPlan(emptyState());
+    const [day] = s.days;
+    for (const i of [2, 3, 5]) s = changeSet(s, day, day.exercises[i], 0, { done: true });
+    s = setKind(s, "schulterdruecken", { load: undefined });
+    s = finish({ ...s, days: [{ ...day, exercises: [] }] });
+    expect(s.sessions[0].entries.map((e) => clean(setsText(e.sets, e)))).toEqual(["10 kg mit 10 Wdh.", "2 × 12 kg mit 12 Wdh.", "40 Sek."]);
+  });
   it("remembers dumbbells, extra weight and seconds in the history", () => {
     let s = addStartPlan(emptyState());
     const [day] = s.days;
@@ -195,6 +219,13 @@ describe("store", () => {
     s = changeSet(s, s.days[0], s.days[0].exercises[0], 0, { done: true });
     expect(save(box, s)).toBe(true);
     expect(load(box)).toEqual({ state: s, broken: null });
+  });
+  it("accepts a running workout with and without kinds, but no nonsense", () => {
+    const text = (kind: unknown) => JSON.stringify({ ...emptyState(), active: { dayId: "a", date: 1, touched: { x: { name: "X", kind, sets: [{ w: 1, r: 1, done: true }] } } } });
+    expect(parseState(text(undefined)).active).not.toBeNull();
+    expect(parseState(text({ load: "pair" })).active?.touched.x.kind).toEqual({ load: "pair" });
+    expect(() => parseState(text({ load: "drei" }))).toThrow();
+    expect(() => parseState(text("pair"))).toThrow();
   });
   it("starts with the plan when nothing is saved", () => expect(load(fake()).state).toEqual(addStartPlan(emptyState())));
   it("hands over unreadable data and leaves it in place", () => {

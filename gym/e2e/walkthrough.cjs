@@ -44,7 +44,10 @@ async function walk(browser, tag, device) {
   await kg.fill("22,5");
   await kg.press("Enter");
   assert.equal(await target(16), "22,5 kg 12 Wdh.");
+  const secondSet = () => page.locator(".plate").nth(1).evaluate((e) => Math.round(e.getBoundingClientRect().top + scrollY));
+  const before = await secondSet();
   await box("Satz 1 geschafft").check();
+  assert.equal(await secondSet(), before, "the first tick must not move the next set");
   // Drag the lens of the tab bar to "Plan" with one finger, without lifting it.
   const bar = await page.locator("nav").boundingBox();
   await page.mouse.move(bar.x + bar.width / 6, bar.y + bar.height / 2);
@@ -52,7 +55,14 @@ async function walk(browser, tag, device) {
   await page.mouse.move(bar.x + bar.width * 0.4, bar.y + bar.height / 2, { steps: 6 });
   await page.waitForTimeout(250);
   await shot("linse");
-  await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2, { steps: 3 });
+  // Let go far away from the bar: nothing happens.
+  await page.mouse.move(bar.x + bar.width / 2, bar.y + (bar.y > 300 ? -200 : 300), { steps: 3 });
+  await page.mouse.up();
+  await page.getByRole("heading", { name: "Tag 1" }).waitFor();
+  assert.equal(await page.locator("nav [aria-current]").innerText(), "Heute");
+  await page.mouse.move(bar.x + bar.width / 6, bar.y + bar.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2, { steps: 9 });
   await page.mouse.up();
   await page.getByRole("heading", { name: "Dein Plan" }).waitFor();
   await tap("Tag löschen");

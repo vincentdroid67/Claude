@@ -3,7 +3,7 @@ import { calm } from "./glass";
 import { leaveField } from "./focus";
 
 interface Item<T extends string> { id: T; label: string; icon?: string }
-interface Props<T extends string> { kind: "tabs" | "segments"; label: string; items: Item<T>[]; value: T; onPick: (id: T) => void }
+interface Props<T extends string> { kind: "tabs" | "segments"; label: string; items: Item<T>[]; value: T; disabled?: boolean; onPick: (id: T) => void }
 
 /**
  * A row of choices with one glass lens on the chosen one. The lens can be tapped to a new place or dragged along,
@@ -11,7 +11,7 @@ interface Props<T extends string> { kind: "tabs" | "segments"; label: string; it
  * The lens holds a second, coloured copy of the row, so a word changes its colour exactly at the edge of the glass.
  * --p is the place of the lens, counted in cells (1.5 = between the second and the third).
  */
-export function LensBar<T extends string>({ kind, label, items, value, onPick }: Props<T>) {
+export function LensBar<T extends string>({ kind, label, items, value, disabled, onPick }: Props<T>) {
   const bar = useRef<HTMLElement>(null);
   const index = Math.max(0, items.findIndex((i) => i.id === value));
   const [first] = useState(index);
@@ -23,9 +23,9 @@ export function LensBar<T extends string>({ kind, label, items, value, onPick }:
     if (l.frame) return;
     let before = performance.now();
     const step = (now: number) => {
-      const t = Math.min((now - before) / 1000, 1 / 30);
+      const t = Math.max(0, Math.min((now - before) / 1000, 1 / 30)); // the first frame can be older than the tap
       before = now;
-      const pace = l.held ? 34 : 17; // a held lens sticks to the finger
+      const pace = l.held ? 34 : 14; // a held lens sticks to the finger
       l.speed += (pace * pace * (l.goal - l.at) - 2 * (l.held ? 0.85 : 0.7) * pace * l.speed) * t;
       l.at += l.speed * t;
       const still = calm() || (Math.abs(l.goal - l.at) < 0.002 && Math.abs(l.speed) < 0.02);
@@ -38,36 +38,43 @@ export function LensBar<T extends string>({ kind, label, items, value, onPick }:
     l.frame = requestAnimationFrame(step);
   };
   useEffect(() => { if (!lens.current.held) go(index); }, [index]);
-  useEffect(() => () => cancelAnimationFrame(lens.current.frame), []);
+  useEffect(() => () => { cancelAnimationFrame(lens.current.frame); lens.current.frame = 0; }, []);
 
   const place = (e: PointerEvent) => {
     const box = e.currentTarget.getBoundingClientRect();
     return Math.min(items.length - 1, Math.max(0, ((e.clientX - box.left) / box.width) * items.length - 0.5));
   };
-  const start = useRef(0);
+  const start = useRef({ x: 0, cell: 0 });
   const down = (e: PointerEvent) => {
-    if (e.button) return;
+    if (e.button || disabled || !e.isPrimary) return; // a second finger changes nothing
     lens.current.held = true;
-    start.current = e.clientX;
-    go(Math.round(place(e)));
+    start.current = { x: e.clientX, cell: Math.round(place(e)) };
+    go(start.current.cell);
   };
   const move = (e: PointerEvent) => {
-    if (!lens.current.held) return;
+    if (!lens.current.held || !e.isPrimary) return;
     if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
-      if (Math.abs(e.clientX - start.current) < 8) return;
+      if (Math.abs(e.clientX - start.current.x) < 8) return;
       e.currentTarget.setPointerCapture(e.pointerId);
     }
     go(place(e));
   };
   const up = (e: PointerEvent) => {
-    if (!lens.current.held) return;
+    if (!lens.current.held || !e.isPrimary) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    // Let go far above or below the bar: changed your mind.
+    if (e.clientY < box.top - 60 || e.clientY > box.bottom + 60) return cancel();
     lens.current.held = false;
-    const next = Math.round(place(e));
+    const next = e.currentTarget.hasPointerCapture(e.pointerId) ? Math.round(place(e)) : start.current.cell;
     go(next);
     leaveField();
     onPick(items[next].id);
   };
-  const cancel = () => { lens.current.held = false; go(index); };
+  const cancel = () => {
+    if (!lens.current.held) return;
+    lens.current.held = false;
+    go(index);
+  };
 
   const cell = (item: Item<T>) => (
     <span className="cell">{item.icon && <svg viewBox="0 0 24 24" aria-hidden="true"><path d={item.icon} /></svg>}{item.label}</span>
@@ -76,10 +83,10 @@ export function LensBar<T extends string>({ kind, label, items, value, onPick }:
   return (
     <Tag ref={bar as never} className={`lens-bar ${kind}${kind === "tabs" ? " glass" : ""}`} role={kind === "tabs" ? undefined : "group"} aria-label={label}
       style={{ "--n": items.length, "--p": first } as CSSProperties}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onPointerLeave={cancel}>
       {items.map((item, i) => (
         // The click is for the keyboard and VoiceOver. After a touch it only repeats the choice.
-        <button key={item.id} style={{ "--i": i } as CSSProperties} onClick={() => onPick(item.id)}
+        <button key={item.id} disabled={disabled} style={{ "--i": i } as CSSProperties} onClick={() => onPick(item.id)}
           {...(kind === "tabs" ? { "aria-current": i === index ? "page" as const : undefined } : { "aria-pressed": i === index })}>
           {cell(item)}
         </button>

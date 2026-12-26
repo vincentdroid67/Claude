@@ -38,7 +38,7 @@ export function listenForTouch() {
     release();
     const target = e.target as Element;
     const hit = target.closest<HTMLElement>(".lens-bar") ?? target.closest<HTMLElement>("button, .plate, .file, .switch, summary");
-    if (!hit || hit.ariaDisabled === "true") return;
+    if (!hit || hit.ariaDisabled === "true" || hit.querySelector("button:disabled")) return;
     box = hit.getBoundingClientRect();
     el = hit;
     [x, y, since] = [e.clientX, e.clientY, performance.now()];

@@ -28,8 +28,8 @@ export interface SetEntry { w: number; r: number }
 export interface OpenSet extends SetEntry { done: boolean }
 export interface Entry extends Kind { exId: string; name: string; sets: SetEntry[] }
 export interface Session { id: string; date: number; dayId: string; dayName: string; entries: Entry[] }
-/** The running workout. Holds only exercises that were touched. */
-export interface Active { dayId: string; date: number; touched: Record<string, { name: string; sets: OpenSet[] }> }
+/** The running workout. Holds only exercises that were touched. kind stays readable when the exercise is deleted from the plan. */
+export interface Active { dayId: string; date: number; touched: Record<string, { name: string; kind?: Kind; sets: OpenSet[] }> }
 /** planned: the start plan was added once. Without this mark it would come back after being deleted. */
 export interface State { version: 1; days: Day[]; sessions: Session[]; active: Active | null; planned?: boolean }
 
@@ -70,15 +70,29 @@ const OLD_SAMPLE = [
   "Ganzkörper B: Beinpresse 3×8-12 40+5, Schulterdrücken 3×8-12 20+2.5, Latzug 3×8-12 20+2.5",
 ];
 const isOldSample = (d: Day) =>
-  OLD_SAMPLE.includes(`${d.name}: ${d.exercises.map((e) => `${e.name} ${e.sets}×${e.repMin}-${e.repMax} ${e.startWeight}+${e.step}`).join(", ")}`);
+  !d.exercises.some((e) => e.bodyweight) && OLD_SAMPLE.includes(`${d.name}: ${d.exercises.map((e) => `${e.name} ${e.sets}×${e.repMin}-${e.repMax} ${e.startWeight}+${e.step}`).join(", ")}`);
+
+/**
+ * Workouts of the sample plan go on under the same exercise of the new plan, so its curve is not cut in two.
+ * Not when they were lighter than the new plan: then the plan says where to start.
+ */
+function moveHistory(state: State, from: Exercise[], to: Exercise[]): State {
+  const ids = new Map<string, string>();
+  for (const old of from) {
+    const ex = to.find((e) => e.name === old.name && !e.load && !e.bodyweight);
+    const last = lastEntry(state, old.id);
+    if (ex && last && Math.max(...last.sets.map((s) => s.w)) >= ex.startWeight) ids.set(old.id, ex.id);
+  }
+  return { ...state, sessions: state.sessions.map((s) => ({ ...s, entries: s.entries.map((e) => ({ ...e, exId: ids.get(e.exId) ?? e.exId })) })) };
+}
 
 /** Puts the start plan in front, once. Own days stay. Unchanged days of the earlier sample plan go, unless one is running. */
 export function addStartPlan(state: State): State {
   if (state.planned) return state;
-  const s = state.days
-    .filter((d) => isOldSample(d) && !(doneCount(state.active) && state.active!.dayId === d.id))
-    .reduce((st, d) => removeDay(st, d.id), state);
-  const plan = startPlan().filter((d) => !s.days.some((x) => x.id === d.id));
+  const sample = state.days.filter((d) => isOldSample(d) && !(doneCount(state.active) && state.active!.dayId === d.id));
+  const plan = startPlan().filter((d) => !state.days.some((x) => x.id === d.id));
+  const exercises = (days: Day[]) => days.flatMap((d) => d.exercises);
+  const s = sample.reduce((st, d) => removeDay(st, d.id), moveHistory(state, exercises(sample), exercises(plan)));
   return { ...s, days: [...plan, ...s.days], planned: true };
 }
 
@@ -149,7 +163,7 @@ export function setKind(state: State, exId: string, kind: Partial<Exercise>): St
   if (!ex || !state.active || !touched) return { ...state, days };
   const fresh = suggest(ex, lastEntry(state, exId));
   const sets = touched.sets.map((s, i) => (s.done ? s : fresh[Math.min(i, fresh.length - 1)]));
-  return { ...state, days, active: { ...state.active, touched: { ...state.active.touched, [exId]: { ...touched, sets } } } };
+  return { ...state, days, active: { ...state.active, touched: { ...state.active.touched, [exId]: { ...touched, kind: kindOf(ex), sets } } } };
 }
 
 export const dayLabel = (day: Day) => day.name || "Tag ohne Namen";
@@ -166,7 +180,7 @@ export function changeSet(state: State, day: Day, ex: Exercise, index: number, c
   });
   const active = state.active?.dayId === day.id ? state.active : { dayId: day.id, date: now, touched: {} };
   const date = doneCount(active) ? active.date : now;
-  return { ...state, active: { ...active, date, touched: { ...active.touched, [ex.id]: { name: ex.name, sets } } } };
+  return { ...state, active: { ...active, date, touched: { ...active.touched, [ex.id]: { name: ex.name, kind: kindOf(ex), sets } } } };
 }
 
 /** Save the ticked sets as a finished workout. Without ticked sets nothing happens. */
@@ -175,7 +189,7 @@ export function finish(state: State): State {
   if (!active || !doneCount(active)) return state;
   const kinds = new Map(state.days.flatMap((d) => d.exercises).map((e) => [e.id, kindOf(e)]));
   const entries = Object.entries(active.touched)
-    .map(([exId, t]): Entry => ({ exId, name: t.name, ...kinds.get(exId), sets: t.sets.filter((s) => s.done).map(({ w, r }) => ({ w, r })) }))
+    .map(([exId, t]): Entry => ({ exId, name: t.name, ...(t.kind ?? kinds.get(exId)), sets: t.sets.filter((s) => s.done).map(({ w, r }) => ({ w, r })) }))
     .filter((e) => e.sets.length);
   const dayName = state.days.find((d) => d.id === active.dayId)?.name || "Training";
   const session: Session = { id: newId(), date: active.date, dayId: active.dayId, dayName, entries };

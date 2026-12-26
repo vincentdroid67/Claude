@@ -8,7 +8,7 @@ Training abhaken und sehen, was heute dran ist. Eigene App, unabhängig vom Voka
 
 ## Entscheidungen
 
-- **Startplan:** der Plan des Nutzers für 2 Tage pro Woche (`startPlan`). Er kommt einmal automatisch dazu (Merker `planned`). Eigene Tage und der Verlauf bleiben. Unveränderte Tage des früheren Beispielplans verschwinden.
+- **Startplan:** der Plan des Nutzers für 2 Tage pro Woche (`startPlan`). Er kommt einmal automatisch dazu (Merker `planned`). Eigene Tage und der Verlauf bleiben. Unveränderte Tage des früheren Beispielplans verschwinden. Ihr Verlauf läuft unter der gleichen neuen Übung weiter, außer das Gewicht war leichter als im Plan.
 - **Fehlt ein Gewicht im Plan**, fragt die App danach („Gewicht?“). Sie erfindet keine Zahl.
 - **Arten von Gewicht:** Stange/Gerät, 2 Hanteln (Zahl = eine Hantel), Körper + Extra-Gewicht, nur der Körper. Dazu Sekunden statt Wiederholungen.
 - **Steigerung:** jedes Mal eine Wiederholung mehr (Sekunden: 5 mehr). Alle Sätze am Maximum → mehr Gewicht, wieder ab dem Minimum. Bei „4 × 8“ sind Minimum und Maximum gleich, also steigt gleich das Gewicht.

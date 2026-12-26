@@ -16,7 +16,7 @@ export function Today({ state, saved, update, goToPlan }: { state: State; saved:
       <>
         <Bar title="Dein Training" />
         <p className="lead">Du brauchst zuerst einen Plan.</p>
-        <button className="primary glass" onClick={() => { update((s) => ({ ...s, days: startPlan() })); focusTitle(); }}>Plan mit 2 Tagen nehmen</button>
+        <button className="primary glass" onClick={() => { update((s) => ({ ...s, days: startPlan(), planned: true })); focusTitle(); }}>Plan mit 2 Tagen nehmen</button>
         <button className="wide" onClick={goToPlan}>Eigenen Plan anlegen</button>
         <p className="quiet">Du kannst später alles ändern.</p>
       </>
@@ -47,9 +47,8 @@ export function Today({ state, saved, update, goToPlan }: { state: State; saved:
           <button className="primary glass" onClick={end}>Altes Training beenden</button>
         </section>
       )}
-      {state.days.length > 1 && count === 0 && (
-        <DayPicker days={state.days} value={day.id} onPick={setChosen} />
-      )}
+      {/* Stays in place while training. Otherwise the first tick would push all sets up, under the finger. */}
+      {state.days.length > 1 && <DayPicker days={state.days} value={day.id} disabled={count > 0} onPick={setChosen} />}
       {!day.exercises.length && (
         <>
           <p className="lead">Hier gibt es noch keine Übung.</p>
@@ -65,12 +64,12 @@ export function Today({ state, saved, update, goToPlan }: { state: State; saved:
 }
 
 /** Up to five short names fit into one row. Otherwise the menu of the phone. */
-function DayPicker({ days, value, onPick }: { days: Day[]; value: string; onPick: (id: string) => void }) {
+function DayPicker({ days, value, disabled, onPick }: { days: Day[]; value: string; disabled: boolean; onPick: (id: string) => void }) {
   const items = days.map((d) => ({ id: d.id, label: dayLabel(d) }));
   if (days.length <= 5 && Math.max(...items.map((i) => i.label.length)) * days.length <= 38)
-    return <LensBar kind="segments" label="Trainingstag wählen" items={items} value={value} onPick={onPick} />;
+    return <LensBar kind="segments" label="Trainingstag wählen" items={items} value={value} disabled={disabled} onPick={onPick} />;
   return (
-    <select className="day-menu" aria-label="Trainingstag wählen" value={value} onChange={(e) => onPick(e.target.value)}>
+    <select className="day-menu" aria-label="Trainingstag wählen" value={value} disabled={disabled} onChange={(e) => onPick(e.target.value)}>
       {items.map((i) => <option key={i.id} value={i.id}>{i.label}</option>)}
     </select>
   );

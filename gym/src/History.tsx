@@ -3,7 +3,7 @@ import type { Update } from "./App";
 import { Bar } from "./Bar";
 import { focusTitle } from "./focus";
 import { keep, parseState, PREVIOUS_KEY } from "./store";
-import { emptyState, fmt, progress, setsText, type Kind, type Point, type Session, type State } from "./training";
+import { addStartPlan, emptyState, fmt, progress, setsText, type Kind, type Point, type Session, type State } from "./training";
 
 const longDate = (t: number) => new Date(t).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "long", year: "numeric" });
 const shortDate = (t: number) => new Date(t).toLocaleDateString("de-DE", { day: "numeric", month: "numeric" });
@@ -141,7 +141,7 @@ function Backup({ state, update }: { state: State; update: Update }) {
         localStorage.removeItem(PREVIOUS_KEY); // an older copy would undo to the wrong state
       }
     }
-    update(() => next);
+    update(() => addStartPlan(next)); // a file from an older version does not have it yet
     setMessage(done);
   };
   const undo = () => {

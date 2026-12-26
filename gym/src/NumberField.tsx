@@ -10,6 +10,7 @@ interface Props { label: string; value: number; step: number; min?: number; max?
 export function NumberField({ label, value, step, min = 0, max = 1000, whole, onChange }: Props) {
   const [draft, setDraft] = useState<string | null>(null);
   const [wrong, setWrong] = useState(false);
+  const [heard, setHeard] = useState("");
   const timer = useRef(0);
 
   const read = (text: string | null) => {
@@ -29,6 +30,7 @@ export function NumberField({ label, value, step, min = 0, max = 1000, whole, on
     const n = Math.min(max, Math.max(min, Math.round(((read(draft) ?? value) + by) * 100) / 100));
     setDraft(null);
     hide();
+    setHeard(`${fmt(n)} ${label}`);
     // At the limit nothing changes. A typed number was already passed on, so then the new one must follow.
     if (draft !== null || n !== value) onChange(n);
   };
@@ -46,6 +48,7 @@ export function NumberField({ label, value, step, min = 0, max = 1000, whole, on
           <button aria-label={`${label} weniger`} aria-disabled={value <= min} onClick={() => press(-step)}>−</button>
           <button aria-label={`${label} mehr`} aria-disabled={value >= max} onClick={() => press(step)}>+</button>
         </span>
+        <span className="unseen" role="status">{heard}</span>
       </div>
       {wrong && <p className="wrong" role="alert">Nicht geändert. Bitte eine Zahl von {fmt(min)} bis {fmt(max)}.</p>}
     </div>

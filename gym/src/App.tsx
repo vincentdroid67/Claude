@@ -3,7 +3,7 @@ import { BROKEN_KEY, KEY, keep, load, parseState, save } from "./store";
 import { focusTitle, leaveField } from "./focus";
 import { calm } from "./glass";
 import { LensBar } from "./LensBar";
-import type { State } from "./training";
+import { addStartPlan, type State } from "./training";
 import { Today } from "./Today";
 import { Plan } from "./Plan";
 import { History, Rescue } from "./History";
@@ -53,7 +53,7 @@ export default function App() {
     const goOn = (next: State) => {
       if (!keep(localStorage, BROKEN_KEY, broken) &&
         !confirm("Der Speicher ist voll. Die alten Daten gehen verloren, wenn du sie nicht gespeichert hast. Weiter?")) return;
-      setState(next);
+      setState(addStartPlan(next));
       setBroken(null);
     };
     return <main><Rescue text={broken} goOn={goOn} /></main>;

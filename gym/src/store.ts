@@ -18,7 +18,7 @@ const isKind = (e: Record<string, unknown>) =>
 function isActive(a: unknown): boolean {
   if (a === null) return true;
   return isObj(a) && str(a.dayId) && num(a.date) && isObj(a.touched) &&
-    Object.values(a.touched).every((t) => isObj(t) && str(t.name) && list(t.sets, isSet));
+    Object.values(a.touched).every((t) => isObj(t) && str(t.name) && missingOr(t.kind, (k) => isObj(k) && isKind(k)) && list(t.sets, isSet));
 }
 
 /** Reads saved text. Throws when it is not a complete gym log. */
