@@ -6,6 +6,7 @@ dev-dist
 *.tsbuildinfo
 coverage
 e2e/screenshots
+gym/e2e/screenshots
 
 # Private word lists (repo is public)
 vokabeln-*.csv

@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { changeSet, currentDay, doneCount, emptyState, finish, newExercise, openSets, parseNumber, progress, removeDay, samplePlan, setText, suggest, type State } from "../src/training";
+import { BROKEN_KEY, KEY, load, parseState, save } from "../src/store";
+
+const ex = newExercise("Bank", { sets: 3, repMin: 8, repMax: 10, startWeight: 60 });
+const sets = (w: number, ...reps: number[]) => reps.map((r) => ({ w, r }));
+const plain = (x: ReturnType<typeof suggest>) => x.map((s) => [s.w, s.r]);
+const start = (): State => ({ ...emptyState(), days: samplePlan() });
+
+describe("suggest", () => {
+  it("starts with the start weight", () => expect(plain(suggest(ex, null))).toEqual([[60, 8], [60, 8], [60, 8]]));
+  it("adds one repetition, never above the maximum", () =>
+    expect(plain(suggest(ex, sets(60, 10, 9, 8)))).toEqual([[60, 10], [60, 10], [60, 9]]));
+  it("adds weight once all sets reached the maximum", () =>
+    expect(plain(suggest(ex, sets(60, 10, 10, 11)))).toEqual([[62.5, 8], [62.5, 8], [62.5, 8]]));
+  it("does not add weight when a set was skipped", () =>
+    expect(plain(suggest(ex, sets(60, 10, 10)))[0]).toEqual([60, 10]));
+  it("copes with a maximum below the minimum", () =>
+    expect(plain(suggest({ ...ex, repMax: 1 }, sets(60, 7, 7, 7)))[0]).toEqual([60, 8]));
+  it("without weight only repetitions grow", () =>
+    expect(plain(suggest({ ...ex, bodyweight: true }, sets(0, 10, 10, 10)))[0]).toEqual([0, 11]));
+});
+
+describe("workout", () => {
+  it("saves only ticked sets, then moves on to the next day", () => {
+    let s = start();
+    const [a, b] = s.days;
+    s = changeSet(s, a, a.exercises[0], 0, { done: true }, 1000);
+    s = changeSet(s, a, a.exercises[1], 0, { w: 50 });
+    expect(doneCount(s.active)).toBe(1);
+    expect(currentDay(s)).toBe(a);
+    s = finish(s);
+    expect(s.active).toBeNull();
+    expect(s.sessions[0]).toMatchObject({ date: 1000, dayName: a.name, entries: [{ name: "Kniebeuge", sets: [{ w: 20, r: 8 }] }] });
+    expect(currentDay(s)).toBe(b);
+    expect(currentDay({ ...s, sessions: [{ ...s.sessions[0], dayId: b.id }] })).toBe(a);
+  });
+  it("a new weight goes to later open sets only", () => {
+    let s = start();
+    const [a] = s.days, e = a.exercises[0];
+    s = changeSet(s, a, e, 0, { done: true });
+    s = changeSet(s, a, e, 1, { w: 30 });
+    expect(openSets(s, e).map((x) => x.w)).toEqual([20, 30, 30]);
+  });
+  it("does nothing without a ticked set", () => { const s = start(); expect(finish(s)).toBe(s); });
+  it("keeps ticked sets when the exercise is deleted from the plan", () => {
+    let s = start();
+    const [a] = s.days;
+    s = changeSet(s, a, a.exercises[0], 0, { done: true });
+    s = finish({ ...s, days: [{ ...a, exercises: [] }] });
+    expect(s.sessions[0].entries).toHaveLength(1);
+  });
+  it("saves ticked sets before their day is deleted", () => {
+    let s = start();
+    const [a, b] = s.days;
+    s = removeDay(changeSet(s, a, a.exercises[0], 0, { done: true }), a.id);
+    expect(s.sessions).toHaveLength(1);
+    expect(s.active).toBeNull();
+    expect(s.days).toEqual([b]);
+  });
+  it("shows the best set per workout", () => {
+    const session = (date: number, w: number, r: number) => ({ id: `${date}`, date, dayId: "d", dayName: "D", entries: [{ exId: "x", name: "X", sets: [{ w, r }, { w: w / 2, r: 1 }] }] });
+    expect(progress({ ...emptyState(), sessions: [session(1, 60, 8), session(2, 65, 8)] }, "x")).toEqual({ unit: "kg", points: [{ date: 1, value: 60 }, { date: 2, value: 65 }] });
+    expect(progress({ ...emptyState(), sessions: [session(1, 0, 8)] }, "x")).toEqual({ unit: "Wdh.", points: [{ date: 1, value: 8 }] });
+  });
+});
+
+describe("text", () => {
+  it("reads and writes German numbers", () => {
+    expect(["62,5", "62.5", "60", "", "-3", "abc"].map(parseNumber)).toEqual([62.5, 62.5, 60, null, null, null]);
+    expect(setText({ w: 62.5, r: 9 })).toBe("62,5 kg × 9");
+    expect(setText({ w: 0, r: 9 })).toBe("9 Wdh.");
+  });
+});
+
+describe("store", () => {
+  const fake = (full = false) => {
+    const m = new Map<string, string>();
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { if (full) throw new Error("full"); m.set(k, v); } } as Storage;
+  };
+  it("loads what it saved, also a running workout", () => {
+    const box = fake();
+    let s = start();
+    s = changeSet(s, s.days[0], s.days[0].exercises[0], 0, { done: true });
+    expect(save(box, s)).toBe(true);
+    expect(load(box)).toEqual({ state: s, broken: false });
+  });
+  it("keeps a copy of unreadable data", () => {
+    const box = fake();
+    box.setItem(KEY, "{oops");
+    expect(load(box)).toEqual({ state: emptyState(), broken: true });
+    expect(box.getItem(BROKEN_KEY)).toBe("{oops");
+  });
+  it("reports when saving fails", () => expect(save(fake(true), start())).toBe(false));
+  it("refuses files that are not a gym log", () => {
+    for (const bad of ["{}", "[]", "null", '{"version":1,"days":[{}],"sessions":[],"active":null}', '{"version":1,"days":[],"sessions":[]}'])
+      expect(() => parseState(bad)).toThrow();
+  });
+});

@@ -28,6 +28,7 @@ jobs:
             package-lock.json
             puder-und-pickel/package-lock.json
             puder-und-pickel-v2/package-lock.json
+            gym/package-lock.json
       - run: npm ci
       - run: npm test
       - run: npm run build
@@ -48,6 +49,14 @@ jobs:
       - run: npm run build
         working-directory: puder-und-pickel-v2
       - run: mkdir -p dist/v2 && cp -r puder-und-pickel-v2/dist dist/v2/puder-und-pickel
+      # The gym log is a separate app, served at /gym/
+      - run: npm ci
+        working-directory: gym
+      - run: npm test
+        working-directory: gym
+      - run: npm run build
+        working-directory: gym
+      - run: cp -r gym/dist dist/gym
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

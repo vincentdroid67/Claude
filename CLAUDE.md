@@ -4,7 +4,7 @@
 
 - Spanisch-Vokabeltrainer als PWA: React 19, Vite, Tailwind 4, Dexie 4 (IndexedDB), TypeScript, Vitest, ts-fsrs.
 - Entscheidungen und Gründe: `spec.md`. Studien: `research.md`.
-- `puder-und-pickel/` und `puder-und-pickel-v2/` sind eigene Apps. Nicht Teil dieses Projekts.
+- `puder-und-pickel/`, `puder-und-pickel-v2/` und `gym/` sind eigene Apps. Nicht Teil dieses Projekts.
 - Deploy: GitHub Pages aus Branch `claude/sharp-feynman-l3vst8` (Default-Branch). Pushen auf `main` ist erlaubt, sein Deploy-Job scheitert aber (Pages erlaubt nur den Default-Branch).
 - Keinen Pull Request erstellen.
 

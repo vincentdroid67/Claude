@@ -1,0 +1,83 @@
+/* Gym floor: cold steel grey, white panels, and the colours of weight plates.
+   Blue plate = to do, green plate = done. Atkinson Hyperlegible Next reads well with LRS. */
+:root {
+  --floor: #dfe5ea; --panel: #fff; --ink: #13202c; --mute: #4a5a68; --edge: #74838f;
+  --blue: #1748b5; --green: #17734a; --green-soft: #e2f3ea; --red: #b0202c;
+  color-scheme: light;
+  font: 440 20px/1.45 "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+@media (max-width: 359px) { :root { font-size: 17px; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--floor); color: var(--ink); -webkit-tap-highlight-color: transparent; }
+main { max-width: 36rem; margin: 0 auto; padding: calc(1.2rem + env(safe-area-inset-top)) 1rem calc(6rem + env(safe-area-inset-bottom)); }
+h1 { font-size: 2rem; line-height: 1.1; font-weight: 750; margin: .2rem 0 1rem; overflow-wrap: anywhere; }
+h2 { font-size: 1.3rem; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+p { margin: .3rem 0 .8rem; }
+.lead { font-size: 1.15rem; }
+.quiet { color: var(--mute); }
+section, details { background: var(--panel); border-radius: 14px; padding: 1rem; margin: 0 0 1rem; }
+ol, ul { list-style: none; margin: 0; padding: 0; }
+
+button, input, select { font: inherit; color: inherit; }
+button, .file, summary, select { cursor: pointer; touch-action: manipulation; }
+button { border: 0; background: none; }
+:focus-visible, .file:focus-within { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+.primary, .wide { display: block; width: 100%; min-height: 3rem; margin: .6rem 0; border-radius: 10px; font-weight: 680; text-align: center; }
+.primary { background: var(--blue); color: #fff; font-size: 1.15rem; min-height: 3.4rem; }
+.wide { border: 2px solid var(--edge); background: var(--panel); }
+.text { min-height: 2.4rem; padding: 0; font-weight: 600; }
+.danger { color: var(--red); }
+.file { display: grid; place-items: center; position: relative; }
+.file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.notice { background: var(--green-soft); border-left: 6px solid var(--green); padding: .7rem .9rem; }
+.notice.bad { background: #fbe6e7; border-color: var(--red); }
+
+.chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.chips button { min-height: 2.4rem; padding: 0 .9rem; border: 2px solid var(--edge); border-radius: 10px; }
+.chips [aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+.sets li + li { border-top: 1px solid #cdd6dd; }
+.sets .done { background: linear-gradient(var(--green-soft), var(--green-soft)) no-repeat; margin: 0 -1rem; padding: 0 1rem; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .35rem 0; }
+.target { flex: 1; min-height: 3.4rem; padding: 0; text-align: left; font-size: 1.75rem; font-weight: 720; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plate { padding: 0; width: 3.6rem; height: 3.6rem; border-radius: 50%; flex: none; }
+.plate svg { display: block; }
+.disc { fill: var(--blue); }
+.hole { fill: var(--panel); }
+[aria-pressed="true"] .disc { fill: var(--green); }
+.tick { fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.edit { padding-bottom: .8rem; }
+
+.number { display: flex; align-items: center; gap: .5rem; margin: .5rem 0; }
+.number-label { flex: 1; font-weight: 600; }
+.number button { flex: none; width: 2.6rem; height: 2.6rem; border-radius: 10px; background: var(--floor); font-size: 1.4rem; line-height: 1; }
+.number button:disabled { opacity: .4; }
+.number input { width: 4.2rem; height: 2.6rem; padding: 0; text-align: center; font-weight: 680; }
+input:not([type="checkbox"]), select { border: 2px solid var(--edge); border-radius: 10px; background: var(--panel); }
+.field { display: block; font-weight: 600; }
+.field input, .field select { display: block; width: 100%; min-height: 2.7rem; padding: 0 .7rem; margin-top: .2rem; font-weight: 440; }
+.check { display: flex; align-items: center; gap: .6rem; min-height: 2.8rem; }
+.check input { width: 1.4rem; height: 1.4rem; accent-color: var(--blue); flex: none; }
+.plan-list { margin: .6rem 0; }
+.plan-list li { border-bottom: 1px solid #cdd6dd; }
+.plan-row { width: 100%; min-height: 3.2rem; padding: .5rem 0; text-align: left; }
+.plan-row strong, .plan-row span { display: block; overflow-wrap: anywhere; }
+.plan-row span, summary span { color: var(--mute); }
+.form { padding: .3rem 0 .8rem; }
+
+summary { min-height: 2.2rem; }
+summary span { display: block; }
+dl { margin: .6rem 0; } dt { font-weight: 650; } dd { margin: 0 0 .5rem; }
+.chart { display: block; width: 100%; touch-action: pan-y; }
+.chart polyline { fill: none; stroke: var(--blue); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart circle { fill: var(--blue); stroke: var(--panel); stroke-width: 2; }
+.chart .axis { stroke: #cdd6dd; }
+.chart text { font-size: 15px; fill: var(--mute); }
+.chart .value { font-size: 19px; font-weight: 700; fill: var(--ink); }
+
+nav { position: fixed; inset: auto 0 0; display: flex; justify-content: center; background: var(--ink); padding-bottom: env(safe-area-inset-bottom); }
+nav button { flex: 1; max-width: 12rem; min-height: 3.2rem; color: #dfe5ea; font-weight: 600; border-top: 5px solid transparent; }
+nav [aria-current] { color: #fff; border-color: #8fb0ff; }
+nav button:focus-visible { outline-color: #8fb0ff; outline-offset: -5px; }

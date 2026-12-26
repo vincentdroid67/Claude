@@ -33,8 +33,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,woff,woff2}"],
         navigateFallback: "index.html",
-        // The make-up game in /puder-und-pickel/ is its own app with its own service worker.
-        navigateFallbackDenylist: [/\/puder-und-pickel\//],
+        // The make-up game and the gym log are own apps with their own service workers.
+        navigateFallbackDenylist: [/\/puder-und-pickel\//, /\/gym\//],
       },
     }),
   ],
