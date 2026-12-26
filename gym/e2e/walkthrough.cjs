@@ -52,7 +52,9 @@ async function walk(browser, tag, device) {
   await tap("Übung hinzufügen");
   await page.getByPlaceholder("z. B. Bankdrücken").fill("Klimmzug");
   await page.getByRole("checkbox").check();
-  await page.getByRole("textbox", { name: "Wdh. bis" }).pressSequentially("15");
+  await page.getByRole("textbox", { name: "Wdh. bis" }).tap(); // a tap selects the old number
+  await page.keyboard.type("15");
+  assert.equal(await page.getByRole("textbox", { name: "Wdh. bis" }).inputValue(), "15");
   assert.equal(await page.getByRole("textbox", { name: "Wdh. von" }).inputValue(), "8");
   await shot("plan");
   await tap("Fertig");
