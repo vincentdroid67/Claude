@@ -1,7 +1,32 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fmt, parseNumber } from "./training";
 
 interface Props { label: string; value: number; step: number; min?: number; max?: number; whole?: boolean; onChange: (n: number) => void }
+
+let pressed = false;
+window.addEventListener("mousedown", () => { pressed = true; }, true);
+window.addEventListener("mouseup", () => { pressed = false; }, true);
+
+/**
+ * A new number or a message can move the buttons below. If a tap has just left the field, its button must not move
+ * away under the finger: wait until the finger is lifted. Not until the click, because React would then undo a tick
+ * that the same click has set. Without a finger (keyboard, leaveField) nothing waits.
+ * Calling the result does the work at once. It is done only once.
+ */
+function afterTap(work: () => void): () => void {
+  let open = true;
+  const now = () => {
+    if (!open) return;
+    open = false;
+    clearTimeout(timer);
+    window.removeEventListener("mouseup", now, true);
+    work();
+  };
+  const timer = window.setTimeout(now, 400);
+  window.addEventListener("mouseup", now, true);
+  if (!pressed) now();
+  return now;
+}
 
 /**
  * A number to type in, with comma or point, and Apple's stepper (− +) beside it.
@@ -11,7 +36,8 @@ export function NumberField({ label, value, step, min = 0, max = 1000, whole, on
   const [draft, setDraft] = useState<string | null>(null);
   const [wrong, setWrong] = useState(false);
   const [heard, setHeard] = useState("");
-  const timer = useRef(0);
+  const late = useRef(() => {});
+  useEffect(() => () => late.current(), []); // closed before that: the number still counts
 
   const read = (text: string | null) => {
     const n = text === null ? null : parseNumber(text);
@@ -20,17 +46,18 @@ export function NumberField({ label, value, step, min = 0, max = 1000, whole, on
   const commit = () => {
     if (draft === null) return;
     const n = read(draft);
-    // The message moves the buttons below. Wait, or the tap that left this field would miss its button.
-    if (n === null) timer.current = window.setTimeout(() => setWrong(true), 400);
-    else if (n !== value) onChange(n);
-    setDraft(null);
+    late.current = afterTap(() => {
+      setDraft(null);
+      if (n === null) setWrong(true);
+      else if (n !== value) onChange(n);
+    });
   };
-  const hide = () => { clearTimeout(timer.current); setWrong(false); };
   const press = (by: number) => {
+    late.current();
     const n = Math.min(max, Math.max(min, Math.round(((read(draft) ?? value) + by) * 100) / 100));
     setDraft(null);
-    hide();
-    setHeard(`${fmt(n)} ${label}`);
+    setWrong(false);
+    setHeard(`${label}: ${fmt(n)}`);
     // At the limit nothing changes. A typed number was already passed on, so then the new one must follow.
     if (draft !== null || n !== value) onChange(n);
   };
@@ -40,9 +67,9 @@ export function NumberField({ label, value, step, min = 0, max = 1000, whole, on
       <div className="number">
         <span className="number-label" aria-hidden="true">{label}</span>
         <input aria-label={label} inputMode={whole ? "numeric" : "decimal"} value={draft ?? fmt(value).replace(/\./g, "")}
-          onFocus={(e) => { hide(); e.target.select(); }}
+          onFocus={(e) => { late.current(); setWrong(false); e.target.select(); }}
           onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); late.current(); } }}
           onBlur={commit} />
         <span className="stepper">
           <button aria-label={`${label} weniger`} aria-disabled={value <= min} onClick={() => press(-step)}>−</button>
@@ -50,7 +77,7 @@ export function NumberField({ label, value, step, min = 0, max = 1000, whole, on
         </span>
         <span className="unseen" role="status">{heard}</span>
       </div>
-      {wrong && <p className="wrong" role="alert">Nicht geändert. Bitte eine Zahl von {fmt(min)} bis {fmt(max)}.</p>}
+      {wrong && <p className="wrong" role="alert">Nicht geändert. Bitte eine {whole && "ganze "}Zahl von {fmt(min)} bis {fmt(max)}.</p>}
     </div>
   );
 }

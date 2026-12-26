@@ -36,7 +36,7 @@ export function History({ state, update }: { state: State; update: Update }) {
           <p className="quiet">{best(curve.unit, curve.kind)} pro Training</p>
           {curve.points.length > 1
             ? <Chart key={exId} points={curve.points} unit={curve.unit} />
-            : <p>Bisher {fmt(curve.points[0].value)} {curve.unit.replace(".", "")}. Ab dem zweiten Training kommt die Kurve.</p>}
+            : <p>Bisher {fmt(curve.points[0].value)} {curve.unit}. Ab dem zweiten Training kommt die Kurve.</p>}
         </section>
       )}
       {[...state.sessions].reverse().map((s) => (
@@ -52,7 +52,7 @@ export function History({ state, update }: { state: State; update: Update }) {
 }
 
 const best = (unit: string, kind: Kind) =>
-  unit === "Sek." ? "Längste Zeit" : unit === "Wdh." ? "Meiste Wiederholungen"
+  unit === "Sekunden" ? "Längste Zeit" : unit === "Mal" ? "Bester Satz"
     : kind.load === "extra" ? "Meistes Extra-Gewicht" : kind.load === "pair" ? "Schwerster Satz, eine Hantel" : "Schwerster Satz";
 
 const W = 340, H = 180, LEFT = 12, RIGHT = 12, TOP = 34, BOTTOM = 30;

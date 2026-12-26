@@ -60,7 +60,8 @@ export default function App() {
   }
 
   return (
-    <div onClickCapture={(e) => leaveField(e.target)}>
+    // When the finger is lifted, before the click: otherwise React undoes a tick that this click sets.
+    <div onMouseUpCapture={(e) => leaveField(e.target)} onClickCapture={(e) => leaveField(e.target)}>
       <main>
         {!saved && <p className="notice bad" role="alert">Speichern klappt nicht. Sichere deine Daten jetzt unter Verlauf.</p>}
         {tab === "today" && <Today state={state} saved={saved} update={setState} goToPlan={() => { setTab("plan"); focusTitle(); }} />}

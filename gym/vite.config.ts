@@ -27,7 +27,7 @@ export default defineConfig({
           { src: "icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
         ],
       },
-      workbox: { globPatterns: ["**/*.{js,css,html,svg,png,woff2}"], navigateFallback: "index.html" },
+      workbox: { globPatterns: ["**/*.{js,css,html,svg,png,woff2}"], navigateFallback: "index.html", importScripts: ["update.js"], globIgnores: ["update.js"] },
     }),
   ],
   // "*.unit.ts": the app in the repository root would also run every "*.test.ts" it finds.
