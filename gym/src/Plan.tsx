@@ -1,8 +1,10 @@
 import { useState } from "react";
 import type { Update } from "./App";
+import { Bar } from "./Bar";
 import { focusTitle } from "./focus";
+import { nativeSwitch } from "./glass";
 import { NumberField } from "./NumberField";
-import { dayLabel, newExercise, newId, removeDay, setBodyweight, setText, topReps, type Day, type Exercise, type State } from "./training";
+import { dayLabel, newExercise, newId, removeDay, repsText, setKind, topReps, weightText, type Day, type Exercise, type State } from "./training";
 
 export function Plan({ state, update }: { state: State; update: Update }) {
   const [open, setOpen] = useState<string | null>(null);
@@ -29,7 +31,7 @@ export function Plan({ state, update }: { state: State; update: Update }) {
 
   return (
     <>
-      <h1 tabIndex={-1}>Dein Plan</h1>
+      <Bar title="Dein Plan" />
       {!state.days.length && <p className="lead">Lege deinen ersten Trainingstag an.</p>}
       {state.days.map((day) => (
         <section key={day.id} aria-label={dayLabel(day)}>
@@ -44,9 +46,9 @@ export function Plan({ state, update }: { state: State; update: Update }) {
                 <li key={ex.id}>
                   <button id={rowId(ex)} className="plan-row" aria-expanded={open === ex.id} onClick={() => setOpen(open === ex.id ? null : ex.id)}>
                     <strong>{ex.name || "Neue Übung"}</strong>
-                    <span>{ex.sets} Sätze, {ex.repMin} bis {topReps(ex)} Wdh.</span>
+                    <span>{ex.sets} × {repsText(ex.repMin < topReps(ex) ? `${ex.repMin} bis ${topReps(ex)}` : ex.repMin, ex)}</span>
                   </button>
-                  {open === ex.id && <ExerciseForm ex={ex} change={change} setBodyweight={(on) => update((s) => setBodyweight(s, ex.id, on))} remove={() => removeExercise(day, ex)} close={() => { setOpen(null); document.getElementById(rowId(ex))?.focus(); }} />}
+                  {open === ex.id && <ExerciseForm ex={ex} change={change} setKind={(kind) => update((s) => setKind(s, ex.id, kind))} remove={() => removeExercise(day, ex)} close={() => { setOpen(null); document.getElementById(rowId(ex))?.focus(); }} />}
                 </li>
               );
             })}
@@ -55,33 +57,45 @@ export function Plan({ state, update }: { state: State; update: Update }) {
           <button className="text danger" onClick={() => askRemoveDay(day)}>Tag löschen</button>
         </section>
       ))}
-      <button className={state.days.length ? "wide" : "primary"} onClick={addDay}>Trainingstag hinzufügen</button>
+      <button className={state.days.length ? "wide" : "primary glass"} onClick={addDay}>Trainingstag hinzufügen</button>
     </>
   );
 }
 
-function ExerciseForm({ ex, change, setBodyweight, remove, close }: { ex: Exercise; change: (c: Partial<Exercise>) => void; setBodyweight: (on: boolean) => void; remove: () => void; close: () => void }) {
+const LOADS = { plain: "Stange, Gerät oder Kabel", pair: "2 Hanteln", extra: "Körper + Extra-Gewicht", none: "Nur der Körper" };
+
+function ExerciseForm({ ex, change, setKind, remove, close }: { ex: Exercise; change: (c: Partial<Exercise>) => void; setKind: (kind: Partial<Exercise>) => void; remove: () => void; close: () => void }) {
+  const unit = ex.seconds ? "Sek." : "Wdh.";
+  const more = ex.seconds ? 5 : 1;
   return (
-    <div className="form">
+    <div className="unfold form"><div>
       <label className="field">Übung
         <input autoFocus={!ex.name} value={ex.name} placeholder="z. B. Bankdrücken" onChange={(e) => change({ name: e.target.value })} />
       </label>
-      <label className="check">
-        <input type="checkbox" checked={ex.bodyweight} onChange={(e) => setBodyweight(e.target.checked)} />
-        Ohne Gewicht, z. B. Klimmzug
+      <label className="field">Gewicht
+        <select value={ex.bodyweight ? "none" : ex.load ?? "plain"} onChange={(e) => {
+          const load = e.target.value;
+          setKind({ bodyweight: load === "none", load: load === "pair" || load === "extra" ? load : undefined });
+        }}>
+          {Object.entries(LOADS).map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+        </select>
+      </label>
+      <label className="switch">Sekunden zählen
+        <input type="checkbox" {...nativeSwitch} className={nativeSwitch ? undefined : "toggle"} checked={!!ex.seconds}
+          onChange={(e) => setKind(e.target.checked ? { seconds: true, repMin: 30, repMax: 30 } : { seconds: undefined, repMin: 8, repMax: 12 })} />
       </label>
       <NumberField label="Sätze" value={ex.sets} step={1} min={1} max={20} whole onChange={(sets) => change({ sets })} />
-      <NumberField label="Wdh. von" value={ex.repMin} step={1} min={1} whole onChange={(repMin) => change({ repMin })} />
-      <NumberField label="Wdh. bis" value={ex.repMax} step={1} min={1} whole onChange={(repMax) => change({ repMax })} />
-      {!ex.bodyweight && (
+      <NumberField label={`${unit} von`} value={ex.repMin} step={more} min={1} whole onChange={(repMin) => change({ repMin })} />
+      <NumberField label={`${unit} bis`} value={ex.repMax} step={more} min={1} whole onChange={(repMax) => change({ repMax })} />
+      {ex.bodyweight ? <p className="quiet">Jedes Mal {more === 1 ? "kommt" : "kommen"} {repsText(more, ex)} dazu.</p> : (
         <>
           <NumberField label="Start (kg)" value={ex.startWeight} step={2.5} onChange={(startWeight) => change({ startWeight })} />
           <NumberField label="Schritt (kg)" value={ex.step} step={0.5} min={0.5} onChange={(step) => change({ step })} />
-          <p className="quiet">Schaffst du überall {topReps(ex)} Wdh.? Dann kommen {setText({ w: ex.step, r: 1 }).replace(/ ×.*/, "")} dazu.</p>
+          <p className="quiet">Schaffst du überall {repsText(topReps(ex), ex)}? Dann kommen {weightText(ex.step)}{ex.load === "pair" && " je Hantel"} dazu.</p>
         </>
       )}
       <button className="wide" onClick={close}>Fertig</button>
       <button className="text danger" onClick={remove}>Übung löschen</button>
-    </div>
+    </div></div>
   );
 }

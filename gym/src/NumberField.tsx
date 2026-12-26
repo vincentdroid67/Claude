@@ -4,7 +4,7 @@ import { fmt, parseNumber } from "./training";
 interface Props { label: string; value: number; step: number; min?: number; max?: number; whole?: boolean; onChange: (n: number) => void }
 
 /**
- * − number + ; the number can also be typed, with comma or point.
+ * A number to type in, with comma or point, and Apple's stepper (− +) beside it.
  * Typing counts only when the field is left, so a half-typed "1" of "100" is never saved.
  */
 export function NumberField({ label, value, step, min = 0, max = 1000, whole, onChange }: Props) {
@@ -37,13 +37,15 @@ export function NumberField({ label, value, step, min = 0, max = 1000, whole, on
     <div role="group" aria-label={label}>
       <div className="number">
         <span className="number-label" aria-hidden="true">{label}</span>
-        <button aria-label={`${label} weniger`} aria-disabled={value <= min} onClick={() => press(-step)}>−</button>
         <input aria-label={label} inputMode={whole ? "numeric" : "decimal"} value={draft ?? fmt(value).replace(/\./g, "")}
           onFocus={(e) => { hide(); e.target.select(); }}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
           onBlur={commit} />
-        <button aria-label={`${label} mehr`} aria-disabled={value >= max} onClick={() => press(step)}>+</button>
+        <span className="stepper">
+          <button aria-label={`${label} weniger`} aria-disabled={value <= min} onClick={() => press(-step)}>−</button>
+          <button aria-label={`${label} mehr`} aria-disabled={value >= max} onClick={() => press(step)}>+</button>
+        </span>
       </div>
       {wrong && <p className="wrong" role="alert">Nicht geändert. Bitte eine Zahl von {fmt(min)} bis {fmt(max)}.</p>}
     </div>

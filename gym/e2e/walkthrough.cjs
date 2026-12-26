@@ -24,49 +24,96 @@ async function walk(browser, tag, device) {
     assert(!wide, `${name}: page scrolls sideways`);
     await page.screenshot({ path: path.join(shots, `${tag}-${name}.png`), fullPage: name === "verlauf", animations: "disabled" });
   };
-  const target = (n) => page.locator(".target strong").nth(n).innerText();
+  // "20 kg 8 Wdh."
+  const target = async (n) => (await page.locator(".target").nth(n).innerText()).replace(/\s+/g, " ").trim();
+  const box = (name) => page.getByRole("checkbox", { name, exact: true }).first();
+  const kg = page.getByRole("textbox", { name: "kg", exact: true });
 
   await page.goto(URL);
+  // The plan is there from the first start.
+  await page.getByRole("heading", { name: "Tag 1" }).waitFor();
+  assert.equal(await page.locator(".ring").innerText(), "0/20");
+  assert.equal(await target(0), "30 kg 8 Wdh.");
+  assert.equal(await target(4), "+5 kg 8 Wdh.");
+  assert.equal(await target(8), "2 × 10 kg 10 Wdh.");
+  assert.equal(await target(14), "Gewicht? 12 Wdh.");
+  assert.equal(await target(17), "40 Sek.");
+  await shot("start");
+  // An unknown weight is asked for, then it goes to all sets.
+  await page.locator(".target").nth(14).click();
+  await kg.fill("22,5");
+  await kg.press("Enter");
+  assert.equal(await target(16), "22,5 kg 12 Wdh.");
+  await box("Satz 1 geschafft").check();
+  // Drag the lens of the tab bar to "Plan" with one finger, without lifting it.
+  const bar = await page.locator("nav").boundingBox();
+  await page.mouse.move(bar.x + bar.width / 6, bar.y + bar.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bar.x + bar.width * 0.4, bar.y + bar.height / 2, { steps: 6 });
+  await page.waitForTimeout(250);
+  await shot("linse");
+  await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2, { steps: 3 });
+  await page.mouse.up();
+  await page.getByRole("heading", { name: "Dein Plan" }).waitFor();
+  await tap("Tag löschen");
+  await tap("Tag löschen");
+  await tap("Heute");
   await shot("leer");
-  await tap("Beispielplan nehmen");
+  await tap("Plan mit 2 Tagen nehmen");
   await page.locator("h1:focus").waitFor(); // the button is gone, VoiceOver goes on at the title
-  assert.equal(await target(0), "20 kg × 8");
+  await page.reload();
+  await page.getByRole("heading", { name: "Tag 2" }).waitFor(); // Tag 1 was saved when it was deleted
+  assert.equal(await page.locator(".segments button").count(), 2, "the plan is added once");
+  // The rest uses a plan of its own, with a range of repetitions.
+  await page.evaluate(() => {
+    const ex = (id, name) => ({ id, name, sets: 3, repMin: 8, repMax: 12, startWeight: 20, step: 2.5, bodyweight: false });
+    localStorage["gym-log"] = JSON.stringify({ version: 1, planned: true, sessions: [], active: null, days: [
+      { id: "a", name: "Ganzkörper A", exercises: [ex("1", "Kniebeuge"), ex("2", "Bankdrücken"), ex("3", "Rudern")] },
+      { id: "b", name: "Ganzkörper B", exercises: [ex("4", "Beinpresse"), ex("5", "Schulterdrücken"), ex("6", "Latzug")] },
+    ] });
+  });
+  await page.reload();
+  assert.equal(await target(0), "20 kg 8 Wdh.");
   await page.locator(".target").first().click();
-  await page.getByRole("textbox", { name: "kg" }).fill("0");
-  await page.getByRole("textbox", { name: "kg" }).press("Enter");
+  await kg.fill("0");
+  await kg.press("Enter");
   await page.locator(".target").nth(1).click();
-  await page.getByRole("textbox", { name: "kg" }).fill("20");
+  await kg.fill("20");
   await page.locator(".target").nth(0).click();
+  await kg.hover(); // waits until the row has finished opening
   await page.getByRole("button", { name: "kg weniger" }).click({ force: true }); // greyed out at 0 kg, a finger can still tap it
-  assert.equal(await target(1), "20 kg × 8", "a greyed-out button changes nothing");
-  await page.getByRole("textbox", { name: "kg" }).fill("62,5");
-  assert.equal(await target(1), "20 kg × 8", "half-typed numbers do not count");
+  assert.equal(await target(1), "20 kg 8 Wdh.", "a greyed-out button changes nothing");
+  await kg.fill("62,5");
+  assert.equal(await target(1), "20 kg 8 Wdh.", "half-typed numbers do not count");
   await tap("Wdh. mehr");
-  assert.equal(await target(0), "62,5 kg × 9");
-  assert.equal(await target(2), "62,5 kg × 8");
-  await page.getByRole("textbox", { name: "kg" }).fill("");
+  assert.equal(await target(0), "62,5 kg 9 Wdh.");
+  assert.equal(await target(2), "62,5 kg 8 Wdh.");
+  await kg.fill("");
   await tap("Wdh. weniger");
   await tap("Wdh. mehr");
-  assert.equal(await target(0), "62,5 kg × 9", "an empty field keeps the old number");
+  assert.equal(await target(0), "62,5 kg 9 Wdh.", "an empty field keeps the old number");
   await page.getByText("Nicht geändert.").waitFor();
   await shot("satz-aendern");
-  await tap("Satz 1 geschafft");
-  await tap("Satz 2 geschafft");
+  await box("Satz 1 geschafft").check();
+  await box("Satz 2 geschafft").check();
   await shot("training");
   await page.reload();
-  assert.equal(await page.locator(".plate[aria-pressed=true]").count(), 2, "ticks survive a reload");
+  assert.equal(await page.locator(".plate :checked").count(), 2, "ticks survive a reload");
   assert.equal(await page.locator(".ring").innerText(), "2/9");
   await tap("Training beenden");
   await page.getByRole("heading", { name: "Ganzkörper B" }).waitFor();
   await tap("Ganzkörper A");
-  assert.equal(await target(0), "62,5 kg × 10");
-  await tap("Satz 1 geschafft");
+  assert.equal(await target(0), "62,5 kg 10 Wdh.");
+  await box("Satz 1 geschafft").check();
   await tap("Training beenden");
 
   await tap("Plan");
   await tap("Übung hinzufügen");
   await page.getByPlaceholder("z. B. Bankdrücken").fill("Klimmzug");
-  await page.getByRole("checkbox").check();
+  await page.getByRole("combobox", { name: "Gewicht" }).selectOption("none");
+  await page.getByRole("checkbox", { name: "Sekunden zählen" }).check();
+  assert.equal(await page.getByRole("textbox", { name: "Sek. von" }).inputValue(), "30");
+  await page.getByRole("checkbox", { name: "Sekunden zählen" }).uncheck();
   await page.getByRole("textbox", { name: "Wdh. bis" }).tap(); // a tap selects the old number
   await page.keyboard.type("15");
   await page.keyboard.press("Enter");
@@ -97,9 +144,9 @@ async function walk(browser, tag, device) {
   const second = await context.newPage();
   await second.goto(URL);
   await tap("Heute");
-  await tap("Satz 1 geschafft");
-  await second.locator(".plate[aria-pressed=true]").waitFor({ timeout: 5000 });
-  await tap("Satz 1 geschafft");
+  await box("Satz 1 geschafft").check();
+  await second.locator(".plate :checked").waitFor({ timeout: 5000 });
+  await box("Satz 1 geschafft").uncheck();
   await second.close();
 
   // unreadable data: nothing is overwritten until the person decides
@@ -127,7 +174,7 @@ async function walk(browser, tag, device) {
   await shot("verlauf");
   // the ring counts only what is in the plan: a deleted exercise must not fill it
   await tap("Heute");
-  await tap("Satz 1 geschafft");
+  await box("Satz 1 geschafft").check();
   assert.equal(await page.locator(".ring").innerText(), "1/9");
   await tap("Plan");
   await page.locator(".plan-row", { hasText: "Beinpresse" }).click();

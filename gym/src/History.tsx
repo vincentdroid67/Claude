@@ -1,8 +1,9 @@
 import { useState, type ChangeEvent } from "react";
 import type { Update } from "./App";
+import { Bar } from "./Bar";
 import { focusTitle } from "./focus";
 import { keep, parseState, PREVIOUS_KEY } from "./store";
-import { emptyState, fmt, progress, setsText, type Point, type Session, type State } from "./training";
+import { emptyState, fmt, progress, setsText, type Kind, type Point, type Session, type State } from "./training";
 
 const longDate = (t: number) => new Date(t).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "long", year: "numeric" });
 const shortDate = (t: number) => new Date(t).toLocaleDateString("de-DE", { day: "numeric", month: "numeric" });
@@ -23,7 +24,7 @@ export function History({ state, update }: { state: State; update: Update }) {
 
   return (
     <>
-      <h1 tabIndex={-1}>Verlauf</h1>
+      <Bar title="Verlauf" />
       {!curve && <p className="lead">Hier siehst du nach dem ersten Training, ob du stärker wirst.</p>}
       {curve && (
         <section aria-label="Kurve">
@@ -32,7 +33,7 @@ export function History({ state, update }: { state: State; update: Update }) {
               {[...names].map(([id, name]) => <option key={id} value={id}>{name || "Übung ohne Namen"}</option>)}
             </select>
           </label>
-          <p className="quiet">{curve.unit === "kg" ? "Schwerster Satz pro Training" : "Meiste Wiederholungen pro Training"}</p>
+          <p className="quiet">{best(curve.unit, curve.kind)} pro Training</p>
           {curve.points.length > 1
             ? <Chart key={exId} points={curve.points} unit={curve.unit} />
             : <p>Bisher {fmt(curve.points[0].value)} {curve.unit.replace(".", "")}. Ab dem zweiten Training kommt die Kurve.</p>}
@@ -41,7 +42,7 @@ export function History({ state, update }: { state: State; update: Update }) {
       {[...state.sessions].reverse().map((s) => (
         <details key={s.id}>
           <summary><strong>{s.dayName}</strong> <span>{longDate(s.date)}</span></summary>
-          <dl>{s.entries.map((e) => <div key={e.exId}><dt>{e.name || "Übung ohne Namen"}</dt><dd>{setsText(e.sets)}</dd></div>)}</dl>
+          <dl>{s.entries.map((e) => <div key={e.exId}><dt>{e.name || "Übung ohne Namen"}</dt><dd>{setsText(e.sets, e)}</dd></div>)}</dl>
           <button className="text danger" onClick={() => remove(s)}>Training löschen</button>
         </details>
       ))}
@@ -49,6 +50,10 @@ export function History({ state, update }: { state: State; update: Update }) {
     </>
   );
 }
+
+const best = (unit: string, kind: Kind) =>
+  unit === "Sek." ? "Längste Zeit" : unit === "Wdh." ? "Meiste Wiederholungen"
+    : kind.load === "extra" ? "Meistes Extra-Gewicht" : kind.load === "pair" ? "Schwerster Satz, eine Hantel" : "Schwerster Satz";
 
 const W = 340, H = 180, LEFT = 12, RIGHT = 12, TOP = 34, BOTTOM = 30;
 
@@ -75,7 +80,7 @@ function Chart({ points, unit }: { points: Point[]; unit: string }) {
       <line className="axis" x1={x(at)} x2={x(at)} y1={TOP - 8} y2={H - BOTTOM} />
       <defs>
         <linearGradient id="under" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fff" stopOpacity=".28" /><stop offset="1" stopColor="#fff" stopOpacity="0" />
+          <stop offset="0" stopColor="#0091ff" stopOpacity=".42" /><stop offset="1" stopColor="#0091ff" stopOpacity="0" />
         </linearGradient>
       </defs>
       <polygon className="area" points={`${LEFT},${H - BOTTOM} ${line} ${W - RIGHT},${H - BOTTOM}`} />
@@ -162,9 +167,9 @@ function Backup({ state, update }: { state: State; update: Update }) {
 export function Rescue({ text, goOn }: { text: string; goOn: (next: State) => void }) {
   return (
     <>
-      <h1>Daten nicht lesbar</h1>
+      <Bar title="Daten nicht lesbar" />
       <p className="lead">Es wurde nichts gelöscht. Speichere zuerst die alten Daten.</p>
-      <button className="primary" onClick={() => download(text, "gym-defekt")}>Alte Daten speichern</button>
+      <button className="primary glass" onClick={() => download(text, "gym-defekt")}>Alte Daten speichern</button>
       <button className="wide" onClick={() => location.reload()}>Noch einmal versuchen</button>
       <FileButton onState={goOn} />
       <button className="text danger" onClick={() => { if (confirm("Mit leerer App neu anfangen?")) goOn(emptyState()); }}>Neu anfangen</button>

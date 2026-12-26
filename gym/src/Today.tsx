@@ -1,8 +1,11 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { Update } from "./App";
+import { Bar } from "./Bar";
 import { focusTitle } from "./focus";
+import { nativeSwitch } from "./glass";
+import { LensBar } from "./LensBar";
 import { NumberField } from "./NumberField";
-import { changeSet, currentDay, dayLabel, doneCount, finish, isForgotten, lastEntry, openSets, samplePlan, setsText, setText, type Day, type Exercise, type State } from "./training";
+import { changeSet, currentDay, dayLabel, doneCount, finish, isForgotten, lastEntry, openSets, repsText, setsText, setText, startPlan, weightMissing, weightText, type Day, type Exercise, type State } from "./training";
 
 export function Today({ state, saved, update, goToPlan }: { state: State; saved: boolean; update: Update; goToPlan: () => void }) {
   const [chosen, setChosen] = useState<string | null>(null);
@@ -11,9 +14,9 @@ export function Today({ state, saved, update, goToPlan }: { state: State; saved:
   if (!state.days.length) {
     return (
       <>
-        <h1>Dein Training</h1>
+        <Bar title="Dein Training" />
         <p className="lead">Du brauchst zuerst einen Plan.</p>
-        <button className="primary" onClick={() => { update((s) => ({ ...s, days: samplePlan() })); focusTitle(); }}>Beispielplan nehmen</button>
+        <button className="primary glass" onClick={() => { update((s) => ({ ...s, days: startPlan() })); focusTitle(); }}>Plan mit 2 Tagen nehmen</button>
         <button className="wide" onClick={goToPlan}>Eigenen Plan anlegen</button>
         <p className="quiet">Du kannst später alles ändern.</p>
       </>
@@ -34,50 +37,67 @@ export function Today({ state, saved, update, goToPlan }: { state: State; saved:
 
   return (
     <>
-      <div role="status">{message && saved && <p className="notice">{message} Unten steht dein nächstes Training.</p>}</div>
-      <header className="top">
-        <h1 tabIndex={-1}>{dayLabel(day)}</h1>
+      <Bar title={dayLabel(day)}>
         {sets.length > 0 && <Ring done={sets.filter((s) => s.done).length} total={sets.length} />}
-      </header>
+      </Bar>
+      <div role="status">{message && saved && <p className="notice">{message} Unten steht dein nächstes Training.</p>}</div>
       {isForgotten(state.active, Date.now()) && (
         <section aria-label="Offenes Training">
           <p>Dieses Training vom {new Date(state.active!.date).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })} ist noch offen.</p>
-          <button className="primary" onClick={end}>Altes Training beenden</button>
+          <button className="primary glass" onClick={end}>Altes Training beenden</button>
         </section>
       )}
       {state.days.length > 1 && count === 0 && (
-        <div className="chips" role="group" aria-label="Trainingstag wählen">
-          {state.days.map((d) => (
-            <button key={d.id} aria-pressed={d.id === day.id} onClick={() => setChosen(d.id)}>{dayLabel(d)}</button>
-          ))}
-        </div>
+        <DayPicker days={state.days} value={day.id} onPick={setChosen} />
       )}
       {!day.exercises.length && (
         <>
           <p className="lead">Hier gibt es noch keine Übung.</p>
-          <button className="primary" onClick={goToPlan}>Übung hinzufügen</button>
+          <button className="primary glass" onClick={goToPlan}>Übung hinzufügen</button>
         </>
       )}
       {day.exercises.map((ex) => (
         <ExerciseCard key={ex.id} state={state} day={day} ex={ex} update={(c) => { setMessage(""); update(c); }} />
       ))}
-      {count > 0 && <button className="primary" onClick={end}>Training beenden</button>}
+      {count > 0 && <button className="primary glass" onClick={end}>Training beenden</button>}
     </>
+  );
+}
+
+/** Up to five short names fit into one row. Otherwise the menu of the phone. */
+function DayPicker({ days, value, onPick }: { days: Day[]; value: string; onPick: (id: string) => void }) {
+  const items = days.map((d) => ({ id: d.id, label: dayLabel(d) }));
+  if (days.length <= 5 && Math.max(...items.map((i) => i.label.length)) * days.length <= 38)
+    return <LensBar kind="segments" label="Trainingstag wählen" items={items} value={value} onPick={onPick} />;
+  return (
+    <select className="day-menu" aria-label="Trainingstag wählen" value={value} onChange={(e) => onPick(e.target.value)}>
+      {items.map((i) => <option key={i.id} value={i.id}>{i.label}</option>)}
+    </select>
   );
 }
 
 function Ring({ done, total }: { done: number; total: number }) {
   const length = 2 * Math.PI * 29;
   return (
-    <div className="ring" role="img" aria-label={`${done} von ${total} Sätzen geschafft`}>
+    <div className="ring glass" role="img" aria-label={`${done} von ${total} Sätzen geschafft`}>
       <svg viewBox="0 0 64 64">
         <circle cx="32" cy="32" r="29" />
         {done > 0 && <circle className="part" cx="32" cy="32" r="29" strokeDasharray={length} strokeDashoffset={length * (1 - done / total)} />}
       </svg>
-      {done}/{total}
+      <span key={done}>{done}/{total}</span>
     </div>
   );
 }
+
+/** "2 × 10 kg": the number large, the unit behind the last space small */
+function Amount({ text, children }: { text: string; children?: ReactNode }) {
+  const cut = text.lastIndexOf("\u00a0");
+  return <span className="amount"><strong>{text.slice(0, cut)}</strong>{text.slice(cut)}{children}</span>;
+}
+
+const KG = { plain: "kg", pair: "kg je Hantel", extra: "Extra-kg" };
+const firstTime = (ex: Exercise) =>
+  ex.hint ?? (weightMissing(ex, { w: 0, r: 0 }) ? "Trag beim ersten Satz dein Gewicht ein." : "Tippe auf die Zahl zum Ändern.");
 
 function ExerciseCard({ state, day, ex, update }: { state: State; day: Day; ex: Exercise; update: Update }) {
   const [editing, setEditing] = useState<number | null>(null);
@@ -86,28 +106,31 @@ function ExerciseCard({ state, day, ex, update }: { state: State; day: Day; ex: 
   return (
     <section aria-label={name}>
       <h2>{name}</h2>
-      <p className="quiet">{last ? `Letztes Mal: ${setsText(last.sets)}` : "Erstes Mal. Passe das Gewicht an."}</p>
+      <p className="quiet">{last ? `Letztes Mal: ${setsText(last.sets, last)}` : firstTime(ex)}</p>
       <ol className="sets">
         {openSets(state, ex).map((s, i) => {
           const change = (c: Partial<typeof s>) => update((st) => changeSet(st, day, ex, i, c));
+          const missing = weightMissing(ex, s);
           return (
             <li key={i}>
               <div className="set-row">
-                <button className="target" aria-expanded={editing === i} aria-label={`Satz ${i + 1} ändern: ${setText(s, ex.bodyweight)}`}
+                <button className="target" aria-expanded={editing === i} aria-label={`Satz ${i + 1} ändern: ${missing ? "Gewicht fehlt, " : ""}${setText(s, ex)}`}
                   onClick={() => setEditing(editing === i ? null : i)}>
-                  <strong>{setText(s, ex.bodyweight)}</strong>
-                  <span>ändern <svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1.5 1.5L6 6l4.5-4.5" /></svg></span>
+                  {missing && <span className="missing">Gewicht?</span>}
+                  {!ex.bodyweight && s.w > 0 && <Amount text={weightText(s.w, ex)} />}
+                  <Amount text={repsText(s.r, ex)}><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1.5 1.5L6 6l4.5-4.5" /></svg></Amount>
                 </button>
-                <button className="plate" aria-pressed={s.done} aria-label={`Satz ${i + 1} geschafft`}
-                  onClick={() => { change({ done: !s.done }); setEditing(null); }}>
-                  <svg key={String(s.done)} viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-                </button>
+                <label className="plate">
+                  <input type="checkbox" {...nativeSwitch} aria-label={`Satz ${i + 1} geschafft`} checked={s.done}
+                    onChange={(e) => { change({ done: e.target.checked }); setEditing(null); }} />
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4.2 4.2L18.5 7.8" /></svg>
+                </label>
               </div>
               {editing === i && (
-                <div className="edit">
-                  {!ex.bodyweight && <NumberField label="kg" value={s.w} step={ex.step || 1} onChange={(w) => change({ w })} />}
-                  <NumberField label="Wdh." value={s.r} step={1} min={1} whole onChange={(r) => change({ r })} />
-                </div>
+                <div className="unfold"><div>
+                  {!ex.bodyweight && <NumberField label={KG[ex.load ?? "plain"]} value={s.w} step={ex.step || 1} onChange={(w) => change({ w })} />}
+                  <NumberField label={ex.seconds ? "Sek." : "Wdh."} value={s.r} step={ex.seconds ? 5 : 1} min={1} whole onChange={(r) => change({ r })} />
+                </div></div>
               )}
             </li>
           );

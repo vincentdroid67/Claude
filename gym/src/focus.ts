@@ -5,3 +5,9 @@
 export function focusTitle() {
   requestAnimationFrame(() => document.querySelector("h1")?.focus({ preventScroll: true }));
 }
+
+/** iPhones can keep a number field active while another button is tapped. Leave it first, so its number counts. */
+export function leaveField(next?: EventTarget) {
+  const field = document.activeElement;
+  if (field instanceof HTMLInputElement && field !== next) field.blur();
+}
