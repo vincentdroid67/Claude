@@ -17,6 +17,13 @@ Training abhaken und sehen, was heute dran ist. Eigene App, unabhängig vom Voka
 - Getippte Zahlen zählen erst beim Verlassen des Feldes. Das Datum ist das des ersten abgehakten Satzes.
 - Ändert sich das Datenformat: `version` erhöhen, Migration und Test schreiben.
 
+## Aussehen
+
+- Glas-Design nach dem Vorbild von Apple: dunkler Raum, zwei weiche Lichter, klare Flächen davor.
+- Grün heißt „geschafft“ und sonst nichts.
+- Schrift: Apples eigene Schrift auf Apple-Geräten, sonst Atkinson Hyperlegible.
+- „Bewegung reduzieren“ und „Kontrast erhöhen“ vom iPhone werden beachtet.
+
 ## Befehle
 
 `npm run dev`, `npm test`, `npm run build`, `npm run e2e` (Rundgang auf iPhone- und iPad-Größe)

@@ -1,11 +1,11 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type { Update } from "./App";
+import { focusTitle } from "./focus";
 import { NumberField } from "./NumberField";
 import { dayLabel, newExercise, newId, removeDay, setText, topReps, type Day, type Exercise, type State } from "./training";
 
 export function Plan({ state, update }: { state: State; update: Update }) {
   const [open, setOpen] = useState<string | null>(null);
-  const title = useRef<HTMLHeadingElement>(null);
   const rowId = (ex: Exercise) => `uebung-${ex.id}`;
   const setDay = (id: string, change: (d: Day) => Day) =>
     update((s) => ({ ...s, days: s.days.map((d) => (d.id === id ? change(d) : d)) }));
@@ -14,7 +14,7 @@ export function Plan({ state, update }: { state: State; update: Update }) {
   const askRemoveDay = (day: Day) => {
     if (!confirm(`„${dayLabel(day)}“ löschen? Dein Verlauf bleibt.`)) return;
     update((s) => removeDay(s, day.id));
-    title.current?.focus();
+    focusTitle();
   };
   const addExercise = (day: Day) => {
     const ex = newExercise();
@@ -24,12 +24,12 @@ export function Plan({ state, update }: { state: State; update: Update }) {
   const removeExercise = (day: Day, ex: Exercise) => {
     if (ex.name && !confirm(`„${ex.name}“ löschen? Dein Verlauf bleibt.`)) return;
     setDay(day.id, (d) => ({ ...d, exercises: d.exercises.filter((e) => e.id !== ex.id) }));
-    title.current?.focus({ preventScroll: true });
+    focusTitle();
   };
 
   return (
     <>
-      <h1 ref={title} tabIndex={-1}>Dein Plan</h1>
+      <h1 tabIndex={-1}>Dein Plan</h1>
       {!state.days.length && <p className="lead">Lege deinen ersten Trainingstag an.</p>}
       {state.days.map((day) => (
         <section key={day.id} aria-label={dayLabel(day)}>
@@ -76,7 +76,7 @@ function ExerciseForm({ ex, change, remove, close }: { ex: Exercise; change: (c:
       {!ex.bodyweight && (
         <>
           <NumberField label="Start (kg)" value={ex.startWeight} step={2.5} onChange={(startWeight) => change({ startWeight })} />
-          <NumberField label="Mehr (kg)" value={ex.step} step={0.5} min={0.5} onChange={(step) => change({ step })} />
+          <NumberField label="Schritt (kg)" value={ex.step} step={0.5} min={0.5} onChange={(step) => change({ step })} />
           <p className="quiet">Schaffst du überall {topReps(ex)} Wdh.? Dann kommen {setText({ w: ex.step, r: 1 }).replace(/ ×.*/, "")} dazu.</p>
         </>
       )}

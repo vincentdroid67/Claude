@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeSet, currentDay, doneCount, emptyState, finish, isForgotten, newExercise, openSets, parseNumber, progress, removeDay, samplePlan, setText, suggest, type State } from "../src/training";
+import { changeSet, currentDay, doneCount, emptyState, finish, isForgotten, newExercise, openSets, parseNumber, progress, removeDay, samplePlan, setsText, setText, suggest, type State } from "../src/training";
 import { KEY, load, parseState, save } from "../src/store";
 
 const ex = newExercise("Bank", { sets: 3, repMin: 8, repMax: 10, startWeight: 60 });
@@ -90,6 +90,15 @@ describe("text", () => {
     expect(["62,5", "62.5", "60", "", "-3", "abc"].map(parseNumber)).toEqual([62.5, 62.5, 60, null, null, null]);
     expect(setText({ w: 62.5, r: 9 })).toBe("62,5 kg × 9");
     expect(setText({ w: 0, r: 9 })).toBe("9 Wdh.");
+  });
+});
+
+describe("setsText", () => {
+  it("names the weight once and groups by weight", () => {
+    const text = (...s: [number, number][]) => setsText(s.map(([w, r]) => ({ w, r }))).replace(/\u00a0/g, " ");
+    expect(text([62.5, 9], [62.5, 8], [62.5, 8])).toBe("62,5 kg × 9, 8, 8");
+    expect(text([80, 8], [75, 8], [75, 7])).toBe("80 kg × 8; 75 kg × 8, 7");
+    expect(text([0, 9], [0, 8])).toBe("9, 8 Wdh.");
   });
 });
 

@@ -22,13 +22,14 @@ async function walk(browser, tag, device) {
   const shot = async (name) => {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     assert(!wide, `${name}: page scrolls sideways`);
-    await page.screenshot({ path: path.join(shots, `${tag}-${name}.png`), fullPage: name === "verlauf" });
+    await page.screenshot({ path: path.join(shots, `${tag}-${name}.png`), fullPage: name === "verlauf", animations: "disabled" });
   };
   const target = (n) => page.locator(".target strong").nth(n).innerText();
 
   await page.goto(URL);
   await shot("leer");
   await tap("Beispielplan nehmen");
+  await page.locator("h1:focus").waitFor(); // the button is gone, VoiceOver goes on at the title
   assert.equal(await target(0), "20 kg × 8");
   await page.locator(".target").first().click();
   await page.getByRole("textbox", { name: "kg" }).fill("62,5");
@@ -72,6 +73,7 @@ async function walk(browser, tag, device) {
   const backup = await file.path();
   await page.locator("summary").first().click();
   await tap("Training löschen");
+  await page.locator("h1:focus").waitFor();
   assert.equal(await page.locator("details").count(), 1);
   await page.locator("input[type=file]").setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from("{}") });
   await page.getByText("Das ist keine Gym-Sicherung").waitFor();

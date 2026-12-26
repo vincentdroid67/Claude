@@ -145,6 +145,18 @@ export function progress(state: State, exId: string): { unit: "kg" | "Wdh."; poi
 export const fmt = (n: number) => n.toLocaleString("de-DE", { maximumFractionDigits: 2 });
 export const setText = (s: SetEntry, bodyweight = false) =>
   bodyweight || s.w === 0 ? `${s.r} Wdh.` : `${fmt(s.w)} kg × ${s.r}`;
+/** Short form for a whole exercise: "60 kg × 9, 8, 8". Fixed spaces keep weight and repetitions on one line. */
+export function setsText(sets: SetEntry[]): string {
+  const groups: { w: number; reps: number[] }[] = [];
+  for (const { w, r } of sets) {
+    const group = groups.at(-1);
+    if (group?.w === w) group.reps.push(r);
+    else groups.push({ w, reps: [r] });
+  }
+  return groups
+    .map(({ w, reps }) => (w === 0 ? `${reps.join(", ")}\u00a0Wdh.` : `${fmt(w)}\u00a0kg\u00a0×\u00a0${reps.join(", ")}`))
+    .join("; ");
+}
 /** "62,5" or "62.5" → 62.5; anything else → null */
 export function parseNumber(text: string): number | null {
   const t = text.trim().replace(",", ".");

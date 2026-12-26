@@ -36,13 +36,13 @@ export function NumberField({ label, value, step, min = 0, max = 1000, whole, on
     <div role="group" aria-label={label}>
       <div className="number">
         <span className="number-label" aria-hidden="true">{label}</span>
-        <button aria-label={`${label} weniger`} disabled={value <= min} onClick={() => press(-step)}>−</button>
+        <button aria-label={`${label} weniger`} aria-disabled={value <= min} onClick={() => press(-step)}>−</button>
         <input aria-label={label} inputMode={whole ? "numeric" : "decimal"} value={draft ?? fmt(value).replace(/\./g, "")}
           onFocus={(e) => { hide(); e.target.select(); }}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
           onBlur={commit} />
-        <button aria-label={`${label} mehr`} disabled={value >= max} onClick={() => press(step)}>+</button>
+        <button aria-label={`${label} mehr`} aria-disabled={value >= max} onClick={() => press(step)}>+</button>
       </div>
       {wrong && <p className="wrong" role="alert">Nicht geändert. Bitte eine Zahl von {fmt(min)} bis {fmt(max)}.</p>}
     </div>

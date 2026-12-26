@@ -1,7 +1,8 @@
 import { useState, type ChangeEvent } from "react";
 import type { Update } from "./App";
+import { focusTitle } from "./focus";
 import { keep, parseState, PREVIOUS_KEY } from "./store";
-import { emptyState, fmt, progress, setText, type Point, type Session, type State } from "./training";
+import { emptyState, fmt, progress, setsText, type Point, type Session, type State } from "./training";
 
 const longDate = (t: number) => new Date(t).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "long", year: "numeric" });
 const shortDate = (t: number) => new Date(t).toLocaleDateString("de-DE", { day: "numeric", month: "numeric" });
@@ -15,13 +16,14 @@ export function History({ state, update }: { state: State; update: Update }) {
   const curve = exId ? progress(state, exId) : null;
 
   const remove = (session: Session) => {
-    if (confirm(`Training vom ${longDate(session.date)} löschen?`))
-      update((s) => ({ ...s, sessions: s.sessions.filter((x) => x.id !== session.id) }));
+    if (!confirm(`Training vom ${longDate(session.date)} löschen?`)) return;
+    update((s) => ({ ...s, sessions: s.sessions.filter((x) => x.id !== session.id) }));
+    focusTitle();
   };
 
   return (
     <>
-      <h1>Verlauf</h1>
+      <h1 tabIndex={-1}>Verlauf</h1>
       {!curve && <p className="lead">Hier siehst du nach dem ersten Training, ob du stärker wirst.</p>}
       {curve && (
         <section aria-label="Kurve">
@@ -39,7 +41,7 @@ export function History({ state, update }: { state: State; update: Update }) {
       {[...state.sessions].reverse().map((s) => (
         <details key={s.id}>
           <summary><strong>{s.dayName}</strong> <span>{longDate(s.date)}</span></summary>
-          <dl>{s.entries.map((e) => <div key={e.exId}><dt>{e.name || "Übung ohne Namen"}</dt><dd>{e.sets.map((x) => setText(x)).join(", ")}</dd></div>)}</dl>
+          <dl>{s.entries.map((e) => <div key={e.exId}><dt>{e.name || "Übung ohne Namen"}</dt><dd>{setsText(e.sets)}</dd></div>)}</dl>
           <button className="text danger" onClick={() => remove(s)}>Training löschen</button>
         </details>
       ))}
@@ -57,6 +59,7 @@ function Chart({ points, unit }: { points: Point[]; unit: string }) {
   const low = Math.min(...values), span = Math.max(...values) - low;
   const x = (i: number) => LEFT + (i / (points.length - 1)) * (W - LEFT - RIGHT);
   const y = (v: number) => (span ? H - BOTTOM - 8 - ((v - low) / span) * (H - TOP - BOTTOM - 8) : (H + TOP - BOTTOM) / 2);
+  const line = points.map((q, i) => `${x(i)},${y(q.value)}`).join(" ");
   const p = points[at];
   const anchor = x(at) < 60 ? "start" : x(at) > W - 60 ? "end" : "middle";
   const pick = (clientX: number, box: DOMRect) => {
@@ -70,7 +73,13 @@ function Chart({ points, unit }: { points: Point[]; unit: string }) {
       onPointerMove={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}>
       <line className="axis" x1={LEFT} x2={W - RIGHT} y1={H - BOTTOM} y2={H - BOTTOM} />
       <line className="axis" x1={x(at)} x2={x(at)} y1={TOP - 8} y2={H - BOTTOM} />
-      <polyline points={points.map((q, i) => `${x(i)},${y(q.value)}`).join(" ")} />
+      <defs>
+        <linearGradient id="under" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity=".28" /><stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <polygon className="area" points={`${LEFT},${H - BOTTOM} ${line} ${W - RIGHT},${H - BOTTOM}`} />
+      <polyline points={line} />
       <circle cx={x(at)} cy={y(p.value)} r="6" />
       <text className="value" x={x(at)} y="18" textAnchor={anchor}>{fmt(p.value)} {unit}</text>
       <text x={x(at)} y={H - 8} textAnchor={anchor}>{shortDate(p.date)}</text>

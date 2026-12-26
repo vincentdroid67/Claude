@@ -1,19 +1,19 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type { Update } from "./App";
+import { focusTitle } from "./focus";
 import { NumberField } from "./NumberField";
-import { changeSet, currentDay, dayLabel, doneCount, finish, isForgotten, lastSets, openSets, samplePlan, setText, type Day, type Exercise, type State } from "./training";
+import { changeSet, currentDay, dayLabel, doneCount, finish, isForgotten, lastSets, openSets, samplePlan, setsText, setText, type Day, type Exercise, type State } from "./training";
 
 export function Today({ state, saved, update, goToPlan }: { state: State; saved: boolean; update: Update; goToPlan: () => void }) {
   const [chosen, setChosen] = useState<string | null>(null);
   const [message, setMessage] = useState("");
-  const title = useRef<HTMLHeadingElement>(null);
 
   if (!state.days.length) {
     return (
       <>
         <h1>Dein Training</h1>
         <p className="lead">Du brauchst zuerst einen Plan.</p>
-        <button className="primary" onClick={() => update((s) => ({ ...s, days: samplePlan() }))}>Beispielplan nehmen</button>
+        <button className="primary" onClick={() => { update((s) => ({ ...s, days: samplePlan() })); focusTitle(); }}>Beispielplan nehmen</button>
         <button className="wide" onClick={goToPlan}>Eigenen Plan anlegen</button>
         <p className="quiet">Du kannst später alles ändern.</p>
       </>
@@ -22,18 +22,22 @@ export function Today({ state, saved, update, goToPlan }: { state: State; saved:
 
   const count = doneCount(state.active);
   const day = (count === 0 && state.days.find((d) => d.id === chosen)) || currentDay(state)!;
+  const total = day.exercises.reduce((n, ex) => n + openSets(state, ex).length, 0);
   const end = () => {
     update(finish);
     setChosen(null);
     setMessage(count === 1 ? "Gespeichert: 1 Satz." : `Gespeichert: ${count} Sätze.`);
     window.scrollTo(0, 0);
-    title.current?.focus({ preventScroll: true });
+    focusTitle();
   };
 
   return (
     <>
       <div role="status">{message && saved && <p className="notice">{message} Unten steht dein nächstes Training.</p>}</div>
-      <h1 ref={title} tabIndex={-1}>{dayLabel(day)}</h1>
+      <header className="top">
+        <h1 tabIndex={-1}>{dayLabel(day)}</h1>
+        {total > 0 && <Ring done={count} total={total} />}
+      </header>
       {isForgotten(state.active, Date.now()) && (
         <section aria-label="Offenes Training">
           <p>Dieses Training vom {new Date(state.active!.date).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })} ist noch offen.</p>
@@ -61,6 +65,19 @@ export function Today({ state, saved, update, goToPlan }: { state: State; saved:
   );
 }
 
+function Ring({ done, total }: { done: number; total: number }) {
+  const length = 2 * Math.PI * 29;
+  return (
+    <div className="ring" role="img" aria-label={`${done} von ${total} Sätzen geschafft`}>
+      <svg viewBox="0 0 64 64">
+        <circle cx="32" cy="32" r="29" />
+        {done > 0 && <circle className="part" cx="32" cy="32" r="29" strokeDasharray={length} strokeDashoffset={length * (1 - Math.min(1, done / total))} />}
+      </svg>
+      {done}/{total}
+    </div>
+  );
+}
+
 function ExerciseCard({ state, day, ex, update }: { state: State; day: Day; ex: Exercise; update: Update }) {
   const [editing, setEditing] = useState<number | null>(null);
   const last = lastSets(state, ex.id);
@@ -68,24 +85,21 @@ function ExerciseCard({ state, day, ex, update }: { state: State; day: Day; ex: 
   return (
     <section aria-label={name}>
       <h2>{name}</h2>
-      <p className="quiet">{last ? `Letztes Mal: ${last.map((s) => setText(s, ex.bodyweight)).join(", ")}` : "Erstes Mal. Passe das Gewicht an."}</p>
+      <p className="quiet">{last ? `Letztes Mal: ${setsText(last)}` : "Erstes Mal. Passe das Gewicht an."}</p>
       <ol className="sets">
         {openSets(state, ex).map((s, i) => {
           const change = (c: Partial<typeof s>) => update((st) => changeSet(st, day, ex, i, c));
           return (
-            <li key={i} className={s.done ? "done" : ""}>
+            <li key={i}>
               <div className="set-row">
                 <button className="target" aria-expanded={editing === i} aria-label={`Satz ${i + 1} ändern: ${setText(s, ex.bodyweight)}`}
                   onClick={() => setEditing(editing === i ? null : i)}>
                   <strong>{setText(s, ex.bodyweight)}</strong>
-                  <span>ändern</span>
+                  <span>ändern <svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1.5 1.5L6 6l4.5-4.5" /></svg></span>
                 </button>
                 <button className="plate" aria-pressed={s.done} aria-label={`Satz ${i + 1} geschafft`}
                   onClick={() => { change({ done: !s.done }); setEditing(null); }}>
-                  <svg viewBox="0 0 64 64" aria-hidden="true">
-                    <circle className="disc" cx="32" cy="32" r="29" />
-                    {s.done ? <path className="tick" d="M19 33l9 9 18-20" /> : <circle className="hole" cx="32" cy="32" r="7" />}
-                  </svg>
+                  <svg key={String(s.done)} viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
                 </button>
               </div>
               {editing === i && (
