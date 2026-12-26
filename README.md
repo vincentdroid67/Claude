@@ -1,32 +1,128 @@
-# Spanisch-Vokabeltrainer
+# Meine Apps
 
-Persönliche Vokabel-App für Spanisch. Läuft offline auf iPhone, iPad und PC.
-Die genaue Beschreibung steht in [spec.md](spec.md).
+Vier Apps für Handy, Tablet und PC. Sie laufen im Browser, auch ohne Internet.
+Kein Konto, keine Werbung, keine Kosten.
 
-## Installieren (iPhone und iPad)
+Tippe auf ein Icon, dann öffnet sich die App.
 
-In **Safari** öffnen → **Teilen** → **„Zum Home-Bildschirm“**. Danach immer übers Icon starten.
+<table>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <a href="https://vincentdroid67.github.io/Claude/v2/puder-und-pickel/"><img src="puder-und-pickel-v2/public/apple-touch-icon.png" width="80" height="80" alt=""><br><strong>Puder &amp; Pickel 2</strong></a><br>
+      Schmink-Spiel: erst Pickel ausdrücken, dann schminken
+    </td>
+    <td align="center" valign="top" width="50%">
+      <a href="https://vincentdroid67.github.io/Claude/puder-und-pickel/"><img src="puder-und-pickel/public/apple-touch-icon.png" width="80" height="80" alt=""><br><strong>Puder &amp; Pickel</strong></a><br>
+      Die erste Version vom Schmink-Spiel
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <a href="https://vincentdroid67.github.io/Claude/"><img src="public/apple-touch-icon.png" width="80" height="80" alt=""><br><strong>Vokabeltrainer</strong></a><br>
+      Spanisch lernen: Die App plant, wann ein Wort wieder dran ist
+    </td>
+    <td align="center" valign="top" width="50%">
+      <a href="https://vincentdroid67.github.io/Claude/gym/"><img src="gym/public/apple-touch-icon.png" width="80" height="80" alt=""><br><strong>Gym-Log</strong></a><br>
+      Training abhaken und sehen, was heute dran ist
+    </td>
+  </tr>
+</table>
 
-Jedes Gerät speichert für sich. Abgleichen: **Backup speichern** → AirDrop → **Backup einspielen** → **Zusammenführen**.
+## Installieren
 
-## Wo wird gespeichert?
+1. Öffne den Link auf deinem Gerät.
+   - **iPhone und iPad:** in Safari
+   - **Android und Samsung:** in Chrome oder Samsung Internet
+2. Leg die App auf den Startbildschirm.
+   - **iPhone und iPad:** Teilen → „Zum Home-Bildschirm“
+   - **Android und Samsung:** Menü → „App installieren“ oder „Zum Startbildschirm“
+3. Starte die App danach immer über das Icon.
 
-- Alles liegt in **IndexedDB** im Browser. Das ist eine Datenbank direkt auf dem Gerät.
-- Jede Antwort wird **sofort** gespeichert. App zu = nichts verloren.
-- Die App bittet den Browser, die Daten dauerhaft zu behalten.
+Neue Versionen laden von selbst.
 
-## Auf dem PC starten (zum Entwickeln)
+## Wo liegen die Daten?
 
-Voraussetzung: [Node.js](https://nodejs.org) ab Version 20.
+**Nur auf deinem Gerät**, im Browser. Die Apps haben keinen Server.
+Wer die Browser-Daten löscht, löscht auch alles in den Apps. Darum lieber ab und zu sichern:
+
+| App | Sichern |
+|---|---|
+| **Puder & Pickel 2** | Einstellungen → „In Datei sichern“ |
+| **Vokabeltrainer** | Einstellungen → „Backup und Import“ |
+| **Gym-Log** | Verlauf → „Sicherung speichern“ |
+| **Puder & Pickel** | geht dort nicht |
+
+## Die Apps genauer
+
+### Puder & Pickel 2
+
+- **Kundinnen:** Jede hat einen Auftrag. Du bekommst Küsse und Geld.
+- **Ekel:** Pickel, dreckige Zähne, Ohren, Füße und Rücken.
+- **Sterne:** Mit jedem Stern kommt etwas Neues in deinen Salon. Es gibt fünf.
+- **Reisen:** Dein Salon fährt an den Strand und ins Spukschloss. Dort gibt es Schmink-Wettkämpfe.
+- **Dazu:** Nachtschicht mit Monstern, Pfusch-Petra und 95 Sticker.
+- **Sprachen:** Deutsch und Englisch.
+- Beim ersten Start übernimmt sie deinen Spielstand aus der ersten Version.
+
+Mehr dazu: [Anleitung](puder-und-pickel-v2/README.md) und [Design](puder-und-pickel-v2/DESIGN.md)
+
+### Puder & Pickel
+
+- Die erste Version: Pickel ausdrücken, schminken, Laden und Fotos.
+- Sie bleibt, wie sie ist. Es gibt nur noch Korrekturen.
+
+Mehr dazu: [Anleitung](puder-und-pickel/README.md) und [Design](puder-und-pickel/DESIGN.md)
+
+### Vokabeltrainer
+
+- **Lernplan:** Die App rechnet aus, wann du ein Wort wieder übst. Sie bereitet auch auf Prüfungstermine vor.
+- **Üben:** Prüfung, Lückensätze, Hören, Konjugieren, freies Üben und eine Fehler-Liste.
+- **Wörter eingeben:** einzeln oder als Liste (CSV). Aus einem Foto macht ein Chatbot die Liste.
+- **Gut lesbar:** wenig Text, große Schrift, Vorlesen und farbige Silben.
+- **Sicher:** Jede Antwort wird sofort gespeichert.
+- **Zwei Geräte:** Backup speichern → AirDrop → Backup einspielen → „Zusammenführen“.
+
+Mehr dazu: [Beschreibung](spec.md) und [15 Studien zum Vokabellernen](research.md)
+
+### Gym-Log
+
+- **Heute:** Übungen mit Gewicht und Wiederholungen. Ein Tipp, und der Satz ist geschafft.
+- **Plan:** Trainingstage und Übungen selbst ändern.
+- **Verlauf:** eine Kurve pro Übung und alle alten Trainings.
+- **Steigern:** Die App rechnet aus, wann mehr Gewicht dran ist.
+
+Mehr dazu: [Beschreibung](gym/README.md)
+
+## Für Entwickler
+
+Jede App ist ein eigenes Projekt mit eigenen Paketen. Alles ist in TypeScript geschrieben.
+
+| Ordner | Inhalt |
+|---|---|
+| `src/`, `public/`, `tests/`, `e2e/` | **Vokabeltrainer.** Er liegt direkt im Hauptordner. Mit React, Tailwind und Dexie |
+| `puder-und-pickel-v2/` | **Puder & Pickel 2.** Ohne Framework, mit Canvas und SVG |
+| `puder-und-pickel/` | **Puder & Pickel.** Auch ohne Framework |
+| `gym/` | **Gym-Log.** Mit React |
+| `.github/workflows/` | prüft und baut alle vier Apps und stellt sie online |
+| `.claude/`, `CLAUDE.md` | Regeln und Skills für Claude Code |
+
+**Starten:** Du brauchst [Node.js](https://nodejs.org) ab Version 22.12.
+Geh zuerst in den Ordner der App, zum Beispiel mit `cd gym`. Für den Vokabeltrainer bleibst du im Hauptordner.
 
 ```bash
 npm install      # einmalig: Pakete laden
-npm run dev      # App starten → http://localhost:5173
-npm test         # alle Unit-Tests ausführen
-npm run build    # fertige App in den Ordner dist/ bauen
+npm run dev      # App starten
+npm test         # Tests ausführen
+npm run build    # fertige App bauen
 ```
 
-## Ordner
+Vokabeltrainer und Gym-Log haben dazu `npm run e2e`: ein Rundgang auf iPhone- und iPad-Größe.
+
+**Online stellen:** Was in den Branch `claude/sharp-feynman-l3vst8` kommt, wird geprüft und gebaut.
+Nach etwa zwei Minuten ist es online. Ist ein Test rot, bleibt die alte Version online.
+
+<details>
+<summary><strong>Ordner vom Vokabeltrainer</strong></summary>
 
 | Ordner | Inhalt |
 |---|---|
@@ -38,3 +134,9 @@ npm run build    # fertige App in den Ordner dist/ bauen
 | `tests/` | Unit-Tests (Vitest), auch für Datenbank-Upgrades; `tests/ui/`: Bildschirm-Tests im simulierten Browser |
 | `e2e/` | `npm run e2e`: Rundgang durch alle Bildschirme auf iPhone- und iPad-Größe (Playwright) |
 | `research.md` | 15 Studien zum Vokabellernen, mit Quellen, und was daraus in der App steckt |
+
+</details>
+
+## Schriften
+
+Atkinson Hyperlegible Next und Shantell Sans, beide unter der SIL Open Font License.
