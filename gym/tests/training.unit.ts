@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { changeSet, currentDay, doneCount, emptyState, finish, newExercise, openSets, parseNumber, progress, removeDay, samplePlan, setText, suggest, type State } from "../src/training";
-import { BROKEN_KEY, KEY, load, parseState, save } from "../src/store";
+import { changeSet, currentDay, doneCount, emptyState, finish, isForgotten, newExercise, openSets, parseNumber, progress, removeDay, samplePlan, setText, suggest, type State } from "../src/training";
+import { KEY, load, parseState, save } from "../src/store";
 
 const ex = newExercise("Bank", { sets: 3, repMin: 8, repMax: 10, startWeight: 60 });
 const sets = (w: number, ...reps: number[]) => reps.map((r) => ({ w, r }));
@@ -15,6 +15,8 @@ describe("suggest", () => {
     expect(plain(suggest(ex, sets(60, 10, 10, 11)))).toEqual([[62.5, 8], [62.5, 8], [62.5, 8]]));
   it("does not add weight when a set was skipped", () =>
     expect(plain(suggest(ex, sets(60, 10, 10)))[0]).toEqual([60, 10]));
+  it("begins with the start weight after training without weight", () =>
+    expect(plain(suggest(ex, sets(0, 10, 10, 10)))[0]).toEqual([60, 8]));
   it("copes with a maximum below the minimum", () =>
     expect(plain(suggest({ ...ex, repMax: 1 }, sets(60, 7, 7, 7)))[0]).toEqual([60, 8]));
   it("without weight only repetitions grow", () =>
@@ -41,6 +43,24 @@ describe("workout", () => {
     s = changeSet(s, a, e, 0, { done: true });
     s = changeSet(s, a, e, 1, { w: 30 });
     expect(openSets(s, e).map((x) => x.w)).toEqual([20, 30, 30]);
+  });
+  it("takes the date of the first ticked set, not of an earlier edit", () => {
+    let s = start();
+    const [a] = s.days, e = a.exercises[0];
+    s = changeSet(s, a, e, 0, { w: 30 }, 1000);
+    s = changeSet(s, a, e, 0, { done: true }, 5000);
+    s = changeSet(s, a, e, 1, { done: true }, 9000);
+    expect(isForgotten(s.active, 5000 + 3_600_000)).toBe(false);
+    expect(isForgotten(s.active, 5000 + 24 * 3_600_000)).toBe(true);
+    expect(finish(s).sessions[0].date).toBe(5000);
+  });
+  it("follows a plan change during the workout, ticked sets stay", () => {
+    let s = start();
+    const [a] = s.days, e = a.exercises[0];
+    s = changeSet(s, a, e, 1, { done: true });
+    expect(openSets(s, { ...e, sets: 4 }).map((x) => x.done)).toEqual([false, true, false, false]);
+    expect(openSets(s, { ...e, sets: 1 }).map((x) => x.done)).toEqual([false, true]);
+    expect(openSets(s, { ...e, bodyweight: true }).map((x) => x.w)).toEqual([0, 20, 0]);
   });
   it("does nothing without a ticked set", () => { const s = start(); expect(finish(s)).toBe(s); });
   it("keeps ticked sets when the exercise is deleted from the plan", () => {
@@ -83,13 +103,13 @@ describe("store", () => {
     let s = start();
     s = changeSet(s, s.days[0], s.days[0].exercises[0], 0, { done: true });
     expect(save(box, s)).toBe(true);
-    expect(load(box)).toEqual({ state: s, broken: false });
+    expect(load(box)).toEqual({ state: s, broken: null });
   });
-  it("keeps a copy of unreadable data", () => {
+  it("hands over unreadable data and leaves it in place", () => {
     const box = fake();
     box.setItem(KEY, "{oops");
-    expect(load(box)).toEqual({ state: emptyState(), broken: true });
-    expect(box.getItem(BROKEN_KEY)).toBe("{oops");
+    expect(load(box)).toEqual({ state: emptyState(), broken: "{oops" });
+    expect(box.getItem(KEY)).toBe("{oops");
   });
   it("reports when saving fails", () => expect(save(fake(true), start())).toBe(false));
   it("refuses files that are not a gym log", () => {

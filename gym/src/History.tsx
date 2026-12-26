@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent } from "react";
 import type { Update } from "./App";
-import { parseState } from "./store";
-import { fmt, progress, setText, type Point, type Session, type State } from "./training";
+import { keep, parseState, PREVIOUS_KEY } from "./store";
+import { emptyState, fmt, progress, setText, type Point, type Session, type State } from "./training";
 
 const longDate = (t: number) => new Date(t).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "long", year: "numeric" });
 const shortDate = (t: number) => new Date(t).toLocaleDateString("de-DE", { day: "numeric", month: "numeric" });
@@ -39,7 +39,7 @@ export function History({ state, update }: { state: State; update: Update }) {
       {[...state.sessions].reverse().map((s) => (
         <details key={s.id}>
           <summary><strong>{s.dayName}</strong> <span>{longDate(s.date)}</span></summary>
-          <dl>{s.entries.map((e) => <div key={e.exId}><dt>{e.name}</dt><dd>{e.sets.map((x) => setText(x)).join(", ")}</dd></div>)}</dl>
+          <dl>{s.entries.map((e) => <div key={e.exId}><dt>{e.name || "Übung ohne Namen"}</dt><dd>{e.sets.map((x) => setText(x)).join(", ")}</dd></div>)}</dl>
           <button className="text danger" onClick={() => remove(s)}>Training löschen</button>
         </details>
       ))}
@@ -78,38 +78,85 @@ function Chart({ points, unit }: { points: Point[]; unit: string }) {
   );
 }
 
-function Backup({ state, update }: { state: State; update: Update }) {
-  const [message, setMessage] = useState("");
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: "application/json" }));
-    const now = new Date();
-    const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
-    Object.assign(document.createElement("a"), { href: url, download: `gym-log-${day}.json` }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  };
-  const restore = async (e: ChangeEvent<HTMLInputElement>) => {
+function download(text: string, name: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  const now = new Date();
+  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+  Object.assign(document.createElement("a"), { href: url, download: `${name}-${day}.json` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+function FileButton({ onState }: { onState: (next: State) => void }) {
+  const [wrong, setWrong] = useState(false);
+  const read = async (e: ChangeEvent<HTMLInputElement>) => {
     const input = e.target;
     const file = input.files?.[0];
     if (!file) return;
+    let next: State | null = null;
     try {
-      const next = parseState(await file.text());
-      if ((state.days.length || state.sessions.length) &&
-        !confirm(`Alles ersetzen? Die Datei hat ${next.sessions.length} Trainings, hier sind ${state.sessions.length}.`)) return;
-      update(() => next);
-      setMessage("Sicherung eingespielt.");
+      next = parseState(await file.text());
     } catch {
-      setMessage("Das ist keine Gym-Sicherung. Nimm eine Datei, die mit „gym-log“ anfängt.");
-    } finally {
-      input.value = "";
+      // not a gym log: the message below says so
+    }
+    input.value = "";
+    setWrong(next === null);
+    if (next) onState(next);
+  };
+  return (
+    <>
+      <label className="wide file">Sicherung einspielen<input type="file" accept=".json,application/json" onChange={read} /></label>
+      {wrong && <p className="wrong" role="alert">Das ist keine Gym-Sicherung. Nimm eine Datei, die mit „gym-log“ anfängt.</p>}
+    </>
+  );
+}
+
+const summary = (s: State) => {
+  const last = s.sessions.at(-1);
+  return last ? `${s.sessions.length} Trainings, letztes: ${longDate(last.date)}` : "kein Training";
+};
+
+function Backup({ state, update }: { state: State; update: Update }) {
+  const [message, setMessage] = useState("");
+  const previous = localStorage.getItem(PREVIOUS_KEY);
+
+  const replace = (next: State, done: string) => {
+    if (state.days.length || state.sessions.length) {
+      if (!confirm(`Alles ersetzen?\n\nNeu: ${summary(next)}\nJetzt: ${summary(state)}`)) return;
+      if (!keep(localStorage, PREVIOUS_KEY, JSON.stringify(state)) &&
+        !confirm("Der Speicher ist voll. Du kannst das nicht rückgängig machen. Trotzdem ersetzen?")) return;
+    }
+    update(() => next);
+    setMessage(done);
+  };
+  const undo = () => {
+    try {
+      replace(parseState(previous!), "Rückgängig gemacht.");
+    } catch {
+      setMessage("Das geht nicht mehr. Nimm eine Sicherungs-Datei.");
     }
   };
   return (
     <section aria-label="Sicherung">
       <h2>Sicherung</h2>
       <p className="quiet">Deine Daten liegen nur auf diesem Gerät.</p>
-      <button className="wide" onClick={download}>Sicherung speichern</button>
-      <label className="wide file">Sicherung einspielen<input type="file" accept=".json,application/json" onChange={restore} /></label>
+      <button className="wide" onClick={() => download(JSON.stringify(state), "gym-log")}>Sicherung speichern</button>
+      <FileButton onState={(next) => replace(next, "Sicherung eingespielt.")} />
+      {previous !== null && <button className="text" onClick={undo}>Einspielen rückgängig machen</button>}
       <p role="status">{message}</p>
     </section>
+  );
+}
+
+/** Shown instead of the app when the saved data cannot be read. */
+export function Rescue({ text, goOn }: { text: string; goOn: (next: State) => void }) {
+  return (
+    <>
+      <h1>Daten nicht lesbar</h1>
+      <p className="lead">Es wurde nichts gelöscht. Speichere zuerst die alten Daten.</p>
+      <button className="primary" onClick={() => download(text, "gym-defekt")}>Alte Daten speichern</button>
+      <button className="wide" onClick={() => location.reload()}>Noch einmal versuchen</button>
+      <FileButton onState={goOn} />
+      <button className="text danger" onClick={() => { if (confirm("Mit leerer App neu anfangen?")) goOn(emptyState()); }}>Neu anfangen</button>
+    </>
   );
 }

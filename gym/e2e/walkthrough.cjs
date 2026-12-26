@@ -24,7 +24,7 @@ async function walk(browser, tag, device) {
     assert(!wide, `${name}: page scrolls sideways`);
     await page.screenshot({ path: path.join(shots, `${tag}-${name}.png`), fullPage: name === "verlauf" });
   };
-  const target = (n) => page.locator(".target").nth(n).innerText();
+  const target = (n) => page.locator(".target strong").nth(n).innerText();
 
   await page.goto(URL);
   await shot("leer");
@@ -32,9 +32,15 @@ async function walk(browser, tag, device) {
   assert.equal(await target(0), "20 kg × 8");
   await page.locator(".target").first().click();
   await page.getByRole("textbox", { name: "kg" }).fill("62,5");
+  assert.equal(await target(0), "20 kg × 8", "half-typed numbers do not count");
   await tap("Wdh. mehr");
   assert.equal(await target(0), "62,5 kg × 9");
   assert.equal(await target(2), "62,5 kg × 8");
+  await page.getByRole("textbox", { name: "kg" }).fill("");
+  await tap("Wdh. weniger");
+  await tap("Wdh. mehr");
+  assert.equal(await target(0), "62,5 kg × 9", "an empty field keeps the old number");
+  await page.getByText("Nicht geändert.").waitFor();
   await shot("satz-aendern");
   await tap("Satz 1 geschafft");
   await tap("Satz 2 geschafft");
@@ -54,6 +60,7 @@ async function walk(browser, tag, device) {
   await page.getByRole("checkbox").check();
   await page.getByRole("textbox", { name: "Wdh. bis" }).tap(); // a tap selects the old number
   await page.keyboard.type("15");
+  await page.keyboard.press("Enter");
   assert.equal(await page.getByRole("textbox", { name: "Wdh. bis" }).inputValue(), "15");
   assert.equal(await page.getByRole("textbox", { name: "Wdh. von" }).inputValue(), "8");
   await shot("plan");
@@ -71,6 +78,31 @@ async function walk(browser, tag, device) {
   await page.locator("input[type=file]").setInputFiles(backup);
   await page.getByText("Sicherung eingespielt.").waitFor();
   assert.equal(await page.locator("details").count(), 2);
+  await tap("Einspielen rückgängig machen");
+  assert.equal(await page.locator("details").count(), 1);
+  await tap("Einspielen rückgängig machen");
+  assert.equal(await page.locator("details").count(), 2);
+
+  // a second window with the same data must follow along
+  const second = await context.newPage();
+  await second.goto(URL);
+  await tap("Heute");
+  await tap("Satz 1 geschafft");
+  await second.locator(".plate[aria-pressed=true]").waitFor({ timeout: 5000 });
+  await tap("Satz 1 geschafft");
+  await second.close();
+
+  // unreadable data: nothing is overwritten until the person decides
+  const good = await page.evaluate(() => localStorage["gym-log"]);
+  await page.evaluate(() => { localStorage["gym-log"] = "{kaputt"; });
+  await page.reload();
+  const rescue = page.getByRole("heading", { name: "Daten nicht lesbar" });
+  await rescue.waitFor();
+  await shot("defekt");
+  assert.equal(await page.evaluate(() => localStorage["gym-log"]), "{kaputt");
+  await page.locator("input[type=file]").setInputFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(good) });
+  await rescue.waitFor({ state: "detached" });
+  assert.equal(await page.evaluate(() => localStorage["gym-log:defekt"]), "{kaputt");
   // a longer history, to see a real curve
   await page.evaluate(() => {
     const s = JSON.parse(localStorage["gym-log"]);

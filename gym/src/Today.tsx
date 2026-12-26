@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Update } from "./App";
 import { NumberField } from "./NumberField";
-import { changeSet, currentDay, doneCount, finish, lastSets, openSets, samplePlan, setText, type Day, type Exercise, type State } from "./training";
+import { changeSet, currentDay, dayLabel, doneCount, finish, isForgotten, lastSets, openSets, samplePlan, setText, type Day, type Exercise, type State } from "./training";
 
-export function Today({ state, update, goToPlan }: { state: State; update: Update; goToPlan: () => void }) {
+export function Today({ state, saved, update, goToPlan }: { state: State; saved: boolean; update: Update; goToPlan: () => void }) {
   const [chosen, setChosen] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const title = useRef<HTMLHeadingElement>(null);
 
   if (!state.days.length) {
     return (
@@ -26,16 +27,23 @@ export function Today({ state, update, goToPlan }: { state: State; update: Updat
     setChosen(null);
     setMessage(count === 1 ? "Gespeichert: 1 Satz." : `Gespeichert: ${count} Sätze.`);
     window.scrollTo(0, 0);
+    title.current?.focus({ preventScroll: true });
   };
 
   return (
     <>
-      <div role="status">{message && <p className="notice">{message} Unten steht dein nächstes Training.</p>}</div>
-      <h1>{day.name}</h1>
+      <div role="status">{message && saved && <p className="notice">{message} Unten steht dein nächstes Training.</p>}</div>
+      <h1 ref={title} tabIndex={-1}>{dayLabel(day)}</h1>
+      {isForgotten(state.active, Date.now()) && (
+        <section aria-label="Offenes Training">
+          <p>Dieses Training vom {new Date(state.active!.date).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })} ist noch offen.</p>
+          <button className="primary" onClick={end}>Altes Training beenden</button>
+        </section>
+      )}
       {state.days.length > 1 && count === 0 && (
         <div className="chips" role="group" aria-label="Trainingstag wählen">
           {state.days.map((d) => (
-            <button key={d.id} aria-pressed={d.id === day.id} onClick={() => setChosen(d.id)}>{d.name}</button>
+            <button key={d.id} aria-pressed={d.id === day.id} onClick={() => setChosen(d.id)}>{dayLabel(d)}</button>
           ))}
         </div>
       )}
@@ -69,7 +77,8 @@ function ExerciseCard({ state, day, ex, update }: { state: State; day: Day; ex: 
               <div className="set-row">
                 <button className="target" aria-expanded={editing === i} aria-label={`Satz ${i + 1} ändern: ${setText(s, ex.bodyweight)}`}
                   onClick={() => setEditing(editing === i ? null : i)}>
-                  {setText(s, ex.bodyweight)}
+                  <strong>{setText(s, ex.bodyweight)}</strong>
+                  <span>ändern</span>
                 </button>
                 <button className="plate" aria-pressed={s.done} aria-label={`Satz ${i + 1} geschafft`}
                   onClick={() => { change({ done: !s.done }); setEditing(null); }}>

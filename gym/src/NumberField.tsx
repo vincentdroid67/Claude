@@ -1,26 +1,50 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { fmt, parseNumber } from "./training";
 
-interface Props { label: string; value: number; step: number; min?: number; whole?: boolean; onChange: (n: number) => void }
+interface Props { label: string; value: number; step: number; min?: number; max?: number; whole?: boolean; onChange: (n: number) => void }
 
-/** − number + ; the number can also be typed, with comma or point. */
-export function NumberField({ label, value, step, min = 0, whole, onChange }: Props) {
+/**
+ * − number + ; the number can also be typed, with comma or point.
+ * Typing counts only when the field is left, so a half-typed "1" of "100" is never saved.
+ */
+export function NumberField({ label, value, step, min = 0, max = 1000, whole, onChange }: Props) {
   const [draft, setDraft] = useState<string | null>(null);
-  const plain = fmt(value).replace(/\./g, "");
-  const set = (n: number) => onChange(Math.max(min, whole ? Math.round(n) : n));
-  const type = (text: string) => {
-    setDraft(text);
-    const n = parseNumber(text);
-    if (n !== null && n >= min) set(n);
+  const [wrong, setWrong] = useState(false);
+  const timer = useRef(0);
+
+  const read = (text: string | null) => {
+    const n = text === null ? null : parseNumber(text);
+    return n !== null && n >= min && n <= max && (!whole || Number.isInteger(n)) ? n : null;
   };
-  const press = (n: number) => { setDraft(null); set(n); };
+  const commit = () => {
+    if (draft === null) return;
+    const n = read(draft);
+    // The message moves the buttons below. Wait, or the tap that left this field would miss its button.
+    if (n === null) timer.current = window.setTimeout(() => setWrong(true), 400);
+    else onChange(n);
+    setDraft(null);
+  };
+  const hide = () => { clearTimeout(timer.current); setWrong(false); };
+  const press = (by: number) => {
+    const n = Math.round(((read(draft) ?? value) + by) * 100) / 100;
+    setDraft(null);
+    hide();
+    onChange(Math.min(max, Math.max(min, n)));
+  };
+
   return (
-    <div className="number" role="group" aria-label={label}>
-      <span className="number-label" aria-hidden="true">{label}</span>
-      <button aria-label={`${label} weniger`} disabled={value <= min} onClick={() => press(value - step)}>−</button>
-      <input aria-label={label} inputMode={whole ? "numeric" : "decimal"} value={draft ?? plain}
-        onFocus={(e) => e.target.select()} onChange={(e) => type(e.target.value)} onBlur={() => setDraft(null)} />
-      <button aria-label={`${label} mehr`} onClick={() => press(value + step)}>+</button>
+    <div role="group" aria-label={label}>
+      <div className="number">
+        <span className="number-label" aria-hidden="true">{label}</span>
+        <button aria-label={`${label} weniger`} disabled={value <= min} onClick={() => press(-step)}>−</button>
+        <input aria-label={label} inputMode={whole ? "numeric" : "decimal"} value={draft ?? fmt(value).replace(/\./g, "")}
+          onFocus={(e) => { hide(); e.target.select(); }}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+          onBlur={commit} />
+        <button aria-label={`${label} mehr`} disabled={value >= max} onClick={() => press(step)}>+</button>
+      </div>
+      {wrong && <p className="wrong" role="alert">Nicht geändert. Bitte eine Zahl von {fmt(min)} bis {fmt(max)}.</p>}
     </div>
   );
 }
