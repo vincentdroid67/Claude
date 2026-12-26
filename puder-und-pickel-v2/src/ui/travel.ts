@@ -1,22 +1,15 @@
 // On the road: a postcard for each place, the signpost above the newspaper, and the salon on wheels that drives past.
 
-import { AWAY, placeById, type AwayId, type Place, type PlaceId } from '../data/places';
+import { AWAY, placeById, type Place, type PlaceId } from '../data/places';
 import { isOpen } from '../game/places';
 import type { SaveData } from '../game/save';
 import { viewOn } from '../game/season';
 import { tr } from '../i18n';
-import { Surf, drawShore } from '../render/beach';
+import { SCENES } from '../render/scenes';
 import { STREET_END, drawStreet } from '../render/window';
 import { sfxDrive } from '../audio';
 import { button, h, reducedMotion, wait } from './dom';
 import { starSign } from './stars';
-
-const VIEWS: Record<AwayId, (ctx: CanvasRenderingContext2D, w: number, h: number) => void> = {
-  strand: (ctx, w, h) => {
-    drawShore(ctx, w, h);
-    new Surf(w, h, false).draw(ctx);
-  },
-};
 
 /** What a place looks like, as a photo. At home: the street in front of the salon. */
 export function placePicture(id: PlaceId, w = 420, h = 250): string {
@@ -25,7 +18,7 @@ export function placePicture(id: PlaceId, w = 420, h = 250): string {
   c.height = h;
   const ctx = c.getContext('2d')!;
   if (id === 'salon') drawStreet(ctx, w, h / STREET_END, viewOn(new Date()));
-  else VIEWS[id](ctx, w, h);
+  else SCENES[id].postcard(ctx, w, h);
   return c.toDataURL('image/jpeg', 0.85);
 }
 

@@ -23,12 +23,24 @@ const snap = (): void => {
   sfx.sfxCrumble();
   sfx.sfxOuch();
 };
+const hatched = (): void => {
+  sfx.sfxSquash();
+  sfx.sfxSkitter();
+  sfx.sfxOuch();
+};
 const SOUND: Record<CoverId, Sounds> = {
   sonnenbrand: { grab: sfx.sfxPeel, slip: sfx.sfxPeel, rip: torn, out: sfx.sfxRip, pop: () => sfx.sfxSplat(0.5), work: sfx.sfxCream },
   stacheln: { grab: sfx.sfxClick, slip: sfx.sfxSlime, rip: snap, out: () => sfx.sfxPluck(), work: sfx.sfxFizz },
   seepocken: { slip: sfx.sfxScrape, crack: sfx.sfxCrumble, out: () => sfx.sfxPop(false), pop: sfx.sfxSquash, work: sfx.sfxFizz },
   qualle: { grab: sfx.sfxSlime, slip: sfx.sfxSuck, rip: torn, out: sfx.sfxCork, work: sfx.sfxFizz },
+  mumie: { grab: sfx.sfxPeel, slip: sfx.sfxPeel, rip: sfx.sfxRip, out: sfx.sfxRip, pop: sfx.sfxSkitter, work: sfx.sfxBrush, sneeze: sfx.sfxSneeze },
+  spinnen: { grab: sfx.sfxSkitter, slip: sfx.sfxSlime, rip: hatched, out: sfx.sfxCork, work: sfx.sfxWind },
+  warzen: { slip: sfx.sfxKnock, rip: sfx.sfxOuch, out: sfx.sfxShatter, pop: sfx.sfxFrozen, work: sfx.sfxFrost },
+  schleim: { grab: sfx.sfxSlime, slip: sfx.sfxSuck, rip: () => sfx.sfxSplat(0.8), out: sfx.sfxCork, work: sfx.sfxSlurp },
 };
+
+/** What runs as long as you hold it on her face. */
+const HELD: Partial<Record<CoverTool, () => void>> = { essig: sfx.sfxSpray, eis: sfx.sfxSpray, sauger: sfx.sfxVacuum };
 
 const BUZZ: Partial<Record<CoverEvent, () => void>> = {
   grab: () => buzz(12),
@@ -38,6 +50,7 @@ const BUZZ: Partial<Record<CoverEvent, () => void>> = {
   pop: () => buzz([15, 20, 30]),
   crack: () => buzz(35),
   work: () => buzz(6, 110),
+  sneeze: () => buzz([20, 40, 80]),
 };
 
 export class CoverDoctor {
@@ -189,12 +202,16 @@ export class CoverDoctor {
         break;
       case 'pop':
         if (this.quietFor <= 0) this.say(talk.pop, 1.8);
+        chair.changed(); // a frozen wart counts
         break;
       case 'crack':
         if (this.quietFor <= 0) this.say(talk.rip, 1.8);
         break;
       case 'out':
         this.pieceOff();
+        break;
+      case 'sneeze':
+        chair.stage.react({ eyes: 'squeeze', browLift: 0 }, 0.8);
         break;
       case 'next':
         this.next();
@@ -233,7 +250,9 @@ export class CoverDoctor {
   }
 
   private progress(): void {
-    const text = tr(this.talk.progress, { n: Math.min(100, Math.floor(this.cover.treated * 10) * 10) });
+    const { progress } = this.talk;
+    if (!progress) return;
+    const text = tr(progress, { n: Math.min(100, Math.floor(this.cover.treated * 10) * 10) });
     if (text === this.told) return;
     this.told = text;
     this.chair.hint(text);
@@ -253,10 +272,10 @@ export class CoverDoctor {
 
   tick(dt: number): void {
     this.quietFor -= dt;
-    // the bottle sprays as long as you hold it
-    if (this.at && this.tool === 'essig') {
-      sfx.sfxSpray();
-      this.on(this.cover.move('essig', ...this.at));
+    const { tool } = this;
+    if (this.at && tool !== 'cloth' && HELD[tool]) {
+      HELD[tool]();
+      this.on(this.cover.move(tool, ...this.at));
     }
     for (const event of this.cover.update(dt)) this.on(event);
     if (this.homeIn <= 0) return;

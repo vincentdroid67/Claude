@@ -206,6 +206,7 @@ export function checkReq(req: Req, a: Analysis): ReqResult {
 
 /** Nobody would call these a colour. */
 const PALE = ['nude', 'braun', 'dunkel', 'schwarz', 'silber'];
+const DARK = ['dunkel', 'schwarz', 'beere', 'lila', 'braun'];
 const share = (list: boolean[]): number => list.filter(Boolean).length / list.length;
 
 /** What the judges at a contest look for: nothing of it 0 .. 1 all of it. */
@@ -221,6 +222,9 @@ const TASTES: Record<JudgeId, (a: Analysis) => number> = {
     const pairs = [a.eyes.coverage, a.liner.band, a.mascara, a.cheeks.coverage, a.brows].filter((p) => Math.max(...p) > 0.1);
     return pairs.reduce((sum, p) => sum + clamp01(min2(p) / Math.max(...p) / 0.8), 0) / Math.max(2, pairs.length);
   },
+  gudrun: (a) => checkReq({ kind: 'contour' }, a).score,
+  dora: (a) => share([a.lips, { ...a.eyes, coverage: min2(a.eyes.coverage) }].map(({ coverage, family }) => coverage > 0.2 && !!family && DARK.includes(family))),
+  berta: (a) => checkReq({ kind: 'brows' }, a).score,
 };
 
 export interface Verdict {

@@ -4,7 +4,7 @@ import type { AwayId } from './places';
 import type { CoverTool } from '../render/covers/cover';
 import type { Text } from '../i18n';
 
-export type CoverId = 'sonnenbrand' | 'stacheln' | 'seepocken' | 'qualle';
+export type CoverId = 'sonnenbrand' | 'stacheln' | 'seepocken' | 'qualle' | 'mumie' | 'spinnen' | 'warzen' | 'schleim';
 
 export interface CoverInfo {
   id: CoverId;
@@ -26,6 +26,10 @@ export const COVERS: readonly CoverInfo[] = [
   { id: 'stacheln', place: 'strand', stars: 0, wish: 'Seeigel-Stacheln raus', trouble: 'Seeigel-Stacheln im Gesicht', first: 'die Stacheln', pay: 14 },
   { id: 'seepocken', place: 'strand', stars: 1, wish: 'Seepocken abkratzen', trouble: 'Muscheln, die im Gesicht wachsen', first: 'die Seepocken', pay: 16 },
   { id: 'qualle', place: 'strand', stars: 2, wish: 'Qualle runter vom Gesicht', trouble: 'eine Qualle im Gesicht', first: 'die Qualle', pay: 18 },
+  { id: 'mumie', place: 'schloss', stars: 0, wish: 'Mumie auswickeln', trouble: 'alten Stoff um den Kopf', first: 'das Auswickeln', pay: 16 },
+  { id: 'spinnen', place: 'schloss', stars: 0, wish: 'Spinnen raus aus dem Gesicht', trouble: 'Spinnen-Eier im Gesicht', first: 'die Spinnen', pay: 16 },
+  { id: 'warzen', place: 'schloss', stars: 1, wish: 'Hexen-Warzen weg', trouble: 'dicke Hexen-Warzen', first: 'die Warzen', pay: 18 },
+  { id: 'schleim', place: 'schloss', stars: 2, wish: 'Geister-Schleim weg', trouble: 'Geister-Schleim im Gesicht', first: 'der Schleim', pay: 20 },
 ];
 
 export const coverById = (id: CoverId): CoverInfo => COVERS.find((c) => c.id === id)!;
@@ -48,8 +52,8 @@ export interface CoverTalk {
   tools: Partial<Record<CoverTool, ToolTalk>>;
   /** the second tool in your hand while there is still something for the first one */
   early: Text;
-  /** what the second tool has done so far. {n}: percent */
-  progress: Text;
+  /** how far the tool is that works as long as you hold or rub it. {n}: percent */
+  progress?: Text;
   begin: readonly Text[];
   out: readonly Text[];
   /** too fast, in the wrong direction, or it cracks */
@@ -116,5 +120,58 @@ export const COVER_TALK: Record<CoverId, CoverTalk> = {
     rip: ['AUA! Das brennt!'],
     shown: ['Tschüss, du Wackelpudding!', 'Sie hat mich GEKÜSST!'],
     done: ['Endlich brennt nichts mehr!', 'Nie wieder ein Hut, der lebt!'],
+  },
+  mumie: {
+    tools: {
+      finger: { name: 'Abwickeln', hint: 'Zieh den Stoff hin und her.', todo: 'Noch {n} {n|Runde|Runden} Stoff.', halt: 'Halt! Ich bin noch halb Mumie!' },
+      pinsel: { name: 'Pinsel', hint: 'Pinsel den alten Staub weg.', todo: 'Jetzt noch den Staub wegpinseln.', halt: 'Und der Staub? Ich muss gleich niesen!' },
+    },
+    early: 'Erst den Stoff ab. Dann der Pinsel.',
+    progress: 'Abgestaubt: {n} %',
+    begin: ['Ich habe nur kurz geschlafen. 300 Jahre.', 'Ist da jemand? Ich sehe nur Stoff!', 'Zieh nicht so wild! Das ist alles alt.'],
+    out: ['Oh! Licht!', 'Das kitzelt in der Nase!', 'Huiii! Mir wird schwindlig!', 'Weiter! Ich kriege wieder Luft!'],
+    rip: ['Ratsch! Das war mein bester Stoff!', 'Langsam! Der ist älter als du!'],
+    pop: ['IIIH! Was krabbelt da?!', 'Der Käfer hat bei mir gewohnt!'],
+    shown: ['Mein Gesicht! Auf einem Knäuel!', 'Das kommt ins Museum!'],
+    done: ['Ahh! Frische Luft!', 'Ich fühle mich wieder jung. Wie tausend!'],
+  },
+  spinnen: {
+    tools: {
+      stab: { name: 'Stab', hint: 'Wickel das Netz im Kreis auf.', todo: 'Noch {n} {n|Netz|Netze}.', halt: 'Halt! Ich hänge noch im Netz!' },
+      zange: { name: 'Pinzette', hint: 'Zieh die Eier ganz langsam raus.', todo: 'Noch {n} {n|Spinnen-Ei|Spinnen-Eier}.', halt: 'Und die Eier? Da schlüpft gleich was!' },
+    },
+    early: 'Erst die Netze aufwickeln. Dann die Eier.',
+    begin: ['Ich habe nur kurz den Keller aufgeräumt.', 'Nicht bewegen! Sonst wachen sie auf.', 'Da krabbelt was. Sag, dass das nicht stimmt!'],
+    out: ['Iiih! Weg damit! Weit weg!', 'Das klebt wie Zuckerwatte!', 'Uaah! Das kitzelt!', 'Wie viele sind das denn noch?!'],
+    rip: ['Es ist GEPLATZT! Sie laufen los!', 'AAAH! Überall Baby-Spinnen!'],
+    shown: ['Zuckerwatte! … Nein. Doch nicht.', 'Oh! Die Mama sitzt oben drauf!'],
+    done: ['Keiner krabbelt mehr. Danke!', 'Ich gehe nie wieder in den Keller!'],
+  },
+  warzen: {
+    tools: {
+      eis: { name: 'Eis-Spray', hint: 'Sprüh, bis die Warzen blau sind.', todo: 'Noch {n} {n|Warze|Warzen} einfrieren.', halt: 'Halt! So küsst mich kein Frosch!' },
+      hammer: { name: 'Hammer', hint: 'Klopf auf die blauen Warzen.', todo: 'Noch {n} {n|Warze|Warzen} zerklopfen.', halt: 'Und die Warzen? Die frieren auf mir!' },
+    },
+    early: 'Erst alle Warzen einfrieren. Dann klopfen.',
+    progress: 'Gefroren: {n} %',
+    begin: ['Ich habe einen Frosch geküsst. Den falschen.', 'Eine Hexe war sauer auf mich.', 'Eine davon schaut mich immer an!'],
+    out: ['Klirr! Eine weniger!', 'Wie ein Eiswürfel!', 'Die hatte sogar Haare!', 'Weiter! Das macht Spaß!'],
+    rip: ['AUA! Das war ICH, keine Warze!', 'Autsch! Daneben!'],
+    pop: ['Brrr! Das ist KALT!', 'Meine Nase friert ein!'],
+    shown: ['Die größte! In Eis! Wie schön!', 'Sie guckt mich IMMER noch an!'],
+    done: ['Glatt wie ein Ei!', 'Jetzt küsst mich sogar der Prinz!'],
+  },
+  schleim: {
+    tools: {
+      sauger: { name: 'Sauger', hint: 'Halt den Sauger in den Schleim.', todo: 'Saug den ganzen Schleim ab.', halt: 'Halt! Der Schleim wohnt noch auf mir!' },
+      finger: { name: 'Rausziehen', hint: 'Zieh langsam raus, was noch klebt.', todo: 'Da {n|klebt|kleben} noch {n} {n|Ding|Dinge}.', halt: 'Und der Rest? Da klebt noch was!' },
+    },
+    early: 'Erst den Schleim absaugen. Dann rausziehen.',
+    progress: 'Abgesaugt: {n} %',
+    begin: ['Ein Geist hat mich angeniest. Volle Ladung!', 'Er war nett. Aber er hatte Schnupfen.', 'Hilfe! Der Schleim singt!'],
+    out: ['Plopp! Was war DAS?!', 'Wie kommt das in mein Gesicht?!', 'Das suche ich seit Tagen!', 'Iiih! Es zieht Fäden!'],
+    rip: ['Klatsch! Voll ins Gesicht!', 'Flutsch! Wieder drin!'],
+    shown: ['Oh! Da schwimmt ja ein Geist!', 'Er winkt! Tschüss, kleiner Geist!'],
+    done: ['Nichts klebt mehr! Ich bin frei!', 'Gesundheit, lieber Geist!'],
   },
 };

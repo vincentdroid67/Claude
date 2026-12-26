@@ -544,6 +544,66 @@ export function sfxSuck(): void {
   tone(c, c.currentTime, 210 + Math.random() * 90, { peak: 0.36, attack: 0.004, decay: 0.07, to: 760 + Math.random() * 260 });
 }
 
+// ------------------------------------------------------------------ at the castle
+
+/** Threads around a stick: soft, and it sticks a little. */
+export function sfxWind(): void {
+  const c = often('wind', 95);
+  if (!c) return;
+  noiseBurst(c, c.currentTime, { type: 'bandpass', freq: 900 + Math.random() * 500, q: 1.1, peak: 0.15, attack: 0.03, decay: 0.09, sweepTo: 1700 });
+  noiseBurst(c, c.currentTime + 0.03, { type: 'highpass', freq: 4200, q: 1, peak: 0.05, attack: 0.001, decay: 0.02 });
+}
+
+/** Something wet freezes: it creaks, very high and thin. */
+export function sfxFrost(): void {
+  const c = often('frost', 90);
+  if (!c) return;
+  for (let i = 0; i < 2; i++) tone(c, c.currentTime + Math.random() * 0.08, 3200 + Math.random() * 3000, { type: 'triangle', peak: 0.028, attack: 0.001, decay: 0.025 });
+}
+
+/** Now it is ice: pling, like a small glass. */
+export function sfxFrozen(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  for (const [f, peak] of [[2093, 0.16], [3140, 0.09], [5274, 0.05]]) tone(c, t, f, { peak, attack: 0.002, decay: 0.42 });
+}
+
+/** The hammer hits ice, and it cracks. */
+export function sfxKnock(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  tone(c, t, 420, { peak: 0.4, attack: 0.002, decay: 0.06, to: 190 });
+  noiseBurst(c, t, { type: 'bandpass', freq: 2600, q: 1.2, peak: 0.4, attack: 0.001, decay: 0.05 });
+  for (let i = 0; i < 4; i++) noiseBurst(c, t + 0.05 + i * 0.022 + Math.random() * 0.012, { type: 'highpass', freq: 3600, q: 2, peak: 0.13, attack: 0.001, decay: 0.018 });
+}
+
+/** … and it is gone: a thousand splinters. */
+export function sfxShatter(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  noiseBurst(c, t, { type: 'highpass', freq: 2800, q: 0.7, peak: 0.55, attack: 0.001, decay: 0.16, sweepTo: 5600 });
+  tone(c, t, 300, { peak: 0.35, attack: 0.002, decay: 0.08, to: 120 });
+  for (let i = 0; i < 11; i++) tone(c, t + 0.03 + Math.random() * 0.4, 2200 + Math.random() * 3800, { type: 'triangle', peak: 0.07 * (1 - i / 14), attack: 0.001, decay: 0.09 });
+}
+
+/** The slime sucker: a small motor, as long as you hold it. */
+export function sfxVacuum(): void {
+  const c = often('vacuum', 90);
+  if (!c) return;
+  tone(c, c.currentTime, 148 + Math.random() * 8, { type: 'sawtooth', peak: 0.045, attack: 0.03, decay: 0.11 });
+  noiseBurst(c, c.currentTime, { type: 'bandpass', freq: 1200, q: 0.7, peak: 0.11, attack: 0.03, decay: 0.11 });
+}
+
+/** It has something in its mouth: schlürf. */
+export function sfxSlurp(): void {
+  const c = often('slurp', 110);
+  if (!c) return;
+  noiseBurst(c, c.currentTime, { type: 'bandpass', freq: 420 + Math.random() * 500, q: 5, peak: 0.42, attack: 0.02, decay: 0.12, sweepTo: 900 + Math.random() * 900 });
+}
+
 // ------------------------------------------------------------------ at the back
 
 /** A tattoo needle: it hums like an angry bee, as long as it is on the skin. */

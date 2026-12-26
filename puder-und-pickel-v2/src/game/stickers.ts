@@ -9,7 +9,7 @@ import type { SaveData } from './save';
 import type { Text } from '../i18n';
 
 /** the ones for the other places are drawn in away-glyphs.ts */
-export type AwayGlyph = 'postcard' | 'starfish' | 'peel' | 'urchin' | 'barnacle' | 'jellyfish' | 'mic' | 'ten' | 'cup';
+export type AwayGlyph = 'postcard' | 'starfish' | 'peel' | 'urchin' | 'barnacle' | 'jellyfish' | 'castle' | 'pumpkin' | 'mummy' | 'spider' | 'wart' | 'ghost' | 'mic' | 'ten' | 'cup';
 export type Glyph = AwayGlyph | 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book' | 'mask' | 'strip' | 'brow' | 'face' | 'rocket' | 'tooth' | 'leaf' | 'sieve' | 'maggot' | 'nose' | 'jar' | 'ear' | 'candle' | 'bug' | 'owl' | 'bat' | 'foot' | 'corn' | 'cheese' | 'plaster' | 'paper' | 'sofa' | 'pad' | 'back' | 'wax' | 'volcano' | 'needle';
 
 export interface Sticker {
@@ -101,9 +101,16 @@ export const STICKERS: Sticker[] = [
   { id: 'stacheln', name: 'Nadelkissen', hint: 'Zieh alle Stacheln aus einem Gesicht.', glyph: 'urchin', color: '#F3B7D3', has: (s) => s.totals.stacheln >= 1 },
   { id: 'seepocken', name: 'Klar Schiff!', hint: 'Kratz ein Gesicht frei von Muscheln.', glyph: 'barnacle', color: '#8CB4E8', has: (s) => s.totals.seepocken >= 1 },
   { id: 'qualle', name: 'Wackelpudding', hint: 'Befrei eine Kundin von ihrer Qualle.', glyph: 'jellyfish', color: '#A6E8C6', has: (s) => s.totals.qualle >= 1 },
+  { id: 'schloss', name: 'Mutprobe', hint: 'Hol deinen ersten Kuss im Spukschloss.', glyph: 'castle', color: '#B9AFC9', has: (s) => s.trips.schloss.kisses >= 1 },
+  { id: 'schloss-sterne', name: 'Drei Kürbisse', hint: 'Hol alle 3 Kürbisse im Spukschloss.', glyph: 'pumpkin', color: '#D9C6F0', has: (s) => s.trips.schloss.stars >= 3 },
+  { id: 'mumie', name: 'Frisch ausgepackt', hint: 'Wickel eine Mumie ganz aus.', glyph: 'mummy', color: '#A8D5E2', has: (s) => s.totals.mumie >= 1 },
+  { id: 'spinnen', name: 'Kammerjägerin', hint: 'Hol alle Spinnen-Eier aus einem Gesicht.', glyph: 'spider', color: '#F3B7D3', has: (s) => s.totals.spinnen >= 1 },
+  { id: 'warzen', name: 'Eiskalt erwischt', hint: 'Frier alle Warzen ein und zerklopf sie.', glyph: 'wart', color: '#BFE0E8', has: (s) => s.totals.warzen >= 1 },
+  { id: 'schleim', name: 'Gesundheit!', hint: 'Saug einer Kundin den Geister-Schleim ab.', glyph: 'ghost', color: '#8C9BD9', has: (s) => s.totals.schleim >= 1 },
   { id: 'wettkampf', name: 'Lampenfieber', hint: 'Mach bei einem Wettkampf mit.', glyph: 'mic', color: '#F2D27A', has: (s) => s.totals.contests >= 1 },
   { id: 'zehn', name: 'Zehn Punkte!', hint: 'Hol 10 Punkte von einer Richterin.', glyph: 'ten', color: '#F7A072', has: (s) => s.totals.tens >= 1 },
   { id: 'strand-pokal', name: 'Königin vom Strand', hint: 'Gewinn alle 3 Wettkämpfe am Strand.', glyph: 'cup', color: '#8FD3E0', has: (s) => s.trips.strand.won.length >= contestsAt('strand').length },
+  { id: 'schloss-pokal', name: 'Königin der Nacht', hint: 'Gewinn alle 3 Wettkämpfe im Spukschloss.', glyph: 'cup', color: '#C9A2E0', has: (s) => s.trips.schloss.won.length >= contestsAt('schloss').length },
   // the stories
   story('lena', 'Lenas Hochzeit', 'Erleb Lenas ganze Geschichte.', '#F6C1D0'),
   story('mai', 'Mais Abschluss', 'Erleb Mais ganze Geschichte.', '#A9CBFF'),
@@ -118,6 +125,9 @@ export const STICKERS: Sticker[] = [
   story('jule', 'Jule und der Dackel', 'Erleb Jules ganze Geschichte.', '#F6E27F'),
   story('karla', 'Karla sticht in See', 'Erleb Karlas ganze Geschichte.', '#8CB4E8'),
   story('ondina', 'Ondina taucht auf', 'Erleb Ondinas ganze Geschichte.', '#8FD8C8'),
+  story('nofi', 'Nofi wacht auf', 'Erleb Nofis ganze Geschichte.', '#F2D27A'),
+  story('hulda', 'Hulda hebt ab', 'Erleb Huldas ganze Geschichte.', '#D9C6F0'),
+  story('vlada', 'Vlada sieht sich', 'Erleb Vladas ganze Geschichte.', '#F3A8B4'),
 ];
 
 /** Stickers you have earned but not yet stuck in. */

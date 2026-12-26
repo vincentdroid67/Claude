@@ -5,7 +5,7 @@ import type { View } from '../render/window';
 import type { StarShape } from './star-shapes';
 import type { Text } from '../i18n';
 
-export type AwayId = 'strand';
+export type AwayId = 'strand' | 'schloss';
 export type PlaceId = 'salon' | AwayId;
 
 export interface Place {
@@ -61,6 +61,28 @@ export const AWAY: readonly Place[] = [
       { headline: 'Muscheln wachsen jetzt im Gesicht!', title: 'Neuer Ekel: Seepocken', text: 'Kapitänin Karla bringt sie mit. Und Jule rettet Leben.' },
       { headline: 'Quallen-Alarm am Strand!', title: 'Neuer Ekel: Quallen', text: 'Sie kleben im Gesicht. Und Ondina riecht nach Fisch.' },
       { headline: 'Der beste Salon am ganzen Meer!', title: 'Das große Finale', text: 'Gewinn den letzten Wettkampf. Dann geht die Reise weiter.' },
+    ],
+  },
+  {
+    id: 'schloss',
+    name: 'Spukschloss',
+    text: 'Mumien, Spinnen und Gäste ohne Puls.',
+    opens: { after: 'strand' },
+    need: 'Gewinn erst alle Wettkämpfe am Strand.',
+    headline: 'Spukschloss sucht mutigen Salon!',
+    news: 'Die Gäste sind sehr alt. Und sehr eklig.',
+    colors: ['#4B2F63', '#331D47', '#6A5582', '#3B2A52'],
+    table: 'tisch-schloss',
+    bill: 'Wettkampf im Schloss',
+    curtain: ['#5A2A7E', '#E9B44C'],
+    star: 'kuerbis',
+    starName: ['Kürbis', 'Kürbisse'],
+    meet: ['Im Spukschloss, ab Kürbis {n}.', 'Im Spukschloss, kommt bald.'],
+    night: 'halloween',
+    stars: [
+      { headline: 'Hexen-Warzen auf dem Vormarsch!', title: 'Neuer Ekel: Hexen-Warzen', text: 'Hexe Hulda bringt sie mit. Und eine Mumie zieht aus.' },
+      { headline: 'Gespenst niest die Gäste voll!', title: 'Neuer Ekel: Geister-Schleim', text: 'Er bewegt sich. Und da steckt noch was drin.' },
+      { headline: 'Sogar Tote wollen in diesen Salon!', title: 'Das letzte Finale', text: 'Gewinn auch hier alle Pokale. Dann bist du die Königin der Nacht.' },
     ],
   },
 ];

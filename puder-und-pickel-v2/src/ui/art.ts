@@ -14,9 +14,9 @@ const BRASS_D = '#8C6420';
 const BRASS_L = '#E2B85A';
 const CHERRY = '#B3123B';
 
-const shadow = (cx = 50, w = 30) => `<ellipse cx="${cx}" cy="93" rx="${w}" ry="4.2" fill="rgba(42,26,36,.2)"/>`;
+export const shadow = (cx = 50, w = 30): string => `<ellipse cx="${cx}" cy="93" rx="${w}" ry="4.2" fill="rgba(42,26,36,.2)"/>`;
 
-function wrap(body: string, label = ''): string {
+export function wrap(body: string, label = ''): string {
   return `<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">${body}</svg>${label}`;
 }
 
@@ -708,6 +708,8 @@ export function tableTop(id: string): { color: string; image: string; size: stri
       return { color: '#F2EEE9', image: marble(), size: '520px 420px' };
     case 'tisch-strand':
       return { color: '#E9DABD', image: driftwood(), size: '300px 300px' };
+    case 'tisch-schloss':
+      return { color: '#D8D2E2', image: flagstones(), size: '320px 320px' };
     default:
       return { color: '#E8C4B6', image: terrazzo(5), size: '260px 260px' };
   }
@@ -761,6 +763,35 @@ function driftwood(): string {
   const shell = (x: number, y: number, s: number, turn: number, color: string) =>
     `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${s})"><path d="M-2.5 6C-9 2-10-6 0-9 10-6 9 2 2.500 6z" fill="${color}" stroke="#A9785F" stroke-width="1"/><path d="M0 5V-8M-1.500 5L-6-4M1.500 5L6-4" stroke="#A9785F" stroke-width=".8" fill="none" opacity=".7"/></g>`;
   body += shell(22, 77, 0.9, -20, '#F3C2AE') + shell(271, 226, 0.8, 35, '#E3D2EE');
+  return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${body}</svg>`);
+}
+
+/** Old stones from the castle: cracks, moss in the gaps, and drops of red wax. */
+function flagstones(): string {
+  const size = 320;
+  let seed = 87;
+  const r = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  const n = (v: number) => v.toFixed(1);
+  // the gaps are pale: text lies on them
+  let body = `<rect width="${size}" height="${size}" fill="#C3BBD1"/>`;
+  const rows = [[0, 104, [0, 118, 214]], [104, 112, [62, 176, 268]], [216, 104, [30, 132, 238]]] as const;
+  rows.forEach(([y, high, cuts], j) =>
+    cuts.forEach((x, i) => {
+      const wide = (cuts[i + 1] ?? cuts[0] + size) - x;
+      // a stone that leaves the picture on the right comes in again on the left
+      for (const dx of x + wide > size ? [0, -size] : [0]) {
+        body += `<rect x="${x + dx + 2}" y="${y + 2}" width="${wide - 4}" height="${high - 4}" rx="7" fill="${['#D8D2E2', '#DED9E7', '#D2CBDD', '#DAD4E0'][(i + j * 2) % 4]}"/>`;
+        body += `<path d="M${x + dx + 8} ${y + 3.5}H${x + dx + wide - 9}" stroke="#fff" stroke-width="1.600" opacity=".6"/><path d="M${x + dx + 8} ${y + high - 3.5}H${x + dx + wide - 9}" stroke="#8F86A2" stroke-width="1.400" opacity=".25"/>`;
+      }
+    }),
+  );
+  for (let i = 0; i < 90; i++) body += `<circle cx="${n(r() * size)}" cy="${n(r() * size)}" r="${n(0.6 + r() * 1.1)}" fill="${r() < 0.5 ? '#B9B0C8' : '#EFEBF4'}" opacity=".8"/>`;
+  for (const [x, y] of [[84, 26], [196, 142], [292, 240], [60, 262]]) body += `<path d="M${x} ${y}l9 13-5 10 11 15M${x + 9} ${y + 13}l11 3 6 9" stroke="#8C829E" stroke-width="1.100" fill="none" opacity=".38" stroke-linejoin="round"/>`;
+  for (const [x, y] of [[118, 104], [176, 110], [62, 214], [238, 217], [214, 101], [132, 219]]) for (let i = 0; i < 7; i++) body += `<circle cx="${n(x + (r() - 0.5) * 22)}" cy="${n(y + (r() - 0.5) * 5)}" r="${n(1.2 + r() * 1.7)}" fill="${r() < 0.5 ? '#8DA46E' : '#A9BC87'}" opacity=".75"/>`;
+  for (const [x, y, k] of [[256, 62, 1], [24, 160, 0.7], [152, 286, 0.85]]) body += `<ellipse cx="${x}" cy="${y}" rx="${n(6.5 * k)}" ry="${n(5 * k)}" fill="#B8455C" opacity=".45"/><ellipse cx="${n(x + 9 * k)}" cy="${n(y + 4 * k)}" rx="${n(2.6 * k)}" ry="${n(2 * k)}" fill="#B8455C" opacity=".45"/><ellipse cx="${n(x - 2 * k)}" cy="${n(y - 1.6 * k)}" rx="${n(2.4 * k)}" ry="${n(1.2 * k)}" fill="#F3C3CC" opacity=".9"/>`;
   return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${body}</svg>`);
 }
 

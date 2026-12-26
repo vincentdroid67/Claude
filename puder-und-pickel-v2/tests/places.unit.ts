@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { PRODUCTS, STARTER_PRODUCTS } from '../src/data/catalog';
+import { contestsAt } from '../src/data/contests';
 import { COVERS, COVER_TALK, coverById, type CoverId } from '../src/data/covers';
 import { OCCASIONS } from '../src/data/occasions';
 import { AWAY, type AwayId } from '../src/data/places';
@@ -12,7 +13,7 @@ import { customersToday, planned } from '../src/game/day';
 import { EMPTY_ANALYSIS, checkReq, evaluate } from '../src/game/evaluate';
 import { missingFor, reqLabel } from '../src/game/orders';
 import { QUESTS, makeQuests, questDef } from '../src/game/quests';
-import { celebrate, countKisses, dawn, freshPlace, homeKisses, isOpen, kissesHere, starsHere, travel } from '../src/game/places';
+import { celebrate, countKisses, dawn, freshPlace, homeKisses, isOpen, kissesHere, readAbout, starsHere, travel } from '../src/game/places';
 import { GAP, afterVisit, newRegularState, planDay, regularCustomer, whenSheComes } from '../src/game/regulars';
 import { defaultSave, normalize, type RegularState, type SaveData } from '../src/game/save';
 import { PLACE_KISSES, STAR_KISSES, starFill, starsFor } from '../src/game/stars';
@@ -110,6 +111,27 @@ describe('travelling', () => {
   it('in the evening the next day begins', () => {
     const save = saveWith({ stars: 2, day: 9, today: [{ id: 'a', name: 'A', kisses: 3, earned: 30 }], night: 'sommer' });
     expect(dawn(save)).toEqual({ ...save, day: 10, today: [], night: null, dayOwned: save.owned, dayStars: 2 });
+  });
+});
+
+describe('the haunted castle', () => {
+  const beaten = (won: string[]): SaveData => {
+    const save = saveWith({ stars: 3 }, 200, { strand: 95 });
+    return { ...save, trips: { ...save.trips, strand: { ...save.trips.strand, stars: 3, won } } } as SaveData;
+  };
+
+  it('opens when every contest at the beach is won, and not before', () => {
+    const all = contestsAt('strand').map((c) => c.id);
+    expect(isOpen(beaten(all.slice(0, 2)), 'schloss')).toBe(false);
+    expect(isOpen(beaten(all), 'schloss')).toBe(true);
+    // ten stars at home do not help
+    expect(isOpen(saveWith({ stars: 5 }), 'schloss')).toBe(false);
+  });
+
+  it('is in the newspaper after the beach', () => {
+    const save = readAbout(beaten(contestsAt('strand').map((c) => c.id)), 'strand');
+    expect(freshPlace(save)?.id).toBe('schloss');
+    expect(freshPlace(readAbout(save, 'schloss'))).toBeUndefined();
   });
 });
 

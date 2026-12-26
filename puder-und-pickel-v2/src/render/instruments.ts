@@ -1,4 +1,4 @@
-// What you hold in your hand at the mouth, at the ear, at the back, at the foot and at the beach. The tip is where the finger is, the handle points down to the hand.
+// What you hold in your hand at the mouth, at the ear, at the back, at the foot and at other places. The tip is where the finger is, the handle points down to the hand.
 
 import { ellipse, type Pt } from './geom';
 import type { Step } from './dental';
@@ -6,6 +6,7 @@ import type { EarStep } from './ear';
 import type { FeetStep } from './foot';
 import type { CoverTool } from './covers/cover';
 import { waxColor } from './wax';
+import { CASTLE_TOOLS, drawCastleTool, type CastleTool } from './castle-tools';
 import { mix } from '../game/color';
 
 /** at the back only the needle is one of them */
@@ -24,7 +25,9 @@ const BOX = { x: -17, y: -17, w: 60, h: 78 };
 /** the one in your hand is painted once, with its soft shadow */
 let ready: { key: string; canvas: HTMLCanvasElement } | null = null;
 
-/** s: css pixels per face unit, t: seconds, for what moves by itself. dirty: 0 .. 1, only for the cotton swab. color: of the nail polish */
+const ofTheCastle = (tool: Instrument): tool is CastleTool => CASTLE_TOOLS.some((t) => t === tool);
+
+/** s: css pixels per face unit, t: seconds, for what moves by itself. dirty: 0 .. 1, how much is on it or in it. color: of the nail polish */
 export function drawInstrument(ctx: CanvasRenderingContext2D, tool: Instrument, x: number, y: number, s: number, t: number, dirty = 0, color = '#B3123B'): void {
   if (tool === 'wasser') return;
   if (tool === 'licht') {
@@ -40,8 +43,8 @@ export function drawInstrument(ctx: CanvasRenderingContext2D, tool: Instrument, 
     ctx.restore();
   }
   const scale = s * ctx.getTransform().a;
-  const brown = Math.round(dirty * 5) / 5;
-  const key = `${tool} ${scale} ${brown} ${color}`;
+  const amount = Math.round(dirty * 20) / 20;
+  const key = `${tool} ${scale} ${amount} ${color}`;
   if (ready?.key !== key) {
     const canvas = document.createElement('canvas');
     canvas.width = Math.ceil(BOX.w * scale);
@@ -49,10 +52,10 @@ export function drawInstrument(ctx: CanvasRenderingContext2D, tool: Instrument, 
     const c = canvas.getContext('2d')!;
     c.scale(scale, scale);
     c.translate(-BOX.x, -BOX.y);
-    paint(c, tool, brown, color);
+    paint(c, tool, amount, color);
     ready = { key, canvas };
   }
-  const shake = tool === 'buerste' || tool === 'nadel' ? Math.sin(t * 46) * 0.35 * s : 0;
+  const shake = tool === 'buerste' || tool === 'nadel' || tool === 'sauger' ? Math.sin(t * 46) * 0.35 * s : 0;
   ctx.drawImage(ready.canvas, x + BOX.x * s + shake, y + BOX.y * s, BOX.w * s, BOX.h * s);
 }
 
@@ -63,6 +66,7 @@ function paint(ctx: CanvasRenderingContext2D, tool: Instrument, dirty: number, c
   ctx.shadowBlur = 7;
   ctx.shadowOffsetY = 3;
   ctx.lineJoin = 'round';
+  if (ofTheCastle(tool)) return drawCastleTool(ctx, tool, dirty);
   const shape = (pts: Pt[], fill: string | CanvasGradient) => {
     ctx.fillStyle = fill;
     ctx.beginPath();

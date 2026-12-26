@@ -6,7 +6,7 @@ import type { AwayId, PlaceId } from './places';
 import type { Regular } from './regulars';
 import type { Text } from '../i18n';
 
-export type JudgeId = 'hanna' | 'lola' | 'gitti' | 'bella' | 'agathe' | 'zoe';
+export type JudgeId = 'hanna' | 'lola' | 'gitti' | 'bella' | 'agathe' | 'zoe' | 'gudrun' | 'dora' | 'berta';
 
 export interface Judge {
   id: JudgeId;
@@ -75,11 +75,38 @@ export const JUDGES: readonly Judge[] = [
     look: { tone: 7, hair: 'zoepfe', hairColor: '#1E1714', brow: 'gerade', browColor: '#1E1714', top: '#3E6FB5', neckline: 'rund', earrings: 'stecker', eyeColor: '#3A2414' },
     says: ['Links wie rechts. Ich bin verliebt!', 'Fast gleich. Fast!', 'Zwei halbe Gesichter. Und keins passt.'],
   },
+  {
+    id: 'gudrun',
+    name: 'Gruft-Gudrun',
+    likes: 'Gudrun: hohle Wangen',
+    seed: 9077,
+    age: 71,
+    look: { tone: 0, hair: 'dutt', hairColor: '#8E8894', brow: 'bogen', browColor: '#3A3038', top: '#2B2230', neckline: 'rollkragen', earrings: 'tropfen', eyeColor: '#6F838F' },
+    says: ['So hohl! Wie meine Gruft. Wunderschön!', 'Ein bisschen Schatten. Ich will mehr Gruft!', 'So runde Wangen? Das ist mir zu lebendig.'],
+  },
+  {
+    id: 'dora',
+    name: 'Düster-Dora',
+    likes: 'Dora: dunkle Farben',
+    seed: 9088,
+    age: 27,
+    look: { tone: 1, hair: 'bob', hairColor: '#1A141C', brow: 'eckig', browColor: '#1A141C', top: '#1E1A22', neckline: 'v', earrings: 'stecker', eyeColor: '#4C7246', band: 'fledermaus' },
+    says: ['So dunkel wie mein Zimmer. Danke!', 'Das geht noch dunkler. Viel dunkler.', 'So fröhliche Farben? Mir wird schlecht.'],
+  },
+  {
+    id: 'berta',
+    name: 'Brauen-Berta',
+    likes: 'Berta: starke Brauen',
+    seed: 9099,
+    age: 58,
+    look: { tone: 3, hair: 'kurz', hairColor: '#6E4A33', brow: 'buschig', browColor: '#2A1A14', top: '#7A2E4A', neckline: 'rund', earrings: 'creolen', eyeColor: '#5B3A21' },
+    says: ['Diese Brauen! Damit kann man fegen!', 'Nette Brauen. Da geht noch mehr Busch.', 'Hat sie Brauen? Ich suche noch.'],
+  },
 ];
 
 export const judgeById = (id: JudgeId): Judge => JUDGES.find((j) => j.id === id)!;
 
-export type ContestId = 'sonnenuntergang' | 'piratenbraut' | 'meerjungfrau';
+export type ContestId = 'sonnenuntergang' | 'piratenbraut' | 'meerjungfrau' | 'zombiebraut' | 'vampirgraefin' | 'nachtkoenigin';
 
 export interface Contest {
   id: ContestId;
@@ -96,14 +123,14 @@ export interface Contest {
   band?: BandId;
 }
 
-export type RivalId = 'sandfloh' | 'haarhai';
+export type RivalId = 'sandfloh' | 'haarhai' | 'sarg' | 'gruft';
 
 interface Rival {
   id: RivalId;
   points: number;
 }
 
-export const RIVALS: Record<RivalId, Text> = { sandfloh: 'Salon Sandfloh', haarhai: 'Haar-Hai' };
+export const RIVALS: Record<RivalId, Text> = { sandfloh: 'Salon Sandfloh', haarhai: 'Haar-Hai', sarg: 'Salon Sarg', gruft: 'Gruft & Glanz' };
 
 /** In this order: one for each star at the place. */
 export const CONTESTS: readonly Contest[] = [
@@ -145,6 +172,45 @@ export const CONTESTS: readonly Contest[] = [
       { id: 'sandfloh', points: 19 },
     ],
     band: 'muscheln',
+  },
+  {
+    id: 'zombiebraut',
+    place: 'schloss',
+    title: 'Zombie-Braut',
+    wish: 'Heute heirate ich. Ich bin leider schon tot. Mach was draus!',
+    reqs: [{ kind: 'clean' }, { kind: 'eyes', family: 'dunkel' }, { kind: 'contour' }, { kind: 'lips', family: 'beere' }],
+    judges: ['gudrun', 'dora', 'agathe'],
+    rivals: [
+      { id: 'sarg', points: 22 },
+      { id: 'gruft', points: 17 },
+    ],
+    band: 'schleier',
+  },
+  {
+    id: 'vampirgraefin',
+    place: 'schloss',
+    title: 'Vampir-Gräfin',
+    wish: 'Ich schlafe im Sarg. Aber nur in Seide. Mach mich edel!',
+    reqs: [{ kind: 'clean' }, { kind: 'lips', family: 'rot' }, { kind: 'eyes', family: 'lila' }, { kind: 'liner', wing: true }],
+    judges: ['lola', 'berta', 'zoe'],
+    rivals: [
+      { id: 'gruft', points: 24 },
+      { id: 'sarg', points: 19 },
+    ],
+    band: 'fledermaus',
+  },
+  {
+    id: 'nachtkoenigin',
+    place: 'schloss',
+    title: 'Königin der Nacht',
+    wish: 'Das letzte Finale! Heute will ich schöner sein als der Mond.',
+    reqs: [{ kind: 'clean' }, { kind: 'eyes', family: 'silber' }, { kind: 'lips', family: 'schwarz' }, { kind: 'glitter' }],
+    judges: ['gitti', 'gudrun', 'berta'],
+    rivals: [
+      { id: 'sarg', points: 26 },
+      { id: 'gruft', points: 22 },
+    ],
+    band: 'krone',
   },
 ];
 

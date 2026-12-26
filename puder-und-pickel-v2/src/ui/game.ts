@@ -61,6 +61,7 @@ import { EarDoctor, EAR_TOOL_NAMES } from './ear-doctor';
 import { BackDoctor, BACK_TOOL_NAMES } from './back-doctor';
 import { FootDoctor, FEET_TOOL_NAMES, POLISH } from './foot-doctor';
 import { CoverDoctor } from './cover-doctor';
+import { coverArt } from './cover-icons';
 import { fillSign, starNews, starPaper, starSheet, starSign, starsTitle } from './stars';
 import { drive, placePicture, signpost, travelSheet } from './travel';
 import { newsCard, newspaper } from './paper';
@@ -150,8 +151,6 @@ const EAR_ART: Record<EarStep, string> = { haken: ICONS.earHook, staebchen: ICON
 const BACK_ART: Record<BackStep, string> = { wachs: ICONS.wax, druecken: ICONS.finger, tuch: ICONS.tissue, nadel: ICONS.needle };
 
 const FEET_ART: Record<FeetStep, string> = { raspel: ICONS.grater, korken: ICONS.corkscrew, spatel: ICONS.spatula, lack: ICONS.polish };
-
-const COVER_ART: Record<CoverTool, string> = { finger: ICONS.peel, zange: ICONS.tweezers, spachtel: ICONS.scraper, gel: ICONS.aloe, essig: ICONS.vinegar };
 
 const TO_STATION: Record<Station, Text> = { teeth: 'Weiter zu den Zähnen', ear: 'Weiter zum Ohr', back: 'Weiter zum Rücken', feet: 'Weiter zu den Füßen' };
 
@@ -322,6 +321,8 @@ export class Game {
   private resultHearts: number | null = null;
   /** points Petra has lost with this customer */
   private petraLost = 0;
+  /** this contest has just brought a new cup */
+  private newCup = false;
   /** clean pops in a row, across customers */
   private streak = 0;
   /** news after a customer: tasks done, presents, stickers */
@@ -469,6 +470,7 @@ export class Game {
       show: this.contest && away ? { curtain: away.curtain, star: away.star } : undefined,
       cups: away ? [] : cupsOf(this.save),
     });
+    this.app.dataset.place = this.save.place;
     this.app.classList.toggle('gold', d.items.includes('goldspiegel'));
     this.portraits.clear();
     // the notes on the mirror show the new wall too
@@ -1708,9 +1710,10 @@ export class Game {
   private renderCoverTable(): void {
     // the order comes back when there is something to tick off
     this.noteBox.classList.toggle('away', !this.coverDoctor!.done);
-    const { tools } = COVER_TALK[this.cur!.cover!];
-    const names = Object.fromEntries(Object.entries(tools).map(([id, t]) => [id, t.name])) as Record<CoverTool, Text>;
-    this.renderCloseUpTable(this.coverDoctor!, this.stage.cover!.steps, COVER_ART, names, () => this.leaveCover());
+    const id = this.cur!.cover!;
+    const { tools } = COVER_TALK[id];
+    const names = Object.fromEntries(Object.entries(tools).map(([tool, t]) => [tool, t.name])) as Record<CoverTool, Text>;
+    this.renderCloseUpTable(this.coverDoctor!, this.stage.cover!.steps, coverArt(id), names, () => this.leaveCover());
   }
 
   private leaveCover(): void {
@@ -2237,6 +2240,7 @@ export class Game {
     };
     if (!this.save.totals.kisses && v.kisses) this.news.push(tr('Küsse füllen die Sterne von deinem Salon!'));
     if (contest && outcome?.rank === 1) save = win(save, contest.id);
+    this.newCup = save.trips !== this.save.trips;
     save = this.rewards(countKisses(save, v.kisses));
     save = addPhoto(save, photo);
     this.save = save;
@@ -2351,7 +2355,7 @@ export class Game {
         ? h('p', { class: 'all-done' }, tr('Alles erledigt. Super!'))
         : null;
     const paper = outcome
-      ? h('div', { class: 'receipt' }, ...scoreboard(outcome, photo.img), h('p', { class: 'story-end' }, tr(outcome.rank === 1 ? 'Der Pokal steht jetzt zu Hause am Fenster.' : 'Morgen kannst du es noch mal versuchen.')), forgotten)
+      ? h('div', { class: 'receipt' }, ...scoreboard(outcome, photo.img), h('p', { class: 'story-end' }, tr(this.newCup ? 'Der Pokal steht jetzt zu Hause am Fenster.' : outcome.rank === 1 ? 'Den Pokal hast du schon. Das Geld gibt es trotzdem.' : 'Morgen kannst du es noch mal versuchen.')), forgotten)
       : this.receipt(c, v, forgotten);
     this.tableUi.append(
       h(
@@ -2809,7 +2813,7 @@ export class Game {
     else if (c.kind === 'pad') this.pad.draw(ctx, c.x, c.y, c.r);
     else if (c.kind === 'dental') {
       const tool = this.closeUp?.inHand;
-      if (tool && tool !== 'tuch') drawInstrument(ctx, tool, c.x, c.y, c.r, performance.now() / 1000, 1 - (this.stage.ear?.dirt ?? 1), POLISH[this.footDoctor?.color ?? 0].hex);
+      if (tool && tool !== 'tuch') drawInstrument(ctx, tool, c.x, c.y, c.r, performance.now() / 1000, this.stage.cover?.onTool ?? 1 - (this.stage.ear?.dirt ?? 1), POLISH[this.footDoctor?.color ?? 0].hex);
     }
     else if (c.kind === 'soft') {
       ctx.fillStyle = 'rgba(255,255,255,0.28)';

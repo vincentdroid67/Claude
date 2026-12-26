@@ -1,4 +1,4 @@
-// Pictures for the contests: the cup, and the two animals that run the other salons. All SVG, all made here.
+// Pictures for the contests: the cup, and those who run the other salons. All SVG, all made here.
 
 import type { RivalId } from '../data/contests';
 import { SHAPES, type StarShape } from '../data/star-shapes';
@@ -48,5 +48,25 @@ export const RIVAL_ART: Record<RivalId, string> = {
     ${eye(37, 43, 6.5)}${eye(63, 43, 6.5)}${line('M29 34l12 4M71 34l-12 4', INK, 3.4)}
     <path d="M26 32c-9-15 2-29 18-25 9-9 31-7 34 7 2 9-4 15-9 17-2-6-8-9-14-6-8-5-20-4-29 7z" fill="#F0A83A" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>${line('M33 24c3-7 9-10 17-8M52 17c6-5 14-4 18 1', '#B87420', 2.6)}
     <g transform="rotate(28 76 14)"><path d="M66 6h22v6H66z" fill="${LIPS}" stroke="${INK}" stroke-width="2.200"/>${line('M69 12v7M73 12v7M77 12v7M81 12v7M85 12v7', INK, 2.2)}</g>`,
+  ),
+  // a skeleton lady with a beehive that cobwebs hold together
+  sarg: wrap(
+    '0 0 100 100',
+    `<path d="M20 100c0-13 9-20 22-22h16c13 2 22 9 22 22z" fill="#4A2F66" stroke="${INK}" stroke-width="3"/>${line('M50 76v24M39 86c7 4 15 4 22 0M36 94c9 5 19 5 28 0', '#EFE8D8', 4)}
+    <path d="M27 38C20 14 34 3 50 3s30 11 23 35z" fill="#8C5AA6" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>${line('M31 26c10-7 28-7 38 0M32 16c10-7 26-7 36 0', '#5E3A78', 2.6)}${line('M58 5l12 20M69 12L55 23M62 11l5 3M59 17l8 4', '#EFE8F4', 1.2)}
+    <path d="M50 26c17 0 26 10 26 24 0 9-4 14-9 17v8c0 4-3 6-7 6H40c-4 0-7-2-7-6v-8c-5-3-9-8-9-17 0-14 9-24 26-24z" fill="#F7F1E3" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+    <ellipse cx="38" cy="50" rx="8.500" ry="9" fill="${INK}"/><ellipse cx="62" cy="50" rx="8.500" ry="9" fill="${INK}"/><circle cx="39" cy="51" r="3" fill="#B8F27A"/><circle cx="61" cy="51" r="3" fill="#B8F27A"/>${line('M29 41l-6-4M33 38l-4-5M71 41l6-4M67 38l4-5', INK, 2.4)}
+    <circle cx="29" cy="63" r="4.500" fill="#E8678A" opacity=".55"/><circle cx="71" cy="63" r="4.500" fill="#E8678A" opacity=".55"/><path d="M50 57l-3.400 6h6.800z" fill="${INK}"/>
+    <path d="M37 70c4-4 9-3 13-1 4-2 9-3 13 1-3 6-8 8-13 8s-10-2-13-8z" fill="${LIPS}" stroke="${INK}" stroke-width="2"/><path d="M41 70.500h18v3.500H41z" fill="#fff" stroke="${INK}" stroke-width="1.400"/>${line('M45.500 70.500V74M50 70.500V74M54.500 70.500V74', INK, 1.4)}
+    <circle cx="24" cy="70" r="3.500" fill="#F2CF5B" stroke="${INK}" stroke-width="2"/><circle cx="76" cy="70" r="3.500" fill="#F2CF5B" stroke="${INK}" stroke-width="2"/>`,
+  ),
+  // a ghost who never takes the curlers out
+  gruft: wrap(
+    '0 0 100 100',
+    `<path d="M50 15c21 0 31 15 31 36 0 18 3 32 9 49H10c6-17 9-31 9-49 0-21 10-36 31-36z" fill="#E6F0F6" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M69 24c9 9 10 20 10 31 0 16 3 30 8 45H68c5-24 9-49 1-76z" fill="#AFC6D8" opacity=".6"/>
+    ${[[-30, 24, 23], [-10, 40, 14], [10, 60, 14], [30, 76, 23]].map(([turn, x, y]) => `<g transform="rotate(${turn} ${x} ${y})"><rect x="${x - 9}" y="${y - 6}" width="18" height="12" rx="5" fill="#F08AA8" stroke="${INK}" stroke-width="2.400"/>${line(`M${x - 4} ${y - 5}v10M${x} ${y - 5}v10M${x + 4} ${y - 5}v10`, '#B24A70', 1.6)}</g>`).join('')}
+    ${eye(38, 47, 8)}${eye(62, 47, 8)}${lashes(38, 47, -1)}${lashes(62, 47, 1)}${line('M29 34c4-4 10-4 14-1M71 34c-4-4-10-4-14-1', INK, 3)}<circle cx="27" cy="59" r="5" fill="#E8678A" opacity=".5"/><circle cx="73" cy="59" r="5" fill="#E8678A" opacity=".5"/>
+    <path d="M50 62c-3-4-9-3-12 2 2 8 7 12 12 12s10-4 12-12c-3-5-9-6-12-2z" fill="${LIPS}" stroke="${INK}" stroke-width="2.200"/><path d="M42 66c5 2 11 2 16 0-1 4-4 6-8 6s-7-2-8-6z" fill="#4A0E1E"/>
+    ${line('M30 82c6 6 13 8 20 8s14-2 20-8', '#C58B2C', 2)}<circle cx="30" cy="82" r="3" fill="#FFF3D0" stroke="${INK}" stroke-width="1.600"/><circle cx="40" cy="88" r="3" fill="#FFF3D0" stroke="${INK}" stroke-width="1.600"/><circle cx="50" cy="90" r="3.600" fill="#FFF3D0" stroke="${INK}" stroke-width="1.600"/><circle cx="60" cy="88" r="3" fill="#FFF3D0" stroke="${INK}" stroke-width="1.600"/><circle cx="70" cy="82" r="3" fill="#FFF3D0" stroke="${INK}" stroke-width="1.600"/>`,
   ),
 };

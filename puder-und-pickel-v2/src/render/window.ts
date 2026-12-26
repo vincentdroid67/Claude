@@ -191,7 +191,7 @@ function owl(ctx: Ctx, x: number, y: number, s: number): void {
   ctx.fill();
 }
 
-function moon(ctx: Ctx, x: number, y: number, r: number): void {
+export function moon(ctx: Ctx, x: number, y: number, r: number): void {
   const g = ctx.createRadialGradient(x, y, r * 0.8, x, y, r * 3);
   g.addColorStop(0, 'rgba(255,236,180,0.45)');
   g.addColorStop(1, 'rgba(255,236,180,0)');

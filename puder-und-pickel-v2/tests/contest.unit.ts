@@ -149,6 +149,24 @@ describe('contests: what the judges like', () => {
     expect(taste('agathe', { mascara: [0.7, 0.7] })).toBeCloseTo(1 / 3);
   });
 
+  it('Gudrun wants hollow cheeks, and tells you that you need something for it', () => {
+    expect(taste('gudrun', { contour: 0.03 })).toBe(1);
+    expect(taste('gudrun', { contour: 0.015 })).toBeCloseTo(0.5);
+    expect(missingFor([{ kind: 'judge', judge: 'gudrun' }], STARTER_PRODUCTS)).toHaveLength(1);
+  });
+
+  it('Dora wants dark lips and dark eyes', () => {
+    const eyes = { coverage: [0.6, 0.6] as [number, number], family: 'dunkel' };
+    expect(taste('dora', { eyes })).toBeCloseTo(0.5);
+    expect(taste('dora', { eyes, lips: { coverage: 0.8, family: 'schwarz' } })).toBe(1);
+    expect(taste('dora', { eyes: { ...eyes, family: 'gold' }, lips: { coverage: 0.8, family: 'pink' } })).toBe(0);
+  });
+
+  it('Berta wants both brows drawn in', () => {
+    expect(taste('berta', { brows: [0.5, 0.5] })).toBe(1);
+    expect(taste('berta', { brows: [0.5, 0] })).toBe(0);
+  });
+
   it('Zoe wants both sides the same, and more than one thing to compare', () => {
     const cheeks = { coverage: [0.5, 0.5] as [number, number], family: 'rosa' };
     expect(taste('zoe', { cheeks, mascara: [0.8, 0.8] })).toBe(1);

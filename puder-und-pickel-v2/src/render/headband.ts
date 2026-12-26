@@ -7,7 +7,7 @@ import { CX, px, type FaceGeo } from './face';
 import type { HairStyle } from './hair';
 import type { Text } from '../i18n';
 
-export type BandId = 'geweih' | 'muetze' | 'schein' | 'sterne' | 'herzen' | 'krone' | 'katze' | 'hase' | 'blumen' | 'hexe' | 'teufel' | 'strohhut' | 'sonnenbrille' | 'muscheln' | 'pirat' | 'kapitaen';
+export type BandId = 'geweih' | 'muetze' | 'schein' | 'sterne' | 'herzen' | 'krone' | 'katze' | 'hase' | 'blumen' | 'hexe' | 'teufel' | 'strohhut' | 'sonnenbrille' | 'muscheln' | 'pirat' | 'kapitaen' | 'schleier' | 'fledermaus';
 
 type Ctx = CanvasRenderingContext2D;
 /** Goes to a spot on the band (0 = top, degrees to the right) and draws there. */
@@ -542,6 +542,123 @@ export const BANDS: Record<BandId, Band> = {
         stroke(ctx, anchor, darken(GOLD, 0.35), 5.2);
         stroke(ctx, anchor, GOLD, 3.2);
         stroke(ctx, circle(0, -13, 3), GOLD, 2.4);
+      });
+    },
+  },
+  schleier: {
+    name: 'Schleier',
+    color: '#4A3A52',
+    draw(ctx, spot) {
+      // old lace falls down on both sides, with moth holes and torn ends
+      both((side) =>
+        spot(side * 52, () => {
+          ctx.rotate(side * -0.68);
+          ctx.scale(side, 1);
+          const lace = new Path2D();
+          lace.moveTo(-26, -12);
+          lace.bezierCurveTo(4, -18, 36, -8, 45, 26);
+          lace.bezierCurveTo(55, 70, 51, 130, 66, 196);
+          for (const [x, y] of [[59, 186], [54, 202], [48, 188], [41, 207], [37, 187], [29, 195]] as Pt[]) lace.lineTo(x, y);
+          lace.bezierCurveTo(35, 140, 31, 80, 13, 30);
+          lace.bezierCurveTo(5, 8, -12, -4, -26, -12);
+          lace.closePath();
+          for (const [x, y, r] of [[37, 58, 3.6], [45, 104, 4.8], [38, 130, 3], [50, 160, 3.6], [24, 22, 2.4]]) lace.addPath(circle(x, y, r));
+          ctx.fillStyle = 'rgba(238,232,240,0.62)';
+          ctx.fill(lace, 'evenodd');
+          stroke(ctx, lace, 'rgba(255,252,255,0.7)', 1.1);
+          ctx.save();
+          ctx.clip(lace, 'evenodd');
+          const net = new Path2D();
+          for (let i = -8; i < 32; i++) {
+            net.moveTo(-34, i * 7);
+            net.lineTo(76, i * 7 + 46);
+            net.moveTo(76, i * 7);
+            net.lineTo(-34, i * 7 + 46);
+          }
+          stroke(ctx, net, 'rgba(120,104,130,0.36)', 0.6);
+          ctx.restore();
+        }),
+      );
+      const rose = (r: number): void => {
+        fill(ctx, circle(0, 0, r), '#4A0E1E');
+        for (let i = 0; i < 5; i++) {
+          const a = i * 1.257 + 0.4;
+          fill(ctx, ellipse(Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5, r * 0.62, r * 0.46, a + 1.2), i % 2 ? '#7C1730' : '#64122A');
+        }
+        fill(ctx, circle(0, 0, r * 0.42), '#93203C');
+        const turn = new Path2D();
+        turn.arc(0, 0, r * 0.24, 0.4, 5.2);
+        stroke(ctx, turn, '#3A0A16', r * 0.13);
+        fill(ctx, ellipse(-r * 0.36, -r * 0.46, r * 0.22, r * 0.12, -0.7), rgba('#FFFFFF', 0.4));
+      };
+      for (const deg of [-46, -25, -9, 9, 25, 46]) spot(deg, () => fill(ctx, ellipse(0, -1, 11, 4.4, deg / 60), '#39422F'));
+      for (const [deg, r] of [[-37, 8.5], [37, 8.5], [-18, 11], [18, 11], [0, 13]]) spot(deg, () => rose(r));
+    },
+  },
+  fledermaus: {
+    name: 'Fledermaus',
+    color: '#2B2233',
+    draw(ctx, spot) {
+      const dark = '#3B2E48';
+      // big wings with bones, thin skin between them
+      both((side) =>
+        spot(side * 24, () => {
+          ctx.scale(side, 1);
+          const wing = new Path2D();
+          wing.moveTo(-8, 3);
+          wing.bezierCurveTo(-8, -18, -2, -32, 10, -46);
+          wing.bezierCurveTo(24, -43, 42, -36, 58, -20);
+          wing.quadraticCurveTo(46, -21, 41, -9);
+          wing.quadraticCurveTo(31, -17, 24, -3);
+          wing.quadraticCurveTo(15, -9, 8, 3);
+          wing.closePath();
+          stroke(ctx, wing, '#17101D', 3.4);
+          fill(ctx, wing, dark);
+          ctx.save();
+          ctx.clip(wing);
+          fill(ctx, ellipse(30, -34, 26, 12, 0.45), rgba('#8E6FA8', 0.55));
+          fill(ctx, ellipse(14, -2, 24, 11, -0.3), rgba('#0F0914', 0.45));
+          ctx.restore();
+          const bones = new Path2D();
+          for (const [x, y] of [[57, -20], [41, -10], [24, -4]]) {
+            bones.moveTo(10, -45);
+            bones.quadraticCurveTo(x * 0.7, y * 0.72 - 13, x, y);
+          }
+          bones.moveTo(10, -45);
+          bones.quadraticCurveTo(-3, -28, -4, 1);
+          stroke(ctx, bones, '#17101D', 1.9);
+          fill(ctx, ellipse(10, -48.5, 1.7, 4, 0.2), '#E7DDEB');
+        }),
+      );
+      // she looks at you, too
+      spot(0, () => {
+        both((side) => {
+          const ear = new Path2D();
+          ear.moveTo(side * 2, -17);
+          ear.lineTo(side * 11, -31);
+          ear.lineTo(side * 14, -13);
+          ear.closePath();
+          stroke(ctx, ear, '#17101D', 3);
+          fill(ctx, ear, dark);
+          fill(ctx, ellipse(side * 9.6, -20, 1.9, 5, side * 0.3), '#C77C93');
+        });
+        stroke(ctx, circle(0, -9, 14), '#17101D', 3);
+        fill(ctx, circle(0, -9, 14), dark);
+        fill(ctx, ellipse(-4, -16, 6, 3.4, -0.4), rgba('#8E6FA8', 0.6));
+        both((side) => {
+          fill(ctx, circle(side * 5.4, -10.5, 4), '#FFE27A');
+          fill(ctx, ellipse(side * 5, -10, 1.4, 2.7), '#17101D');
+          const fang = new Path2D();
+          fang.moveTo(side * 1.4, -2.6);
+          fang.lineTo(side * 2.9, 1.8);
+          fang.lineTo(side * 4.3, -3);
+          fang.closePath();
+          fill(ctx, fang, '#FFFFFF');
+        });
+        const mouth = new Path2D();
+        mouth.moveTo(-6, -3.6);
+        mouth.quadraticCurveTo(0, -1, 6, -3.6);
+        stroke(ctx, mouth, '#17101D', 1.6);
       });
     },
   },

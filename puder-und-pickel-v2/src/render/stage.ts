@@ -33,7 +33,7 @@ import { DEFAULT_ROOM, LAMPS, drawCups, drawRoomItems, type Room } from './room'
 import { drawShow } from './show';
 import { NIGHT_BLUE, Weather, drawStreet, drawWindow } from './window';
 import { Shoal, armchair, tankGlow } from './conversions';
-import { Surf, drawHut, drawShore } from './beach';
+import { SCENES, type Moving } from './scenes';
 import { rgba } from '../game/color';
 import type { Customer } from '../game/customer';
 import { MONSTERS } from '../data/monsters';
@@ -100,7 +100,7 @@ export class Stage implements Projector {
   private cacheBack: HTMLCanvasElement | null = null;
   private cacheFront: HTMLCanvasElement | null = null;
   private street: HTMLCanvasElement | null = null;
-  private weather: Weather | Surf | null = null;
+  private weather: Moving | null = null;
   private shoal: Shoal | null = null;
   private weatherDt = 0;
   /** the wall with the window, and what hangs or stands in the salon */
@@ -351,9 +351,10 @@ export class Stage implements Projector {
       this.weather = null;
       this.shoal = null;
     } else if (this.room.place) {
-      drawShore(out, w, h, this.room.night);
-      drawHut(ctx, w, h, this.room.wall[0], this.room.night);
-      this.weather = new Surf(w, h, !!this.room.night);
+      const { back, front, moving } = SCENES[this.room.place];
+      back(out, w, h, this.room.wall, !!this.room.night);
+      front(ctx, w, h, this.room.wall, !!this.room.night);
+      this.weather = moving(w, h, !!this.room.night);
       this.shoal = null;
     } else {
       drawStreet(out, w, h, this.room.view, this.room.night, this.room.petra, this.room.items.includes('aquarium'));

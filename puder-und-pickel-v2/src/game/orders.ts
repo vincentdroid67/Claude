@@ -145,7 +145,7 @@ export function productsFor(r: Req): string[] {
     case 'pluck':
       return [TREATMENTS[r.kind]];
     case 'judge': // everybody else is happy with what every salon has
-      return r.judge === 'gitti' ? byKind('glitter') : [];
+      return r.judge === 'gitti' ? byKind('glitter') : r.judge === 'gudrun' ? byKind('contour') : [];
     case 'teeth': // everything for it comes with the salon
     case 'ear':
     case 'back':

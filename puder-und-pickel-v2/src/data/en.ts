@@ -2,6 +2,7 @@
 // {n} is filled in. {n|pimple|pimples} is the word for one or for many. How it works: see i18n.ts.
 // Keep it short, simple and American: makeup, color, booger.
 
+import { EN_CASTLE } from './en-castle';
 import { EN_PLACES } from './en-places';
 
 export const EN = {
@@ -1526,4 +1527,5 @@ export const EN = {
 
   // ================================================================ the other places
   ...EN_PLACES,
+  ...EN_CASTLE,
 };
