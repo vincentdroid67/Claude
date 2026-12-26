@@ -2,6 +2,7 @@
 
 import { reqLabel, type Req } from './orders';
 import { browInfo, type BrowType } from '../data/brows';
+import type { JudgeId } from '../data/contests';
 import { tr, type Text } from '../i18n';
 
 /** What was done to the skin before the make-up. */
@@ -44,6 +45,8 @@ export interface Analysis {
   feet: number;
   /** a botched face: all still there 0 .. 1 wiped off */
   botch: number;
+  /** what lies on the face at another place: untouched 0 .. 1 gone */
+  cover: number;
 }
 
 export interface SkinStats {
@@ -87,6 +90,7 @@ export const EMPTY_ANALYSIS: Analysis = {
   back: 0,
   feet: 0,
   botch: 0,
+  cover: 0,
 };
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -183,6 +187,10 @@ export function checkReq(req: Req, a: Analysis): ReqResult {
       return res(a.feet, a.feet === 0 ? 'Vergessen' : a.feet < 0.8 ? 'Noch nicht sauber' : 'Nägel lackieren');
     case 'botch':
       return res(a.botch, 'Mit dem Wattepad abreiben');
+    case 'cover':
+      return res(a.cover, a.cover === 0 ? 'Vergessen' : 'Da ist noch was im Gesicht');
+    case 'judge':
+      return res(TASTES[req.judge](a), null);
     case 'subtle': {
       const problems: Text[] = [];
       if (a.lips.coverage > 0.2 && a.lips.family && LOUD_LIPS.includes(a.lips.family)) problems.push('Lippen zu kräftig');
@@ -195,6 +203,25 @@ export function checkReq(req: Req, a: Analysis): ReqResult {
     }
   }
 }
+
+/** Nobody would call these a colour. */
+const PALE = ['nude', 'braun', 'dunkel', 'schwarz', 'silber'];
+const share = (list: boolean[]): number => list.filter(Boolean).length / list.length;
+
+/** What the judges at a contest look for: nothing of it 0 .. 1 all of it. */
+const TASTES: Record<JudgeId, (a: Analysis) => number> = {
+  hanna: (a) => 0.7 * checkReq({ kind: 'clean' }, a).score + 0.3 * checkReq({ kind: 'even' }, a).score,
+  lola: (a) => 0.6 * clamp01(a.lips.coverage / 0.7) + 0.4 * clamp01(a.gloss / 0.4),
+  // two things that sparkle are enough
+  gitti: (a) => (clamp01(a.glitter / 8) + clamp01(a.gems / 3) + clamp01(a.highlight / 0.02)) / 2,
+  bella: (a) => share([a.lips, { ...a.eyes, coverage: min2(a.eyes.coverage) }, { ...a.cheeks, coverage: min2(a.cheeks.coverage) }].map(({ coverage, family }) => coverage > 0.2 && !!family && !PALE.includes(family))),
+  agathe: (a) => (clamp01(min2(a.eyes.coverage) / 0.45) + clamp01(min2(a.liner.band) / 0.5) + Math.max(clamp01(min2(a.mascara) / 0.6), a.lashes / 2)) / 3,
+  // she needs at least two things to compare
+  zoe: (a) => {
+    const pairs = [a.eyes.coverage, a.liner.band, a.mascara, a.cheeks.coverage, a.brows].filter((p) => Math.max(...p) > 0.1);
+    return pairs.reduce((sum, p) => sum + clamp01(min2(p) / Math.max(...p) / 0.8), 0) / Math.max(2, pairs.length);
+  },
+};
 
 export interface Verdict {
   results: ReqResult[];
@@ -222,7 +249,7 @@ const LINES: Record<0 | 1 | 2 | 3, Text[]> = {
 
 export function evaluate(reqs: Req[], a: Analysis, skin: SkinStats, basePay: number, pickLine = 0, strict = false): Verdict {
   const results = reqs.map((r) => checkReq(r, a));
-  const weights = results.map((r) => (['clean', 'teeth', 'ear', 'back', 'feet'].includes(r.req.kind) ? 1.5 : 1));
+  const weights = results.map((r) => (['clean', 'teeth', 'ear', 'back', 'feet', 'cover'].includes(r.req.kind) ? 1.5 : 1));
   const total = weights.reduce((s, w) => s + w, 0) || 1;
   const score = results.reduce((s, r, i) => s + r.score * weights[i], 0) / total;
   const kisses = kissesFor(score, strict);

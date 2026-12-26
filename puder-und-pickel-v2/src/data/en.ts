@@ -2,6 +2,8 @@
 // {n} is filled in. {n|pimple|pimples} is the word for one or for many. How it works: see i18n.ts.
 // Keep it short, simple and American: makeup, color, booger.
 
+import { EN_PLACES } from './en-places';
+
 export const EN = {
   // ================================================================ title, chrome, settings
   'Puder & Pickel 2': 'Powder & Pimples 2',
@@ -1035,11 +1037,12 @@ export const EN = {
   'Pickel, Zähne, Ohr und Füße: alles auf einmal! Dafür zahlt sie das Doppelte.': 'Pimples, teeth, ear and feet: all at once! But she pays double.',
 
   // ================================================================ the stars of the salon
-  '{n} von {of} Sternen': '{n} of {of} stars',
+  '{stars}: {n} von {of}': '{stars}: {n} of {of}',
   Weiter: 'Next',
-  'Noch {n} {n|Kuss|Küsse} bis Stern {star}.': '{n} more {n|kiss|kisses} to star {star}.',
-  'Stern {star} ist voll!': 'Star {star} is full!',
-  'Alle 5 Sterne! Mehr gibt es nicht.': 'All 5 stars! There are no more.',
+  Stern: 'Star',
+  'Noch {n} {n|Kuss|Küsse} bis {star} {nr}.': '{n} more {n|kiss|kisses} to {star} {nr}.',
+  '{star} {nr} ist voll!': '{star} {nr} is full!',
+  'Alle {n} {stars}! Mehr gibt es nicht.': 'All {n} {stars}! There are no more.',
   'Küsse füllen die Sterne. Mit jedem Stern zahlen alle {n} mehr. Dafür werden sie schwieriger.': 'Kisses fill the stars. With every star everybody pays {n} more. But they get more difficult.',
   'Küsse füllen die Sterne von deinem Salon!': 'Kisses fill the stars of your salon!',
   'Noch geheim': 'Still a secret',
@@ -1538,4 +1541,7 @@ export const EN = {
   'Blind Date': 'Blind date',
   'Ich sehe mich im Spiegel nicht. Sag mir, wie ich aussehe!': 'I can’t see myself in the mirror. Tell me how I look!',
   'Mein Date mag Knoblauch. Hilfe!': 'My date likes garlic. Help!',
+
+  // ================================================================ the other places
+  ...EN_PLACES,
 };

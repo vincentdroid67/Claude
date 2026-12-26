@@ -411,6 +411,431 @@ button.sign::after {
   height: 17px;
 }
 
+/* the salon travels: boards on a post above the newspaper */
+.signpost {
+  position: relative;
+  margin: 0;
+  padding-bottom: min(16px, 2dvh);
+}
+.signpost::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -6px;
+  bottom: -30px;
+  width: 14px;
+  margin-left: -7px;
+  background: linear-gradient(90deg, #a9794a, #7c5630);
+  border-radius: 3px 3px 0 0;
+}
+.signpost span {
+  position: relative;
+  display: block;
+  padding: 7px 40px 9px 24px;
+  font: 800 min(32px, 4.8dvh) / 1.1 var(--hand);
+  color: #3b2410;
+  background:
+    radial-gradient(circle at 12px 50%, #5a3c1e 0 2.5px, transparent 3px),
+    linear-gradient(180deg, #e3bb84, #c99a5e);
+  clip-path: polygon(0 0, calc(100% - 24px) 0, 100% 50%, calc(100% - 24px) 100%, 0 100%, 1.5% 50%);
+  transform: rotate(-2.5deg);
+}
+
+/* a contest: its poster on the curtain, in the colours of the curtain */
+.poster {
+  position: relative;
+  width: min(86%, 330px);
+  padding: min(14px, 1.8dvh) min(12px, 2.4vw) min(12px, 1.5dvh);
+  text-align: center;
+  background:
+    radial-gradient(circle at 50% 56%, transparent 0 16%, #fbf1d9 70%),
+    repeating-conic-gradient(from 5deg at 50% 56%, var(--fringe) 0 10deg, transparent 10deg 20deg),
+    #fbf1d9;
+  border: 5px double var(--cloth);
+  box-shadow: 0 12px 22px rgba(0, 0, 0, 0.5);
+  transform: rotate(-1.4deg);
+}
+.poster p,
+.poster h2,
+.poster figure {
+  margin: 0;
+}
+.poster-head {
+  font: 700 15px/1.1 var(--ui);
+}
+.poster .poster-title {
+  margin: 3px 0 min(10px, 1.2dvh);
+  font: 800 min(34px, 4.6dvh) / 1.02 var(--hand);
+  color: var(--cloth);
+  text-wrap: balance;
+}
+.poster-judges {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.poster-judges img {
+  display: block;
+  width: min(84px, 10dvh, 100%);
+  aspect-ratio: 1;
+  margin: 0 auto 5px;
+  background: linear-gradient(var(--fringe), #fff);
+  border: 3px solid var(--cloth);
+  border-radius: 50%;
+}
+.poster-judges figcaption {
+  font: 700 min(14px, 3.8vw) / 1.1 var(--hand);
+}
+.poster .poster-prize {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: min(10px, 1.2dvh);
+  font: 700 min(16px, 4.2vw) / 1.15 var(--hand);
+}
+.poster-prize svg {
+  display: block;
+  width: min(36px, 5dvh);
+}
+.star-news .lacking {
+  margin-top: 3px;
+  padding-top: 6px;
+  border-top: 2px dotted rgba(42, 26, 36, 0.3);
+}
+.lacking b {
+  color: var(--cherry);
+}
+
+/* in the evening you can go to the contest or work at night */
+.evening .btn.big {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: min(8px, 1.6vw);
+  padding-inline: 4px;
+  font-size: min(19px, 4.7vw);
+}
+
+/* the judges behind their table. Each of them has a card with her points */
+.jury {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  /* in front of the stage it is dark */
+  background: linear-gradient(180deg, transparent, rgba(24, 8, 10, 0.8) 62%);
+  animation: up 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.05) both;
+}
+/* the table: cloth with a fringe. It stands in front of the judges and their cards, only the names lie on it */
+.jury::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  height: 40px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0 2px, transparent 3px),
+    linear-gradient(180deg, transparent 0 calc(100% - 9px), rgba(0, 0, 0, 0.3)),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.2) 0 2px, transparent 2px 19px),
+    var(--cloth);
+  border-top: 4px solid var(--fringe);
+}
+.jury.gone {
+  transform: translateY(110%);
+  transition: transform 0.5s ease-in;
+}
+.judge {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding-bottom: 40px;
+}
+.judge img {
+  display: block;
+  width: min(104%, 128px, 15.5dvh);
+  aspect-ratio: 1;
+  margin: 0 16% -6px 0;
+}
+.judge-name {
+  position: absolute;
+  z-index: 3;
+  bottom: 5px;
+  padding: 5px 11px 6px;
+  font: 700 16px/1 var(--hand);
+  background: #fffdf8;
+  border-radius: 3px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+}
+/* on a stick, and under the table as long as she thinks about it */
+.judge .card {
+  position: absolute;
+  z-index: 1;
+  right: 1px;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: min(50px, 44%);
+  aspect-ratio: 1;
+  font: 800 min(27px, 6.6vw) / 1 var(--hand);
+  color: var(--ink);
+  background: #fffdf8;
+  border: 3px solid var(--cloth);
+  border-radius: 50%;
+  opacity: 0;
+  transform: translateY(130%) rotate(28deg);
+  transition: transform 0.36s cubic-bezier(0.2, 0.9, 0.3, 1.35);
+}
+.judge .card::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 98%;
+  width: 7px;
+  height: 130%;
+  background: linear-gradient(90deg, #c99a5e, #8a5a2c);
+  border-radius: 0 0 3px 3px;
+}
+.judge .card.ten {
+  background: radial-gradient(circle at 36% 30%, #fff3c9, #f4c04a 60%, #dc9d2a);
+}
+.judge.up .card {
+  opacity: 1;
+  transform: translateY(8%) rotate(7deg);
+}
+
+/* what they say, one after another */
+.vote {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 12px;
+  align-items: center;
+  margin: 0;
+  padding: 6px 0;
+  font: 500 min(16px, 4.6vw) / 1.25 var(--ui);
+  border-bottom: 1px dashed rgba(42, 26, 36, 0.3);
+  animation: pop-in 0.22s ease-out both;
+}
+.vote:last-child {
+  border-bottom: 0;
+}
+.vote-points {
+  font: 800 26px/1 var(--hand);
+  color: var(--cherry);
+}
+@media (max-height: 620px) {
+  .votes .receipt-head {
+    display: none;
+  }
+}
+
+/* who has won */
+.ranks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: rank;
+}
+.ranks li {
+  display: grid;
+  grid-template-columns: 1.1em 34px 1fr auto;
+  align-items: center;
+  gap: 9px;
+  padding: 3px 6px;
+  font: 600 16px/1.15 var(--ui);
+  border-radius: 6px;
+  counter-increment: rank;
+}
+.ranks li::before {
+  content: counter(rank) '.';
+  font: 800 18px/1 var(--hand);
+}
+.ranks .you {
+  background: var(--note);
+}
+.rank-art {
+  display: block;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+}
+.rank-art svg {
+  display: block;
+}
+@media (max-height: 620px) {
+  .ranks li {
+    padding-block: 1px;
+  }
+  .rank-art {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/* you have won: a golden cup and small bits of paper */
+.triumph {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.triumph-cup {
+  position: absolute;
+  right: 7%;
+  /* above the news at the bottom of the mirror */
+  bottom: min(78px, 24%);
+  width: min(32%, 15dvh, 124px);
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.4));
+  animation: drop 0.75s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+.triumph-cup svg {
+  display: block;
+}
+.triumph i {
+  position: absolute;
+  top: -16px;
+  width: 8px;
+  height: 13px;
+  border-radius: 1px;
+  animation: flutter 2.6s ease-in both;
+}
+@keyframes flutter {
+  to {
+    transform: translate(var(--drift), 100dvh) rotate(var(--turn)) rotateX(720deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .triumph i {
+    display: none;
+  }
+}
+
+/* a postcard for each place */
+.travel {
+  display: grid;
+  gap: 18px;
+}
+.postcard {
+  background: #fffdf8;
+  border-radius: 4px;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.24);
+  transform: rotate(-0.7deg);
+}
+.postcard:nth-of-type(even) {
+  transform: rotate(0.8deg);
+}
+.postcard-front {
+  position: relative;
+  padding: 8px 8px 0;
+}
+.postcard-front img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 2px;
+}
+.postcard-front h3 {
+  position: absolute;
+  left: 20px;
+  bottom: 10px;
+  margin: 0;
+  font: 800 min(40px, 10vw) / 1 var(--hand);
+  color: #fff;
+  -webkit-text-stroke: 6px var(--ink);
+  paint-order: stroke fill;
+  transform: rotate(-4deg);
+}
+.postcard-back {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 10px 14px 14px;
+}
+.postcard-back p {
+  margin: 0;
+}
+.postcard-back > :first-child {
+  grid-column: 1 / -1;
+  font: 500 16px/1.3 var(--ui);
+}
+.postcard-back .sign {
+  justify-self: start;
+}
+.postcard-back .btn {
+  min-width: 128px;
+}
+.postcard-note {
+  font: 700 15px/1.3 var(--ui);
+}
+.postcard.locked .postcard-note {
+  grid-column: 1 / -1;
+}
+.postcard.locked img {
+  filter: grayscale(1) brightness(0.55);
+}
+
+/* the salon drives past. The dust behind it hides what changes */
+.trip {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow: hidden;
+}
+.trip .van {
+  position: absolute;
+  bottom: 5%;
+  left: 0;
+  width: min(62%, 280px);
+  animation: van var(--drive) cubic-bezier(0.35, 0.1, 0.65, 0.9) both;
+}
+.trip .van svg {
+  display: block;
+  width: 100%;
+  animation: putter 0.13s linear infinite alternate;
+}
+.trip .wheel {
+  animation: roll 0.4s linear infinite;
+}
+.trip .dust {
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  left: -35%;
+  width: 170%;
+  background:
+    radial-gradient(circle at 0 50%, #efe2c4 0 38px, transparent 39px) 100% 0 / 46px 70px repeat-y,
+    radial-gradient(circle at 100% 50%, #efe2c4 0 38px, transparent 39px) 0 0 / 46px 70px repeat-y,
+    linear-gradient(#efe2c4, #efe2c4) 50% 0 / calc(100% - 90px) 100% no-repeat;
+  animation: dust var(--drive) cubic-bezier(0.35, 0.1, 0.65, 0.9) both;
+}
+@keyframes van {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(290%);
+  }
+}
+@keyframes putter {
+  to {
+    transform: translateY(-2.5px) rotate(0.4deg);
+  }
+}
+@keyframes roll {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes dust {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(110%);
+  }
+}
+
 /* difficult customers: a strip of red tape on the note */
 .trait-tape {
   position: absolute;
@@ -1308,9 +1733,15 @@ button.sign::after {
   display: flex;
   flex-direction: column;
   z-index: 2;
+  transition: opacity 0.3s, visibility 0.3s;
 }
 [data-phase='intro'] .note-box {
   max-height: calc(100% - 22px);
+}
+/* what covers a whole face needs the whole mirror */
+.note-box.away {
+  opacity: 0;
+  visibility: hidden;
 }
 .order {
   pointer-events: auto;
@@ -2588,6 +3019,10 @@ button.sign::after {
 
 /* the narrowest phones: even the longest word fits on the note and in the bubble */
 @media (max-width: 340px) {
+  /* four in a row */
+  .row > .btn {
+    padding-inline: 5px;
+  }
   .bubble {
     font-size: 14px;
     padding-inline: 9px 8px;

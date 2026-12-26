@@ -3,6 +3,7 @@
 import { type Rng, pick, chance } from '../game/rng';
 import type { Req } from '../game/orders';
 import type { FeastId } from '../game/season';
+import type { AwayId } from './places';
 import type { BandId } from '../render/headband';
 import type { Text } from '../i18n';
 
@@ -16,6 +17,8 @@ export interface Occasion {
   build: (r: Rng) => Req[];
   /** only while this feast is on */
   feast?: FeastId;
+  /** only at this place */
+  place?: AwayId;
   /** what they wear on their head */
   band?: BandId;
 }
@@ -371,9 +374,127 @@ export const OCCASIONS: Occasion[] = [
     minDay: 1,
     build: () => [{ kind: 'clean' }, { kind: 'lips', family: 'rot' }, { kind: 'eyes', family: 'gold' }, { kind: 'lashes' }, { kind: 'brows' }],
   },
+  // the beach
+  {
+    id: 'strandparty',
+    place: 'strand',
+    title: 'Strandparty',
+    wishes: ['Heute ist Strandparty! Ich will leuchten wie die Sonne.', 'Alle tanzen barfuß im Sand. Mach mich bunt!'],
+    pay: 40,
+    ages: [18, 40],
+    minDay: 1,
+    build: (r) => [{ kind: 'lips', family: pick(r, ['pink', 'orange']) }, { kind: 'eyes', family: pick(r, ['gold', 'pink']) }, { kind: 'highlight' }, { kind: 'mascara' }],
+  },
+  {
+    id: 'surfkurs',
+    place: 'strand',
+    title: 'Surfkurs',
+    wishes: ['Mein Surflehrer ist so süß! Aber mein Gesicht ist es nicht.', 'Heute stehe ich zum ersten Mal auf dem Brett. Ganz natürlich, bitte.'],
+    pay: 35,
+    ages: [18, 35],
+    minDay: 1,
+    band: 'sonnenbrille',
+    build: (r) => [{ kind: 'clean' }, { kind: 'subtle' }, { kind: 'mascara' }, { kind: 'cheeks', family: pick(r, ['pfirsich', 'rosa']) }, ...(chance(r, 0.5) ? [{ kind: 'freckles' } as Req] : [])],
+  },
+  {
+    id: 'meerhochzeit',
+    place: 'strand',
+    title: 'Hochzeit am Meer',
+    wishes: ['Ich heirate heute mit den Füßen im Wasser!', 'Wir sagen Ja, bevor die Flut kommt. Mach mich schön!'],
+    pay: 60,
+    ages: [23, 50],
+    minDay: 1,
+    band: 'blumen',
+    build: (r) => [{ kind: 'clean' }, { kind: 'even' }, { kind: 'lips', family: pick(r, ['rosa', 'rot']) }, { kind: 'cheeks', family: 'pfirsich' }, { kind: 'mascara' }],
+  },
+  {
+    id: 'nixenshow',
+    place: 'strand',
+    title: 'Meerjungfrauen-Show',
+    wishes: ['Heute bin ich eine Meerjungfrau. Im Becken. Mit Flosse!', 'Die Kinder sollen glauben, dass ich echt bin.'],
+    pay: 50,
+    ages: [18, 34],
+    minDay: 1,
+    band: 'muscheln',
+    build: (r) => [{ kind: 'eyes', family: pick(r, ['blau', 'gruen']) }, { kind: 'glitter' }, { kind: 'lips', family: pick(r, ['rosa', 'lila']) }, { kind: 'highlight' }],
+  },
+  {
+    id: 'eis',
+    place: 'strand',
+    title: 'Eis-Königin des Jahres',
+    wishes: ['Mein Gesicht kommt auf den Eiswagen. Ganz groß!', 'Keine verkauft mehr Eis als ich. Heute gibt es dafür einen Pokal!'],
+    pay: 40,
+    ages: [18, 60],
+    minDay: 1,
+    band: 'strohhut',
+    build: (r) => [{ kind: 'clean' }, { kind: 'even' }, { kind: 'cheeks', family: 'rosa' }, { kind: 'lips', family: pick(r, ['pink', 'rosa']) }, { kind: 'mascara' }],
+  },
+  {
+    id: 'kreuzfahrt',
+    place: 'strand',
+    title: 'Dinner auf dem Schiff',
+    wishes: ['Ich esse heute am Tisch vom Kapitän. Elegant, bitte!', 'Alle tragen Perlen. Ich trage Seetang. Hilf mir!'],
+    pay: 55,
+    ages: [30, 75],
+    minDay: 1,
+    build: (r) => [{ kind: 'clean' }, { kind: 'lips', family: 'rot' }, { kind: 'eyes', family: pick(r, ['gold', 'dunkel']) }, { kind: 'liner', wing: chance(r, 0.5) }, { kind: 'mascara' }],
+  },
+  {
+    id: 'volleyball',
+    place: 'strand',
+    title: 'Volleyball-Finale',
+    wishes: ['Wir stehen im Finale! Mach mich gefährlich.', 'Die anderen sollen Angst vor mir haben.'],
+    pay: 45,
+    ages: [18, 38],
+    minDay: 1,
+    band: 'sonnenbrille',
+    build: (r) => [{ kind: 'eyes', family: pick(r, ['braun', 'dunkel']) }, { kind: 'liner', wing: true }, { kind: 'contour' }, { kind: 'brows' }],
+  },
+  {
+    id: 'sandburg',
+    place: 'strand',
+    title: 'Sandburgen-Wettbewerb',
+    wishes: ['Meine Sandburg hat drei Türme und ein Klo. Es gibt Fotos!', 'Ich baue eine Burg, so groß wie mein Auto. Mach mich hübsch!'],
+    pay: 40,
+    ages: [18, 70],
+    minDay: 1,
+    band: 'strohhut',
+    build: (r) => [{ kind: 'clean' }, { kind: 'cheeks', family: pick(r, ['koralle', 'pfirsich']) }, { kind: 'gloss' }, { kind: 'mascara' }],
+  },
+  {
+    id: 'delfin',
+    place: 'strand',
+    title: 'Foto mit Delfin',
+    wishes: ['Der Delfin lächelt schöner als ich. Ändere das!', 'Heute schwimme ich mit einem Delfin. Er heißt Uwe.'],
+    pay: 45,
+    ages: [18, 65],
+    minDay: 1,
+    build: (r) => [{ kind: 'clean' }, { kind: 'even' }, { kind: 'lips', family: pick(r, ['nude', 'rosa']) }, { kind: 'highlight' }, { kind: 'mascara' }],
+  },
+  {
+    id: 'leuchtturm',
+    place: 'strand',
+    title: 'Date am Leuchtturm',
+    wishes: ['Ein Date ganz oben im Leuchtturm! Hoffentlich schwitze ich nicht.', 'Er ist Leuchtturm-Wärter. Er sieht jeden Pickel.'],
+    pay: 40,
+    ages: [20, 55],
+    minDay: 1,
+    build: (r) => [{ kind: 'clean' }, { kind: 'subtle' }, { kind: 'gloss' }, { kind: 'cheeks', family: pick(r, ['rosa', 'pfirsich']) }, { kind: 'mascara' }],
+  },
+  {
+    id: 'piratin',
+    place: 'strand',
+    title: 'Piraten-Party',
+    wishes: ['Arrr! Heute bin ich Piratin. Mit Holzbein und Lippenstift.', 'Mein Papagei ist schöner als ich. Das geht nicht!'],
+    pay: 45,
+    ages: [18, 60],
+    minDay: 1,
+    band: 'pirat',
+    build: (r) => [{ kind: 'eyes', family: 'dunkel' }, { kind: 'liner', wing: true }, { kind: 'lips', family: pick(r, ['schwarz', 'beere', 'rot']) }, { kind: 'brows' }],
+  },
 ];
 
-// The regulars (Lena, Mai, Doris, Zeynep, Amara, Helga) are not in here: there is only one of each.
+// The regulars are not in here: there is only one of each.
 export const NAMES = [
   'Aylin', 'Sofia', 'Jana', 'Fatma', 'Olga', 'Ines', 'Chiara', 'Hannah', 'Leonie', 'Mia',
   'Emilia', 'Nour', 'Jasmin', 'Kim', 'Svenja', 'Marta', 'Ada', 'Ebru', 'Brigitte', 'Renate', 'Yasmin', 'Thuy',

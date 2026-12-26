@@ -4,7 +4,7 @@ import { makeRng } from '../game/rng';
 import { darken, lighten, mix, rgba } from '../game/color';
 import { Crawler, type Critter } from './maggot';
 
-export type GooKind = 'pus' | 'gruen' | 'blood' | 'sebum' | 'spucke' | 'rotz';
+export type GooKind = 'pus' | 'gruen' | 'blood' | 'sebum' | 'spucke' | 'rotz' | 'wasser';
 
 export interface GooColor {
   base: string;
@@ -19,6 +19,7 @@ export const GOO_COLORS: Record<GooKind, GooColor> = {
   blood: { base: '#8C1120', light: '#D0434B', dark: '#4E0710' },
   spucke: { base: '#C9BF8C', light: '#F6F1DA', dark: '#8A7F45' },
   rotz: { base: '#B4BC4C', light: '#F1F5BE', dark: '#69701F' },
+  wasser: { base: '#D3E7E5', light: '#FFFFFF', dark: '#8DB4B4' },
 };
 
 const SHADOW = 'rgba(40,14,10,0.3)';

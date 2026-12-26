@@ -14,15 +14,51 @@ export class Peel {
   private pulled = 0;
   private grip: { x: number; y: number; pulled: number } | null = null;
 
-  /** gain: how much comes loose for the way of the finger */
+  /** gain: how much comes loose for the way of the finger. short: how long the loose part looks */
   constructor(
     private outline: Pt[],
     private gain = 1,
+    private short = SHORT,
   ) {}
 
   /** 0 sticks everywhere .. 1 is off */
   get share(): number {
-    return clamp(this.pulled / ((1 + SHORT) * this.span), 0, 1);
+    return clamp(this.length / this.span, 0, 1);
+  }
+
+  /** So much of it is loose, along the way it is pulled. */
+  get length(): number {
+    return this.pulled / (1 + this.short);
+  }
+
+  /** Where the loose part begins, from one side to the other. Nothing is loose yet: null. */
+  get edge(): [Pt, Pt] | null {
+    const cut = this.cut();
+    return cut && cut.edge.length > 1 ? [cut.edge[0], cut.edge[cut.edge.length - 1]] : null;
+  }
+
+  /** The outline of what still sticks. */
+  get rest(): Pt[] {
+    return this.cut()?.rest ?? this.outline;
+  }
+
+  /** Cuts the outline in two, where it is folded. */
+  private cut(): { rest: Pt[]; edge: Pt[] } | null {
+    const { dir, outline } = this;
+    if (!dir || this.pulled <= 0) return null;
+    const over = ([x, y]: Pt): number => x * dir[0] + y * dir[1] - this.fold;
+    const edge: Pt[] = [];
+    const rest = outline.flatMap((p, i): Pt[] => {
+      const next = outline[(i + 1) % outline.length];
+      const [a, b] = [over(p), over(next)];
+      const keep: Pt[] = a >= 0 ? [p] : [];
+      if (a >= 0 === b >= 0) return keep;
+      const k = a / (a - b);
+      const at: Pt = [p[0] + (next[0] - p[0]) * k, p[1] + (next[1] - p[1]) * k];
+      edge.push(at);
+      return [...keep, at];
+    });
+    return { rest, edge };
   }
 
   grab(x: number, y: number): void {
@@ -70,7 +106,7 @@ export class Peel {
   }
 
   private get fold(): number {
-    return this.from + this.pulled / (1 + SHORT);
+    return this.from + this.length;
   }
 
   /** Draws only where it still sticks. */
@@ -85,7 +121,7 @@ export class Peel {
   loose(ctx: CanvasRenderingContext2D, draw: (shade: CanvasGradient) => void): void {
     if (!this.dir || this.pulled <= 0) return;
     const [nx, ny] = this.dir;
-    const k = 1 + SHORT;
+    const k = 1 + this.short;
     const f = this.fold;
     ctx.save();
     // mirror everything at the fold and shorten it

@@ -1,10 +1,14 @@
 // Things you bought for the salon, seen in the mirror behind the customer.
 // Drawn once into the cached background, in screen pixels.
 
-import type { View } from './window';
+import { SILL, type View } from './window';
 import { chandelier, coffeeBar, tank } from './conversions';
 import { petraSign } from './sign';
 import { LETTERS, PETRA_SIGN } from '../data/petra';
+import type { AwayId } from '../data/places';
+import type { StarShape } from '../data/star-shapes';
+import { drawCup } from './cup';
+import type { Show } from './show';
 
 export interface Room {
   /** room top, room bottom */
@@ -17,6 +21,12 @@ export interface Room {
   night?: boolean;
   /** Botch-Petra across the street: so many letters of her sign are on */
   petra?: number;
+  /** The salon travels: this is around it now, and nothing of what stands at home. */
+  place?: AwayId;
+  /** A contest is on: you see the stage and nothing else. */
+  show?: Show;
+  /** The cups you have won, each with the star of its place. */
+  cups?: readonly StarShape[];
 }
 
 export const DEFAULT_ROOM: Room = { wall: ['#2F5F59', '#1A3936'], light: '#FFE2A0', items: [], view: 'sommer' };
@@ -24,6 +34,13 @@ export const DEFAULT_ROOM: Room = { wall: ['#2F5F59', '#1A3936'], light: '#FFE2A
 const CHERRY = '#B3123B';
 const BRASS = '#B8862B';
 const INK = '#2A1A24';
+
+/** On the window sill, from left to right. The last ones stand behind the first ones when there are many. */
+export function drawCups(ctx: CanvasRenderingContext2D, w: number, h: number, cups: readonly StarShape[]): void {
+  const tall = Math.min(w, h) * 0.15;
+  const step = Math.min(tall * 1.12, (w * 0.62) / Math.max(1, cups.length - 1));
+  cups.forEach((shape, i) => drawCup(ctx, w * 0.12 + i * step, h * SILL, tall, shape));
+}
 
 /** They have their own light: at night they stay as bright as before. */
 export const LAMPS: readonly string[] = ['neon', 'papierstern', 'christbaum', 'lichterkette', 'kronleuchter', PETRA_SIGN];

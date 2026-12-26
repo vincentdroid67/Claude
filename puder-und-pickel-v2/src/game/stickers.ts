@@ -3,11 +3,14 @@
 import { DECOR } from '../data/decor';
 import { MOTIFS } from '../data/motifs';
 import { REGULARS } from '../data/regulars';
+import { contestsAt } from '../data/contests';
 import { JAR } from './jar';
 import type { SaveData } from './save';
 import type { Text } from '../i18n';
 
-export type Glyph = 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book' | 'mask' | 'strip' | 'brow' | 'face' | 'door' | 'rocket' | 'tooth' | 'leaf' | 'sieve' | 'maggot' | 'nose' | 'jar' | 'ear' | 'candle' | 'bug' | 'owl' | 'bat' | 'foot' | 'corn' | 'cheese' | 'plaster' | 'paper' | 'sofa' | 'pad' | 'back' | 'wax' | 'volcano' | 'needle';
+/** the ones for the other places are drawn in away-glyphs.ts */
+export type AwayGlyph = 'postcard' | 'starfish' | 'peel' | 'urchin' | 'barnacle' | 'jellyfish' | 'mic' | 'ten' | 'cup';
+export type Glyph = AwayGlyph | 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book' | 'mask' | 'strip' | 'brow' | 'face' | 'door' | 'rocket' | 'tooth' | 'leaf' | 'sieve' | 'maggot' | 'nose' | 'jar' | 'ear' | 'candle' | 'bug' | 'owl' | 'bat' | 'foot' | 'corn' | 'cheese' | 'plaster' | 'paper' | 'sofa' | 'pad' | 'back' | 'wax' | 'volcano' | 'needle';
 
 export interface Sticker {
   id: string;
@@ -92,6 +95,16 @@ export const STICKERS: Sticker[] = [
   { id: 'tuerchen', name: 'Türchen auf', hint: 'Mach im Dezember 12 Türchen auf.', glyph: 'door', color: '#E2687A', has: (s) => s.advent.opened.length >= 12 },
   { id: 'nacht', name: 'Nachteule', hint: 'Schmink 3 Monster in der Nachtschicht.', glyph: 'owl', color: '#8C9BD9', has: (s) => s.totals.monster >= 3 },
   { id: 'monster-20', name: 'Monster-Salon', hint: 'Schmink 20 Monster.', glyph: 'bat', color: '#B9AFC9', has: (s) => s.totals.monster >= 20 },
+  // the other places
+  { id: 'strand', name: 'Erste Reise', hint: 'Hol deinen ersten Kuss am Strand.', glyph: 'postcard', color: '#A8D5E2', has: (s) => s.trips.strand.kisses >= 1 },
+  { id: 'strand-sterne', name: 'Drei Seesterne', hint: 'Hol alle 3 Seesterne am Strand.', glyph: 'starfish', color: '#BFE0E8', has: (s) => s.trips.strand.stars >= 3 },
+  { id: 'sonnenbrand', name: 'Pellkartoffel', hint: 'Zieh 2 Meter Haut ab.', glyph: 'peel', color: '#F6E27F', has: (s) => s.totals.haut >= 200 },
+  { id: 'stacheln', name: 'Nadelkissen', hint: 'Zieh alle Stacheln aus einem Gesicht.', glyph: 'urchin', color: '#F3B7D3', has: (s) => s.totals.stacheln >= 1 },
+  { id: 'seepocken', name: 'Klar Schiff!', hint: 'Kratz ein Gesicht frei von Muscheln.', glyph: 'barnacle', color: '#8CB4E8', has: (s) => s.totals.seepocken >= 1 },
+  { id: 'qualle', name: 'Wackelpudding', hint: 'Befrei eine Kundin von ihrer Qualle.', glyph: 'jellyfish', color: '#A6E8C6', has: (s) => s.totals.qualle >= 1 },
+  { id: 'wettkampf', name: 'Lampenfieber', hint: 'Mach bei einem Wettkampf mit.', glyph: 'mic', color: '#F2D27A', has: (s) => s.totals.contests >= 1 },
+  { id: 'zehn', name: 'Zehn Punkte!', hint: 'Hol 10 Punkte von einer Richterin.', glyph: 'ten', color: '#F7A072', has: (s) => s.totals.tens >= 1 },
+  { id: 'strand-pokal', name: 'Königin vom Strand', hint: 'Gewinn alle 3 Wettkämpfe am Strand.', glyph: 'cup', color: '#8FD3E0', has: (s) => s.trips.strand.won.length >= contestsAt('strand').length },
   // the stories
   story('lena', 'Lenas Hochzeit', 'Erleb Lenas ganze Geschichte.', '#F6C1D0'),
   story('mai', 'Mais Abschluss', 'Erleb Mais ganze Geschichte.', '#A9CBFF'),
@@ -103,6 +116,9 @@ export const STICKERS: Sticker[] = [
   story('gundula', 'Gundula lächelt', 'Erleb Gundulas ganze Geschichte.', '#D7C4B0'),
   story('kunigunde', 'Königlich gut', 'Erleb die ganze Geschichte der Königin.', '#C9A2E0'),
   story('petra', 'Petra gibt auf', 'Bring Pfusch-Petra das Schminken bei.', '#F59E8B'),
+  story('jule', 'Jule und der Dackel', 'Erleb Jules ganze Geschichte.', '#F6E27F'),
+  story('karla', 'Karla sticht in See', 'Erleb Karlas ganze Geschichte.', '#8CB4E8'),
+  story('ondina', 'Ondina taucht auf', 'Erleb Ondinas ganze Geschichte.', '#8FD8C8'),
 ];
 
 /** Stickers you have earned but not yet stuck in. */

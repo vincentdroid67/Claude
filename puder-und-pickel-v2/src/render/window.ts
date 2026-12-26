@@ -44,6 +44,11 @@ function windowBox(w: number, h: number): Box {
   return { x: w * 0.045, y: h * 0.06, w: w * 0.735, h: h * 0.51 };
 }
 
+/** Below this line there is only wall (share of the height). */
+export const STREET_END = 0.57;
+/** What stands on the window sill stands here. */
+export const SILL = 0.584;
+
 /** Every piece of glass you can look through. */
 function panes(w: number, h: number): Box[] {
   const b = windowBox(w, h);

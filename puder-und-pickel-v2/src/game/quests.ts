@@ -3,6 +3,7 @@
 import { makeRng, shuffle } from './rng';
 import { isSpot, type Customer } from './customer';
 import { ML } from './jar';
+import type { CoverId } from '../data/covers';
 import type { CounterKey, Counters, Quest } from './save';
 import { tr } from '../i18n';
 
@@ -14,6 +15,8 @@ export interface QuestDef {
   reward: number;
   /** target for today, or null when today it cannot be done */
   target: (ctx: QuestContext) => number | null;
+  /** about something you only see at another place */
+  cover?: CoverId;
 }
 
 export interface QuestContext {
@@ -23,6 +26,7 @@ export interface QuestContext {
 }
 
 const countKind = (ctx: QuestContext, kinds: string[]) => ctx.customers.reduce((n, c) => n + c.pimples.filter((p) => kinds.includes(p.kind)).length, 0);
+const covered = (cover: CoverId, n = 1): Pick<QuestDef, 'cover' | 'target'> => ({ cover, target: (c) => (c.customers.some((x) => x.cover === cover) ? n : null) });
 const ownsAny = (ctx: QuestContext, ids: string[]) => ids.some((id) => ctx.owned.includes(id));
 
 export const QUESTS: QuestDef[] = [
@@ -55,6 +59,11 @@ export const QUESTS: QuestDef[] = [
   { id: 'vulkan', key: 'vulkan', reward: 15, text: () => tr('Drück den Riesen auf dem Rücken aus.'), target: (c) => (c.customers.some((x) => x.back) ? 1 : null) },
   { id: 'fuss', key: 'fuesse', reward: 15, text: () => tr('Mach eklige Füße wieder schön.'), target: (c) => (c.customers.some((x) => x.feet) ? 1 : null) },
   { id: 'kaese', key: 'kaese', reward: 10, text: (n) => tr('Hol {n} Stück Käse zwischen den Zehen raus.', { n }), target: (c) => (c.customers.some((x) => x.feet) ? 4 : null) },
+  // a face that is half hidden by a fringe still has 27 cm
+  { id: 'haut', key: 'haut', reward: 15, text: (n) => tr('Zieh {n} cm verbrannte Haut ab.', { n }), ...covered('sonnenbrand', 25) },
+  { id: 'stacheln', key: 'stacheln', reward: 15, text: () => tr('Zieh einer Kundin alle Stacheln raus.'), ...covered('stacheln') },
+  { id: 'seepocken', key: 'seepocken', reward: 15, text: () => tr('Kratz ein Gesicht frei von Muscheln.'), ...covered('seepocken') },
+  { id: 'qualle', key: 'qualle', reward: 15, text: () => tr('Befrei eine Kundin von ihrer Qualle.'), ...covered('qualle') },
   { id: 'pfusch', key: 'pfusch', reward: 15, text: () => tr('Wisch einer Kundin den Pfusch ab.'), target: (c) => (c.customers.some((x) => x.botched) ? 1 : null) },
   { id: 'geld', key: 'earned', reward: 15, text: (n) => tr('Verdien heute {n} €.', { n }), target: (c) => Math.round(Math.min(120, 50 + c.day * 7) / 10) * 10 },
   { id: 'stamm', key: 'regulars', reward: 10, text: () => tr('Schmink deine Stammkundin.'), target: (c) => (c.customers.some((x) => x.regular) ? 1 : null) },
@@ -71,7 +80,10 @@ export const BONUS_MONEY = 30;
 export function makeQuests(ctx: QuestContext, seedBase: number): Quest[] {
   const r = makeRng((seedBase * 53 + ctx.day * 7717) >>> 0);
   const out: Quest[] = [];
-  for (const def of shuffle(r, QUESTS)) {
+  const all = shuffle(r, QUESTS);
+  // at another place the first one is always about what you only see there
+  const local = all.filter((def) => def.cover && def.target(ctx)).slice(0, 1);
+  for (const def of new Set([...local, ...all])) {
     const target = def.target(ctx);
     if (target === null || target <= 0) continue;
     out.push({ id: def.id, target, reward: def.reward, done: false });

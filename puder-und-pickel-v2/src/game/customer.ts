@@ -15,6 +15,9 @@ import type { FeastId } from './season';
 import { withBotch } from './petra';
 import { withBack } from './back';
 import type { BotchKind } from '../data/petra';
+import type { CoverId } from '../data/covers';
+import type { ContestId } from '../data/contests';
+import type { PlaceId } from '../data/places';
 
 export type PimpleKind = 'pustel' | 'mitesser' | 'beule' | 'riesig' | 'zyste' | 'haar' | 'sieb' | 'made' | 'popel' | 'vulkan';
 
@@ -75,6 +78,8 @@ export interface Customer {
   pores?: boolean;
   /** one ear is blocked */
   ear?: boolean;
+  /** something from another place lies on her face */
+  cover?: CoverId;
   /** her back is full of pimples and fur */
   back?: boolean;
   /** her feet are a disaster */
@@ -87,6 +92,8 @@ export interface Customer {
   regular?: { id: string; chapter: number; of: number };
   /** gets ready for a feast */
   feast?: FeastId;
+  /** your model at a contest */
+  contest?: ContestId;
 }
 
 /** Parts of a customer that stay the same, for regulars. */
@@ -148,9 +155,9 @@ export function placePimples(r: Rng, look: Look, skin: SkinType, wantBeule: bool
   return out;
 }
 
-export function generateCustomer(seed: number, day: number, owned: readonly string[], forceOccasion?: string, fixed?: Fixed): Customer {
+export function generateCustomer(seed: number, day: number, owned: readonly string[], forceOccasion?: string, fixed?: Fixed, place: PlaceId = 'salon'): Customer {
   const r = makeRng(seed);
-  const candidates = OCCASIONS.filter((o) => o.minDay <= day && !o.feast);
+  const candidates = OCCASIONS.filter((o) => o.minDay <= day && !o.feast && (o.place ?? 'salon') === place);
   const occasion = forceOccasion
     ? OCCASIONS.find((o) => o.id === forceOccasion)!
     : pickWeighted(r, candidates, (o) => {
@@ -159,7 +166,7 @@ export function generateCustomer(seed: number, day: number, owned: readonly stri
       });
   const reqs = occasion.build(makeRng(seed + 7));
   const age = fixed ? fixed.look.age : ageFor(r, occasion);
-  const look = fixed ? fixed.look : randomLook(r, seed, age);
+  const look = fixed ? fixed.look : { ...randomLook(r, seed, age), ...(occasion.place && occasion.band ? { band: occasion.band } : {}) };
   const skinType: SkinType = fixed
     ? fixed.skinType
     : pickWeighted<SkinType>(r, ['rein', 'normal', 'unrein'], (t) => (t === 'rein' ? 1 : t === 'normal' ? 2 : day >= 2 ? 1.4 : 0.6));
@@ -446,8 +453,11 @@ export function feastCustomer(feast: FeastId, day: number, owned: readonly strin
   return { ...c, id: `f${seed}`, feast, look: { ...c.look, band: occasion.band }, reqs };
 }
 
+/** They only come to the salon at home. */
+const CITY: readonly Trait[] = ['promi', 'haertefall'];
+
 /** The appointment book for one day. Day 1 starts gentle. `taken`: occasions the regulars bring today. */
-export function generateDay(day: number, owned: readonly string[], seedBase: number, taken: readonly string[] = [], stars = 0): Customer[] {
+export function generateDay(day: number, owned: readonly string[], seedBase: number, taken: readonly string[] = [], stars = 0, place: PlaceId = 'salon'): Customer[] {
   const out: Customer[] = [];
   const used = new Set<string>(taken);
   for (let i = 0; i < 3; i++) {
@@ -456,7 +466,7 @@ export function generateDay(day: number, owned: readonly string[], seedBase: num
     let tries = 0;
     do {
       const force = day === 1 && i === 0 ? 'date' : undefined;
-      c = generateCustomer(seed, day, owned, force);
+      c = generateCustomer(seed, day, owned, force, undefined, place);
       seed = (seed + 1013) >>> 0;
       tries++;
     } while ((used.has(c.name) || used.has(c.occasion)) && tries < 12);
@@ -473,7 +483,7 @@ export function generateDay(day: number, owned: readonly string[], seedBase: num
   // from day 3 one customer a day can be difficult. With stars there is always one, and more and more often a second one
   const tr = makeRng((seedBase * 131 + day * 977) >>> 0);
   const difficult = (slot: number) => {
-    const options = TRAITS.filter((t) => t.minDay <= day && (t.stars ?? 0) <= stars && !out.some((o) => o.trait === t.id));
+    const options = TRAITS.filter((t) => t.minDay <= day && (t.stars ?? 0) <= stars && !out.some((o) => o.trait === t.id) && (place === 'salon' || !CITY.includes(t.id)));
     for (let tries = 0; tries < 4; tries++) {
       const trait = pickWeighted(tr, options, (t) => t.weight * (t.id === 'promi' && stars >= PROMI_STAR ? 4 : 1)).id;
       const hard = makeDifficult(out[slot], trait, tr, owned, day);

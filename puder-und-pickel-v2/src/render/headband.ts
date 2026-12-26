@@ -7,7 +7,7 @@ import { CX, px, type FaceGeo } from './face';
 import type { HairStyle } from './hair';
 import type { Text } from '../i18n';
 
-export type BandId = 'geweih' | 'muetze' | 'schein' | 'sterne' | 'herzen' | 'krone' | 'katze' | 'hase' | 'blumen' | 'hexe' | 'teufel';
+export type BandId = 'geweih' | 'muetze' | 'schein' | 'sterne' | 'herzen' | 'krone' | 'katze' | 'hase' | 'blumen' | 'hexe' | 'teufel' | 'strohhut' | 'sonnenbrille' | 'muscheln' | 'pirat' | 'kapitaen';
 
 type Ctx = CanvasRenderingContext2D;
 /** Goes to a spot on the band (0 = top, degrees to the right) and draws there. */
@@ -72,12 +72,47 @@ function starPath(r: number): Path2D {
   return p;
 }
 
+/** Five round arms. */
+export function starfishPath(r: number): Path2D {
+  const p = new Path2D();
+  for (let i = 0; i < 5; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+    const at = (turn: number, d: number): Pt => [Math.cos(a + turn) * d * r, Math.sin(a + turn) * d * r];
+    if (!i) p.moveTo(...at(-Math.PI / 5, 0.42));
+    p.bezierCurveTo(...at(-0.32, 0.62), ...at(-0.24, 1.04), ...at(0, 1.04));
+    p.bezierCurveTo(...at(0.24, 1.04), ...at(0.32, 0.62), ...at(Math.PI / 5, 0.42));
+  }
+  p.closePath();
+  return p;
+}
+
 function heartPath(r: number): Path2D {
   const p = new Path2D();
   p.moveTo(0, r);
   p.bezierCurveTo(-r * 1.7, -r * 0.1, -r * 0.9, -r * 1.3, 0, -r * 0.4);
   p.bezierCurveTo(r * 0.9, -r * 1.3, r * 1.7, -r * 0.1, 0, r);
   return p;
+}
+
+/** A scallop, open towards the top. */
+function shell(ctx: Ctx, r: number, color: string): void {
+  const fan = new Path2D();
+  const ribs = new Path2D();
+  fan.moveTo(-r * 0.28, r * 0.5);
+  for (let i = 0; i <= 6; i++) {
+    const a = ((i / 6) * 2 - 1) * 1.25;
+    const [x, y] = [Math.sin(a) * r, r * 0.4 - Math.cos(a) * r * 1.35];
+    if (i) fan.quadraticCurveTo(Math.sin(a - 0.21) * r * 1.16, r * 0.4 - Math.cos(a - 0.21) * r * 1.52, x, y);
+    else fan.lineTo(x, y);
+    ribs.moveTo(0, r * 0.5);
+    ribs.lineTo(x * 0.93, r * 0.4 + (y - r * 0.4) * 0.93);
+  }
+  fan.lineTo(r * 0.28, r * 0.5);
+  fan.closePath();
+  stroke(ctx, fan, darken(color, 0.3), 2.4);
+  fill(ctx, fan, color);
+  stroke(ctx, ribs, rgba(darken(color, 0.3), 0.55), 1.4);
+  fill(ctx, ellipse(-r * 0.4, -r * 0.35, r * 0.16, r * 0.4, 0.5), rgba('#FFFFFF', 0.55));
 }
 
 /** Something on a spring at both sides. */
@@ -299,6 +334,215 @@ export const BANDS: Record<BandId, Band> = {
           fill(ctx, ellipse(-4, -14, 2, 7, 0.35), rgba('#FFFFFF', 0.4));
         }),
       );
+    },
+  },
+  strohhut: {
+    name: 'Strohhut',
+    color: '#C79B52',
+    draw(ctx, spot) {
+      const straw = '#E9CB8A';
+      spot(0, () => {
+        const crown = new Path2D();
+        crown.moveTo(-56, 12);
+        crown.bezierCurveTo(-58, -20, -47, -42, -27, -43);
+        crown.bezierCurveTo(-12, -44, -9, -38, 0, -38);
+        crown.bezierCurveTo(9, -38, 12, -44, 27, -43);
+        crown.bezierCurveTo(47, -42, 58, -20, 56, 12);
+        crown.closePath();
+        fill(ctx, crown, straw);
+        ctx.save();
+        ctx.clip(crown);
+        const weave = new Path2D();
+        for (let i = 0; i < 9; i++) {
+          weave.moveTo(-60, -42 + i * 6);
+          weave.quadraticCurveTo(0, -48 + i * 6, 60, -42 + i * 6);
+        }
+        stroke(ctx, weave, rgba('#A87B35', 0.45), 1.2);
+        fill(ctx, ellipse(46, -14, 22, 44, 0.12), rgba('#8A5F25', 0.35));
+        fill(ctx, ellipse(-32, -26, 8, 15, 0.4), rgba('#FFFFFF', 0.45));
+        const ribbon = new Path2D();
+        ribbon.moveTo(-60, -8);
+        ribbon.quadraticCurveTo(0, -20, 60, -8);
+        ribbon.lineTo(60, 8);
+        ribbon.quadraticCurveTo(0, -4, -60, 8);
+        ribbon.closePath();
+        fill(ctx, ribbon, '#D6455B');
+        ctx.restore();
+        // the brim comes towards you
+        const brim = new Path2D();
+        brim.moveTo(-104, 20);
+        brim.bezierCurveTo(-74, -6, -40, -4, 0, -4);
+        brim.bezierCurveTo(40, -4, 74, -6, 104, 20);
+        brim.bezierCurveTo(70, 23, 40, 17, 0, 17);
+        brim.bezierCurveTo(-40, 17, -70, 23, -104, 20);
+        brim.closePath();
+        ctx.save();
+        ctx.shadowColor = 'rgba(40,20,5,0.5)';
+        ctx.shadowBlur = px(7);
+        ctx.shadowOffsetY = px(4);
+        fill(ctx, brim, straw);
+        ctx.restore();
+        ctx.clip(brim);
+        const rings = new Path2D();
+        for (let i = 0; i < 4; i++) {
+          rings.moveTo(-104, 17 + i * 4);
+          rings.bezierCurveTo(-60, -1 + i * 5, 60, -1 + i * 5, 104, 17 + i * 4);
+        }
+        stroke(ctx, rings, rgba('#A87B35', 0.45), 1.2);
+        fill(ctx, ellipse(70, 10, 40, 7, 0.2), rgba('#8A5F25', 0.25));
+      });
+    },
+  },
+  sonnenbrille: {
+    name: 'Sonnenbrille',
+    color: '#C22A54',
+    draw(ctx, spot) {
+      spot(0, () => {
+        both((side) => {
+          const lens = smoothClosed([[side * 7, -9], [side * 30, -15], [side * 52, -7], [side * 50, 8], [side * 32, 15], [side * 12, 9]]);
+          stroke(ctx, lens, '#8E1739', 7.5);
+          stroke(ctx, lens, '#E5406D', 4.5);
+          fill(ctx, lens, '#2A2036');
+          ctx.save();
+          ctx.clip(lens);
+          fill(ctx, ellipse(side * 30 - 8, -9, 16, 6, -0.35), rgba('#9BD3EE', 0.55));
+          fill(ctx, ellipse(side * 30 + 12, 9, 14, 5, -0.35), rgba('#F2A65E', 0.5));
+          ctx.restore();
+        });
+        const bridge = new Path2D();
+        bridge.moveTo(-8, -5);
+        bridge.quadraticCurveTo(0, -11, 8, -5);
+        stroke(ctx, bridge, '#E5406D', 4.5);
+      });
+    },
+  },
+  muscheln: {
+    name: 'Muscheln',
+    color: '#3E8F86',
+    draw(ctx, spot) {
+      for (const deg of [-50, -36, -24, 24, 36, 50]) spot(deg, () => fill(ctx, circle(0, -2, 4.6), '#F7F1E6'));
+      for (const deg of [-50, -36, -24, 24, 36, 50]) spot(deg, () => fill(ctx, circle(-1.4, -3.6, 1.5), '#FFFFFF'));
+      spot(-43, () => shell(ctx, 11, '#F3B7A0'));
+      spot(43, () => shell(ctx, 11, '#F3B7A0'));
+      spot(-16, () => shell(ctx, 14, '#C9B4E4'));
+      spot(16, () => shell(ctx, 14, '#C9B4E4'));
+      spot(0, () => {
+        ctx.translate(0, -9);
+        ctx.rotate(0.16);
+        const fish = starfishPath(21);
+        stroke(ctx, fish, '#A8481F', 3);
+        fill(ctx, fish, '#F08A3C');
+        for (let i = 0; i < 5; i++) {
+          const a = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+          for (const d of [5, 9.5, 14]) fill(ctx, circle(Math.cos(a) * d, Math.sin(a) * d, 1.5), '#FFD9A6');
+        }
+      });
+    },
+  },
+  pirat: {
+    name: 'Piratin',
+    color: '#8E1B2C',
+    draw(ctx, spot) {
+      const black = '#241E29';
+      spot(0, () => {
+        const hat = new Path2D();
+        hat.moveTo(-92, 14);
+        hat.bezierCurveTo(-96, -8, -74, -18, -52, -26);
+        hat.bezierCurveTo(-34, -33, -26, -56, 0, -56);
+        hat.bezierCurveTo(26, -56, 34, -33, 52, -26);
+        hat.bezierCurveTo(74, -18, 96, -8, 92, 14);
+        hat.bezierCurveTo(60, -4, 30, -3, 0, -3);
+        hat.bezierCurveTo(-30, -3, -60, -4, -92, 14);
+        hat.closePath();
+        ctx.save();
+        ctx.shadowColor = 'rgba(20,5,10,0.5)';
+        ctx.shadowBlur = px(6);
+        ctx.shadowOffsetY = px(4);
+        fill(ctx, hat, black);
+        ctx.restore();
+        stroke(ctx, hat, '#D9B45A', 3);
+        ctx.save();
+        ctx.clip(hat);
+        fill(ctx, ellipse(-38, -24, 26, 9, -0.5), rgba('#FFFFFF', 0.13));
+        ctx.restore();
+        const bones = new Path2D();
+        bones.moveTo(-17, -14);
+        bones.lineTo(17, -30);
+        bones.moveTo(17, -14);
+        bones.lineTo(-17, -30);
+        stroke(ctx, bones, '#F1EADC', 4.2);
+        both((side) => {
+          for (const y of [-12, -16]) fill(ctx, circle(side * 18, y, 3), '#F1EADC');
+          for (const y of [-28, -32]) fill(ctx, circle(side * 18, y, 3), '#F1EADC');
+        });
+        fill(ctx, circle(0, -29, 11.5), '#F1EADC');
+        fill(ctx, ellipse(0, -19.5, 7, 5.5), '#F1EADC');
+        both((side) => fill(ctx, ellipse(side * 4.6, -28.5, 3.3, 3.8), black));
+        fill(ctx, ellipse(0, -23.4, 1.5, 2.2), black);
+        const teeth = new Path2D();
+        for (const x of [-2.6, 0, 2.6]) {
+          teeth.moveTo(x, -19);
+          teeth.lineTo(x, -15);
+        }
+        stroke(ctx, teeth, black, 1.1);
+      });
+    },
+  },
+  kapitaen: {
+    name: 'Kapitänin',
+    color: '#18233F',
+    draw(ctx, spot) {
+      spot(0, () => {
+        const top = new Path2D();
+        top.moveTo(-60, -10);
+        top.bezierCurveTo(-86, -22, -82, -46, -52, -50);
+        top.bezierCurveTo(-24, -54, 24, -54, 52, -50);
+        top.bezierCurveTo(82, -46, 86, -22, 60, -10);
+        top.closePath();
+        ctx.save();
+        ctx.shadowColor = 'rgba(20,10,20,0.45)';
+        ctx.shadowBlur = px(6);
+        ctx.shadowOffsetY = px(3);
+        fill(ctx, top, '#F6F2EA');
+        ctx.restore();
+        ctx.save();
+        ctx.clip(top);
+        fill(ctx, ellipse(58, -24, 34, 22, 0.2), rgba('#8D93A8', 0.45));
+        fill(ctx, ellipse(-36, -40, 26, 7, -0.1), '#FFFFFF');
+        ctx.restore();
+        const round = new Path2D();
+        round.moveTo(-62, -14);
+        round.quadraticCurveTo(0, -24, 62, -14);
+        round.lineTo(60, 6);
+        round.quadraticCurveTo(0, -4, -60, 6);
+        round.closePath();
+        fill(ctx, round, '#1D2B50');
+        const cord = new Path2D();
+        cord.moveTo(-60, 2);
+        cord.quadraticCurveTo(0, -8, 60, 2);
+        stroke(ctx, cord, GOLD, 2.6);
+        const peak = new Path2D();
+        peak.moveTo(-58, 4);
+        peak.quadraticCurveTo(0, -6, 58, 4);
+        peak.bezierCurveTo(48, 20, 24, 22, 0, 22);
+        peak.bezierCurveTo(-24, 22, -48, 20, -58, 4);
+        peak.closePath();
+        fill(ctx, peak, '#14161F');
+        fill(ctx, ellipse(-22, 9, 20, 3.4, -0.06), rgba('#FFFFFF', 0.4));
+        // the anchor
+        ctx.translate(0, -20);
+        const anchor = new Path2D();
+        anchor.moveTo(0, -10);
+        anchor.lineTo(0, 11);
+        anchor.moveTo(-6, -5);
+        anchor.lineTo(6, -5);
+        anchor.moveTo(-10, 3);
+        anchor.quadraticCurveTo(-8, 12, 0, 12);
+        anchor.quadraticCurveTo(8, 12, 10, 3);
+        stroke(ctx, anchor, darken(GOLD, 0.35), 5.2);
+        stroke(ctx, anchor, GOLD, 3.2);
+        stroke(ctx, circle(0, -13, 3), GOLD, 2.4);
+      });
     },
   },
 };

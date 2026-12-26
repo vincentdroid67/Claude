@@ -92,6 +92,15 @@ export function sfxClick(): void {
   tone(c, c.currentTime, 1800, { type: 'triangle', peak: 0.08, attack: 0.002, decay: 0.04, to: 900 });
 }
 
+/** An old van: it honks, starts, and putters away. */
+export function sfxDrive(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  for (const at of [0, 0.17]) for (const f of [392, 494]) tone(c, t + at, f, { type: 'square', peak: 0.035, attack: 0.012, decay: 0.11 });
+  for (let i = 0; i < 22; i++) noiseBurst(c, t + 0.34 + i * 0.068, { type: 'lowpass', freq: 150 + i * 5, q: 3, peak: 0.24 * (1 - i / 26), attack: 0.008, decay: 0.05 });
+}
+
 /** The wet squelch while squeezing. pressure 0..1, 0 stops it. */
 export function sfxSquish(pressure: number): void {
   const c = ready();
@@ -242,6 +251,32 @@ export function sfxStar(): void {
     tone(c, t + at, f * 2, { peak: 0.05, attack: 0.01, decay: len * 0.7 });
   }
   noiseBurst(c, t + 0.24, { type: 'highpass', freq: 6000, q: 0.7, peak: 0.08, attack: 0.005, decay: 0.7 });
+}
+
+/** The people clap: the more points, the more hands. */
+export function sfxClap(points: number): void {
+  const c = ready();
+  if (!c) return;
+  for (let i = 0; i < 6 + points * 4; i++) {
+    const at = Math.random() * (0.35 + points * 0.07);
+    noiseBurst(c, c.currentTime + at, { type: 'bandpass', freq: 900 + Math.random() * 1500, q: 1.6, peak: 0.05 + points * 0.007, attack: 0.002, decay: 0.05 + Math.random() * 0.03 });
+  }
+}
+
+/** A drum roll that gets louder, and one hit at the end. */
+export function sfxDrum(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  for (let i = 0; i < 26; i++) noiseBurst(c, t + i * 0.032, { type: 'bandpass', freq: 320, q: 1.1, peak: 0.06 + i * 0.007, attack: 0.002, decay: 0.045 });
+  tone(c, t + 0.86, 150, { peak: 0.45, attack: 0.003, decay: 0.32, to: 55 });
+}
+
+/** Not the first one: a trumpet lets its head hang. */
+export function sfxWomp(): void {
+  const c = ready();
+  if (!c) return;
+  for (const [at, f, len] of [[0, 294, 0.26], [0.3, 277, 0.26], [0.6, 262, 0.7]]) tone(c, c.currentTime + at, f, { type: 'sawtooth', peak: 0.07, attack: 0.03, decay: len, to: f * 0.93 });
 }
 
 /** A neon letter buzzes, and flickers on or out. */
@@ -483,6 +518,30 @@ export function sfxSkitter(): void {
   const c = often('skitter', 150);
   if (!c) return;
   for (let i = 0; i < 4; i++) tone(c, c.currentTime + i * 0.034 + Math.random() * 0.01, 2600 + Math.random() * 1900, { type: 'square', peak: 0.03, attack: 0.001, decay: 0.012 });
+}
+
+// ------------------------------------------------------------------ at the beach
+
+/** The spray bottle: pfft. */
+export function sfxSpray(): void {
+  const c = often('spray', 230);
+  if (!c) return;
+  noiseBurst(c, c.currentTime, { type: 'highpass', freq: 2600, q: 0.7, peak: 0.26, attack: 0.02, decay: 0.16, sweepTo: 4200 });
+}
+
+/** Vinegar on lime: it foams and crackles. */
+export function sfxFizz(): void {
+  const c = often('fizz', 120);
+  if (!c) return;
+  noiseBurst(c, c.currentTime, { type: 'highpass', freq: 5200, q: 0.5, peak: 0.07, attack: 0.03, decay: 0.2 });
+  for (let i = 0; i < 3; i++) tone(c, c.currentTime + Math.random() * 0.12, 1500 + Math.random() * 2600, { peak: 0.035, attack: 0.001, decay: 0.02 });
+}
+
+/** A sucker lets go: plopp. */
+export function sfxSuck(): void {
+  const c = often('suck', 60);
+  if (!c) return;
+  tone(c, c.currentTime, 210 + Math.random() * 90, { peak: 0.36, attack: 0.004, decay: 0.07, to: 760 + Math.random() * 260 });
 }
 
 // ------------------------------------------------------------------ at the back

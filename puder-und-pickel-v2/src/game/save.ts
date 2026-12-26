@@ -6,7 +6,11 @@ import { DECOR, DEFAULT_DECOR, decorById, type DecorSlot } from '../data/decor';
 import { OCCASIONS } from '../data/occasions';
 import { faceList, type FaceDesign } from './faces';
 import type { FeastId } from './season';
-import { starsFor } from './stars';
+import { PLACE_KISSES, starsFor } from './stars';
+import { NO_TRIP, homeKisses } from './places';
+import { AWAY, type AwayId, type PlaceId } from '../data/places';
+import { COVERS, type CoverId } from '../data/covers';
+import { contestsAt } from '../data/contests';
 import type { View } from '../render/window';
 import { NIGHT } from '../data/monsters';
 import { PETRA_PAGES, PETRA_POINTS } from '../data/petra';
@@ -79,6 +83,13 @@ export const COUNTER_KEYS = [
   'ruecken',
   'wachs',
   'vulkan',
+  'sonnenbrand',
+  'stacheln',
+  'seepocken',
+  'qualle',
+  'haut',
+  'contests',
+  'tens',
 ] as const;
 export type CounterKey = (typeof COUNTER_KEYS)[number];
 export type Counters = Record<CounterKey, number>;
@@ -114,6 +125,17 @@ export interface Quest {
   done: boolean;
 }
 
+/** What has happened at one of the other places. */
+export interface Trip {
+  kisses: number;
+  /** stars you have celebrated there */
+  stars: number;
+  /** contests you have won there */
+  won: string[];
+  /** the newspaper has told you about it */
+  read: boolean;
+}
+
 export interface SaveData {
   v: 2;
   day: number;
@@ -135,8 +157,8 @@ export interface SaveData {
   settings: { sound: boolean; vibration: boolean; lang: Lang };
   decor: { owned: string[]; wall: string; table: string; bulbs: string; items: string[] };
   regulars: Record<string, RegularState>;
-  /** Which regulars come today, which feast it is, who botched a face and whether somebody has a bad back, fixed when the day begins. */
-  plan: { day: number; visits: { id: string; chapter: number; slot: number }[]; feast?: FeastId; botch?: 'petra' | 'selbst'; back?: boolean } | null;
+  /** Which regulars come today, which feast it is, who botched a face, whether somebody has a bad back, and what covers the faces at another place, fixed when the day begins. */
+  plan: { day: number; visits: { id: string; chapter: number; slot: number }[]; feast?: FeastId; botch?: 'petra' | 'selbst'; back?: boolean; covers?: CoverId[] } | null;
   quests: { day: number; list: Quest[]; bonus: boolean };
   stickers: string[];
   /** faces you built yourself, newest first */
@@ -147,6 +169,9 @@ export interface SaveData {
   petra: { lost: number; read: number };
   /** the ones you have made so far */
   tattoos: Motif[];
+  /** where the salon is now */
+  place: PlaceId;
+  trips: Record<AwayId, Trip>;
 }
 
 export const SAVE_KEY = 'puder-und-pickel:v2';
@@ -189,6 +214,8 @@ export function defaultSave(seedBase = Math.floor(Math.random() * 1e9), lang: La
     advent: { year: 0, opened: [] },
     petra: { lost: 0, read: 0 },
     tattoos: [],
+    place: 'salon',
+    trips: tripList({}, 0),
   };
 }
 
@@ -196,6 +223,7 @@ const num = (v: unknown, fallback: number) => (typeof v === 'number' && Number.i
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
+const upTo = (v: unknown, max: number) => Math.min(max, Math.max(0, Math.floor(num(v, 0))));
 const text = (v: unknown) => (typeof v === 'string' ? v : '');
 const picture = (v: unknown): v is string => typeof v === 'string' && v.startsWith('data:image/');
 const kissCount = (v: unknown) => Math.min(3, Math.max(0, Math.round(num(v, 0))));
@@ -278,6 +306,19 @@ function regularState(raw: unknown): RegularState | null {
   };
 }
 
+/** The kisses of all trips together are never more than the total. */
+function tripList(raw: unknown, total: number): SaveData['trips'] {
+  const r = obj(raw);
+  let left = total;
+  const trip = (id: AwayId): Trip => {
+    const t = obj(r[id]);
+    const kisses = upTo(t.kisses, left);
+    left -= kisses;
+    return { ...NO_TRIP, kisses, stars: upTo(t.stars, starsFor(kisses, PLACE_KISSES)), won: contestsAt(id).map((c) => c.id).filter((c) => strings(t.won).includes(c)), read: t.read === true };
+  };
+  return Object.fromEntries(AWAY.map((p) => [p.id, trip(p.id)])) as SaveData['trips'];
+}
+
 function adventState(raw: unknown): SaveData['advent'] {
   const r = obj(raw);
   const opened = Array.isArray(r.opened) ? r.opened.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 24) : [];
@@ -294,9 +335,10 @@ export function normalize(raw: unknown): SaveData {
   const validOwned = owned.filter(knownItem);
   const dayOwned = Array.isArray(r.dayOwned) ? strings(r.dayOwned).filter(knownItem) : validOwned;
   const totals = obj(r.totals);
-  const upTo = (v: unknown, max: number) => Math.min(max, Math.max(0, Math.floor(num(v, 0))));
+  const counted = counters(totals);
+  const trips = tripList(r.trips, counted.kisses);
   // a save from before there were stars has none yet: they come one after another when the salon opens
-  const stars = upTo(r.stars, starsFor(num(totals.kisses, 0)));
+  const stars = upTo(r.stars, starsFor(homeKisses({ totals: { ...d.totals, ...counted }, trips })));
   const settings = obj(r.settings);
   const regulars: Record<string, RegularState> = {};
   for (const [id, v] of Object.entries(obj(r.regulars))) {
@@ -306,6 +348,7 @@ export function normalize(raw: unknown): SaveData {
   const plan = obj(r.plan);
   const quests = obj(r.quests);
   const petra = obj(r.petra);
+  const place = AWAY.find((p) => p.id === r.place)?.id ?? 'salon';
   return {
     v: 2,
     day: Math.max(1, Math.floor(num(r.day, 1))),
@@ -319,7 +362,7 @@ export function normalize(raw: unknown): SaveData {
     night: typeof r.night === 'string' && Object.hasOwn(NIGHT, r.night) ? (r.night as View) : null,
     photos: photoList(r.photos),
     totals: {
-      ...counters(totals),
+      ...counted,
       cleanStreak: Math.max(0, num(totals.cleanStreak, 0)),
       bestCleanStreak: Math.max(0, num(totals.bestCleanStreak, 0)),
       bestSqueeze: Math.max(0, num(totals.bestSqueeze, 0)),
@@ -344,6 +387,7 @@ export function normalize(raw: unknown): SaveData {
             ...(OCCASIONS.some((o) => o.feast && o.feast === plan.feast) ? { feast: plan.feast as FeastId } : {}),
             ...(plan.botch === 'petra' || plan.botch === 'selbst' ? { botch: plan.botch } : {}),
             ...(plan.back === true ? { back: true } : {}),
+            ...(place !== 'salon' ? { covers: strings(plan.covers).filter((id): id is CoverId => COVERS.some((c) => c.id === id && c.place === place)) } : {}),
           }
         : null,
     quests: {
@@ -363,6 +407,8 @@ export function normalize(raw: unknown): SaveData {
     advent: adventState(r.advent),
     petra: { lost: upTo(petra.lost, PETRA_POINTS), read: upTo(petra.read, PETRA_PAGES.length) },
     tattoos: MOTIFS.filter((m) => strings(r.tattoos).includes(m)),
+    place,
+    trips,
   };
 }
 

@@ -6,6 +6,7 @@ import type { Glyph } from '../game/stickers';
 import { darken, lighten, mix, rgba } from '../game/color';
 import { browParts, browShape, type BrowType } from '../data/brows';
 import { LETTERS, PETRA_SIGN, TUBES } from '../data/petra';
+import { AWAY_GLYPHS } from './away-glyphs';
 
 const INK = '#2A1A24';
 const BRASS = '#B8862B';
@@ -255,6 +256,65 @@ export const ICONS = {
       <circle cx="0" cy="0" r="6" fill="#E9D98C"/>
       <circle cx="-1.5" cy="-1.8" r="2" fill="#FFF6D6"/>
     </g>`),
+  /** two fingertips that pull on a loose corner of something thin */
+  peel: wrap(`
+    <path d="M10 88c-4-18 2-34 16-42 12-7 30-6 40 4 10 11 10 28 4 40z" fill="#E9857A"/>
+    <path d="M10 88c-4-18 2-34 16-42l28 44z" fill="#F3B4A6"/>
+    <path d="M26 46c10-10 28-16 42-12 4 12-2 30-14 42z" fill="#C98A78"/>
+    <path d="M26 46C38 30 56 22 72 24c4 16-4 38-18 52C46 62 38 52 26 46z" fill="#FFF1E6" stroke="#D9AE9C" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M40 46h.1M48 40h.1M56 36h.1M50 52h.1M58 46h.1M54 62h.1M62 54h.1M64 40h.1" stroke="#E3B4A2" stroke-width="4" stroke-linecap="round"/>
+    <path d="M27 48l-3 7M32 53l-4 6M38 59l-4 6M44 66l-5 5" stroke="#FFF6EE" stroke-width="2" stroke-linecap="round"/>
+    <g transform="translate(76 22) rotate(-52)">
+      <path d="M-6-15h22c8 0 13 5 13 11S24 8 16 8H-6z" transform="translate(0 -5) scale(-1 1) translate(-8 0)" fill="#C98E72"/>
+      <path d="M-4-14h20c7 0 12 4 12 10S23 6 16 6H-4z" transform="translate(0 -5) scale(-1 1) translate(-8 0)" fill="#E7B496"/>
+      <path d="M6-9h7c4 0 7 2.500 7 6s-3 6-7 6H6z" transform="translate(0 -6) scale(-1 1) translate(-3 0)" fill="${CHERRY}"/>
+      <ellipse cx="-9" cy="-12" rx="3.500" ry="1.200" fill="rgba(255,255,255,.6)"/>
+    </g>
+    <g transform="translate(80 30) rotate(-20)">
+      <path d="M-13 0c0-6 4-10 10-10h20v20H-3c-6 0-10-4-10-10z" fill="#C98E72" transform="translate(0 6)"/>
+      <path d="M-12 0c0-5.500 4-9 9-9h20V9H-3c-5 0-9-3.500-9-9z" fill="#E7B496" transform="translate(0 5)"/>
+    </g>`),
+  /** a leaf of aloe, cut open and dripping */
+  aloe: wrap(`${shadow(46, 28)}
+    <path d="M22 62C40 58 72 40 90 10 92 44 72 76 44 88z" fill="#2C6A34"/>
+    <path d="M20 60C40 55 70 38 88 8c2 34-18 64-46 77z" fill="#4F9A45"/>
+    <path d="M22 60C42 54 70 38 86 12 80 40 58 62 30 72z" fill="#8CC46A"/>
+    <path d="M44 48l-3-5 7 2zM56 40l-2-6 7 3zM68 30l-1-6 6 3zM56 80l3 5 2-8zM68 68l4 4 1-7zM78 53l5 3 0-7z" fill="#C6E39A"/>
+    <ellipse cx="31" cy="73" rx="17" ry="11" transform="rotate(50 31 73)" fill="#2F6E36"/>
+    <ellipse cx="30" cy="72" rx="15" ry="9" transform="rotate(50 30 72)" fill="#A9E4C6"/>
+    <path d="M22 80c0 5-1 8-1 11a4.500 4.500 0 0 0 9 0c0-4-2-6-2-10z" fill="#A9E4C6"/>
+    <ellipse cx="27" cy="67" rx="5" ry="2.400" transform="rotate(50 27 67)" fill="#F4FFF6"/>
+    <path d="M23.500 90v3" stroke="#F4FFF6" stroke-width="2" stroke-linecap="round"/>`),
+  /** a steel blade on a red handle, one shell comes off */
+  scraper: wrap(`${shadow(54, 26)}
+    <g transform="rotate(40 50 50)">
+      <rect x="42" y="50" width="17" height="46" rx="8" fill="#7C0A28"/>
+      <rect x="42" y="50" width="14" height="45" rx="7" fill="${CHERRY}"/>
+      <rect x="45" y="58" width="3.500" height="28" rx="1.750" fill="rgba(255,255,255,.4)"/>
+      <rect x="45" y="38" width="10" height="15" rx="2" fill="#7C828C"/>
+      <path d="M26 6h48l-4 10-14 25H44L30 16z" fill="#7C828C"/>
+      <path d="M26 6h46l-4 9-14 25h-9L30 15z" fill="#DCE0E6"/>
+      <path d="M26 6h46" stroke="#fff" stroke-width="3"/>
+    </g>
+    <path d="M8 84c0-12 4-22 9-27l12-1c6 6 10 16 10 28-8 5-23 5-31 0z" fill="#8C8172"/>
+    <path d="M8 81c0-12 4-21 9-26l12-1c6 6 10 16 10 27-8 5-23 5-31 0z" fill="#E9E1D3"/>
+    <path d="M17 58l-3 24M23 57v28M30 57l3 25" stroke="#A79C8C" stroke-width="2.400" stroke-linecap="round"/>
+    <path d="M16 56l7-3 7 3-7 4z" fill="#3A2C2A"/>`),
+  /** a spray bottle of vinegar */
+  vinegar: wrap(`${shadow(56, 24)}
+    <path d="M6 22l22-8v18z" fill="#F6F1CC" opacity=".9"/>
+    <circle cx="8" cy="16" r="2" fill="#E3D58A"/><circle cx="5" cy="25" r="2.400" fill="#E3D58A"/><circle cx="12" cy="31" r="2" fill="#E3D58A"/>
+    <path d="M38 30l-9 18 6 2 9-18z" fill="#7C0A28"/>
+    <path d="M28 14h34a7 7 0 0 1 7 7v11H40l-3-8h-9z" fill="#7C0A28"/>
+    <path d="M28 12h33a7 7 0 0 1 7 7v10H41l-3-7H28z" fill="${CHERRY}"/>
+    <rect x="46" y="30" width="19" height="11" rx="2" fill="#EFE7DC"/>
+    <path d="M46 40h19c10 3 14 9 14 18v28a5 5 0 0 1-5 5H37a5 5 0 0 1-5-5V58c0-9 4-15 14-18z" fill="#B8A054"/>
+    <path d="M46 39h19c9 3 12 9 12 18v27a5 5 0 0 1-5 5H37a5 5 0 0 1-5-5V57c0-9 4-15 14-18z" fill="#EFE3A6"/>
+    <rect x="32" y="58" width="45" height="22" fill="#FFFDF4"/>
+    <ellipse cx="49" cy="66" rx="7" ry="3.400" transform="rotate(-28 49 66)" fill="#5E9A3C"/>
+    <ellipse cx="60" cy="66" rx="7" ry="3.400" transform="rotate(28 60 66)" fill="#5E9A3C"/>
+    <circle cx="54.500" cy="71" r="5" fill="#C8323C"/>
+    <path d="M39 50v34" stroke="#fff" stroke-width="3.500" stroke-linecap="round" opacity=".8"/>`),
   tissue: wrap(`${shadow(50, 32)}
     <rect x="18" y="50" width="64" height="40" rx="5" fill="#2F6B64"/>
     <rect x="18" y="48" width="64" height="38" rx="5" fill="#3F857C"/>
@@ -511,6 +571,7 @@ export function kissSvg(filled: boolean): string {
 }
 
 const GLYPHS: Record<Glyph, string> = {
+  ...AWAY_GLYPHS,
   pimple: `<ellipse cx="50" cy="60" rx="25" ry="12" fill="#E7A79A"/><circle cx="50" cy="52" r="14" fill="#D9506F"/><circle cx="50" cy="48" r="7" fill="#FFF6D6"/>`,
   giant: `<ellipse cx="50" cy="64" rx="30" ry="12" fill="#E7A79A"/><circle cx="50" cy="50" r="21" fill="#D9506F"/><path d="M33 44c4 2 6 6 5 10M66 42c-4 3-5 7-3 11M44 66c2-3 6-4 10-3" stroke="#9E2A44" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="50" cy="44" r="10" fill="#FFF6D6"/>`,
   drop: `<path d="M50 22c11 17 19 27 19 38a19 19 0 0 1-38 0c0-11 8-21 19-38z" fill="#F3E6A6" stroke="${INK}" stroke-width="3"/><ellipse cx="43" cy="58" rx="4" ry="7" fill="#fff" opacity=".7"/>`,
@@ -594,20 +655,6 @@ export function heartSvg(filled: boolean): string {
   return `<svg viewBox="0 0 24 22" aria-hidden="true" focusable="false" class="heart${filled ? ' on' : ''}"><path d="M12 21C5 15.5 1 12 1 7a5.5 5.5 0 0 1 11-1 5.5 5.5 0 0 1 11 1c0 5-4 8.5-11 14z" fill="${filled ? CHERRY : 'none'}" stroke="${filled ? CHERRY : 'rgba(42,26,36,.4)'}" stroke-width="2"/></svg>`;
 }
 
-const STAR_PATH = `M${Array.from({ length: 10 }, (_, i) => {
-  const [a, r] = [(i * Math.PI) / 5, i % 2 ? 4.9 : 10.4];
-  return `${(12 + Math.sin(a) * r).toFixed(2)} ${(13 - Math.cos(a) * r).toFixed(2)}`;
-}).join('L')}z`;
-
-/** A star of the salon: the empty one, and on top of it the golden one that shows as far as --fill says. */
-export function starSvg(): string {
-  const star = (cls: string, look: string, more = '') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${STAR_PATH}" ${look} stroke-linejoin="round"/>${more}</svg>`;
-  return (
-    star('star-empty', `fill="rgba(255,240,205,.1)" stroke="${BRASS_L}" stroke-opacity=".65" stroke-width="1.3"`) +
-    star('star-gold', `fill="#F4C04A" stroke="${BRASS_D}" stroke-width="1.3"`, '<path d="M12 5l1.9 4.6 4.6.6-9.500 2.600z" fill="#FFF1BE" opacity=".8"/>')
-  );
-}
-
 /** On the button of the night shift. */
 export const MOON = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 2.5a10 10 0 1 0 6 13.6A8.6 8.6 0 0 1 15.5 2.5z" fill="#F7E7B4"/><circle cx="8" cy="13" r="1.7" fill="#D9BF7E"/><circle cx="11.5" cy="18" r="1.2" fill="#D9BF7E"/></svg>`;
 
@@ -660,6 +707,8 @@ export function tableTop(id: string): { color: string; image: string; size: stri
       return { color: '#E8C99A', image: wood(), size: '260px 260px' };
     case 'tisch-marmor':
       return { color: '#F2EEE9', image: marble(), size: '520px 420px' };
+    case 'tisch-strand':
+      return { color: '#E9DABD', image: driftwood(), size: '300px 300px' };
     default:
       return { color: '#E8C4B6', image: terrazzo(5), size: '260px 260px' };
   }
@@ -684,6 +733,36 @@ function wood(): string {
     lines += `<ellipse cx="${kx}" cy="${y0 + 33}" rx="9" ry="4" fill="none" stroke="#B98E5A" stroke-width="1.2" opacity=".5"/>`;
   }
   return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${lines}</svg>`);
+}
+
+/** Boards from the sea, bleached by the sun. Sand and small shells lie in the gaps. */
+function driftwood(): string {
+  const size = 300;
+  let seed = 41;
+  const r = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  const n = (v: number) => v.toFixed(1);
+  let body = '';
+  for (let b = 0; b < 4; b++) {
+    const y0 = b * 75;
+    body += `<rect y="${y0}" width="${size}" height="75" fill="${['#E9DABD', '#E2D1B1', '#EDE0C6', '#E5D5B7'][b]}"/>`;
+    for (let i = 0; i < 7; i++) {
+      const y = y0 + 9 + i * 9.6;
+      const a = 2 + r() * 5;
+      body += `<path d="M0 ${n(y)}C75 ${n(y - a)} 150 ${n(y + a)} 225 ${n(y)}S285 ${n(y - a)} ${size} ${n(y)}" stroke="#B9A17C" stroke-width="${i % 2 ? 0.7 : 1.1}" fill="none" opacity=".3"/>`;
+    }
+    const kx = 40 + r() * 200;
+    body += `<ellipse cx="${n(kx)}" cy="${y0 + 38}" rx="11" ry="4.5" fill="#D8C5A2" stroke="#B59C76" stroke-width="1" opacity=".5"/>`;
+    body += `<path d="M0 ${y0}H${size}" stroke="#A08860" stroke-width="2" opacity=".45"/>`;
+    for (const x of [14, 286]) body += `<circle cx="${x}" cy="${y0 + 38}" r="2.4" fill="#8A7354" opacity=".65"/>`;
+    for (let i = 0; i < 46; i++) body += `<circle cx="${n(r() * size)}" cy="${n(y0 + (r() - 0.5) * (r() < 0.6 ? 7 : 26) + 1)}" r="${n(0.7 + r() * 0.9)}" fill="${r() < 0.5 ? '#C99F5E' : '#F6E8C6'}" opacity=".85"/>`;
+  }
+  const shell = (x: number, y: number, s: number, turn: number, color: string) =>
+    `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${s})"><path d="M-2.5 6C-9 2-10-6 0-9 10-6 9 2 2.500 6z" fill="${color}" stroke="#A9785F" stroke-width="1"/><path d="M0 5V-8M-1.500 5L-6-4M1.500 5L6-4" stroke="#A9785F" stroke-width=".8" fill="none" opacity=".7"/></g>`;
+  body += shell(22, 77, 0.9, -20, '#F3C2AE') + shell(271, 226, 0.8, 35, '#E3D2EE');
+  return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${body}</svg>`);
 }
 
 /** White marble with thin grey veins and one gold one. Big enough that a phone never sees it repeat. */

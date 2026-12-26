@@ -12,13 +12,17 @@ import { EAR_STEPS, type EarStep } from '../render/ear';
 import { BACK_STEPS, BACK_TISSUE, type BackStep } from '../render/back';
 import { motifSvg } from '../render/tattoo';
 import { FEET_STEPS, type FeetStep } from '../render/foot';
+import type { CoverTool } from '../render/covers/cover';
 import type { Critter } from '../render/maggot';
 import type { PimpleKind } from '../game/customer';
 import { ADVENT_PRODUCTS, CATEGORIES, PRODUCTS, RARE_PRODUCTS, productById, tierOf, type Category, type Kind, type Product } from '../data/catalog';
 import { TOOLS, type ToolId } from '../data/tools';
 import { SENSITIVE_ZONE, traitById } from '../data/traits';
 import { regularById } from '../data/regulars';
-import { afterVisit, newRegularState, planDay, regularCustomer, MAX_HEARTS } from '../game/regulars';
+import { AWAY, placeById, type Place, type PlaceId } from '../data/places';
+import { COVER_TALK, coverById } from '../data/covers';
+import { contestById, type Contest } from '../data/contests';
+import { afterVisit, newRegularState, regularCustomer, whenSheComes, MAX_HEARTS } from '../game/regulars';
 import { BONUS_MONEY, checkQuests, makeQuests, questDef } from '../game/quests';
 import { STICKERS, newStickers } from '../game/stickers';
 import { REGULARS } from '../data/regulars';
@@ -27,17 +31,19 @@ import { THANKS } from '../data/monsters';
 import { LETTERS, PETRA_PAGES } from '../data/petra';
 import { MOTIFS, MOTIF_INFO } from '../data/motifs';
 import { isBrowType } from '../data/brows';
-import { feastCustomer, generateDay, isSpot, withTroubles, type Customer } from '../game/customer';
+import { isSpot, type Customer } from '../game/customer';
+import { customersToday, planned } from '../game/day';
 import { checkReq, evaluate, EMPTY_ANALYSIS, type Analysis, type SkinStats, type Verdict } from '../game/evaluate';
 import { JAR, JAR_PRICE, ML, jarsFilled } from '../game/jar';
 import { TREATMENTS, isTreatment, reqLabel, type Treatment } from '../game/orders';
-import { doorOn, feastOn, openDoor, openedDoors, viewOn, waitingDoors } from '../game/season';
+import { doorOn, openDoor, openedDoors, viewOn, waitingDoors } from '../game/season';
 import { isPowder, powderTone } from '../game/powder';
 import { squeezeFace } from '../game/squeeze';
-import { backToday } from '../game/back';
 import { nightShift } from '../game/monsters';
 import { starsFor } from '../game/stars';
-import { botchToday, duePage, lettersLit, petraBroke, petraLoses, petraOpen, pointsLeft, turnPage } from '../game/petra';
+import { MAX_POINTS, contestNow, contestant, cupsOf, enteredToday, lacking, verdictOf, win, type Outcome } from '../game/contest';
+import { celebrate, countKisses, dawn, freshPlace, isOpen, kissesHere, ladderOf, readAbout, starsHere, travel } from '../game/places';
+import { duePage, lettersLit, petraLoses, petraOpen, pointsLeft, turnPage } from '../game/petra';
 import { addPhoto, buy, defaultSave, getStore, loadSave, newCounters, normalize, placeDecor, writeSave, COUNTER_KEYS, SAVE_KEY, type Counters, type Photo, type SaveData } from '../game/save';
 import { lighten, mix } from '../game/color';
 import { breakable, genitive } from '../game/words';
@@ -55,18 +61,24 @@ import { Dentist, TOOL_NAMES, type Chair } from './dentist';
 import { EarDoctor, EAR_TOOL_NAMES } from './ear-doctor';
 import { BackDoctor, BACK_TOOL_NAMES } from './back-doctor';
 import { FootDoctor, FEET_TOOL_NAMES, POLISH } from './foot-doctor';
-import { fillSign, starNews, starPaper, starSheet, starSign } from './stars';
+import { CoverDoctor } from './cover-doctor';
+import { fillSign, starNews, starPaper, starSheet, starSign, starsTitle } from './stars';
+import { drive, placePicture, signpost, travelSheet } from './travel';
 import { newsCard, newspaper } from './paper';
+import { CHEERS, contestPoster, jury, scoreboard, tasteCard, triumph } from './contest';
+import { cupSvg } from './contest-art';
 import { botchNote, isPetra, neonSign } from './petra';
 import { BELL, CREST, ICONS, MOON, browArt, bulbGlow, bulbSvg, decorArt, heartSvg, jarArt, kissSvg, polishArt, productArt, stickerArt, tableTop } from './art';
 import * as sfx from '../audio';
 import { buzz, setVibrationEnabled } from '../haptics';
 import { language, setLanguage, tr, trAny, type Lang, type Text } from '../i18n';
 
-type Phase = 'title' | 'page' | 'book' | 'intro' | 'skin' | Station | 'makeup' | 'result' | 'faces' | 'builder';
+type Phase = 'title' | 'page' | 'book' | 'intro' | CloseUp | 'skin' | 'makeup' | 'votes' | 'result' | 'faces' | 'builder';
 /** Between the skin and the make-up, one after the other. */
 const STATIONS = ['teeth', 'ear', 'back', 'feet'] as const;
 type Station = (typeof STATIONS)[number];
+/** What covers a face at another place comes off before the skin. */
+type CloseUp = 'cover' | Station;
 type MakeupTool = 'paint' | 'eraser' | 'cloth';
 type Focus = 'home' | 'face' | 'eyes' | 'lips';
 
@@ -140,6 +152,8 @@ const BACK_ART: Record<BackStep, string> = { wachs: ICONS.wax, druecken: ICONS.f
 
 const FEET_ART: Record<FeetStep, string> = { raspel: ICONS.grater, korken: ICONS.corkscrew, spatel: ICONS.spatula, lack: ICONS.polish };
 
+const COVER_ART: Record<CoverTool, string> = { finger: ICONS.peel, zange: ICONS.tweezers, spachtel: ICONS.scraper, gel: ICONS.aloe, essig: ICONS.vinegar };
+
 const TO_STATION: Record<Station, Text> = { teeth: 'Weiter zu den Zähnen', ear: 'Weiter zum Ohr', back: 'Weiter zum Rücken', feet: 'Weiter zu den Füßen' };
 
 const TOOL_ART: Record<ToolId, string> = { pinzette: ICONS.tweezers, dampf: ICONS.steam, maske: ICONS.mask, streifen: ICONS.strip };
@@ -155,13 +169,13 @@ const STICKS = { pus: 'Da klebt noch Eiter! Wisch das bitte ab.', blood: 'Da ist
 
 /** What is wrong with her, in a few words. */
 function troubles(c: Customer): string {
-  const all = [c.botched ? tr('Pfusch im Gesicht') : '', tr('{n} Pickel', { n: c.pimples.filter(isSpot).length }), c.pimples.every(isSpot) ? '' : tr('eine Rotznase'), c.look.smile ? tr('eklige Zähne') : '', c.ear ? tr('ein verstopftes Ohr') : '', c.back ? tr('einen Rücken voller Pickel') : '', c.feet ? tr('Käsefüße') : ''].filter(Boolean);
+  const all = [c.cover ? tr(coverById(c.cover).trouble) : '', c.botched ? tr('Pfusch im Gesicht') : '', tr('{n} Pickel', { n: c.pimples.filter(isSpot).length }), c.pimples.every(isSpot) ? '' : tr('eine Rotznase'), c.look.smile ? tr('eklige Zähne') : '', c.ear ? tr('ein verstopftes Ohr') : '', c.back ? tr('einen Rücken voller Pickel') : '', c.feet ? tr('Käsefüße') : ''].filter(Boolean);
   return all.length > 1 ? `${all.slice(0, -1).join(', ')} ${tr('und')} ${all[all.length - 1]}` : all[0];
 }
 
 /** What comes one after the other: "die Haut, dann die Zähne, dann das Make-up". */
 function plan(c: Customer): string {
-  const steps: Text[] = [...(c.botched ? ['das Abwischen' as const] : []), 'die Haut', ...(c.look.smile ? ['die Zähne' as const] : []), ...(c.ear ? ['das Ohr' as const] : []), ...(c.back ? ['der Rücken' as const] : []), ...(c.feet ? ['die Füße' as const] : []), 'das Make-up'];
+  const steps: Text[] = [...(c.cover ? [coverById(c.cover).first] : []), ...(c.botched ? ['das Abwischen' as const] : []), 'die Haut', ...(c.look.smile ? ['die Zähne' as const] : []), ...(c.ear ? ['das Ohr' as const] : []), ...(c.back ? ['der Rücken' as const] : []), ...(c.feet ? ['die Füße' as const] : []), 'das Make-up'];
   return steps.map((s) => tr(s)).join(`, ${tr('dann')} `);
 }
 
@@ -221,6 +235,8 @@ export class Game {
   private stage: Stage;
   private phase: Phase = 'title';
   private day: Customer[] = [];
+  /** From its poster until you are back at the appointments: the curtain hangs behind the mirror. */
+  private contest: Contest | null = null;
   /** who comes tonight. Empty until the night shift begins. */
   private monsters: Customer[] = [];
   private portraits = new Map<string, string>();
@@ -280,7 +296,8 @@ export class Game {
   private warnedWish = false;
   private treat: Treatments | null = null;
 
-  // close-ups: teeth, ear, back or feet
+  // close-ups: what covers the face, teeth, ear, back or feet
+  private coverDoctor: CoverDoctor | null = null;
   private dentist: Dentist | null = null;
   private earDoctor: EarDoctor | null = null;
   private backDoctor: BackDoctor | null = null;
@@ -416,20 +433,21 @@ export class Game {
 
   /** The colours of the wall: around the mirror (light, dark) and behind the customer (top, bottom). At night they are darker. */
   private get wall(): string[] {
-    const colors = decorById(this.save.decor.wall)!.colors;
+    const colors = placeById(this.save.place)?.colors ?? decorById(this.save.decor.wall)!.colors;
     return this.save.night ? colors.map((c) => mix(c, NIGHT_BLUE, 0.5)) : [...colors];
   }
 
-  /** Paints the salon the way the player decorated it. */
+  /** Paints the salon the way the player decorated it. On the way only the mirror comes along. */
   private applyDecor(): void {
     const d = this.save.decor;
     const { night } = this.save;
+    const away = placeById(this.save.place);
     const wall = this.wall;
     const css = document.documentElement.style;
     css.setProperty('--wall', wall[0]);
     css.setProperty('--wall-d', wall[1]);
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', wall[0]);
-    const top = tableTop(d.table);
+    const top = tableTop(away?.table ?? d.table);
     this.tableEl.style.backgroundColor = top.color;
     this.tableEl.style.backgroundImage = top.image;
     this.tableEl.style.backgroundSize = top.size;
@@ -442,7 +460,17 @@ export class Game {
     const { lost, read } = this.save.petra;
     // her sign hangs across the street from the first page about her until the last
     const petra = read > 0 && read < PETRA_PAGES.length ? lettersLit(lost) : undefined;
-    this.stage.setRoom({ wall: [wall[2], wall[3]], light: bulbs.length === 1 ? bulbs[0] : '#FFE2A0', items: d.items, view: night ?? viewOn(new Date()), night: !!night, petra });
+    this.stage.setRoom({
+      wall: [wall[2], wall[3]],
+      light: bulbs.length === 1 ? bulbs[0] : '#FFE2A0',
+      items: away ? [] : d.items,
+      view: night ?? viewOn(new Date()),
+      night: !!night,
+      petra,
+      place: away?.id,
+      show: this.contest && away ? { curtain: away.curtain, star: away.star } : undefined,
+      cups: away ? [] : cupsOf(this.save),
+    });
     this.app.classList.toggle('gold', d.items.includes('goldspiegel'));
     this.portraits.clear();
     // the notes on the mirror show the new wall too
@@ -474,37 +502,12 @@ export class Game {
   }
 
   private loadDay(): void {
-    // which regulars come is decided once, when the day begins. The feast may still change until the first customer is done.
-    const plan = this.save.plan?.day === this.save.day ? this.save.plan : null;
-    const feast = this.save.day > 1 ? feastOn(new Date()) : undefined; // day 1 stays simple
-    if (!plan || (plan.feast !== feast && !this.save.today.length)) {
-      const visits = plan?.visits ?? planDay(this.save.day, this.save.regulars, this.save.seedBase, this.save.dayStars, petraBroke(this.save.petra));
-      const botch = plan ? plan.botch : botchToday(this.save);
-      const back = plan ? plan.back : backToday(this.save);
-      // other customers need other tasks
-      this.save = { ...this.save, plan: { day: this.save.day, visits, ...(feast ? { feast } : {}), ...(botch ? { botch } : {}), ...(back ? { back } : {}) }, quests: { ...this.save.quests, day: 0 } };
+    const save = planned(this.save, new Date());
+    if (save !== this.save) {
+      this.save = save;
       this.persist();
     }
-    const { visits, feast: guest, botch, back } = this.save.plan!;
-    const theirs = visits.map((v) => regularById(v.id)?.chapters[v.chapter]?.occasion).filter((o): o is string => !!o);
-    const day = generateDay(this.save.day, this.save.dayOwned, this.save.seedBase, theirs, this.save.dayStars);
-    const taken = new Set<number>();
-    for (const v of visits) {
-      const reg = regularById(v.id);
-      if (!reg || v.chapter >= reg.chapters.length) continue;
-      // a regular pushes out a difficult customer only when there is no other place
-      const free = [v.slot, 0, 1, 2].filter((i) => !taken.has(i));
-      const slot = free.find((i) => !day[i].trait) ?? free[0];
-      taken.add(slot);
-      day[slot] = regularCustomer(reg, this.save.regulars[v.id] ?? newRegularState(reg), v.chapter, this.save.day, this.save.dayOwned);
-    }
-    // while a feast is on, one guest a day gets ready for it. Regulars keep their place.
-    if (guest) {
-      const free = [1, 2, 0].filter((i) => !day[i].regular);
-      const slot = free.find((i) => !day[i].trait) ?? free[0];
-      day[slot] = feastCustomer(guest, this.save.day, this.save.dayOwned, this.save.seedBase, day.map((c) => c.name));
-    }
-    this.day = withTroubles(this.save.day, day, this.save.dayOwned, this.save.seedBase, this.save.dayStars, { botch, back });
+    this.day = customersToday(this.save);
     this.portraits.clear();
     // three new tasks when the day begins, made for today's customers
     if (this.save.quests.day !== this.save.day) {
@@ -522,7 +525,7 @@ export class Game {
 
   /** After the last customer the salon can open once more: for monsters. */
   private startNight(): void {
-    this.save = { ...this.save, night: viewOn(new Date()) };
+    this.save = { ...this.save, night: placeById(this.save.place)?.night ?? viewOn(new Date()) };
     this.persist();
     this.loadNight();
     this.applyDecor();
@@ -597,6 +600,8 @@ export class Game {
     }
     const timer = this.cur?.timeLimit && (this.phase === 'skin' || this.phase === 'makeup') ? h('span', { class: 'plate timer', role: 'timer' }) : null;
     this.top.append(h('span', { class: 'plate' }, tr(this.save.night ? 'Nacht {n}' : 'Tag {n}', { n: this.save.day })));
+    // your money would tell who has won
+    if (this.phase === 'votes') return;
     if (timer) this.top.append(timer);
     else if (this.phase === 'book' || this.phase === 'result') this.top.append(this.sign());
     this.top.append(h('span', { class: 'plate money', role: 'img', 'aria-label': tr('Geld: {n} Euro', { n: this.save.money }) }, euro(this.save.money)));
@@ -605,8 +610,7 @@ export class Game {
 
   /** The sign with the stars. A tap tells more. */
   private sign(): HTMLElement {
-    const { stars, totals } = this.save;
-    return starSign(stars, totals.kisses, () => this.openSheet(tr('Sterne'), starSheet(stars, totals.kisses)));
+    return starSign(this.save, () => this.openSheet(starsTitle(this.save.place), starSheet(this.save)));
   }
 
   private showTimer(el = this.top.querySelector<HTMLElement>('.timer')): void {
@@ -640,6 +644,7 @@ export class Game {
     if (this.app.dataset.phase !== p) this.pauseTaps();
     this.phase = p;
     this.app.dataset.phase = p;
+    this.noteBox.classList.toggle('away', p === 'cover');
     this.renderTop();
   }
 
@@ -759,7 +764,7 @@ export class Game {
   // ================================================================ appointment book
 
   /** A page of the newspaper: a sign and the cutting on the mirror, on the table what it means for you. */
-  private showPage(sign: HTMLElement, paper: HTMLElement, card: HTMLElement): void {
+  private showPage(sign: HTMLElement | null, paper: HTMLElement, card: HTMLElement, buttons: HTMLElement = button(tr('Weiter'), () => this.showBook(), { class: 'btn primary big' })): void {
     this.setPhase('page');
     // several pages at once: a quick second tap must not skip one
     this.pauseTaps();
@@ -770,7 +775,7 @@ export class Game {
     clear(this.centerBox);
     this.centerBox.append(h('div', { class: 'star-page' }, sign, paper));
     clear(this.tableUi);
-    this.tableUi.append(h('div', { class: 'book-table' }, card, button(tr('Weiter'), () => this.showBook(), { class: 'btn primary big' })));
+    this.tableUi.append(h('div', { class: 'book-table' }, card, buttons));
     buzz(40);
   }
 
@@ -783,13 +788,14 @@ export class Game {
 
   /** A new star: the newspaper writes about it, and you see what it brings. */
   private showStar(): void {
-    const n = this.save.stars + 1;
-    this.save = this.rewards({ ...this.save, stars: n });
+    this.save = this.rewards(celebrate(this.save));
     this.startAfresh();
     this.persist();
-    const sign = starSign(n, this.save.totals.kisses);
+    const { place, day, photos } = this.save;
+    const n = starsHere(this.save);
+    const sign = starSign(this.save);
     sign.children[n - 1].classList.add('new');
-    this.showPage(sign, starPaper(n, this.save.day, this.save.photos[0]), starNews(n));
+    this.showPage(sign, starPaper(place, n, day, photos[0]), starNews(place, n));
     sfx.sfxStar();
   }
 
@@ -811,17 +817,83 @@ export class Game {
     sfx.sfxNeon(goesOut);
   }
 
+  /** The newspaper writes about a place where the salon can go now. */
+  private showPlace(to: Place): void {
+    this.save = readAbout(this.save, to.id);
+    this.persist();
+    this.showPage(
+      signpost(to),
+      newspaper(this.save.day, tr(to.headline), placePicture(to.id)),
+      newsCard(tr('Neuer Ort: {name}', { name: tr(to.name) }), [[tr(to.text), tr(to.news)], [tr('Dein Salon kann jetzt reisen.'), tr('Zurück geht es immer.')]]),
+      h('div', { class: 'row' }, button(tr('Später'), () => this.showBook(), { class: 'btn' }), button(tr('Hinfahren'), () => this.go(to.id), { class: 'btn primary wide' })),
+    );
+    sfx.sfxPaper();
+  }
+
+  /** The poster for tonight, in front of the curtain. */
+  private showPoster(contest: Contest): void {
+    this.contest = contest;
+    this.applyDecor();
+    const missing = lacking(contest, this.save.owned);
+    this.showPage(
+      null,
+      contestPoster(contest, placeById(this.save.place)!, this.save.trips[contest.place].won.includes(contest.id)),
+      tasteCard(contest, missing),
+      h(
+        'div',
+        { class: 'row' },
+        button(tr('Zurück'), () => this.showBook(), { class: 'btn' }),
+        // back from the shop the poster looks again whether something is missing
+        missing.length ? button(tr('Laden'), () => this.openShop('makeup', () => this.showPoster(contest)), { class: 'btn' }) : null,
+        button(tr('Mitmachen'), () => this.startCustomer(contestant(contest, this.save)), { class: 'btn primary wide' }),
+      ),
+    );
+    sfx.sfxPaper();
+  }
+
+  /** Nobody is waiting: before the first customer of a day, or after the last one. */
+  private get canLeave(): boolean {
+    return !this.save.today.length || this.shift.every((c) => this.doneToday(c));
+  }
+
+  private openTravel(): void {
+    this.openSheet(tr('Reisen'), travelSheet(this.save, this.canLeave, (to) => this.go(to)));
+  }
+
+  /** Packs up and drives off. In the evening it is a drive through the night. */
+  private go(to: PlaceId): void {
+    this.closeSheet();
+    this.save = travel(this.save.today.length ? dawn(this.save) : this.save, to);
+    this.persist();
+    this.loadDay();
+    // until the van has passed nothing counts
+    this.setPhase('page');
+    clear(this.tableUi);
+    this.pauseTaps(2000);
+    void drive(this.glassUi, () => {
+      this.applyDecor();
+      this.showBook();
+    });
+  }
+
   /** Petra the way she walks around: with her own make-up. */
   private petraPhoto(): string {
     const reg = REGULARS.find((r) => r.rival)!;
     const her = regularCustomer(reg, newRegularState(reg), 0, this.save.day, this.save.dayOwned);
-    return quickPortrait({ ...her, pimples: [] }, 300, [this.wall[2], this.wall[3]], true).toDataURL('image/jpeg', 0.85);
+    return quickPortrait({ ...her, pimples: [] }, 300, [this.wall[2], this.wall[3]], 'head').toDataURL('image/jpeg', 0.85);
   }
 
   private showBook(): void {
-    if (starsFor(this.save.totals.kisses) > this.save.stars) return this.showStar();
-    const page = duePage(this.save);
+    if (this.contest) {
+      this.contest = null;
+      this.applyDecor();
+    }
+    const { place } = this.save;
+    if (starsFor(kissesHere(this.save), ladderOf(place)) > starsHere(this.save)) return this.showStar();
+    const page = place === 'salon' ? duePage(this.save) : null;
     if (page !== null) return this.showPetra(page);
+    const next = this.canLeave ? freshPlace(this.save) : undefined;
+    if (next) return this.showPlace(next);
     sfx.sfxPaper();
     this.setPhase('book');
     this.stage.setCustomer(null);
@@ -867,8 +939,9 @@ export class Game {
     this.centerBox.append(notes);
     void this.showNews();
     // on very short phones the notes scroll: the next one has to be in sight
-    const next = notes.querySelector<HTMLElement>('.next');
-    if (next) notes.scrollTop = next.offsetTop + next.offsetHeight + 4 - notes.clientHeight;
+    const up = notes.querySelector<HTMLElement>('.next');
+    if (up) notes.scrollTop = up.offsetTop + up.offsetHeight + 4 - notes.clientHeight;
+    const trips = !night && AWAY.some((p) => isOpen(this.save, p.id)) ? button(tr('Reisen'), () => this.openTravel(), { class: 'btn' }) : null;
 
     clear(this.tableUi);
     if (open.length > 0) {
@@ -884,6 +957,7 @@ export class Game {
             { class: 'row' },
             button(tr('Laden'), () => this.openShop(), { class: 'btn' }),
             night ? null : button(tr('Album'), () => this.openAlbum(), { class: 'btn' }),
+            trips,
             button(tr('Menü'), () => this.showTitle(), { class: 'btn' }),
             // nobody has to work at night
             night ? button(tr('Nächster Tag'), () => this.nextDay(), { class: 'btn' }) : null,
@@ -891,7 +965,9 @@ export class Game {
         ),
       );
     } else {
-      this.hint(null);
+      const contest = night || enteredToday(this.save) ? undefined : contestNow(this.save);
+      this.hint(contest ? tr('Heute Abend ist ein Wettkampf!') : null);
+      const moon = night ? null : button([h('span', { class: 'moon', html: MOON }), tr('Nachtschicht')], () => this.startNight(), { class: 'btn big night-btn' });
       const earned = this.save.today.reduce((s, d) => s + d.earned, 0);
       const kisses = this.save.today.reduce((s, d) => s + d.kisses, 0);
       this.tableUi.append(
@@ -907,12 +983,13 @@ export class Game {
             h('p', { class: 'line' }, h('span', {}, tr('Eiter im Glas')), h('b', {}, `+${this.save.dayStats.eiter} ml`)),
             h('p', { class: 'line' }, h('span', {}, tr('Aufgaben')), h('b', {}, tr('{n} von {of}', { n: this.save.quests.list.filter((q) => q.done).length, of: this.save.quests.list.length }))),
           ),
-          night ? null : button([h('span', { class: 'moon', html: MOON }), tr('Nachtschicht')], () => this.startNight(), { class: 'btn big night-btn' }),
+          contest ? h('div', { class: 'row evening' }, button([h('span', { class: 'moon', html: cupSvg(placeById(place)!.star) }), tr('Wettkampf')], () => this.showPoster(contest), { class: 'btn big primary' }), moon) : moon,
           h(
             'div',
             { class: 'row' },
             button(tr('Laden'), () => this.openShop(), { class: 'btn' }),
-            button(tr('Nächster Tag'), () => this.nextDay(), { class: 'btn primary' }),
+            trips,
+            button(tr('Nächster Tag'), () => this.nextDay(), { class: `btn wide${contest ? '' : ' primary'}` }),
           ),
         ),
       );
@@ -921,7 +998,7 @@ export class Game {
 
   private nextDay(): void {
     const { night } = this.save;
-    this.save = { ...this.save, day: this.save.day + 1, today: [], night: null, dayOwned: [...this.save.owned], dayStars: this.save.stars };
+    this.save = dawn(this.save);
     this.persist();
     this.loadDay();
     if (night) this.applyDecor();
@@ -944,6 +1021,7 @@ export class Game {
     this.warnedNose = false;
     this.saidGlass = false;
     this.warnedWish = false;
+    this.coverDoctor = null;
     this.dentist = null;
     this.earDoctor = null;
     this.backDoctor = null;
@@ -1012,8 +1090,9 @@ export class Game {
         h('p', { class: 'table-text' }, tr('{name} hat {list}. Erst {plan}.', { name: c.name, list: troubles(c), plan: plan(c) })),
         c.botched ? h('p', { class: 'table-text trait-text' }, h('b', {}, tr(botchNote(c)!.tape)), ' ', tr(botchNote(c)!.text)) : null,
         c.regular && !isPetra(c) ? h('p', { class: 'table-text trait-text' }, h('b', {}, tr(c.regular.chapter === 0 ? 'Neue Stammkundin!' : '{name} kommt wieder!', { name: c.name })), ' ', tr('Teil {n} von {of} ihrer Geschichte.', { n: c.regular.chapter + 1, of: c.regular.of })) : null,
+        c.contest ? h('p', { class: 'table-text trait-text' }, h('b', {}, tr('Wettkampf!')), ' ', tr('Das ist dein Model. Drei Richterinnen schauen zu.')) : null,
         c.trait ? h('p', { class: 'table-text trait-text' }, h('b', {}, tr(traitById(c.trait)!.label)), ' ', tr(traitById(c.trait)!.text), c.timeLimit ? ` ${tr('Du hast {time} Minuten.', { time: `${Math.floor(this.timeFor(c) / 60)}:${String(this.timeFor(c) % 60).padStart(2, '0')}` })}` : '') : null,
-        button(tr('Los geht’s'), () => this.startSkin(), { class: 'btn primary big' }),
+        button(tr('Los geht’s'), () => (c.cover ? this.startCover() : this.startSkin()), { class: 'btn primary big' }),
       ),
     );
   }
@@ -1585,11 +1664,13 @@ export class Game {
     );
   }
 
-  // ================================================================ close-ups: teeth, ear, back and feet
+  // ================================================================ close-ups: what covers the face, teeth, ear, back and feet
 
   /** Who works up close right now. */
-  private get closeUp(): Dentist | EarDoctor | BackDoctor | FootDoctor | null {
+  private get closeUp(): CoverDoctor | Dentist | EarDoctor | BackDoctor | FootDoctor | null {
     switch (this.phase) {
+      case 'cover':
+        return this.coverDoctor;
       case 'teeth':
         return this.dentist;
       case 'ear':
@@ -1604,7 +1685,7 @@ export class Game {
   }
 
   /** From the whole face to something small. `table` draws the tools for it. */
-  private startCloseUp(phase: Station, table: () => void): Chair {
+  private startCloseUp(phase: CloseUp, table: () => void): Chair {
     sfx.sfxClick();
     this.setPhase(phase);
     this.warnedDirt = false;
@@ -1642,9 +1723,39 @@ export class Game {
         h('div', { class: 'skin-head' }, h('p', { class: 'table-text' }, who.todo), jar),
         h('div', { class: `tools${steps.length > 4 ? ' many two-rows teeth' : steps.length > 3 ? ' many fair' : ''}` }, ...steps.map((id) => tool(id, art[id], names[id])), tool('cloth', ICONS.cloth, 'Spiegel')),
         more,
-        h('div', { class: 'row' }, button(this.nextLabel(this.phase as Station), leave, { class: `btn${who.done ? ' primary' : ''}` })),
+        h('div', { class: 'row' }, button(this.phase === 'cover' ? tr('Weiter zu den Pickeln') : this.nextLabel(this.phase as Station), leave, { class: `btn${who.done ? ' primary' : ''}` })),
       ),
     );
+  }
+
+  private startCover(): void {
+    this.coverDoctor = new CoverDoctor(this.startCloseUp('cover', () => this.renderCoverTable()), this.cur!.cover!);
+    this.noteBox.querySelector('.order')?.classList.add('small');
+    this.coverDoctor.begin();
+    this.renderCoverTable();
+  }
+
+  private renderCoverTable(): void {
+    // the order comes back when there is something to tick off
+    this.noteBox.classList.toggle('away', !this.coverDoctor!.done);
+    const { tools } = COVER_TALK[this.cur!.cover!];
+    const names = Object.fromEntries(Object.entries(tools).map(([id, t]) => [id, t.name])) as Record<CoverTool, Text>;
+    this.renderCloseUpTable(this.coverDoctor!, this.stage.cover!.steps, COVER_ART, names, () => this.leaveCover());
+  }
+
+  private leaveCover(): void {
+    const { coverDoctor } = this;
+    if (!coverDoctor) return;
+    if (coverDoctor.waiting) return this.stage.cover!.shown?.dismiss();
+    if (!coverDoctor.done && !this.warnedDirt) {
+      this.warnedDirt = true;
+      this.say(tr(coverDoctor.halt), 3.2);
+      coverDoctor.choose(this.stage.cover!.step!);
+      buzz(30);
+      return;
+    }
+    coverDoctor.end();
+    this.startSkin();
   }
 
   private startTeeth(): void {
@@ -2008,7 +2119,7 @@ export class Game {
   private analyze(c: Customer): Analysis {
     const { paint, pimples, care } = this.stage;
     const painted = paint && pimples ? paint.analyze(pimples.pimples.filter(isSpot), c.look.skin.base, c.scars) : EMPTY_ANALYSIS;
-    return { ...painted, care: care?.state ?? EMPTY_ANALYSIS.care, teeth: this.stage.teeth?.state ?? 0, ear: this.stage.ear?.state ?? 0, back: this.stage.back?.state ?? 0, feet: this.stage.feet?.state ?? 0, botch: this.stage.botch?.progress ?? 0 };
+    return { ...painted, care: care?.state ?? EMPTY_ANALYSIS.care, teeth: this.stage.teeth?.state ?? 0, ear: this.stage.ear?.state ?? 0, back: this.stage.back?.state ?? 0, feet: this.stage.feet?.state ?? 0, botch: this.stage.botch?.progress ?? 0, cover: this.stage.cover?.state ?? 0 };
   }
 
   private runAnalysis(): void {
@@ -2018,7 +2129,7 @@ export class Game {
     let newly = false;
     c.reqs.forEach((r, i) => {
       // before the make-up only these count
-      if (!this.stage.paint && !isTreatment(r) && r.kind !== 'teeth' && r.kind !== 'ear' && r.kind !== 'back' && r.kind !== 'feet' && r.kind !== 'botch') return;
+      if (!this.stage.paint && !isTreatment(r) && r.kind !== 'teeth' && r.kind !== 'ear' && r.kind !== 'back' && r.kind !== 'feet' && r.kind !== 'botch' && r.kind !== 'cover') return;
       const res = checkReq(r, this.analysis);
       const el = this.reqEls[i];
       if (res.done && !this.doneReqs.has(i)) {
@@ -2093,6 +2204,10 @@ export class Game {
     if (snotty) v.tip = 0;
     if (this.has('kaffeebar')) v.tip += COFFEE_TIP;
     if (this.has('kronleuchter') && v.kisses === 3) v.tip += CHANDELIER_TIP;
+    const contest = c.contest ? contestById(c.contest) : undefined;
+    const outcome = contest && verdictOf(contest, v.results, c.seed);
+    // a model does not pay you: there is only the prize
+    if (outcome) Object.assign(v, { pay: outcome.prize, tip: 0, line: tr(CHEERS[outcome.rank - 1]) });
     const earned = v.pay + v.tip;
     this.stage.zoomHome(0.5);
     this.stage.expr = { eyes: v.kisses >= 2 ? 'happy' : 'open', browLift: v.kisses === 3 ? 0.6 : 0, look: [0, 0] };
@@ -2130,6 +2245,10 @@ export class Game {
       kaese: this.footDoctor?.cheese,
       pfusch: c.botched ? 1 : 0,
       eiter: this.stats.ml,
+      contests: contest ? 1 : 0,
+      tens: outcome?.votes.filter((x) => x.points === MAX_POINTS).length,
+      haut: this.stage.cover?.cm?.all,
+      ...(c.cover && !this.stage.cover?.step ? { [c.cover]: 1 } : {}),
     };
     const { petra } = this.save;
     const poorer = c.botched?.petra && petraOpen(petra) ? petraLoses(petra, v.kisses) : petra;
@@ -2147,13 +2266,43 @@ export class Game {
       totals: { ...addCounts(this.save.totals, counted), cleanStreak: this.streak, bestCleanStreak: Math.max(this.save.totals.bestCleanStreak, this.streak) },
     };
     if (!this.save.totals.kisses && v.kisses) this.news.push(tr('Küsse füllen die Sterne von deinem Salon!'));
-    save = this.rewards(save);
+    if (contest && outcome?.rank === 1) save = win(save, contest.id);
+    save = this.rewards(countKisses(save, v.kisses));
     save = addPhoto(save, photo);
     this.save = save;
     this.persist();
     // a letter goes out: you see it through the window
     if (lettersLit(poorer.lost) < lettersLit(petra.lost)) this.applyDecor();
-    this.soon(450, () => this.showResult(c, v, photo));
+    this.soon(450, () => void (outcome ? this.showVotes(c, v, photo, outcome) : this.showResult(c, v, photo)));
+  }
+
+  /** The judges hold up their cards, one after another. Whoever cannot wait taps on. */
+  private async showVotes(c: Customer, v: Verdict, photo: Photo, outcome: Outcome): Promise<void> {
+    this.setPhase('votes');
+    this.hint(null);
+    clear(this.noteBox);
+    clear(this.centerBox);
+    clear(this.tableUi);
+    const { bench, sheet, vote } = jury(outcome, placeById(this.save.place)!);
+    let over = false;
+    const onward = (): void => {
+      over = true;
+      bench.classList.add('gone');
+      this.stage.zoomHome(0.8);
+      sfx.sfxDrum();
+      this.soon(900, () => void this.showResult(c, v, photo, outcome));
+    };
+    this.centerBox.append(bench);
+    this.tableUi.append(h('div', { class: 'result-table' }, sheet, button(tr('Wer gewinnt?'), onward, { class: 'btn primary big' })));
+    this.stage.expr = { eyes: 'open', browLift: 0.4, look: [0, 0.3] };
+    this.stage.stepBack(bench.offsetHeight);
+    for (const [i, { points }] of outcome.votes.entries()) {
+      await wait(reducedMotion() ? 0 : i ? 1500 : 1000);
+      if (over) return;
+      vote(i);
+      sfx.sfxClap(points);
+      buzz(20);
+    }
   }
 
   /** Tasks that are done now, the present for all three, new stickers. */
@@ -2192,12 +2341,13 @@ export class Game {
     return next;
   }
 
-  private async showResult(c: Customer, v: Verdict, photo: Photo): Promise<void> {
+  private async showResult(c: Customer, v: Verdict, photo: Photo, outcome?: Outcome): Promise<void> {
     this.setPhase('result');
     // the new kisses fill the star one after another
-    const { stars, totals } = this.save;
+    const { place } = this.save;
+    const [stars, total] = [starsHere(this.save), kissesHere(this.save)];
     const sign = this.top.querySelector<HTMLElement>('.sign')!;
-    fillSign(sign, stars, totals.kisses - v.kisses);
+    fillSign(sign, place, stars, total - v.kisses);
     this.hint(null);
     clear(this.noteBox);
     this.say(v.line, 5);
@@ -2210,11 +2360,63 @@ export class Game {
       h('figcaption', {}, h('span', { class: 'polaroid-name' }, `${c.name}: ${trAny(c.title)}`), kisses),
     );
     this.centerBox.append(h('div', { class: 'result-photo' }, polaroid));
+    if (outcome) {
+      const won = outcome.rank === 1;
+      this.stage.expr = { eyes: won ? 'happy' : 'open', browLift: won ? 0.6 : 0, look: [0, 0] };
+      if (won) this.centerBox.append(triumph(placeById(this.save.place)!));
+      (won ? sfx.sfxStar : sfx.sfxWomp)();
+    }
 
     clear(this.tableUi);
     const open = this.shift.filter((d) => !this.doneToday(d));
-    const missed = v.results.filter((r) => !r.done);
-    const receipt = h(
+    // the judges have said themselves what they missed
+    const missed = v.results.filter((r) => !r.done && r.req.kind !== 'judge');
+    const forgotten = missed.length
+      ? h(
+          'ul',
+          { class: 'missed' },
+          ...missed.slice(0, 3).map((r) => h('li', {}, h('b', {}, r.label), r.hint ? `: ${r.hint}` : '')),
+        )
+      : v.results.every((r) => r.done)
+        ? h('p', { class: 'all-done' }, tr('Alles erledigt. Super!'))
+        : null;
+    const paper = outcome
+      ? h('div', { class: 'receipt' }, ...scoreboard(outcome, photo.img), h('p', { class: 'story-end' }, tr(outcome.rank === 1 ? 'Der Pokal steht jetzt zu Hause am Fenster.' : 'Morgen kannst du es noch mal versuchen.')), forgotten)
+      : this.receipt(c, v, forgotten);
+    this.tableUi.append(
+      h(
+        'div',
+        { class: 'result-table' },
+        paper,
+        h(
+          'div',
+          { class: 'row' },
+          button(tr('Foto teilen'), () => this.openPhoto(photo), { class: 'btn' }),
+          button(tr(!open.length ? 'Feierabend' : c.look.monster ? 'Nächstes Monster' : 'Nächste Kundin'), () => this.leaveCustomer(), { class: 'btn primary wide' }),
+        ),
+      ),
+    );
+
+    // stamp the kisses, one after another
+    const slots = [...kisses.querySelectorAll<HTMLElement>('.kiss-slot')];
+    await wait(reducedMotion() ? 0 : 700);
+    // whoever goes on at once does not hear kisses from the last page
+    for (let i = 0; i < v.kisses && kisses.isConnected; i++) {
+      slots[i].innerHTML = kissSvg(true);
+      slots[i].classList.add('stamped');
+      fillSign(sign, place, stars, total - v.kisses + i + 1);
+      sfx.sfxKiss();
+      buzz(20);
+      await wait(reducedMotion() ? 0 : 420);
+    }
+    if (kisses.isConnected) sfx.sfxCoins(3);
+    this.renderTop();
+    void this.showNews();
+  }
+
+  /** What she pays for it, and what was missing. */
+  private receipt(c: Customer, v: Verdict, forgotten: HTMLElement | null): HTMLElement {
+    return h(
       'div',
       { class: 'receipt' },
       h('p', { class: 'receipt-head' }, tr('Quittung')),
@@ -2234,44 +2436,9 @@ export class Game {
         : null,
       this.petraLost ? h('p', { class: 'line petra-line' }, h('span', {}, tr('Petra verliert {n} {n|Punkt|Punkte}', { n: this.petraLost })), neonSign(lettersLit(this.save.petra.lost))) : null,
       h('p', { class: 'line sum' }, h('span', {}, tr('Zusammen')), h('b', {}, euro(v.pay + v.tip))),
-      missed.length
-        ? h(
-            'ul',
-            { class: 'missed' },
-            ...missed.slice(0, 3).map((r) => h('li', {}, h('b', {}, r.label), r.hint ? `: ${r.hint}` : '')),
-          )
-        : h('p', { class: 'all-done' }, tr('Alles erledigt. Super!')),
+      forgotten,
       c.regular && c.regular.chapter === c.regular.of - 1 ? h('p', { class: 'story-end' }, tr('Das war der letzte Teil von {name} Geschichte.', { name: genitive(c.name) })) : null,
     );
-    this.tableUi.append(
-      h(
-        'div',
-        { class: 'result-table' },
-        receipt,
-        h(
-          'div',
-          { class: 'row' },
-          button(tr('Foto teilen'), () => this.openPhoto(photo), { class: 'btn' }),
-          button(tr(!open.length ? 'Feierabend' : c.look.monster ? 'Nächstes Monster' : 'Nächste Kundin'), () => this.leaveCustomer(), { class: 'btn primary wide' }),
-        ),
-      ),
-    );
-
-    // stamp the kisses, one after another
-    const slots = [...kisses.querySelectorAll<HTMLElement>('.kiss-slot')];
-    await wait(reducedMotion() ? 0 : 700);
-    // whoever goes on at once does not hear kisses from the last page
-    for (let i = 0; i < v.kisses && kisses.isConnected; i++) {
-      slots[i].innerHTML = kissSvg(true);
-      slots[i].classList.add('stamped');
-      fillSign(sign, stars, totals.kisses - v.kisses + i + 1);
-      sfx.sfxKiss();
-      buzz(20);
-      await wait(reducedMotion() ? 0 : 420);
-    }
-    if (kisses.isConnected) sfx.sfxCoins(3);
-    this.renderTop();
-    void this.showNews();
   }
 
   // ================================================================ make-up just for fun
@@ -2346,7 +2513,7 @@ export class Game {
     let url = this.portraits.get(key);
     if (!url) {
       const wall = decorById(this.save.decor.wall)!.colors;
-      url = quickPortrait(faceCustomer(f), 200, [wall[2], wall[3]], true).toDataURL('image/jpeg', 0.85);
+      url = quickPortrait(faceCustomer(f), 200, [wall[2], wall[3]], 'head').toDataURL('image/jpeg', 0.85);
       this.portraits.set(key, url);
     }
     return url;
@@ -2610,7 +2777,7 @@ export class Game {
   private holdInstrument(pt: { x: number; y: number }): void {
     const { stage } = this;
     const tool = this.closeUp?.inHand;
-    const r = this.phase === 'feet' || this.phase === 'back' ? stage.w / 110 : stage.scale() * (this.phase === 'ear' ? 3.4 : 1);
+    const r = this.phase === 'feet' || this.phase === 'back' || this.phase === 'cover' ? stage.w / 110 : stage.scale() * (this.phase === 'ear' ? 3.4 : 1);
     this.cursor = !tool ? null : tool === 'tuch' ? { x: pt.x, y: pt.y, r: BACK_TISSUE * stage.scale(), kind: 'tissue' } : { x: pt.x, y: pt.y, r, kind: 'dental' };
     this.stage.invalidate();
   }
@@ -2717,6 +2884,7 @@ export class Game {
 
   private tick(_dt: number): void {
     this.timerTick(_dt);
+    if (this.stage.cover) this.coverDoctor?.tick(_dt);
     // also while the make-up begins: the mouth still has to close
     if (this.stage.teeth) this.dentist?.tick(_dt);
     if (this.stage.ear) this.earDoctor?.tick(_dt);
@@ -2837,7 +3005,7 @@ export class Game {
     done?.();
   }
 
-  private openShop(tab = this.shopTab): void {
+  private openShop(tab = this.shopTab, onClose: (() => void) | null = null): void {
     this.shopTab = tab;
     const body = h('div', { class: 'shop' });
     const bought = (id: string) => {
@@ -2974,7 +3142,7 @@ export class Game {
       else umbau();
     };
     render();
-    this.openSheet(tr('Laden'), body);
+    this.openSheet(tr('Laden'), body, onClose);
   }
 
   /** Before and after as one picture, to send it to somebody. */
@@ -3064,7 +3232,7 @@ export class Game {
               'div',
               { class: 'reg-text' },
               h('b', {}, met ? `${reg.name}, ${reg.age}` : tr('Noch nicht da')),
-              h('span', {}, met ? tr(reg.about) : reg.rival ? tr(this.save.petra.read ? 'Kommt, wenn ihr Schild aus ist.' : 'Noch geheim') : (reg.stars ?? 0) > this.save.stars ? tr('Kommt ab Stern {n}.', { n: reg.stars! }) : reg.unlockDay > this.save.day ? tr('Kommt ab Tag {n}.', { n: reg.unlockDay }) : tr('Kommt bald.')),
+              h('span', {}, met ? tr(reg.about) : whenSheComes(reg, this.save)),
               met
                 ? h(
                     'span',

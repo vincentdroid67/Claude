@@ -517,7 +517,7 @@ describe('the stars of the salon', () => {
 
   it('fill up with kisses', () => {
     expect(STARS).toHaveLength(MAX_STARS);
-    expect([0, 19, 20, 49, 50, 219, 220, 9999].map(starsFor)).toEqual([0, 0, 1, 1, 2, 4, 5, 5]);
+    expect([0, 19, 20, 49, 50, 219, 220, 9999].map((n) => starsFor(n))).toEqual([0, 0, 1, 1, 2, 4, 5, 5]);
     expect([starFill(1, 0), starFill(1, 10), starFill(1, 20), starFill(1, 80)]).toEqual([0, 0.5, 1, 1]);
     expect([starFill(2, 10), starFill(2, 35), starFill(2, 50)]).toEqual([0, 0.5, 1]);
     expect([missingKisses(1, 5), missingKisses(2, 47), missingKisses(2, 60)]).toEqual([15, 3, 0]);
@@ -640,7 +640,7 @@ describe('regulars', () => {
         states[v.id] = afterVisit(states[v.id] ?? newRegularState(reg), { day, kisses: 2, messy: [] });
       }
     }
-    for (const reg of REGULARS) {
+    for (const reg of REGULARS.filter((r) => !r.place)) {
       const list = seen[reg.id];
       expect(list.map((x) => x.chapter), reg.id).toEqual(reg.chapters.map((_, i) => i));
       for (let i = 1; i < list.length; i++) expect(list[i].day - list[i - 1].day).toBeGreaterThanOrEqual(GAP);
@@ -1086,6 +1086,7 @@ describe('long words', () => {
     expect(at('Morgen ist mein Vorstellungsgespräch!')).toBe('Morgen ist mein Vorstellungs-gespräch!');
     expect(at('Bewerbungsfotos, Gesichtsmaske, Stammkundinnen')).toBe('Bewerbungs-fotos, Gesichts-maske, Stamm-kundinnen');
     expect(at('Montag, Ball, aussehen, Feierabend')).toBe('Montag, Ball, aussehen, Feierabend');
+    expect(at('Sonnenuntergang, Meerjungfrauen-Show')).toBe('Sonnen-untergang, Meerjung-frauen-Show');
   });
 });
 

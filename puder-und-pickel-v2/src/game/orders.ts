@@ -3,6 +3,8 @@
 import { FAMILY_NAMES, PRODUCTS, type Kind } from '../data/catalog';
 import { TOOLS, type ToolId } from '../data/tools';
 import { browInfo, type BrowType } from '../data/brows';
+import { coverById, type CoverId } from '../data/covers';
+import { judgeById, type JudgeId } from '../data/contests';
 import { tr, trAny } from '../i18n';
 
 export type Req =
@@ -30,6 +32,9 @@ export type Req =
   | { kind: 'back' }
   | { kind: 'feet' }
   | { kind: 'botch' }
+  | { kind: 'cover'; cover: CoverId }
+  /** at a contest: what one of the judges likes */
+  | { kind: 'judge'; judge: JudgeId }
   | { kind: 'subtle' };
 
 /** Wishes for the skin, before the make-up: what tool each of them needs. */
@@ -89,6 +94,10 @@ export function reqLabel(r: Req): string {
       return tr('Schöne Füße');
     case 'botch':
       return tr('Pfusch abwischen');
+    case 'cover':
+      return tr(coverById(r.cover).wish);
+    case 'judge':
+      return tr(judgeById(r.judge).likes);
     case 'subtle':
       return tr('Nicht zu viel');
   }
@@ -135,11 +144,14 @@ export function productsFor(r: Req): string[] {
     case 'strip':
     case 'pluck':
       return [TREATMENTS[r.kind]];
+    case 'judge': // everybody else is happy with what every salon has
+      return r.judge === 'gitti' ? byKind('glitter') : [];
     case 'teeth': // everything for it comes with the salon
     case 'ear':
     case 'back':
     case 'feet':
     case 'botch':
+    case 'cover':
     case 'subtle':
       return [];
   }

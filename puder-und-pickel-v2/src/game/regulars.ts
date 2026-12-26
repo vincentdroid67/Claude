@@ -6,7 +6,10 @@ import { randomLook } from './look';
 import { dirtyFeet, dirtyTeeth, generateCustomer, type Customer, type PimpleSpec, type SkinType } from './customer';
 import { makeRng, chance, shuffle } from './rng';
 import { botchAll } from './petra';
-import type { RegularState, Scar } from './save';
+import { coverUp } from './covers';
+import { placeById, type AwayId } from '../data/places';
+import { tr } from '../i18n';
+import type { RegularState, SaveData, Scar } from './save';
 
 /** Days between two visits of the same regular. */
 export const GAP = 2;
@@ -24,9 +27,19 @@ export function newRegularState(reg: Regular): RegularState {
   return { visits: 0, lastDay: -1, hearts: 1, skin: reg.skin, scars: [], lastKisses: 2 };
 }
 
-/** Which regulars come on a day. Newcomers first, then whoever waited longest. `broke`: Petra has closed her salon, she comes before all others. */
-export function planDay(day: number, regulars: Record<string, RegularState>, seedBase: number, stars = 0, broke = false): Visit[] {
-  const ready = REGULARS.filter((reg) => day >= reg.unlockDay && stars >= (reg.stars ?? 0) && (!reg.rival || broke))
+/** In the album: when somebody comes whom you have not met yet. */
+export function whenSheComes(reg: Regular, { day, stars, trips, petra }: Pick<SaveData, 'day' | 'stars' | 'trips' | 'petra'>): string {
+  if (reg.rival) return tr(petra.read ? 'Kommt, wenn ihr Schild aus ist.' : 'Noch geheim');
+  const n = reg.stars ?? 0;
+  const place = placeById(reg.place ?? 'salon');
+  if (place) return tr(place.meet[n > trips[place.id].stars ? 0 : 1], { n });
+  if (n > stars) return tr('Kommt ab Stern {n}.', { n });
+  return reg.unlockDay > day ? tr('Kommt ab Tag {n}.', { n: reg.unlockDay }) : tr('Kommt bald.');
+}
+
+/** Which regulars come on a day. Newcomers first, then whoever waited longest. `broke`: Petra has closed her salon, she comes before all others. `away`: where the salon is, and its stars there. */
+export function planDay(day: number, regulars: Record<string, RegularState>, seedBase: number, stars = 0, broke = false, away?: { id: AwayId; stars: number }): Visit[] {
+  const ready = REGULARS.filter((reg) => reg.place === away?.id && day >= reg.unlockDay && (away?.stars ?? stars) >= (reg.stars ?? 0) && (!reg.rival || broke))
     .map((reg) => ({ reg, st: regulars[reg.id] }))
     .filter(({ reg, st }) => (st?.visits ?? 0) < reg.chapters.length && (!st || st.lastDay < 0 || day - st.lastDay >= GAP))
     .sort((a, b) => Number(!!b.reg.rival) - Number(!!a.reg.rival) || (a.st?.lastDay ?? -1) - (b.st?.lastDay ?? -1) || a.reg.unlockDay - b.reg.unlockDay);
@@ -37,7 +50,7 @@ export function planDay(day: number, regulars: Record<string, RegularState>, see
 }
 
 /** A regular always looks the same. */
-export function regularLook(reg: Regular): Look {
+export function regularLook(reg: Pick<Regular, 'seed' | 'age' | 'look'>): Look {
   const base = randomLook(makeRng(reg.seed), reg.seed, reg.age);
   const l = reg.look;
   return {
@@ -68,6 +81,7 @@ export function regularCustomer(reg: Regular, st: RegularState, chapter: number,
   let c = generateCustomer(seed, day, owned, ch.occasion, { look: regularLook(reg), skinType: skinTypeOf(st.skin), more });
   if (reg.dirtyTeeth) c = dirtyTeeth(c);
   if (reg.smellyFeet) c = dirtyFeet(c);
+  if (reg.cover) c = coverUp(c, reg.cover);
   const wentBadly = chapter > 0 && st.lastKisses <= 1;
   const her: Customer = {
     ...c,

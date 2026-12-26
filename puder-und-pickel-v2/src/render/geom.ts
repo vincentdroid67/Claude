@@ -27,6 +27,26 @@ export function smoothClosed(points: Pt[], tension = 1): Path2D {
   return p;
 }
 
+/** The same shape as points: `n` for each side, for those who have to calculate with it. */
+export function sampleClosed(points: Pt[], n: number): Pt[] {
+  const at = (i: number): Pt => points[(i + points.length) % points.length];
+  return points.flatMap((p1, i) => {
+    const [p0, p2, p3] = [at(i - 1), at(i + 1), at(i + 2)];
+    const c1: Pt = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2: Pt = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    return Array.from({ length: n }, (_, k) => bez(p1, c1, c2, p2, k / n));
+  });
+}
+
+/** How big a shape is, in square units. */
+export function area(points: readonly Pt[]): number {
+  const twice = points.reduce((sum, [x, y], i) => {
+    const [nx, ny] = points[(i + 1) % points.length];
+    return sum + x * ny - nx * y;
+  }, 0);
+  return Math.abs(twice) / 2;
+}
+
 /** Adds an open smooth curve through the points to an existing path (no moveTo when join is true). */
 export function smoothOpenInto(path: Path2D | CanvasRenderingContext2D, points: Pt[], join = false, tension = 1): void {
   const n = points.length;

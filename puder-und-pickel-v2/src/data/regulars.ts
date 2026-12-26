@@ -4,6 +4,8 @@ import type { HairStyle } from '../render/hair';
 import type { Earrings, Neckline } from '../render/face';
 import type { BandId } from '../render/headband';
 import type { BrowType } from './brows';
+import type { CoverId } from './covers';
+import type { AwayId } from './places';
 import { PETRA_DAY } from './petra';
 import type { Text } from '../i18n';
 
@@ -24,8 +26,12 @@ export interface Regular {
   /** one short line for the album */
   about: Text;
   unlockDay: number;
-  /** only comes to a salon with so many stars */
+  /** only comes to a salon with so many stars. At another place: with so many stars there */
   stars?: number;
+  /** lives at this place */
+  place?: AwayId;
+  /** always has this on her face */
+  cover?: CoverId;
   seed: number;
   look: {
     tone: number;
@@ -328,6 +334,94 @@ export const REGULARS: Regular[] = [
     problemSkin: true,
     chapters: [{ occasion: 'bewerbung', title: 'Bewerbung bei dir', wish: 'Ja, ich bin Petra. Ich suche Arbeit. Geschminkt habe ich mich selbst …' }],
     ending: ['So geht das also! Wann kann ich anfangen?', 'Naja, das kann ich auch. Darf ich trotzdem bei dir lernen?'],
+  },
+  {
+    id: 'jule',
+    name: 'Jule',
+    age: 26,
+    about: 'Rettet Leben am Strand. Vergisst immer die Sonnencreme.',
+    unlockDay: 1,
+    place: 'strand',
+    stars: 1,
+    cover: 'sonnenbrand',
+    seed: 2626,
+    look: { tone: 1, hair: 'zopf', hairColor: '#D9B271', brow: 'natur', browColor: '#8A6A3E', top: '#D8322F', neckline: 'rund', earrings: 'stecker', eyeColor: '#4A77A6', freckles: 0.8 },
+    skin: 0.5,
+    chapters: [
+      { occasion: 'surfkurs', title: 'Der erste Tag auf dem Turm', wish: 'Heute rette ich zum ersten Mal Leben. Nur mein Gesicht rettet keiner!' },
+      {
+        occasion: 'delfin',
+        title: 'Foto für die Zeitung',
+        wish: 'Ich habe einen Dackel gerettet! Heute kommt die Zeitung.',
+        wishBad: 'Ein Dackel hat mich gerettet. Heute kommt die Zeitung.',
+      },
+      {
+        occasion: 'strandparty',
+        title: 'Die Medaille',
+        wish: 'Ich bekomme eine Medaille! Und der Dackel kommt auch.',
+        wishBad: 'Der Dackel bekommt eine Medaille. Ich darf die Leine halten.',
+      },
+    ],
+    ending: ['Der Dackel und ich sagen danke! Er bellt nur, wenn er sich freut.', 'Der Dackel findet es schön. Immerhin einer.'],
+  },
+  {
+    id: 'karla',
+    name: 'Karla',
+    age: 61,
+    about: 'Kapitänin. Seit 40 Jahren auf See. Das Meer wächst auf ihr.',
+    unlockDay: 1,
+    place: 'strand',
+    stars: 1,
+    cover: 'seepocken',
+    seed: 6161,
+    look: { tone: 3, hair: 'kurz', hairColor: '#B9B4B8', brow: 'buschig', browColor: '#6E686C', top: '#22345E', neckline: 'rollkragen', earrings: 'creolen', eyeColor: '#6F838F', band: 'kapitaen' },
+    skin: 0.35,
+    chapters: [
+      { occasion: 'kreuzfahrt', title: 'Endlich an Land', wish: '40 Jahre auf See! Mein Schiff hat weniger Muscheln als ich.' },
+      {
+        occasion: 'sandburg',
+        title: 'Das neue Schiff',
+        wish: 'Heute taufe ich mein neues Schiff. Es heißt „Pickel“.',
+        wishBad: 'Mein Schiff ist gesunken. Heute taufe ich ein neues.',
+      },
+      {
+        occasion: 'piratin',
+        title: 'Der Kapitäns-Ball',
+        wish: 'Mein Schiff schwimmt! Heute ist der große Kapitäns-Ball.',
+        wishBad: 'Mein Schiff fährt nur rückwärts. Egal. Heute ist Kapitäns-Ball!',
+      },
+    ],
+    ending: ['Ahoi! Das nächste Schiff heißt wie dein Salon.', 'Ich fahre wieder raus. Die Muscheln mögen mich wenigstens.'],
+  },
+  {
+    id: 'ondina',
+    name: 'Ondina',
+    age: 32,
+    about: 'Sagt, sie ist ein normaler Mensch. Riecht nach Fisch.',
+    unlockDay: 1,
+    place: 'strand',
+    stars: 2,
+    cover: 'qualle',
+    seed: 3232,
+    look: { tone: 0, hair: 'wellen', hairColor: '#2B7A73', brow: 'bogen', browColor: '#1F5A55', top: '#8C6BB8', neckline: 'schulterfrei', earrings: 'tropfen', eyeColor: '#4C7246', band: 'muscheln' },
+    skin: 0.6,
+    lovesGlitter: true,
+    chapters: [
+      { occasion: 'eis', title: 'Das erste Eis', wish: 'Guten Tag, ich bin ein normaler Mensch. Die Qualle ist mein Hut.' },
+      {
+        occasion: 'leuchtturm',
+        title: 'Date mit einem Landmann',
+        wish: 'Eis ist toll! Und der Eismann auch. Heute gehen wir Treppen steigen.',
+        wishBad: 'Der Eismann sagt, ich tropfe. Heute treffen wir uns trotzdem.',
+      },
+      {
+        occasion: 'nixenshow',
+        title: 'Das große Geheimnis',
+        wish: 'Heute sage ich es allen: Ich bin eine Meerjungfrau!',
+        wishBad: 'Alle wissen es schon. Es war der Geruch. Ich sage es trotzdem.',
+      },
+    ],
+    ending: ['Komm mich mal besuchen! Nimm viel Luft mit.', 'Ich gehe zurück ins Wasser. Da ist es dunkel.'],
   },
 ];
 
