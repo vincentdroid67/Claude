@@ -131,8 +131,10 @@ function Backup({ state, update }: { state: State; update: Update }) {
   const replace = (next: State, done: string) => {
     if (state.days.length || state.sessions.length) {
       if (!confirm(`Alles ersetzen?\n\nNeu: ${summary(next)}\nJetzt: ${summary(state)}`)) return;
-      if (!keep(localStorage, PREVIOUS_KEY, JSON.stringify(state)) &&
-        !confirm("Der Speicher ist voll. Du kannst das nicht rückgängig machen. Trotzdem ersetzen?")) return;
+      if (!keep(localStorage, PREVIOUS_KEY, JSON.stringify(state))) {
+        if (!confirm("Der Speicher ist voll. Du kannst das nicht rückgängig machen. Trotzdem ersetzen?")) return;
+        localStorage.removeItem(PREVIOUS_KEY); // an older copy would undo to the wrong state
+      }
     }
     update(() => next);
     setMessage(done);

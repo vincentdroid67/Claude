@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Update } from "./App";
 import { focusTitle } from "./focus";
 import { NumberField } from "./NumberField";
-import { dayLabel, newExercise, newId, removeDay, setText, topReps, type Day, type Exercise, type State } from "./training";
+import { dayLabel, newExercise, newId, removeDay, setBodyweight, setText, topReps, type Day, type Exercise, type State } from "./training";
 
 export function Plan({ state, update }: { state: State; update: Update }) {
   const [open, setOpen] = useState<string | null>(null);
@@ -46,7 +46,7 @@ export function Plan({ state, update }: { state: State; update: Update }) {
                     <strong>{ex.name || "Neue Übung"}</strong>
                     <span>{ex.sets} Sätze, {ex.repMin} bis {topReps(ex)} Wdh.</span>
                   </button>
-                  {open === ex.id && <ExerciseForm ex={ex} change={change} remove={() => removeExercise(day, ex)} close={() => { setOpen(null); document.getElementById(rowId(ex))?.focus(); }} />}
+                  {open === ex.id && <ExerciseForm ex={ex} change={change} setBodyweight={(on) => update((s) => setBodyweight(s, ex.id, on))} remove={() => removeExercise(day, ex)} close={() => { setOpen(null); document.getElementById(rowId(ex))?.focus(); }} />}
                 </li>
               );
             })}
@@ -60,14 +60,14 @@ export function Plan({ state, update }: { state: State; update: Update }) {
   );
 }
 
-function ExerciseForm({ ex, change, remove, close }: { ex: Exercise; change: (c: Partial<Exercise>) => void; remove: () => void; close: () => void }) {
+function ExerciseForm({ ex, change, setBodyweight, remove, close }: { ex: Exercise; change: (c: Partial<Exercise>) => void; setBodyweight: (on: boolean) => void; remove: () => void; close: () => void }) {
   return (
     <div className="form">
       <label className="field">Übung
         <input autoFocus={!ex.name} value={ex.name} placeholder="z. B. Bankdrücken" onChange={(e) => change({ name: e.target.value })} />
       </label>
       <label className="check">
-        <input type="checkbox" checked={ex.bodyweight} onChange={(e) => change({ bodyweight: e.target.checked })} />
+        <input type="checkbox" checked={ex.bodyweight} onChange={(e) => setBodyweight(e.target.checked)} />
         Ohne Gewicht, z. B. Klimmzug
       </label>
       <NumberField label="Sätze" value={ex.sets} step={1} min={1} max={20} whole onChange={(sets) => change({ sets })} />

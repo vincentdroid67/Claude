@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Update } from "./App";
 import { focusTitle } from "./focus";
 import { NumberField } from "./NumberField";
-import { changeSet, currentDay, dayLabel, doneCount, finish, isForgotten, lastSets, openSets, samplePlan, setsText, setText, type Day, type Exercise, type State } from "./training";
+import { changeSet, currentDay, dayLabel, doneCount, finish, isForgotten, lastEntry, openSets, samplePlan, setsText, setText, type Day, type Exercise, type State } from "./training";
 
 export function Today({ state, saved, update, goToPlan }: { state: State; saved: boolean; update: Update; goToPlan: () => void }) {
   const [chosen, setChosen] = useState<string | null>(null);
@@ -22,7 +22,8 @@ export function Today({ state, saved, update, goToPlan }: { state: State; saved:
 
   const count = doneCount(state.active);
   const day = (count === 0 && state.days.find((d) => d.id === chosen)) || currentDay(state)!;
-  const total = day.exercises.reduce((n, ex) => n + openSets(state, ex).length, 0);
+  // The ring shows this plan only. "count" also has ticked sets of exercises that were deleted meanwhile.
+  const sets = day.exercises.flatMap((ex) => openSets(state, ex));
   const end = () => {
     update(finish);
     setChosen(null);
@@ -36,7 +37,7 @@ export function Today({ state, saved, update, goToPlan }: { state: State; saved:
       <div role="status">{message && saved && <p className="notice">{message} Unten steht dein nächstes Training.</p>}</div>
       <header className="top">
         <h1 tabIndex={-1}>{dayLabel(day)}</h1>
-        {total > 0 && <Ring done={count} total={total} />}
+        {sets.length > 0 && <Ring done={sets.filter((s) => s.done).length} total={sets.length} />}
       </header>
       {isForgotten(state.active, Date.now()) && (
         <section aria-label="Offenes Training">
@@ -71,7 +72,7 @@ function Ring({ done, total }: { done: number; total: number }) {
     <div className="ring" role="img" aria-label={`${done} von ${total} Sätzen geschafft`}>
       <svg viewBox="0 0 64 64">
         <circle cx="32" cy="32" r="29" />
-        {done > 0 && <circle className="part" cx="32" cy="32" r="29" strokeDasharray={length} strokeDashoffset={length * (1 - Math.min(1, done / total))} />}
+        {done > 0 && <circle className="part" cx="32" cy="32" r="29" strokeDasharray={length} strokeDashoffset={length * (1 - done / total)} />}
       </svg>
       {done}/{total}
     </div>
@@ -80,12 +81,12 @@ function Ring({ done, total }: { done: number; total: number }) {
 
 function ExerciseCard({ state, day, ex, update }: { state: State; day: Day; ex: Exercise; update: Update }) {
   const [editing, setEditing] = useState<number | null>(null);
-  const last = lastSets(state, ex.id);
+  const last = lastEntry(state, ex.id);
   const name = ex.name || "Übung ohne Namen";
   return (
     <section aria-label={name}>
       <h2>{name}</h2>
-      <p className="quiet">{last ? `Letztes Mal: ${setsText(last)}` : "Erstes Mal. Passe das Gewicht an."}</p>
+      <p className="quiet">{last ? `Letztes Mal: ${setsText(last.sets)}` : "Erstes Mal. Passe das Gewicht an."}</p>
       <ol className="sets">
         {openSets(state, ex).map((s, i) => {
           const change = (c: Partial<typeof s>) => update((st) => changeSet(st, day, ex, i, c));

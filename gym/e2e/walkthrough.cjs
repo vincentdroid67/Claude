@@ -32,8 +32,15 @@ async function walk(browser, tag, device) {
   await page.locator("h1:focus").waitFor(); // the button is gone, VoiceOver goes on at the title
   assert.equal(await target(0), "20 kg × 8");
   await page.locator(".target").first().click();
+  await page.getByRole("textbox", { name: "kg" }).fill("0");
+  await page.getByRole("textbox", { name: "kg" }).press("Enter");
+  await page.locator(".target").nth(1).click();
+  await page.getByRole("textbox", { name: "kg" }).fill("20");
+  await page.locator(".target").nth(0).click();
+  await page.getByRole("button", { name: "kg weniger" }).click({ force: true }); // greyed out at 0 kg, a finger can still tap it
+  assert.equal(await target(1), "20 kg × 8", "a greyed-out button changes nothing");
   await page.getByRole("textbox", { name: "kg" }).fill("62,5");
-  assert.equal(await target(0), "20 kg × 8", "half-typed numbers do not count");
+  assert.equal(await target(1), "20 kg × 8", "half-typed numbers do not count");
   await tap("Wdh. mehr");
   assert.equal(await target(0), "62,5 kg × 9");
   assert.equal(await target(2), "62,5 kg × 8");
@@ -48,6 +55,7 @@ async function walk(browser, tag, device) {
   await shot("training");
   await page.reload();
   assert.equal(await page.locator(".plate[aria-pressed=true]").count(), 2, "ticks survive a reload");
+  assert.equal(await page.locator(".ring").innerText(), "2/9");
   await tap("Training beenden");
   await page.getByRole("heading", { name: "Ganzkörper B" }).waitFor();
   await tap("Ganzkörper A");
@@ -117,6 +125,16 @@ async function walk(browser, tag, device) {
   await page.reload();
   await tap("Verlauf");
   await shot("verlauf");
+  // the ring counts only what is in the plan: a deleted exercise must not fill it
+  await tap("Heute");
+  await tap("Satz 1 geschafft");
+  assert.equal(await page.locator(".ring").innerText(), "1/9");
+  await tap("Plan");
+  await page.locator(".plan-row", { hasText: "Beinpresse" }).click();
+  await tap("Übung löschen");
+  await tap("Heute");
+  assert.equal(await page.locator(".ring").innerText(), "0/6");
+  await page.getByRole("button", { name: "Training beenden" }).waitFor();
   assert.deepEqual(errors, []);
   await context.close();
   console.log(tag, "ok");

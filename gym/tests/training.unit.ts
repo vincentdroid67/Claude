@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeSet, currentDay, doneCount, emptyState, finish, isForgotten, newExercise, openSets, parseNumber, progress, removeDay, samplePlan, setsText, setText, suggest, type State } from "../src/training";
+import { changeSet, currentDay, doneCount, emptyState, finish, isForgotten, newExercise, openSets, parseNumber, progress, removeDay, samplePlan, setBodyweight, setsText, setText, suggest, type State } from "../src/training";
 import { KEY, load, parseState, save } from "../src/store";
 
 const ex = newExercise("Bank", { sets: 3, repMin: 8, repMax: 10, startWeight: 60 });
@@ -10,17 +10,19 @@ const start = (): State => ({ ...emptyState(), days: samplePlan() });
 describe("suggest", () => {
   it("starts with the start weight", () => expect(plain(suggest(ex, null))).toEqual([[60, 8], [60, 8], [60, 8]]));
   it("adds one repetition, never above the maximum", () =>
-    expect(plain(suggest(ex, sets(60, 10, 9, 8)))).toEqual([[60, 10], [60, 10], [60, 9]]));
+    expect(plain(suggest(ex, { sets: sets(60, 10, 9, 8) }))).toEqual([[60, 10], [60, 10], [60, 9]]));
   it("adds weight once all sets reached the maximum", () =>
-    expect(plain(suggest(ex, sets(60, 10, 10, 11)))).toEqual([[62.5, 8], [62.5, 8], [62.5, 8]]));
+    expect(plain(suggest(ex, { sets: sets(60, 10, 10, 11) }))).toEqual([[62.5, 8], [62.5, 8], [62.5, 8]]));
   it("does not add weight when a set was skipped", () =>
-    expect(plain(suggest(ex, sets(60, 10, 10)))[0]).toEqual([60, 10]));
+    expect(plain(suggest(ex, { sets: sets(60, 10, 10) }))[0]).toEqual([60, 10]));
   it("begins with the start weight after training without weight", () =>
-    expect(plain(suggest(ex, sets(0, 10, 10, 10)))[0]).toEqual([60, 8]));
+    expect(plain(suggest(ex, { sets: sets(0, 10, 10, 10), bodyweight: true }))[0]).toEqual([60, 8]));
+  it("respects 0 kg that was chosen on purpose", () =>
+    expect(plain(suggest(ex, { sets: sets(0, 8, 8, 8) }))[0]).toEqual([0, 9]));
   it("copes with a maximum below the minimum", () =>
-    expect(plain(suggest({ ...ex, repMax: 1 }, sets(60, 7, 7, 7)))[0]).toEqual([60, 8]));
+    expect(plain(suggest({ ...ex, repMax: 1 }, { sets: sets(60, 7, 7, 7) }))[0]).toEqual([60, 8]));
   it("without weight only repetitions grow", () =>
-    expect(plain(suggest({ ...ex, bodyweight: true }, sets(0, 10, 10, 10)))[0]).toEqual([0, 11]));
+    expect(plain(suggest({ ...ex, bodyweight: true }, { sets: sets(0, 10, 10, 10) }))[0]).toEqual([0, 11]));
 });
 
 describe("workout", () => {
@@ -60,7 +62,26 @@ describe("workout", () => {
     s = changeSet(s, a, e, 1, { done: true });
     expect(openSets(s, { ...e, sets: 4 }).map((x) => x.done)).toEqual([false, true, false, false]);
     expect(openSets(s, { ...e, sets: 1 }).map((x) => x.done)).toEqual([false, true]);
-    expect(openSets(s, { ...e, bodyweight: true }).map((x) => x.w)).toEqual([0, 20, 0]);
+  });
+  it("switches between with and without weight during the workout", () => {
+    let s = start();
+    const [a] = s.days, e = a.exercises[0];
+    const now = () => openSets(s, s.days[0].exercises[0]).map((x) => x.w);
+    s = changeSet(s, a, e, 0, { done: true });
+    s = setBodyweight(s, e.id, true);
+    expect(now()).toEqual([20, 0, 0]);
+    s = setBodyweight(s, e.id, false);
+    expect(now()).toEqual([20, 20, 20]);
+  });
+  it("remembers that an exercise was done without weight", () => {
+    let s = setBodyweight(start(), "none", true);
+    const e = s.days[0].exercises[0];
+    s = setBodyweight(s, e.id, true);
+    s = finish(changeSet(s, s.days[0], s.days[0].exercises[0], 0, { done: true }));
+    expect(s.sessions[0].entries[0]).toMatchObject({ bodyweight: true, sets: [{ w: 0, r: 8 }] });
+    s = setBodyweight(s, e.id, false);
+    expect(openSets(s, s.days[0].exercises[0])[0]).toEqual({ w: 20, r: 8, done: false });
+    expect(parseState(JSON.stringify(s))).toEqual(s);
   });
   it("does nothing without a ticked set", () => { const s = start(); expect(finish(s)).toBe(s); });
   it("keeps ticked sets when the exercise is deleted from the plan", () => {

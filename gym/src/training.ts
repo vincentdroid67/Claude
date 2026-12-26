@@ -16,7 +16,8 @@ export interface Exercise {
 export interface Day { id: string; name: string; exercises: Exercise[] }
 export interface SetEntry { w: number; r: number }
 export interface OpenSet extends SetEntry { done: boolean }
-export interface Entry { exId: string; name: string; sets: SetEntry[] }
+/** bodyweight: done without weight on purpose, so 0 kg is not a weight to build on */
+export interface Entry { exId: string; name: string; sets: SetEntry[]; bodyweight?: boolean }
 export interface Session { id: string; date: number; dayId: string; dayName: string; entries: Entry[] }
 /** The running workout. Holds only exercises that were touched. */
 export interface Active { dayId: string; date: number; touched: Record<string, { name: string; sets: OpenSet[] }> }
@@ -40,10 +41,10 @@ export function samplePlan(): Day[] {
   ];
 }
 
-export function lastSets(state: State, exId: string): SetEntry[] | null {
+export function lastEntry(state: State, exId: string): Entry | null {
   for (let i = state.sessions.length - 1; i >= 0; i--) {
     const entry = state.sessions[i].entries.find((e) => e.exId === exId);
-    if (entry) return entry.sets;
+    if (entry) return entry;
   }
   return null;
 }
@@ -55,14 +56,15 @@ export const topReps = (ex: Exercise) => Math.max(ex.repMin, ex.repMax);
  * Double progression: one repetition more than last time. Once every planned set
  * reached repMax, add weight and start again at repMin.
  */
-export function suggest(ex: Exercise, last: SetEntry[] | null): OpenSet[] {
+export function suggest(ex: Exercise, entry: Pick<Entry, "sets" | "bodyweight"> | null): OpenSet[] {
+  const last = entry?.sets;
   const repMax = topReps(ex);
   return Array.from({ length: ex.sets }, (_, i) => {
     if (!last?.length) return { w: ex.bodyweight ? 0 : ex.startWeight, r: ex.repMin, done: false };
     const prev = last[Math.min(i, last.length - 1)];
     if (ex.bodyweight) return { w: 0, r: prev.r + 1, done: false };
-    // The exercise was done without weight so far: begin with the start weight.
-    if (prev.w === 0 && ex.startWeight > 0) return { w: ex.startWeight, r: ex.repMin, done: false };
+    // Weight is new for this exercise: begin with the start weight.
+    if (entry?.bodyweight) return { w: ex.startWeight, r: ex.repMin, done: false };
     const allReached = last.length >= ex.sets && last.every((s) => s.r >= repMax);
     return allReached
       ? { w: prev.w + ex.step, r: ex.repMin, done: false }
@@ -81,17 +83,25 @@ export function currentDay(state: State): Day | undefined {
 
 export function openSets(state: State, ex: Exercise): OpenSet[] {
   const sets = state.active?.touched[ex.id]?.sets;
-  if (!sets) return suggest(ex, lastSets(state, ex.id));
+  if (!sets) return suggest(ex, lastEntry(state, ex.id));
   // The plan may have changed during the workout. Ticked sets always stay.
   const length = Math.max(ex.sets, sets.map((s) => s.done).lastIndexOf(true) + 1);
-  return Array.from({ length }, (_, i) => {
-    const s = sets[i] ?? { ...sets[sets.length - 1], done: false };
-    return ex.bodyweight && !s.done ? { ...s, w: 0 } : s;
-  });
+  return Array.from({ length }, (_, i) => sets[i] ?? { ...sets[sets.length - 1], done: false });
 }
 
 export const doneCount = (active: Active | null) =>
   Object.values(active?.touched ?? {}).reduce((n, t) => n + t.sets.filter((s) => s.done).length, 0);
+
+/** Switch an exercise between "with weight" and "without weight". Open sets of today start fresh, ticked ones stay. */
+export function setBodyweight(state: State, exId: string, bodyweight: boolean): State {
+  const days = state.days.map((d) => ({ ...d, exercises: d.exercises.map((e) => (e.id === exId ? { ...e, bodyweight } : e)) }));
+  const ex = days.flatMap((d) => d.exercises).find((e) => e.id === exId);
+  const touched = state.active?.touched[exId];
+  if (!ex || !state.active || !touched) return { ...state, days };
+  const fresh = suggest(ex, lastEntry(state, exId));
+  const sets = touched.sets.map((s, i) => (s.done ? s : fresh[Math.min(i, fresh.length - 1)]));
+  return { ...state, days, active: { ...state.active, touched: { ...state.active.touched, [exId]: { ...touched, sets } } } };
+}
 
 export const dayLabel = (day: Day) => day.name || "Tag ohne Namen";
 
@@ -114,8 +124,9 @@ export function changeSet(state: State, day: Day, ex: Exercise, index: number, c
 export function finish(state: State): State {
   const { active } = state;
   if (!active || !doneCount(active)) return state;
+  const bodyweight = new Set(state.days.flatMap((d) => d.exercises).filter((e) => e.bodyweight).map((e) => e.id));
   const entries = Object.entries(active.touched)
-    .map(([exId, t]) => ({ exId, name: t.name, sets: t.sets.filter((s) => s.done).map(({ w, r }) => ({ w, r })) }))
+    .map(([exId, t]): Entry => ({ exId, name: t.name, ...(bodyweight.has(exId) && { bodyweight: true }), sets: t.sets.filter((s) => s.done).map(({ w, r }) => ({ w, r })) }))
     .filter((e) => e.sets.length);
   const dayName = state.days.find((d) => d.id === active.dayId)?.name || "Training";
   const session: Session = { id: newId(), date: active.date, dayId: active.dayId, dayName, entries };

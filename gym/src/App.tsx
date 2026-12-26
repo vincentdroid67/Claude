@@ -50,7 +50,8 @@ export default function App() {
 
   if (broken !== null) {
     const goOn = (next: State) => {
-      keep(localStorage, BROKEN_KEY, broken);
+      if (!keep(localStorage, BROKEN_KEY, broken) &&
+        !confirm("Der Speicher ist voll. Die alten Daten gehen verloren, wenn du sie nicht gespeichert hast. Weiter?")) return;
       setState(next);
       setBroken(null);
     };

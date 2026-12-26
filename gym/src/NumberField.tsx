@@ -21,15 +21,16 @@ export function NumberField({ label, value, step, min = 0, max = 1000, whole, on
     const n = read(draft);
     // The message moves the buttons below. Wait, or the tap that left this field would miss its button.
     if (n === null) timer.current = window.setTimeout(() => setWrong(true), 400);
-    else onChange(n);
+    else if (n !== value) onChange(n);
     setDraft(null);
   };
   const hide = () => { clearTimeout(timer.current); setWrong(false); };
   const press = (by: number) => {
-    const n = Math.round(((read(draft) ?? value) + by) * 100) / 100;
+    const n = Math.min(max, Math.max(min, Math.round(((read(draft) ?? value) + by) * 100) / 100));
     setDraft(null);
     hide();
-    onChange(Math.min(max, Math.max(min, n)));
+    // At the limit nothing changes. A typed number was already passed on, so then the new one must follow.
+    if (draft !== null || n !== value) onChange(n);
   };
 
   return (
