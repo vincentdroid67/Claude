@@ -99,7 +99,8 @@ button, summary, .file, .switch, .plate, .lens-bar { -webkit-user-select: none; 
 [data-scrolled] .bar::before, [data-scrolled] .bar > span { opacity: 1; translate: 0 0; }
 [data-scrolled] h1 { opacity: 0; } h1 { transition: opacity .2s; }
 .ring { flex: none; width: var(--ring); height: var(--ring); border-radius: 50%; display: grid; place-items: center; font-size: min(.92rem, 18px); font-weight: 650; font-variant-numeric: tabular-nums; }
-.ring svg { position: absolute; inset: 4px; transform: rotate(-90deg); }
+/* With "inset" alone Safari keeps a drawing at full size and pushes it off centre. It needs a size of its own. */
+.ring svg { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); transform: rotate(-90deg); }
 .ring circle { fill: none; stroke-width: 6; stroke: rgb(255 255 255 / .16); }
 .ring .part { stroke: var(--green); stroke-linecap: round; transition: stroke-dashoffset .7s var(--soft); }
 .ring span { animation: bump .7s var(--gel); }

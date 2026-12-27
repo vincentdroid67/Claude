@@ -22,6 +22,11 @@ async function walk(browser, tag, device) {
   const shot = async (name) => {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     assert(!wide, `${name}: page scrolls sideways`);
+    // Safari does not shrink a drawing to its "inset" as Chromium does, so it would sit off centre.
+    const loose = await page.evaluate(() => [...document.querySelectorAll("svg")]
+      .filter((e) => getComputedStyle(e).position === "absolute" && String(e.computedStyleMap().get("width")) === "auto")
+      .map((e) => e.parentElement.className));
+    assert.deepEqual(loose, [], `${name}: a drawing without a size of its own`);
     // What iOS needs to leave the Dynamic Island alone (see styles.css, ".top")
     const top = await page.evaluate(() => [1, innerWidth / 2, innerWidth - 2].map((x) => {
       const e = document.elementFromPoint(x, 2), c = getComputedStyle(e);
