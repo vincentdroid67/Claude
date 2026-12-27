@@ -47,7 +47,11 @@ Regeln aus Apples Human Interface Guidelines (Materials, Color, Tab bars, Scroll
 - **Leiste und Tag-Auswahl:** eine Linse, die man antippen oder ziehen kann (`LensBar.tsx`). Sie hebt ab, dehnt sich und färbt den Text genau an ihrer Kante.
 - **Oben** wird der große Titel beim Scrollen klein, dahinter liegt ein gleichmäßiger Streifen. **Unten** löst sich der Inhalt weich auf.
 - **iPad:** Leiste oben, Wort neben dem Symbol.
-- **Dynamic Island:** Die Seite beginnt oben schwarz, damit die Insel darin verschwindet. Beim Scrollen läuft nichts unter Uhr und Insel durch. Ohne Insel gibt es keinen Streifen.
+- **Dynamic Island:** Die Seite beginnt oben immer schwarz, damit die Insel darin verschwindet. Beim Scrollen läuft nichts unter Uhr und Insel durch.
+  - Seit iOS 26.1 legt das iPhone bei `apple-mobile-web-app-status-bar-style: black-translucent` einen verschwommenen Streifen darüber. Darum gibt es diese Angabe nicht mehr. Die App beginnt dann unter der Insel, `safe-area-inset-top` ist 0.
+  - Zusätzlich braucht iOS einen festen, deckenden, antippbaren Kasten über die ganze Breite, höher als 10 px (`.top` in `index.html`). Dessen Farbe bekommt der Bereich um die Insel. Der Rundgang prüft das auf jedem Bildschirm.
+  - iOS liest die Angabe nur beim Hinzufügen zum Home-Bildschirm. Wer die App vorher hatte, muss sie neu hinzufügen. Jedes Symbol hat eigene Daten: vorher Sicherung speichern.
+  - Quelle: übereinstimmende Berichte von Entwicklern (u. a. „ios-pwa-top-blur“, WebKit-Fehler 317153 und 301994). Hier nicht auf einem echten iPhone geprüft.
 - Blau = tippen. Grün = geschafft. Zahl groß, Einheit klein und grau.
 - Schrift: Apples eigene auf Apple-Geräten (mit der dort eingestellten Größe), sonst Atkinson Hyperlegible.
 - „Bewegung reduzieren“, „Transparenz reduzieren“ und „Kontrast erhöhen“ werden beachtet.

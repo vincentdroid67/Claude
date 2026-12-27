@@ -22,6 +22,12 @@ async function walk(browser, tag, device) {
   const shot = async (name) => {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     assert(!wide, `${name}: page scrolls sideways`);
+    // What iOS needs to leave the Dynamic Island alone (see styles.css, ".top")
+    const top = await page.evaluate(() => [1, innerWidth / 2, innerWidth - 2].map((x) => {
+      const e = document.elementFromPoint(x, 2), c = getComputedStyle(e);
+      return `${e.className} ${c.position} ${c.backgroundColor} ${c.opacity} ${e.offsetWidth >= document.documentElement.clientWidth && e.offsetHeight > 10}`;
+    }));
+    assert.deepEqual([...new Set(top)], ["top fixed rgb(0, 0, 0) 1 true"], `${name}: something covers the black strip at the top`);
     await page.screenshot({ path: path.join(shots, `${tag}-${name}.png`), fullPage: name === "verlauf", animations: "disabled" });
   };
   // "20 kg 8 Mal"

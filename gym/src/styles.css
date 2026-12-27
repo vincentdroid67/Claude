@@ -39,8 +39,9 @@ body { margin: 0; color: var(--ink); font-size: 1.09rem; -webkit-tap-highlight-c
 body::before {
   content: ""; position: fixed; inset: -10vh 0; z-index: -1;
   background:
-    /* The Dynamic Island is black. The page starts black too, so the island melts into it. No island: no strip. */
-    linear-gradient(#000 calc(10vh + var(--safe-t)), rgb(0 0 0 / .55) calc(10vh + var(--safe-t) * 1.7), transparent calc(10vh + var(--safe-t) * 3)),
+    /* The Dynamic Island is black. The page always starts black too, so the island melts into it.
+       --safe-t alone is not enough: it is 0 when iOS puts the page below the island. */
+    linear-gradient(#000 calc(10vh + var(--safe-t) + 1.5rem), rgb(0 0 0 / .55) calc(10vh + var(--safe-t) + 5rem), transparent calc(10vh + var(--safe-t) + 10rem)),
     radial-gradient(85% 34% at 100% 22%, rgb(26 92 255 / .72), transparent),
     radial-gradient(70% 32% at 0% 32%, rgb(122 64 255 / .46), transparent),
     radial-gradient(80% 34% at 0% 66%, rgb(235 96 40 / .42), transparent),
@@ -86,10 +87,14 @@ button, summary, .file, .switch, .plate, .lens-bar { -webkit-user-select: none; 
 /* glass does not fade in, it gathers */
 @keyframes materialize { from { opacity: 0; scale: .92; filter: blur(6px); } }
 
+/* iOS 26 and 27 look at the top edge of the page. Only a fixed, solid box over the full width, more than 10px high and
+   reachable by a tap gives a plain status bar. Without it they blur everything around the Dynamic Island. */
+.top { position: fixed; z-index: 2; top: 0; left: 0; right: 0; height: max(var(--safe-t), 12px); background: #000; }
+
 /* ---- top bar: the large title shrinks into it ---- */
 .bar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: flex-end; height: calc(var(--bar) + var(--safe-t)); margin: 0 calc(var(--side) * -1); padding: var(--safe-t) var(--side) 0; pointer-events: none; }
 /* iOS 27: one even strip instead of a soft fade, so the title stays readable */
-.bar::before { content: ""; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; opacity: 0; background: linear-gradient(#000 var(--safe-t), rgb(8 9 13 / .82)); box-shadow: 0 .5px 0 var(--line); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); transition: opacity .25s; }
+.bar::before { content: ""; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; opacity: 0; background: linear-gradient(#000 max(var(--safe-t), 12px), rgb(8 9 13 / .82)); box-shadow: 0 .5px 0 var(--line); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); transition: opacity .25s; }
 .bar > span { position: absolute; left: calc(var(--ring) + 1.5 * var(--side)); right: calc(var(--ring) + 1.5 * var(--side)); font-size: min(1.09rem, 26px); text-align: center; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; translate: 0 .5rem; transition: opacity .2s, translate .5s var(--soft); }
 [data-scrolled] .bar::before, [data-scrolled] .bar > span { opacity: 1; translate: 0 0; }
 [data-scrolled] h1 { opacity: 0; } h1 { transition: opacity .2s; }
