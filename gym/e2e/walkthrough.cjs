@@ -33,19 +33,19 @@ async function walk(browser, tag, device) {
 
   await page.goto(URL);
   // The plan is there from the first start. All exercises can be seen, only the first one is open.
-  await page.getByRole("heading", { name: "K1 & Arme" }).waitFor();
-  assert.equal(await page.locator(".ring").innerText(), "0/24");
+  await page.getByRole("heading", { name: "Brust & Bizeps" }).waitFor();
+  assert.equal(await page.locator(".ring").innerText(), "0/18");
   assert.deepEqual((await page.locator(".exercise").allInnerTexts()).map((t) => t.replace(/\s+/g, " ")), [
-    "Kniebeuge mit Sprung 3 Sätze, je 5 Mal", "Kniebeuge 4 Sätze, je 6 Mal mit 40 kg", "Bankdrücken 3 Sätze, je 6 Mal mit 30 kg", "Rudern 3 Sätze, je 8 Mal mit 30 kg",
-    "Trizeps über Kopf 4 Sätze, je 10 Mal", "Schräg-Curls 4 Sätze, je 10 Mal mit 2 × 10 kg", "Holzhacker 3 Sätze, je 10 Mal"]);
-  assert.equal(await page.locator(".target").count(), 3);
-  assert.equal(await target(0), "5 Mal");
+    "Bankdrücken 4 Sätze, je 6 Mal mit 30 kg", "Butterfly 3 Sätze, je 10 Mal", "Schräg-Curls 4 Sätze, je 10 Mal mit 2 × 10 kg",
+    "Hammer-Curls 3 Sätze, je 10 Mal mit 2 × 12 kg", "Trizeps-Drücken 4 Sätze, je 10 Mal"]);
+  assert.equal(await page.locator(".target").count(), 4);
+  assert.equal(await target(0), "30 kg 6 Mal");
   await page.waitForTimeout(700);
   assert.equal(await page.evaluate(() => scrollY), 0, "the start page stays at its top");
   await shot("start");
   // An unknown weight is asked for, then it goes to all sets.
-  await exercise("Trizeps über Kopf").click();
-  assert.equal(await isOpen("Kniebeuge mit Sprung"), false);
+  await exercise("Trizeps-Drücken").click();
+  assert.equal(await isOpen("Bankdrücken"), false);
   assert.equal(await target(0), "Gewicht? 10 Mal");
   await page.locator(".target").nth(0).click();
   await kg.fill("22,5");
@@ -59,25 +59,25 @@ async function walk(browser, tag, device) {
   assert.equal(await place(1), before, "the first tick must not move the next set");
   await box("Satz 2 geschafft").check();
   await box("Satz 3 geschafft").check();
-  assert.equal(await isOpen("Trizeps über Kopf"), true);
+  assert.equal(await isOpen("Trizeps-Drücken"), true);
   // The last set: the green tick stays for a moment, then the next open exercise follows.
   await box("Satz 4 geschafft").check();
-  assert.equal(await isOpen("Trizeps über Kopf"), true);
-  await page.locator('.exercise[aria-expanded="true"]', { hasText: "Kniebeuge mit Sprung" }).waitFor();
-  assert.equal((await exercise("Trizeps über Kopf").innerText()).replace(/\s+/g, " "), "Trizeps über Kopf Geschafft");
-  await page.getByText("Noch 20 Sätze").waitFor();
+  assert.equal(await isOpen("Trizeps-Drücken"), true);
+  await page.locator('.exercise[aria-expanded="true"]', { hasText: "Bankdrücken" }).waitFor();
+  assert.equal((await exercise("Trizeps-Drücken").innerText()).replace(/\s+/g, " "), "Trizeps-Drücken Geschafft");
+  await page.getByText("Noch 14 Sätze").waitFor();
   await page.waitForTimeout(1200);
   await shot("uebersicht");
   // A slip can be taken back.
-  await exercise("Trizeps über Kopf").click();
+  await exercise("Trizeps-Drücken").click();
   await box("Satz 4 geschafft").uncheck();
   await page.waitForTimeout(1100);
-  assert.equal(await isOpen("Trizeps über Kopf"), true);
+  assert.equal(await isOpen("Trizeps-Drücken"), true);
   // Correcting a number right after the last tick: the exercise stays open.
   await box("Satz 4 geschafft").check();
   await page.locator(".target").nth(3).click();
   await page.waitForTimeout(1100);
-  assert.equal(await isOpen("Trizeps über Kopf"), true);
+  assert.equal(await isOpen("Trizeps-Drücken"), true);
   await page.locator(".target").nth(3).click();
   await box("Satz 4 geschafft").uncheck();
   // Drag the lens of the tab bar to "Plan" with one finger, without lifting it.
@@ -90,7 +90,7 @@ async function walk(browser, tag, device) {
   // Let go far away from the bar: nothing happens.
   await page.mouse.move(bar.x + bar.width / 2, bar.y + (bar.y > 300 ? -200 : 300), { steps: 3 });
   await page.mouse.up();
-  await page.getByRole("heading", { name: "K1 & Arme" }).waitFor();
+  await page.getByRole("heading", { name: "Brust & Bizeps" }).waitFor();
   assert.equal(await page.locator("nav [aria-current]").innerText(), "Heute");
   await page.mouse.move(bar.x + bar.width / 6, bar.y + bar.height / 2);
   await page.mouse.down();
@@ -104,13 +104,13 @@ async function walk(browser, tag, device) {
   await tap("Plan mit 2 Tagen nehmen");
   await page.locator("h1:focus").waitFor(); // the button is gone, VoiceOver goes on at the title
   await page.reload();
-  await page.getByRole("heading", { name: "NoGi & Arme" }).waitFor(); // the first day was saved when it was deleted
-  await shot("nogi");
+  await page.getByRole("heading", { name: "Brust & Trizeps" }).waitFor(); // the first day was saved when it was deleted
+  await shot("tag-2");
   assert.equal(await page.locator(".segments button").count(), 2, "the plan is added once");
   // The rest uses a plan of its own, with a range of repetitions.
   await page.evaluate(() => {
     const ex = (id, name) => ({ id, name, sets: 3, repMin: 8, repMax: 12, startWeight: 20, step: 2.5, bodyweight: false });
-    localStorage["gym-log"] = JSON.stringify({ version: 1, plan: "k1-nogi", sessions: [], active: null, days: [
+    localStorage["gym-log"] = JSON.stringify({ version: 1, plan: "brust-arme", sessions: [], active: null, days: [
       { id: "a", name: "Oberkörper", exercises: [ex("1", "Kniebeuge"), ex("2", "Bankdrücken"), ex("3", "Rudern")] },
       { id: "b", name: "Unterkörper", exercises: [ex("4", "Beinpresse"), ex("5", "Schulterdrücken"), ex("6", "Latzug")] },
     ] });

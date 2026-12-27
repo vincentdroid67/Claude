@@ -40,10 +40,10 @@ export const newExercise = (name = "", more: Partial<Exercise> = {}): Exercise =
   id: newId(), name, sets: 3, repMin: 8, repMax: 12, startWeight: 20, step: 2.5, bodyweight: false, ...more,
 });
 
-const PLAN = "k1-nogi";
+const PLAN = "brust-arme";
 
 /**
- * Two days that take turns: kickboxing (K1) and grappling (no-gi), both with much work for the arms. Reasons: README.
+ * Two days that take turns, only chest and arms: the person wants nothing else. Reasons: README.
  * The ids are fixed, so the history still fits when the plan is entered again.
  */
 export function startPlan(): Day[] {
@@ -51,24 +51,19 @@ export function startPlan(): Day[] {
   const ex = (id: string, name: string, sets: number, repMin: number, repMax: number, startWeight: number, hint: string, more: Partial<Exercise> = {}) =>
     newExercise(name, { id, sets, repMin, repMax, startWeight, hint, ...more });
   return [
-    { id: "k1", name: "K1 & Arme", exercises: [
-      ex("sprung-kniebeugen", "Kniebeuge mit Sprung", 3, 5, 5, 0, "Spring so hoch du kannst. Für harte Kicks und Schläge.", { bodyweight: true }),
-      ex("kniebeuge", "Kniebeuge", 4, 6, 8, 40, "Kraft aus den Beinen. Start: 40\u00a0bis\u00a050\u00a0kg."),
-      ex("bankdruecken", "Bankdrücken", 3, 6, 8, 30, "Für Brust und Trizeps. Start: 30\u00a0bis\u00a040\u00a0kg."),
-      ex("rudern", "Rudern", 3, 8, 10, 30, "Für Rücken und Bizeps. Start: 30\u00a0bis\u00a040\u00a0kg."),
-      ex("trizeps-ueber-kopf", "Trizeps über Kopf", 4, 10, 12, 0, "Am Kabel. Hände hinter den Kopf, dann Arme ganz strecken."),
+    { id: "brust-bizeps", name: "Brust & Bizeps", exercises: [
+      ex("bankdruecken", "Bankdrücken", 4, 6, 8, 30, "Für die ganze Brust. Start: 30\u00a0bis\u00a040\u00a0kg."),
+      ex("butterfly", "Butterfly", 3, 10, 12, 0, "Am Gerät oder Kabel. Arme weit öffnen, dann vor der Brust schließen."),
       ex("schraeg-curls", "Schräg-Curls", 4, 10, 12, 10, "Bank schräg stellen. Anlehnen. Arme hängen lassen.", pair),
-      ex("holzhacker", "Holzhacker", 3, 10, 12, 0, "Am Kabel. Schräg von oben nach unten drehen. Links und rechts je so oft."),
-    ] },
-    { id: "nogi", name: "NoGi & Arme", exercises: [
-      ex("kreuzheben", "Kreuzheben", 3, 5, 6, 50, "Kraft für Takedowns. Start: 50\u00a0bis\u00a060\u00a0kg."),
-      ex("klimmzuege", "Klimmzüge", 4, 6, 8, 5, "Zugkraft fürs Grappling. Start: 5\u00a0bis\u00a010\u00a0kg extra.", { load: "extra" }),
-      ex("ausfallschritte", "Ausfallschritte", 3, 8, 10, 10, "Für einen festen Stand. Links und rechts je so oft.", pair),
-      ex("schulterdruecken", "Schulterdrücken", 3, 8, 10, 10, "Für breite Schultern.", pair),
-      ex("hammer-curls", "Hammer-Curls", 4, 10, 12, 12, "Daumen nach oben. Für Bizeps und Unterarme.", pair),
+      ex("hammer-curls", "Hammer-Curls", 3, 10, 12, 12, "Daumen nach oben. Für Bizeps und Unterarme.", pair),
       ex("trizeps-druecken", "Trizeps-Drücken", 4, 10, 12, 0, "Am Kabel nach unten drücken. Mittleres Gewicht."),
-      ex("farmers-walk", "Farmers Walk", 2, 30, 45, 0, "Geh mit 2 schweren Hanteln. Für deinen Griff.", { ...pair, seconds: true }),
-      ex("copenhagen-plank", "Copenhagen Plank", 2, 20, 40, 0, "Seitlich stützen. Oberes Bein auf die Bank. Links und rechts je so lang.", { bodyweight: true, seconds: true }),
+    ] },
+    { id: "brust-trizeps", name: "Brust & Trizeps", exercises: [
+      ex("bankdruecken-schraeg", "Bankdrücken schräg", 4, 8, 10, 0, "Bank leicht schräg stellen. Für die obere Brust.", pair),
+      ex("dips", "Dips", 3, 6, 10, 0, "Nach vorn lehnen. Für untere Brust und Trizeps.", { load: "extra" }),
+      ex("trizeps-ueber-kopf", "Trizeps über Kopf", 4, 10, 12, 0, "Am Kabel. Hände hinter den Kopf, dann Arme ganz strecken."),
+      ex("scott-curls", "Scott-Curls", 4, 10, 12, 0, "Oberarme auf das Polster legen. Langsam ablassen."),
+      ex("unterarm-curls", "Unterarm-Curls", 3, 12, 15, 0, "Unterarme auflegen. Nur die Hände bewegen.", pair),
     ] },
   ];
 }

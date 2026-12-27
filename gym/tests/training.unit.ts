@@ -9,7 +9,15 @@ const oldSample = (): Day[] => [
   { id: "a", name: "Ganzkörper A", exercises: ["Kniebeuge", "Bankdrücken", "Rudern"].map((n) => newExercise(n)) },
   { id: "b", name: "Ganzkörper B", exercises: [newExercise("Beinpresse", { startWeight: 40, step: 5 }), newExercise("Schulterdrücken"), newExercise("Latzug")] },
 ];
-const start = (): State => ({ ...emptyState(), days: oldSample().map((d, i) => ({ ...d, name: `Eigener Tag ${i + 1}` })), plan: "k1-nogi" });
+const start = (): State => ({ ...emptyState(), days: oldSample().map((d, i) => ({ ...d, name: `Eigener Tag ${i + 1}` })), plan: "brust-arme" });
+/** one day with every kind of weight */
+const kinds = (): State => ({ ...start(), days: [{ id: "d", name: "Alle Arten", exercises: [
+  newExercise("Kreuzheben", { id: "stange", startWeight: 50 }),
+  newExercise("Klimmzüge", { id: "extra", startWeight: 5, load: "extra" }),
+  newExercise("Hammer-Curls", { id: "hanteln", startWeight: 12, load: "pair" }),
+  newExercise("Kabel", { id: "kabel", startWeight: 0 }),
+  newExercise("Plank", { id: "plank", repMin: 20, repMax: 40, bodyweight: true, seconds: true }),
+] }] });
 const before = (): State => ({ ...emptyState(), days: oldSample() });
 const clean = (t: string) => t.replace(/\u00a0/g, " ");
 
@@ -46,19 +54,19 @@ describe("suggest", () => {
 
 describe("start plan", () => {
   it("has two days that take turns", () => {
-    const [k1, nogi] = startPlan();
+    const [one, two] = startPlan();
     const text = (d: Day) => d.exercises.map((e) => `${e.name}: ${clean(planText(suggest(e, null), e))}`);
-    expect(text(k1)).toEqual(["Kniebeuge mit Sprung: 3 Sätze, je 5 Mal", "Kniebeuge: 4 Sätze, je 6 Mal mit 40 kg", "Bankdrücken: 3 Sätze, je 6 Mal mit 30 kg",
-      "Rudern: 3 Sätze, je 8 Mal mit 30 kg", "Trizeps über Kopf: 4 Sätze, je 10 Mal", "Schräg-Curls: 4 Sätze, je 10 Mal mit 2 × 10 kg", "Holzhacker: 3 Sätze, je 10 Mal"]);
-    expect(text(nogi)).toEqual(["Kreuzheben: 3 Sätze, je 5 Mal mit 50 kg", "Klimmzüge: 4 Sätze, je 6 Mal mit 5 kg extra", "Ausfallschritte: 3 Sätze, je 8 Mal mit 2 × 10 kg",
-      "Schulterdrücken: 3 Sätze, je 8 Mal mit 2 × 10 kg", "Hammer-Curls: 4 Sätze, je 10 Mal mit 2 × 12 kg", "Trizeps-Drücken: 4 Sätze, je 10 Mal", "Farmers Walk: 2 Sätze, je 30 Sekunden", "Copenhagen Plank: 2 Sätze, je 20 Sekunden"]);
+    expect(text(one)).toEqual(["Bankdrücken: 4 Sätze, je 6 Mal mit 30 kg", "Butterfly: 3 Sätze, je 10 Mal", "Schräg-Curls: 4 Sätze, je 10 Mal mit 2 × 10 kg",
+      "Hammer-Curls: 3 Sätze, je 10 Mal mit 2 × 12 kg", "Trizeps-Drücken: 4 Sätze, je 10 Mal"]);
+    expect(text(two)).toEqual(["Bankdrücken schräg: 4 Sätze, je 8 Mal", "Dips: 3 Sätze, je 6 Mal", "Trizeps über Kopf: 4 Sätze, je 10 Mal",
+      "Scott-Curls: 4 Sätze, je 10 Mal", "Unterarm-Curls: 3 Sätze, je 12 Mal"]);
     let s = addStartPlan(emptyState());
     const names = [1, 2, 3].map(() => {
       const day = currentDay(s)!;
       s = finish(changeSet(s, day, day.exercises[0], 0, { done: true }));
       return day.name;
     });
-    expect(names).toEqual(["K1 & Arme", "NoGi & Arme", "K1 & Arme"]);
+    expect(names).toEqual(["Brust & Bizeps", "Brust & Trizeps", "Brust & Bizeps"]);
   });
   it("is there at the first start, and stays away once deleted", () => {
     const s = addStartPlan(emptyState());
@@ -70,8 +78,8 @@ describe("start plan", () => {
     const trained = finish(changeSet(old, old.days[0], old.days[0].exercises[0], 0, { done: true }));
     const running = changeSet(trained, trained.days[1], trained.days[1].exercises[0], 0, { done: true });
     const s = addStartPlan(running);
-    expect(s.days.map((d) => d.name)).toEqual(["K1 & Arme", "NoGi & Arme"]);
-    expect(currentDay(s)?.name).toBe("K1 & Arme");
+    expect(s.days.map((d) => d.name)).toEqual(["Brust & Bizeps", "Brust & Trizeps"]);
+    expect(currentDay(s)?.name).toBe("Brust & Bizeps");
     expect(s.active).toBeNull();
     expect(s.sessions.map((x) => x.entries[0].sets)).toEqual([sets(20, 8), sets(40, 8)]);
     expect(s.sessions[0]).toEqual(trained.sessions[0]);
@@ -82,15 +90,25 @@ describe("start plan", () => {
       const s = before();
       return addStartPlan(finish(changeSet(s, s.days[0], s.days[0].exercises[1], 0, { w, done: true })));
     };
-    const bench = startPlan()[0].exercises[2];
+    const bench = startPlan()[0].exercises[0];
     expect(plain(openSets(lifted(60), bench))[0]).toEqual([60, 8]);
     expect(lifted(60).sessions[0].entries[0]).toMatchObject({ exId: "bankdruecken", name: "Bankdrücken", sets: sets(60, 8) });
     expect(plain(openSets(lifted(20), bench))[0]).toEqual([30, 6]);
     expect(lifted(20).sessions).toHaveLength(1);
   });
-  it("goes on with the weights of the plan before this one", () => {
-    const s = addStartPlan({ ...emptyState(), sessions: [{ id: "s", date: 1, dayId: "tag-1", dayName: "Tag 1", entries: [{ exId: "klimmzuege", name: "Klimmzüge", load: "extra", sets: sets(7.5, 8, 8, 8, 8) }] }] });
-    expect(plain(openSets(s, s.days[1].exercises[1]))[0]).toEqual([10, 6]);
+  it("replaces the plan before this one and goes on with its weights", () => {
+    const old = { ...emptyState(), plan: "k1-nogi", days: [{ id: "nogi", name: "NoGi & Arme", exercises: [newExercise("Hammer-Curls", { id: "hammer-curls", load: "pair" })] }],
+      sessions: [{ id: "s", date: 1, dayId: "nogi", dayName: "NoGi & Arme", entries: [{ exId: "hammer-curls", name: "Hammer-Curls", load: "pair" as const, sets: sets(14, 12, 12, 12, 12) }] }] };
+    const s = addStartPlan(old);
+    expect(s.days.map((d) => d.name)).toEqual(["Brust & Bizeps", "Brust & Trizeps"]);
+    expect(currentDay(s)?.name).toBe("Brust & Bizeps");
+    expect(plain(openSets(s, s.days[0].exercises[3]))).toEqual([[16, 10], [16, 10], [16, 10]]);
+    expect(s.sessions).toEqual(old.sessions);
+  });
+  it("dips start without extra weight, and get some once all sets are full", () => {
+    const dips = startPlan()[1].exercises[1];
+    expect(weightMissing(dips, { w: 0, r: 6 })).toBe(false);
+    expect(plain(suggest(dips, { load: "extra", sets: sets(0, 10, 10, 10) }))[0]).toEqual([2.5, 6]);
   });
 });
 
@@ -174,22 +192,20 @@ describe("workout", () => {
     expect(progress({ ...emptyState(), sessions: [session(1, 0, 8)] }, "x")).toEqual({ unit: "Mal", kind: {}, points: [{ date: 1, value: 8 }] });
   });
   it("remembers the kind when the exercise is deleted during the workout, and a correction counts for all sets", () => {
-    let s = addStartPlan(emptyState());
-    const day = s.days[1];
-    for (const i of [3, 4, 7]) s = changeSet(s, day, day.exercises[i], 0, { done: true });
-    s = setKind(s, "schulterdruecken", { load: undefined });
+    let s = kinds();
+    const [day] = s.days;
+    for (const i of [1, 2, 4]) s = changeSet(s, day, day.exercises[i], 0, { done: true });
+    s = setKind(s, "extra", { load: undefined });
     s = finish({ ...s, days: [{ ...day, exercises: [] }] });
-    expect(s.sessions[0].entries.map((e) => clean(setsText(e.sets, e)))).toEqual(["8 Mal mit 10 kg", "10 Mal mit 2 × 12 kg", "20 Sekunden"]);
+    expect(s.sessions[0].entries.map((e) => clean(setsText(e.sets, e)))).toEqual(["8 Mal mit 5 kg", "8 Mal mit 2 × 12 kg", "20 Sekunden"]);
   });
   it("remembers dumbbells, extra weight and seconds in the history", () => {
-    let s = addStartPlan(emptyState());
-    const day = s.days[1];
-    for (const e of day.exercises) s = changeSet(s, day, e, 0, { done: true });
+    let s = kinds();
+    for (const e of s.days[0].exercises) s = changeSet(s, s.days[0], e, 0, { done: true });
     s = finish(s);
-    expect(s.sessions[0].entries.map((e) => clean(setsText(e.sets, e)))).toEqual(["5 Mal mit 50 kg", "6 Mal mit 5 kg extra", "8 Mal mit 2 × 10 kg",
-      "8 Mal mit 2 × 10 kg", "10 Mal mit 2 × 12 kg", "10 Mal", "30 Sekunden", "20 Sekunden"]);
-    expect(progress(s, "copenhagen-plank")).toMatchObject({ unit: "Sekunden", points: [{ value: 20 }] });
-    expect(progress(s, "schulterdruecken").kind).toEqual({ load: "pair" });
+    expect(s.sessions[0].entries.map((e) => clean(setsText(e.sets, e)))).toEqual(["8 Mal mit 50 kg", "8 Mal mit 5 kg extra", "8 Mal mit 2 × 12 kg", "8 Mal", "20 Sekunden"]);
+    expect(progress(s, "plank")).toMatchObject({ unit: "Sekunden", points: [{ value: 20 }] });
+    expect(progress(s, "hanteln").kind).toEqual({ load: "pair" });
     expect(parseState(JSON.stringify(s))).toEqual(s);
   });
 });

@@ -8,8 +8,8 @@ Training abhaken und sehen, was heute dran ist. Eigene App, unabhängig vom Voka
 
 ## Entscheidungen
 
-- **Startplan:** 2 Tage, die sich abwechseln: „K1 & Arme“ und „NoGi & Arme“ (`startPlan`, Gründe unten). Er kommt einmal automatisch (Merker `plan`) und **ersetzt alle früheren Tage**. So vom Nutzer gewünscht. Der Verlauf bleibt. Abgehakte Sätze werden vorher als Training gespeichert. Der Verlauf läuft unter der gleichen Übung weiter, außer das Gewicht war leichter als im neuen Plan.
-- **Leicht verständlich** (Nutzer mit LRS): Nur eine Übung ist offen. Nach dem letzten Satz öffnet sich die nächste. „8 Mal“ statt „Wdh.“, „Satz 1“, leerer Kreis zum Abhaken, oben „Noch 24 Sätze“.
+- **Startplan:** 2 Tage, die sich abwechseln: „Brust & Bizeps“ und „Brust & Trizeps“ (`startPlan`, Gründe unten). Er kommt einmal automatisch (Merker `plan`) und **ersetzt alle früheren Tage**. So vom Nutzer gewünscht. Für einen neuen Plan `PLAN` ändern. Der Verlauf bleibt. Abgehakte Sätze werden vorher als Training gespeichert. Der Verlauf läuft unter der gleichen Übung weiter, außer das Gewicht war leichter als im neuen Plan.
+- **Leicht verständlich** (Nutzer mit LRS): Nur eine Übung ist offen. Nach dem letzten Satz öffnet sich die nächste. „8 Mal“ statt „Wdh.“, „Satz 1“, leerer Kreis zum Abhaken, oben „Noch 18 Sätze“.
 - **Fehlt ein Gewicht im Plan**, fragt die App danach („Gewicht?“). Sie erfindet keine Zahl.
 - **Arten von Gewicht:** Stange/Gerät, 2 Hanteln (Zahl = eine Hantel), Körper + Extra-Gewicht, nur der Körper. Dazu Sekunden statt Wiederholungen.
 - **Steigerung:** jedes Mal eine Wiederholung mehr (Sekunden: 5 mehr). Alle Sätze am Maximum → mehr Gewicht, wieder ab dem Minimum. Ohne Gewicht bleibt es beim Maximum.
@@ -24,19 +24,17 @@ Training abhaken und sehen, was heute dran ist. Eigene App, unabhängig vom Voka
 
 ## Warum diese Übungen
 
-Ziele des Nutzers: K1-Kickboxen, No-Gi-Grappling, vor allem große Arme. Pro Woche 8 Sätze direkt für den Bizeps und 8 für den Trizeps. Dazu kommen Rudern, Klimmzüge, Bankdrücken und Schulterdrücken.
+Der Nutzer will **nur Brust und Arme** trainieren (vorher: K1-Kickboxen und No-Gi-Grappling, Commit `a555fbe`). Beide Tage treffen Brust, Bizeps und Trizeps. Pro Woche: Brust 14 Sätze, Bizeps 11, Trizeps 8 (dazu 3 Sätze Dips), Unterarme 3.
 
 | Übung | Grund | Quelle |
 |---|---|---|
-| Kniebeuge mit Sprung, Kniebeuge | Kraft und Tempo der Beine hängen eng mit harten Schlägen zusammen (15 Boxer) | [Loturco 2016](https://pubmed.ncbi.nlm.nih.gov/26110348/) |
-| Kniebeuge, Bankdrücken, Klimmzüge | machten Grappler stärker, Grappling allein nicht (14 Personen) | [Øvretveit 2018](https://ntnuopen.ntnu.no/ntnu-xmlui/handle/11250/2592737) |
+| Bankdrücken flach und schräg | Flach belastet mehr die mittlere, schräg mehr die obere Brust. Dass schräg oben auch mehr Muskel aufbaut, ist nicht belegt | Suche, Messungen der Muskel-Aktivität |
+| Dips | untere Brust und Trizeps. Kein direkter Vergleich mit Bankdrücken über längere Zeit gefunden | Suche |
 | Trizeps über Kopf | Trizeps wuchs mehr als mit Armen unten: 19,9 % statt 13,9 % | [Maeo 2023](https://pubmed.ncbi.nlm.nih.gov/35819335/) |
-| Schräg-Curls | mehr Wachstum oben am Bizeps, Scott-Curls mehr unten (63 Frauen). Andere Studien fanden keinen Unterschied | [2025](https://pubmed.ncbi.nlm.nih.gov/39809454/) |
-| Holzhacker, Copenhagen Plank | Rumpf: Halten brachte mehr Schlagkraft, Bewegen mehr Tempo (12 Personen, Muay Thai) | [Lee & McGill 2017](https://pubmed.ncbi.nlm.nih.gov/27690749) |
-| Copenhagen Plank | macht die Innenseite der Oberschenkel stark (Fußball) | [Ishøi 2016](https://pubmed.ncbi.nlm.nih.gov/26589483/) |
-| Kreuzheben, Ausfallschritte, Farmers Walk, Hammer-Curls | Erfahrung aus dem Training, keine Studie mit Kämpfern gefunden | – |
+| Schräg-Curls und Scott-Curls | Schräg: mehr Wachstum oben am Bizeps. Scott: mehr unten (63 Frauen). Andere Studien fanden keinen Unterschied | [2025](https://pubmed.ncbi.nlm.nih.gov/39809454/) |
+| Butterfly, Hammer-Curls, Trizeps-Drücken, Unterarm-Curls | Erfahrung aus dem Training, nicht nach Studien gesucht | – |
 
-**Grenzen:** Die Studien sind klein. Zu K1 gibt es kaum eigene Trainings-Studien. Nackentraining fehlt, weil der Nutzen bei Erwachsenen [nicht belegt](https://pmc.ncbi.nlm.nih.gov/articles/PMC7838928/) ist.
+**Grenzen:** Gelesen wurden nur Zusammenfassungen aus der Suche. Die Seiten der Studien sind im Container gesperrt.
 
 ## Aussehen: Liquid Glass (Stand iOS 27)
 

@@ -163,6 +163,7 @@ button, summary, .file, .switch, .plate, .lens-bar { -webkit-user-select: none; 
 .exercise.finished::after { display: none; }
 .exercise + .quiet, h2 + .unfold { margin-top: .5rem; }
 .tip { font-weight: 600; }
+.unfold p { overflow-wrap: anywhere; } /* "30 bis 40 kg" stays together, unless the text is very large */
 /* an empty circle to tap, blue for the next set, a drop of glass under the finger, green when done */
 .plate { flex: none; margin-left: auto; position: relative; display: grid; place-items: center; width: min(3.5rem, 76px); height: min(3.5rem, 76px); border-radius: 50%; box-shadow: inset 0 0 0 2.5px rgb(235 235 245 / .5); }
 .next .plate { box-shadow: inset 0 0 0 3px var(--blue); }
