@@ -2,23 +2,39 @@
 
 Training abhaken und sehen, was heute dran ist. Eigene App, unabhängig vom Vokabeltrainer.
 
-- **Heute:** Übungen mit Gewicht und Wiederholungen. Ein Tipp auf die Scheibe = Satz geschafft.
+- **Heute:** was zu tun ist, eine Übung nach der anderen. Ein Tipp auf den Kreis = Satz geschafft.
 - **Plan:** Trainingstage und Übungen.
 - **Verlauf:** Kurve pro Übung, alte Trainings, Sicherung.
 
 ## Entscheidungen
 
-- **Startplan:** der Plan des Nutzers für 2 Tage pro Woche (`startPlan`). Er kommt einmal automatisch dazu (Merker `planned`). Eigene Tage und der Verlauf bleiben. Unveränderte Tage des früheren Beispielplans verschwinden. Ihr Verlauf läuft unter der gleichen neuen Übung weiter, außer das Gewicht war leichter als im Plan.
+- **Startplan:** 2 Tage, die sich abwechseln: „Brust & Bizeps“ und „Brust & Trizeps“ (`startPlan`, Gründe unten). Er kommt einmal automatisch (Merker `plan`) und **ersetzt alle früheren Tage**. So vom Nutzer gewünscht. Für einen neuen Plan `PLAN` ändern. Der Verlauf bleibt. Abgehakte Sätze werden vorher als Training gespeichert. Der Verlauf läuft unter der gleichen Übung weiter, außer das Gewicht war leichter als im neuen Plan.
+- **Leicht verständlich** (Nutzer mit LRS): Nur eine Übung ist offen. Nach dem letzten Satz öffnet sich die nächste. „8 Mal“ statt „Wdh.“, „Satz 1“, leerer Kreis zum Abhaken, oben „Noch 18 Sätze“.
 - **Fehlt ein Gewicht im Plan**, fragt die App danach („Gewicht?“). Sie erfindet keine Zahl.
 - **Arten von Gewicht:** Stange/Gerät, 2 Hanteln (Zahl = eine Hantel), Körper + Extra-Gewicht, nur der Körper. Dazu Sekunden statt Wiederholungen.
-- **Steigerung:** jedes Mal eine Wiederholung mehr (Sekunden: 5 mehr). Alle Sätze am Maximum → mehr Gewicht, wieder ab dem Minimum. Bei „4 × 8“ sind Minimum und Maximum gleich, also steigt gleich das Gewicht.
+- **Steigerung:** jedes Mal eine Wiederholung mehr (Sekunden: 5 mehr). Alle Sätze am Maximum → mehr Gewicht, wieder ab dem Minimum. Ohne Gewicht bleibt es beim Maximum.
+- **Updates kommen sofort:** Die neue Version lädt offene Fenster selbst neu (`public/update.js`). Vorher sah man nach einem Update erst beim zweiten Öffnen die neue App. Kommt die App wieder nach vorn, sucht sie nach einem Update (`main.tsx`).
 - **Keine Pausenuhr.** Vom Nutzer so gewünscht.
 - **Kein Konto, kein Server.** Daten liegen in `localStorage` (Schlüssel `gym-log`).
 - Unlesbare Daten bleiben liegen, bis der Nutzer entscheidet. Danach liegt eine Kopie in `gym-log:defekt`.
 - Vor dem Einspielen einer Sicherung wird der alte Stand in `gym-log:vorher` gemerkt (Rückgängig).
 - Zwei offene Fenster gleichen sich ab (`storage`-Ereignis).
-- Getippte Zahlen zählen erst beim Verlassen des Feldes. Das Datum ist das des ersten abgehakten Satzes.
-- Neue freiwillige Felder (`load`, `seconds`, `hint`, `planned`) brauchen keine Migration: Fehlt eins, gilt das alte Verhalten. Bei anderen Änderungen am Datenformat: `version` erhöhen, Migration und Test schreiben.
+- Getippte Zahlen zählen erst beim Verlassen des Feldes, und zwar beim Loslassen des Fingers. Früher: der Knopf rutscht weg (`afterTap`). Später: React nimmt den Haken desselben Tipps zurück (`App.tsx`). Das Datum ist das des ersten abgehakten Satzes.
+- Neue freiwillige Felder (`load`, `seconds`, `hint`, `plan`) brauchen keine Migration: Fehlt eins, gilt das alte Verhalten. Bei anderen Änderungen am Datenformat: `version` erhöhen, Migration und Test schreiben.
+
+## Warum diese Übungen
+
+Der Nutzer will **nur Brust und Arme** trainieren (vorher: K1-Kickboxen und No-Gi-Grappling, Commit `a555fbe`). Beide Tage treffen Brust, Bizeps und Trizeps. Pro Woche: Brust 14 Sätze, Bizeps 11, Trizeps 8 (dazu 3 Sätze Dips), Unterarme 3.
+
+| Übung | Grund | Quelle |
+|---|---|---|
+| Bankdrücken flach und schräg | Flach belastet mehr die mittlere, schräg mehr die obere Brust. Dass schräg oben auch mehr Muskel aufbaut, ist nicht belegt | Suche, Messungen der Muskel-Aktivität |
+| Dips | untere Brust und Trizeps. Kein direkter Vergleich mit Bankdrücken über längere Zeit gefunden | Suche |
+| Trizeps über Kopf | Trizeps wuchs mehr als mit Armen unten: 19,9 % statt 13,9 % | [Maeo 2023](https://pubmed.ncbi.nlm.nih.gov/35819335/) |
+| Schräg-Curls und Scott-Curls | Schräg: mehr Wachstum oben am Bizeps. Scott: mehr unten (63 Frauen). Andere Studien fanden keinen Unterschied | [2025](https://pubmed.ncbi.nlm.nih.gov/39809454/) |
+| Butterfly, Hammer-Curls, Trizeps-Drücken, Unterarm-Curls | Erfahrung aus dem Training, nicht nach Studien gesucht | – |
+
+**Grenzen:** Gelesen wurden nur Zusammenfassungen aus der Suche. Die Seiten der Studien sind im Container gesperrt.
 
 ## Aussehen: Liquid Glass (Stand iOS 27)
 
@@ -31,6 +47,11 @@ Regeln aus Apples Human Interface Guidelines (Materials, Color, Tab bars, Scroll
 - **Leiste und Tag-Auswahl:** eine Linse, die man antippen oder ziehen kann (`LensBar.tsx`). Sie hebt ab, dehnt sich und färbt den Text genau an ihrer Kante.
 - **Oben** wird der große Titel beim Scrollen klein, dahinter liegt ein gleichmäßiger Streifen. **Unten** löst sich der Inhalt weich auf.
 - **iPad:** Leiste oben, Wort neben dem Symbol.
+- **Dynamic Island:** Die Seite beginnt oben immer schwarz, damit die Insel darin verschwindet. Beim Scrollen läuft nichts unter Uhr und Insel durch.
+  - Seit iOS 26.1 legt das iPhone bei `apple-mobile-web-app-status-bar-style: black-translucent` einen verschwommenen Streifen darüber. Darum gibt es diese Angabe nicht mehr. Die App beginnt dann unter der Insel, `safe-area-inset-top` ist 0.
+  - Zusätzlich braucht iOS einen festen, deckenden, antippbaren Kasten über die ganze Breite, höher als 10 px (`.top` in `index.html`). Dessen Farbe bekommt der Bereich um die Insel. Der Rundgang prüft das auf jedem Bildschirm.
+  - iOS liest die Angabe nur beim Hinzufügen zum Home-Bildschirm. Wer die App vorher hatte, muss sie neu hinzufügen. Jedes Symbol hat eigene Daten: vorher Sicherung speichern.
+  - Quelle: übereinstimmende Berichte von Entwicklern (u. a. „ios-pwa-top-blur“, WebKit-Fehler 317153 und 301994). Hier nicht auf einem echten iPhone geprüft.
 - Blau = tippen. Grün = geschafft. Zahl groß, Einheit klein und grau.
 - Schrift: Apples eigene auf Apple-Geräten (mit der dort eingestellten Größe), sonst Atkinson Hyperlegible.
 - „Bewegung reduzieren“, „Transparenz reduzieren“ und „Kontrast erhöhen“ werden beachtet.

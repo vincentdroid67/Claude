@@ -46,7 +46,7 @@ export function Plan({ state, update }: { state: State; update: Update }) {
                 <li key={ex.id}>
                   <button id={rowId(ex)} className="plan-row" aria-expanded={open === ex.id} onClick={() => setOpen(open === ex.id ? null : ex.id)}>
                     <strong>{ex.name || "Neue Übung"}</strong>
-                    <span>{ex.sets} × {repsText(ex.repMin < topReps(ex) ? `${ex.repMin} bis ${topReps(ex)}` : ex.repMin, ex)}</span>
+                    <span>{ex.sets === 1 ? "1 Satz, " : `${ex.sets} Sätze, je `}{repsText(ex.repMin < topReps(ex) ? `${ex.repMin} bis ${topReps(ex)}` : ex.repMin, ex)}</span>
                   </button>
                   {open === ex.id && <ExerciseForm ex={ex} change={change} setKind={(kind) => update((s) => setKind(s, ex.id, kind))} remove={() => removeExercise(day, ex)} close={() => { setOpen(null); document.getElementById(rowId(ex))?.focus(); }} />}
                 </li>
@@ -65,7 +65,7 @@ export function Plan({ state, update }: { state: State; update: Update }) {
 const LOADS = { plain: "Stange, Gerät oder Kabel", pair: "2 Hanteln", extra: "Körper + Extra-Gewicht", none: "Nur der Körper" };
 
 function ExerciseForm({ ex, change, setKind, remove, close }: { ex: Exercise; change: (c: Partial<Exercise>) => void; setKind: (kind: Partial<Exercise>) => void; remove: () => void; close: () => void }) {
-  const unit = ex.seconds ? "Sek." : "Wdh.";
+  const unit = ex.seconds ? "Sekunden" : "Mal";
   const more = ex.seconds ? 5 : 1;
   return (
     <div className="unfold form"><div>
@@ -85,13 +85,13 @@ function ExerciseForm({ ex, change, setKind, remove, close }: { ex: Exercise; ch
           onChange={(e) => setKind(e.target.checked ? { seconds: true, repMin: 30, repMax: 30 } : { seconds: undefined, repMin: 8, repMax: 12 })} />
       </label>
       <NumberField label="Sätze" value={ex.sets} step={1} min={1} max={20} whole onChange={(sets) => change({ sets })} />
-      <NumberField label={`${unit} von`} value={ex.repMin} step={more} min={1} whole onChange={(repMin) => change({ repMin })} />
-      <NumberField label={`${unit} bis`} value={ex.repMax} step={more} min={1} whole onChange={(repMax) => change({ repMax })} />
-      {ex.bodyweight ? <p className="quiet">Jedes Mal {more === 1 ? "kommt" : "kommen"} {repsText(more, ex)} dazu.</p> : (
+      <NumberField label={`${unit}, mindestens`} value={ex.repMin} step={more} min={1} whole onChange={(repMin) => change({ repMin })} />
+      <NumberField label={`${unit}, höchstens`} value={ex.repMax} step={more} min={1} whole onChange={(repMax) => change({ repMax })} />
+      {ex.bodyweight ? <p className="quiet">{ex.repMin < topReps(ex) ? `Nächstes Training: ${more} mehr. Höchstens ${repsText(topReps(ex), ex)}.` : "Diese Zahl bleibt immer gleich."}</p> : (
         <>
-          <NumberField label="Start (kg)" value={ex.startWeight} step={2.5} onChange={(startWeight) => change({ startWeight })} />
-          <NumberField label="Schritt (kg)" value={ex.step} step={0.5} min={0.5} onChange={(step) => change({ step })} />
-          <p className="quiet">Schaffst du überall {repsText(topReps(ex), ex)}? Dann kommen {weightText(ex.step)}{ex.load === "pair" && " je Hantel"} dazu.</p>
+          <NumberField label="Erstes Gewicht (kg)" value={ex.startWeight} step={2.5} onChange={(startWeight) => change({ startWeight })} />
+          <NumberField label="Steigern um (kg)" value={ex.step} step={0.5} min={0.5} onChange={(step) => change({ step })} />
+          <p className="quiet">Alle Sätze {repsText(topReps(ex), ex)} geschafft? Dann {weightText(ex.step)} mehr{ex.load === "pair" && " je Hantel"}.</p>
         </>
       )}
       <button className="wide" onClick={close}>Fertig</button>

@@ -39,8 +39,11 @@ body { margin: 0; color: var(--ink); font-size: 1.09rem; -webkit-tap-highlight-c
 body::before {
   content: ""; position: fixed; inset: -10vh 0; z-index: -1;
   background:
-    radial-gradient(85% 40% at 100% 4%, rgb(26 92 255 / .72), transparent),
-    radial-gradient(70% 34% at 0% 22%, rgb(122 64 255 / .46), transparent),
+    /* The Dynamic Island is black. The page always starts black too, so the island melts into it.
+       --safe-t alone is not enough: it is 0 when iOS puts the page below the island. */
+    linear-gradient(#000 calc(10vh + var(--safe-t) + 1.5rem), rgb(0 0 0 / .55) calc(10vh + var(--safe-t) + 5rem), transparent calc(10vh + var(--safe-t) + 10rem)),
+    radial-gradient(85% 34% at 100% 22%, rgb(26 92 255 / .72), transparent),
+    radial-gradient(70% 32% at 0% 32%, rgb(122 64 255 / .46), transparent),
     radial-gradient(80% 34% at 0% 66%, rgb(235 96 40 / .42), transparent),
     radial-gradient(95% 40% at 90% 100%, rgb(0 160 180 / .5), transparent),
     var(--bg);
@@ -52,8 +55,9 @@ h1:focus { outline: none; }
 h2 { font-size: 1.35rem; line-height: 1.25; font-weight: 700; margin: 0; overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; }
 p { margin: .25rem 0 .7rem; }
 .lead { font-size: 1.2rem; }
+.bar + h1:has(+ .lead) { margin-bottom: .1rem; min-height: 0; }
 .quiet { color: var(--mute); font-size: 1rem; }
-section, details { background: var(--card); border-radius: 28px; padding: min(1.05rem, 22px) min(1.1rem, 22px); margin: 0 0 1rem; }
+section, details { background: var(--card); border-radius: 28px; padding: min(1.05rem, 22px) min(1.1rem, 22px); margin: 0 0 .8rem; }
 ol, ul { list-style: none; margin: 0; padding: 0; }
 button, input, select { font: inherit; color: inherit; }
 button, .file, summary, select, .switch, .plate input { cursor: pointer; touch-action: manipulation; }
@@ -83,15 +87,20 @@ button, summary, .file, .switch, .plate, .lens-bar { -webkit-user-select: none; 
 /* glass does not fade in, it gathers */
 @keyframes materialize { from { opacity: 0; scale: .92; filter: blur(6px); } }
 
+/* iOS 26 and 27 look at the top edge of the page. Only a fixed, solid box over the full width, more than 10px high and
+   reachable by a tap gives a plain status bar. Without it they blur everything around the Dynamic Island. */
+.top { position: fixed; z-index: 2; top: 0; left: 0; right: 0; height: max(var(--safe-t), 12px); background: #000; }
+
 /* ---- top bar: the large title shrinks into it ---- */
 .bar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: flex-end; height: calc(var(--bar) + var(--safe-t)); margin: 0 calc(var(--side) * -1); padding: var(--safe-t) var(--side) 0; pointer-events: none; }
 /* iOS 27: one even strip instead of a soft fade, so the title stays readable */
-.bar::before { content: ""; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; opacity: 0; background: rgb(14 15 21 / .8); box-shadow: 0 .5px 0 var(--line); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); transition: opacity .25s; }
+.bar::before { content: ""; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; opacity: 0; background: linear-gradient(#000 max(var(--safe-t), 12px), rgb(8 9 13 / .82)); box-shadow: 0 .5px 0 var(--line); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); transition: opacity .25s; }
 .bar > span { position: absolute; left: calc(var(--ring) + 1.5 * var(--side)); right: calc(var(--ring) + 1.5 * var(--side)); font-size: min(1.09rem, 26px); text-align: center; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; translate: 0 .5rem; transition: opacity .2s, translate .5s var(--soft); }
 [data-scrolled] .bar::before, [data-scrolled] .bar > span { opacity: 1; translate: 0 0; }
 [data-scrolled] h1 { opacity: 0; } h1 { transition: opacity .2s; }
 .ring { flex: none; width: var(--ring); height: var(--ring); border-radius: 50%; display: grid; place-items: center; font-size: min(.92rem, 18px); font-weight: 650; font-variant-numeric: tabular-nums; }
-.ring svg { position: absolute; inset: 4px; transform: rotate(-90deg); }
+/* With "inset" alone Safari keeps a drawing at full size and pushes it off centre. It needs a size of its own. */
+.ring svg { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); transform: rotate(-90deg); }
 .ring circle { fill: none; stroke-width: 6; stroke: rgb(255 255 255 / .16); }
 .ring .part { stroke: var(--green); stroke-linecap: round; transition: stroke-dashoffset .7s var(--soft); }
 .ring span { animation: bump .7s var(--gel); }
@@ -133,7 +142,7 @@ button, summary, .file, .switch, .plate, .lens-bar { -webkit-user-select: none; 
 .wide { background: var(--fill); }
 .text { min-height: 2.75rem; padding: 0; font-weight: 580; }
 .danger { color: var(--red); }
-.text[data-pressed], summary[data-pressed], .plan-row[data-pressed], .target[data-pressed] { opacity: .55; }
+.text[data-pressed], summary[data-pressed], .plan-row[data-pressed], .target[data-pressed], .exercise[data-pressed] { opacity: .55; }
 .file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .notice { padding: .85rem 1.1rem; border-radius: 24px; background: rgb(32 120 60 / .62); margin: 0 0 1.1rem; animation: materialize .5s var(--soft); }
 /* stays in sight above the tab bar until saving works again */
@@ -151,15 +160,25 @@ button, summary, .file, .switch, .plate, .lens-bar { -webkit-user-select: none; 
 .amount { white-space: nowrap; font-size: min(1.22rem, 42px); font-weight: 560; color: var(--mute); }
 .amount strong { font-size: min(1.85rem, 58px); line-height: 1.15; font-weight: 700; letter-spacing: -.015em; color: var(--ink); }
 .missing { font-size: 1.4rem; font-weight: 700; color: var(--tint); }
-.target svg { width: .72rem; margin-left: .55rem; vertical-align: .08em; fill: none; stroke: var(--mute); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: rotate .5s var(--soft); }
-.target[aria-expanded="true"] svg { rotate: 180deg; }
-/* quiet at rest, a drop of glass under the finger, green when done */
-.plate { flex: none; margin-left: auto; position: relative; display: grid; place-items: center; width: min(3.5rem, 76px); height: min(3.5rem, 76px); border-radius: 50%; background-color: var(--fill); }
+.nr { flex: 0 0 100%; font-size: 1rem; color: var(--mute); }
+.target svg { width: 1.05rem; margin-left: .5rem; vertical-align: -.1em; fill: var(--mute); }
+/* one exercise: a row that opens */
+.exercise { position: relative; display: block; width: 100%; min-height: 2.9rem; padding: 0 2.6rem 0 0; text-align: left; font-weight: 700; transition: opacity .3s; }
+.exercise .quiet { display: block; margin-top: .1rem; font-weight: 400; }
+.exercise svg { position: absolute; right: 0; top: 50%; width: 1.9rem; margin-top: -.95rem; padding: .15rem; border-radius: 50%; background: var(--green); fill: none; stroke: #04240e; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+.exercise.finished::after { display: none; }
+.exercise + .quiet, h2 + .unfold { margin-top: .5rem; }
+.tip { font-weight: 600; }
+.unfold p { overflow-wrap: anywhere; } /* "30 bis 40 kg" stays together, unless the text is very large */
+/* an empty circle to tap, blue for the next set, a drop of glass under the finger, green when done */
+.plate { flex: none; margin-left: auto; position: relative; display: grid; place-items: center; width: min(3.5rem, 76px); height: min(3.5rem, 76px); border-radius: 50%; box-shadow: inset 0 0 0 2.5px rgb(235 235 245 / .5); }
+.next .plate { box-shadow: inset 0 0 0 3px var(--blue); }
 .plate input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; }
-.plate svg { width: 57%; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: .7; }
-.plate:has(:checked) { background-color: var(--green); }
+.plate svg { width: 57%; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.plate[data-pressed] svg { opacity: 1; }
+.plate:has(:checked) { background-color: var(--green); box-shadow: none; }
 .plate:has(:checked) svg { stroke: #04240e; opacity: 1; stroke-dasharray: 22; animation: draw .4s ease-out; }
-.plate[data-pressed] { scale: 1.24; translate: var(--dx, 0) var(--dy, 0); box-shadow: var(--lifted); transition-duration: .16s; }
+.plate[data-pressed][data-pressed] { scale: 1.24; translate: var(--dx, 0) var(--dy, 0); box-shadow: var(--lifted); transition-duration: .16s; }
 @keyframes draw { from { stroke-dashoffset: 22; } }
 /* opens out of the row that was tapped */
 .unfold { display: grid; grid-template-columns: minmax(0, 1fr); animation: unfold .5s var(--soft); }
@@ -207,8 +226,8 @@ select option { color: #000; background: #fff; }
 /* ---- history ---- */
 summary { min-height: 2.75rem; list-style: none; position: relative; padding-right: 2rem; transition: opacity .3s; }
 summary::-webkit-details-marker { display: none; }
-summary::after, .plan-row::after { content: ""; position: absolute; right: .35rem; top: 50%; width: .55rem; height: .55rem; margin-top: -.45rem; border: solid var(--mute); border-width: 0 2.2px 2.2px 0; rotate: 45deg; transition: rotate .5s var(--soft), margin .3s; }
-[open] summary::after, .plan-row[aria-expanded="true"]::after { rotate: 225deg; margin-top: -.1rem; }
+summary::after, .plan-row::after, .exercise::after { content: ""; position: absolute; right: .35rem; top: 50%; width: .55rem; height: .55rem; margin-top: -.45rem; border: solid var(--mute); border-width: 0 2.2px 2.2px 0; rotate: 45deg; transition: rotate .5s var(--soft), margin .3s; }
+[open] summary::after, .plan-row[aria-expanded="true"]::after, .exercise[aria-expanded="true"]::after { rotate: 225deg; margin-top: -.1rem; }
 summary span { display: block; }
 dl { margin: .9rem 0 .4rem; } dt { font-weight: 620; } dd { margin: 0 0 .6rem; color: var(--mute); }
 .chart { display: block; width: 100%; touch-action: pan-y; }

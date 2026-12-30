@@ -20,7 +20,7 @@ export interface Exercise extends Kind {
   /** kg to add once every set reached repMax */
   step: number;
   bodyweight: boolean;
-  /** shown until the exercise was done once */
+  /** one short line: what it is for, or how it is done */
   hint?: string;
 }
 export interface Day { id: string; name: string; exercises: Exercise[] }
@@ -30,8 +30,8 @@ export interface Entry extends Kind { exId: string; name: string; sets: SetEntry
 export interface Session { id: string; date: number; dayId: string; dayName: string; entries: Entry[] }
 /** The running workout. Holds only exercises that were touched. kind stays readable when the exercise is deleted from the plan. */
 export interface Active { dayId: string; date: number; touched: Record<string, { name: string; kind?: Kind; sets: OpenSet[] }> }
-/** planned: the start plan was added once. Without this mark it would come back after being deleted. */
-export interface State { version: 1; days: Day[]; sessions: Session[]; active: Active | null; planned?: boolean }
+/** plan: the start plan that was entered last. Without this mark it would come back after being deleted. */
+export interface State { version: 1; days: Day[]; sessions: Session[]; active: Active | null; plan?: string }
 
 export const emptyState = (): State => ({ version: 1, days: [], sessions: [], active: null });
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -40,40 +40,36 @@ export const newExercise = (name = "", more: Partial<Exercise> = {}): Exercise =
   id: newId(), name, sets: 3, repMin: 8, repMax: 12, startWeight: 20, step: 2.5, bodyweight: false, ...more,
 });
 
-/** Two workouts a week. The ids are fixed, so the history still fits when the plan is added again. */
+const PLAN = "brust-arme";
+
+/**
+ * Two days that take turns, only chest and arms: the person wants nothing else. Reasons: README.
+ * The ids are fixed, so the history still fits when the plan is entered again.
+ */
 export function startPlan(): Day[] {
   const pair = { load: "pair", step: 2 } as const;
-  const plan = (id: string, name: string, sets: number, reps: number, startWeight: number, more: Partial<Exercise> = {}) =>
-    newExercise(name, { id, sets, repMin: reps, repMax: reps, startWeight, ...more });
+  const ex = (id: string, name: string, sets: number, repMin: number, repMax: number, startWeight: number, hint: string, more: Partial<Exercise> = {}) =>
+    newExercise(name, { id, sets, repMin, repMax, startWeight, hint, ...more });
   return [
-    { id: "tag-1", name: "Tag 1", exercises: [
-      plan("bankdruecken", "Bankdrücken", 4, 8, 30, { hint: "Dein Plan: 30 bis 40 kg." }),
-      plan("klimmzuege", "Klimmzüge", 4, 8, 5, { load: "extra", hint: "Dein Plan: +5 bis 10 kg." }),
-      plan("schulterdruecken", "Schulterdrücken", 3, 10, 10, pair),
-      plan("bizeps-curls", "Bizeps-Curls", 3, 12, 12, pair),
-      plan("trizeps-druecken", "Trizeps-Drücken", 3, 12, 0, { hint: "Mittleres Kabel-Gewicht. Trag es beim ersten Satz ein." }),
-      plan("plank", "Plank", 3, 40, 0, { bodyweight: true, seconds: true }),
+    { id: "brust-bizeps", name: "Brust & Bizeps", exercises: [
+      ex("bankdruecken", "Bankdrücken", 4, 6, 8, 30, "Für die ganze Brust. Start: 30\u00a0bis\u00a040\u00a0kg."),
+      ex("butterfly", "Butterfly", 3, 10, 12, 0, "Am Gerät oder Kabel. Arme weit öffnen, dann vor der Brust schließen."),
+      ex("schraeg-curls", "Schräg-Curls", 4, 10, 12, 10, "Bank schräg stellen. Anlehnen. Arme hängen lassen.", pair),
+      ex("hammer-curls", "Hammer-Curls", 3, 10, 12, 12, "Daumen nach oben. Für Bizeps und Unterarme.", pair),
+      ex("trizeps-druecken", "Trizeps-Drücken", 4, 10, 12, 0, "Am Kabel nach unten drücken. Mittleres Gewicht."),
     ] },
-    { id: "tag-2", name: "Tag 2", exercises: [
-      plan("kniebeuge", "Kniebeuge", 4, 8, 40, { hint: "Dein Plan: 40 bis 50 kg." }),
-      plan("kreuzheben", "Kreuzheben", 3, 6, 50, { hint: "Dein Plan: 50 bis 60 kg." }),
-      plan("rudern", "Rudern", 4, 10, 30, { hint: "Dein Plan: 30 bis 40 kg." }),
-      plan("ausfallschritte", "Ausfallschritte", 3, 10, 10, pair),
-      plan("hammer-curls", "Hammer-Curls", 3, 12, 0, pair),
-      plan("face-pulls", "Face Pulls", 3, 15, 0),
+    { id: "brust-trizeps", name: "Brust & Trizeps", exercises: [
+      ex("bankdruecken-schraeg", "Bankdrücken schräg", 4, 8, 10, 0, "Bank leicht schräg stellen. Für die obere Brust.", pair),
+      ex("dips", "Dips", 3, 6, 10, 0, "Nach vorn lehnen. Für untere Brust und Trizeps.", { load: "extra" }),
+      ex("trizeps-ueber-kopf", "Trizeps über Kopf", 4, 10, 12, 0, "Am Kabel. Hände hinter den Kopf, dann Arme ganz strecken."),
+      ex("scott-curls", "Scott-Curls", 4, 10, 12, 0, "Oberarme auf das Polster legen. Langsam ablassen."),
+      ex("unterarm-curls", "Unterarm-Curls", 3, 12, 15, 0, "Unterarme auflegen. Nur die Hände bewegen.", pair),
     ] },
   ];
 }
 
-const OLD_SAMPLE = [
-  "Ganzkörper A: Kniebeuge 3×8-12 20+2.5, Bankdrücken 3×8-12 20+2.5, Rudern 3×8-12 20+2.5",
-  "Ganzkörper B: Beinpresse 3×8-12 40+5, Schulterdrücken 3×8-12 20+2.5, Latzug 3×8-12 20+2.5",
-];
-const isOldSample = (d: Day) =>
-  !d.exercises.some((e) => e.bodyweight) && OLD_SAMPLE.includes(`${d.name}: ${d.exercises.map((e) => `${e.name} ${e.sets}×${e.repMin}-${e.repMax} ${e.startWeight}+${e.step}`).join(", ")}`);
-
 /**
- * Workouts of the sample plan go on under the same exercise of the new plan, so its curve is not cut in two.
+ * Earlier workouts go on under the same exercise of the new plan, so its curve is not cut in two.
  * Not when they were lighter than the new plan: then the plan says where to start.
  */
 function moveHistory(state: State, from: Exercise[], to: Exercise[]): State {
@@ -86,14 +82,15 @@ function moveHistory(state: State, from: Exercise[], to: Exercise[]): State {
   return { ...state, sessions: state.sessions.map((s) => ({ ...s, entries: s.entries.map((e) => ({ ...e, exId: ids.get(e.exId) ?? e.exId })) })) };
 }
 
-/** Puts the start plan in front, once. Own days stay. Unchanged days of the earlier sample plan go, unless one is running. */
+/**
+ * Enters the start plan, once. The person wants to do nothing else, so all earlier days go.
+ * The history stays, and sets that are already ticked are saved as a workout first.
+ */
 export function addStartPlan(state: State): State {
-  if (state.planned) return state;
-  const sample = state.days.filter((d) => isOldSample(d) && !(doneCount(state.active) && state.active!.dayId === d.id));
-  const plan = startPlan().filter((d) => !state.days.some((x) => x.id === d.id));
-  const exercises = (days: Day[]) => days.flatMap((d) => d.exercises);
-  const s = sample.reduce((st, d) => removeDay(st, d.id), moveHistory(state, exercises(sample), exercises(plan)));
-  return { ...s, days: [...plan, ...s.days], planned: true };
+  if (state.plan === PLAN) return state;
+  const days = startPlan();
+  const exercises = (list: Day[]) => list.flatMap((d) => d.exercises);
+  return { ...moveHistory(finish(state), exercises(state.days), exercises(days)), days, active: null, plan: PLAN };
 }
 
 export function lastEntry(state: State, exId: string): Entry | null {
@@ -112,7 +109,7 @@ export const kindOf = ({ bodyweight, load, seconds }: Kind): Kind =>
 
 /**
  * Double progression: one repetition (or 5 seconds) more than last time. Once every planned set
- * reached repMax, add weight and start again at repMin.
+ * reached repMax, add weight and start again at repMin. Without weight it stays at repMax.
  */
 export function suggest(ex: Exercise, entry: Pick<Entry, "sets" | keyof Kind> | null): OpenSet[] {
   const last = entry?.sets;
@@ -124,7 +121,7 @@ export function suggest(ex: Exercise, entry: Pick<Entry, "sets" | keyof Kind> | 
   return Array.from({ length: ex.sets }, (_, i) => {
     if (!last?.length || !sameUnit || (!ex.bodyweight && !sameLoad)) return { w: ex.bodyweight ? 0 : ex.startWeight, r: ex.repMin, done: false };
     const prev = last[Math.min(i, last.length - 1)];
-    if (ex.bodyweight) return { w: 0, r: prev.r + more, done: false };
+    if (ex.bodyweight) return { w: 0, r: Math.max(prev.r, Math.min(prev.r + more, repMax)), done: false };
     const allReached = last.length >= ex.sets && last.every((s) => s.r >= repMax);
     if (!allReached) return { w: prev.w, r: Math.min(prev.r + more, repMax), done: false };
     // The weight was never entered: ask again instead of building on 0 kg.
@@ -204,7 +201,7 @@ export function removeDay(state: State, dayId: string): State {
 
 export interface Point { date: number; value: number }
 /** Best set per workout: heaviest weight, or most repetitions (seconds) when no weight was used. */
-export function progress(state: State, exId: string): { unit: "kg" | "Wdh." | "Sek."; kind: Kind; points: Point[] } {
+export function progress(state: State, exId: string): { unit: "kg" | "Mal" | "Sekunden"; kind: Kind; points: Point[] } {
   const found = state.sessions.flatMap((s) => {
     const entry = s.entries.find((e) => e.exId === exId);
     return entry ? [{ date: s.date, entry }] : [];
@@ -212,7 +209,7 @@ export function progress(state: State, exId: string): { unit: "kg" | "Wdh." | "S
   const kind = kindOf(found.at(-1)?.entry ?? {});
   const weighted = found.some((f) => f.entry.sets.some((s) => s.w > 0));
   return {
-    unit: weighted ? "kg" : kind.seconds ? "Sek." : "Wdh.",
+    unit: weighted ? "kg" : kind.seconds ? "Sekunden" : "Mal",
     kind,
     points: found.map((f) => ({ date: f.date, value: Math.max(...f.entry.sets.map((s) => (weighted ? s.w : s.r))) })),
   };
@@ -220,13 +217,13 @@ export function progress(state: State, exId: string): { unit: "kg" | "Wdh." | "S
 
 export const fmt = (n: number) => n.toLocaleString("de-DE", { maximumFractionDigits: 2 });
 // Fixed spaces keep a number and its unit on one line.
-export const repsText = (r: number | string, kind: Kind = {}) => `${r}\u00a0${kind.seconds ? "Sek." : "Wdh."}`;
-/** "60 kg", "2 × 10 kg" or "+5 kg" */
-export const weightText = (w: number, kind: Kind = {}) =>
-  `${kind.load === "pair" ? "2\u00a0×\u00a0" : kind.load === "extra" ? "+" : ""}${fmt(w)}\u00a0kg`;
+export const repsText = (r: number | string, kind: Kind = {}) => `${r}\u00a0${kind.seconds ? "Sekunden" : "Mal"}`;
+/** "60 kg", "2 × 10 kg" or "5 kg extra" */
+export const weightText = (w: number | string, kind: Kind = {}) =>
+  `${kind.load === "pair" ? "2\u00a0×\u00a0" : ""}${typeof w === "number" ? fmt(w) : w}\u00a0kg${kind.load === "extra" ? "\u00a0extra" : ""}`;
 export const setText = (s: SetEntry, kind: Kind = {}) =>
   kind.bodyweight || s.w === 0 ? repsText(s.r, kind) : `${weightText(s.w, kind)}, ${repsText(s.r, kind)}`;
-/** A whole exercise: "60 kg mit 9, 8, 8 Wdh." */
+/** Sets that were done: "9, 8, 8 Mal mit 60 kg" */
 export function setsText(sets: SetEntry[], kind: Kind = {}): string {
   const groups: { w: number; reps: number[] }[] = [];
   for (const { w, r } of sets) {
@@ -235,8 +232,17 @@ export function setsText(sets: SetEntry[], kind: Kind = {}): string {
     else groups.push({ w, reps: [r] });
   }
   return groups
-    .map(({ w, reps }) => `${w === 0 ? "" : `${weightText(w, kind)} mit `}${repsText(reps.join(", "), kind)}`)
+    .map(({ w, reps }) => `${repsText(reps.join(", "), kind)}${w === 0 ? "" : ` mit ${weightText(w, kind)}`}`)
     .join("; ");
+}
+/** Sets to do: "4 Sätze, je 8 Mal mit 30 kg" */
+export function planText(sets: SetEntry[], kind: Kind = {}): string {
+  const range = (values: number[]) => {
+    const low = Math.min(...values), high = Math.max(...values);
+    return low === high ? fmt(low) : `${fmt(low)} bis ${fmt(high)}`;
+  };
+  const weights = kind.bodyweight ? [] : sets.map((s) => s.w).filter((w) => w > 0);
+  return `${sets.length} ${sets.length === 1 ? "Satz, " : "Sätze, je "}${repsText(range(sets.map((s) => s.r)), kind)}${weights.length ? ` mit ${weightText(range(weights), kind)}` : ""}`;
 }
 /** "62,5" or "62.5" → 62.5; anything else → null */
 export function parseNumber(text: string): number | null {

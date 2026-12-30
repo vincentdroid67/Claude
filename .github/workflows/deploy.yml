@@ -57,6 +57,12 @@ jobs:
       - run: npm run build
         working-directory: gym
       - run: cp -r gym/dist dist/gym
+      # The IBV trainer is a separate app without packages, served at /ibv/
+      - run: npm test
+        working-directory: ibv
+      - run: npm run build
+        working-directory: ibv
+      - run: cp -r ibv/dist dist/ibv
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

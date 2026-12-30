@@ -22,32 +22,75 @@ async function walk(browser, tag, device) {
   const shot = async (name) => {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     assert(!wide, `${name}: page scrolls sideways`);
+    // Safari does not shrink a drawing to its "inset" as Chromium does, so it would sit off centre.
+    const loose = await page.evaluate(() => [...document.querySelectorAll("svg")]
+      .filter((e) => getComputedStyle(e).position === "absolute" && String(e.computedStyleMap().get("width")) === "auto")
+      .map((e) => e.parentElement.className));
+    assert.deepEqual(loose, [], `${name}: a drawing without a size of its own`);
+    // What iOS needs to leave the Dynamic Island alone (see styles.css, ".top")
+    const top = await page.evaluate(() => [1, innerWidth / 2, innerWidth - 2].map((x) => {
+      const e = document.elementFromPoint(x, 2), c = getComputedStyle(e);
+      return `${e.className} ${c.position} ${c.backgroundColor} ${c.opacity} ${e.offsetWidth >= document.documentElement.clientWidth && e.offsetHeight > 10}`;
+    }));
+    assert.deepEqual([...new Set(top)], ["top fixed rgb(0, 0, 0) 1 true"], `${name}: something covers the black strip at the top`);
     await page.screenshot({ path: path.join(shots, `${tag}-${name}.png`), fullPage: name === "verlauf", animations: "disabled" });
   };
-  // "20 kg 8 Wdh."
-  const target = async (n) => (await page.locator(".target").nth(n).innerText()).replace(/\s+/g, " ").trim();
+  // "20 kg 8 Mal"
+  const target = async (n) => (await page.locator(".target").nth(n).innerText()).replace(/\s+/g, " ").replace(/^Satz \d+ /, "").trim();
   const box = (name) => page.getByRole("checkbox", { name, exact: true }).first();
   const kg = page.getByRole("textbox", { name: "kg", exact: true });
+  const exercise = (name) => page.locator(".exercise", { hasText: name });
+  const isOpen = async (name) => (await exercise(name).getAttribute("aria-expanded")) === "true";
 
   await page.goto(URL);
-  // The plan is there from the first start.
-  await page.getByRole("heading", { name: "Tag 1" }).waitFor();
-  assert.equal(await page.locator(".ring").innerText(), "0/20");
-  assert.equal(await target(0), "30 kg 8 Wdh.");
-  assert.equal(await target(4), "+5 kg 8 Wdh.");
-  assert.equal(await target(8), "2 × 10 kg 10 Wdh.");
-  assert.equal(await target(14), "Gewicht? 12 Wdh.");
-  assert.equal(await target(17), "40 Sek.");
+  // The plan is there from the first start. All exercises can be seen, only the first one is open.
+  await page.getByRole("heading", { name: "Brust & Bizeps" }).waitFor();
+  assert.equal(await page.locator(".ring").innerText(), "0/18");
+  assert.deepEqual((await page.locator(".exercise").allInnerTexts()).map((t) => t.replace(/\s+/g, " ")), [
+    "Bankdrücken 4 Sätze, je 6 Mal mit 30 kg", "Butterfly 3 Sätze, je 10 Mal", "Schräg-Curls 4 Sätze, je 10 Mal mit 2 × 10 kg",
+    "Hammer-Curls 3 Sätze, je 10 Mal mit 2 × 12 kg", "Trizeps-Drücken 4 Sätze, je 10 Mal"]);
+  assert.equal(await page.locator(".target").count(), 4);
+  assert.equal(await target(0), "30 kg 6 Mal");
+  await page.waitForTimeout(700);
+  assert.equal(await page.evaluate(() => scrollY), 0, "the start page stays at its top");
   await shot("start");
   // An unknown weight is asked for, then it goes to all sets.
-  await page.locator(".target").nth(14).click();
+  await exercise("Trizeps-Drücken").click();
+  assert.equal(await isOpen("Bankdrücken"), false);
+  assert.equal(await target(0), "Gewicht? 10 Mal");
+  await page.locator(".target").nth(0).click();
   await kg.fill("22,5");
   await kg.press("Enter");
-  assert.equal(await target(16), "22,5 kg 12 Wdh.");
-  const secondSet = () => page.locator(".plate").nth(1).evaluate((e) => Math.round(e.getBoundingClientRect().top + scrollY));
-  const before = await secondSet();
+  assert.equal(await target(3), "22,5 kg 10 Mal");
+  const place = (n) => page.locator(".plate").nth(n).evaluate((e) => Math.round(e.getBoundingClientRect().top + scrollY));
+  await page.locator(".target").nth(0).click(); // closes the number fields
+  await page.waitForTimeout(1200); // the exercise has opened and is in view
+  const before = await place(1);
   await box("Satz 1 geschafft").check();
-  assert.equal(await secondSet(), before, "the first tick must not move the next set");
+  assert.equal(await place(1), before, "the first tick must not move the next set");
+  await box("Satz 2 geschafft").check();
+  await box("Satz 3 geschafft").check();
+  assert.equal(await isOpen("Trizeps-Drücken"), true);
+  // The last set: the green tick stays for a moment, then the next open exercise follows.
+  await box("Satz 4 geschafft").check();
+  assert.equal(await isOpen("Trizeps-Drücken"), true);
+  await page.locator('.exercise[aria-expanded="true"]', { hasText: "Bankdrücken" }).waitFor();
+  assert.equal((await exercise("Trizeps-Drücken").innerText()).replace(/\s+/g, " "), "Trizeps-Drücken Geschafft");
+  await page.getByText("Noch 14 Sätze").waitFor();
+  await page.waitForTimeout(1200);
+  await shot("uebersicht");
+  // A slip can be taken back.
+  await exercise("Trizeps-Drücken").click();
+  await box("Satz 4 geschafft").uncheck();
+  await page.waitForTimeout(1100);
+  assert.equal(await isOpen("Trizeps-Drücken"), true);
+  // Correcting a number right after the last tick: the exercise stays open.
+  await box("Satz 4 geschafft").check();
+  await page.locator(".target").nth(3).click();
+  await page.waitForTimeout(1100);
+  assert.equal(await isOpen("Trizeps-Drücken"), true);
+  await page.locator(".target").nth(3).click();
+  await box("Satz 4 geschafft").uncheck();
   // Drag the lens of the tab bar to "Plan" with one finger, without lifting it.
   const bar = await page.locator("nav").boundingBox();
   await page.mouse.move(bar.x + bar.width / 6, bar.y + bar.height / 2);
@@ -58,7 +101,7 @@ async function walk(browser, tag, device) {
   // Let go far away from the bar: nothing happens.
   await page.mouse.move(bar.x + bar.width / 2, bar.y + (bar.y > 300 ? -200 : 300), { steps: 3 });
   await page.mouse.up();
-  await page.getByRole("heading", { name: "Tag 1" }).waitFor();
+  await page.getByRole("heading", { name: "Brust & Bizeps" }).waitFor();
   assert.equal(await page.locator("nav [aria-current]").innerText(), "Heute");
   await page.mouse.move(bar.x + bar.width / 6, bar.y + bar.height / 2);
   await page.mouse.down();
@@ -72,18 +115,19 @@ async function walk(browser, tag, device) {
   await tap("Plan mit 2 Tagen nehmen");
   await page.locator("h1:focus").waitFor(); // the button is gone, VoiceOver goes on at the title
   await page.reload();
-  await page.getByRole("heading", { name: "Tag 2" }).waitFor(); // Tag 1 was saved when it was deleted
+  await page.getByRole("heading", { name: "Brust & Trizeps" }).waitFor(); // the first day was saved when it was deleted
+  await shot("tag-2");
   assert.equal(await page.locator(".segments button").count(), 2, "the plan is added once");
   // The rest uses a plan of its own, with a range of repetitions.
   await page.evaluate(() => {
     const ex = (id, name) => ({ id, name, sets: 3, repMin: 8, repMax: 12, startWeight: 20, step: 2.5, bodyweight: false });
-    localStorage["gym-log"] = JSON.stringify({ version: 1, planned: true, sessions: [], active: null, days: [
-      { id: "a", name: "Ganzkörper A", exercises: [ex("1", "Kniebeuge"), ex("2", "Bankdrücken"), ex("3", "Rudern")] },
-      { id: "b", name: "Ganzkörper B", exercises: [ex("4", "Beinpresse"), ex("5", "Schulterdrücken"), ex("6", "Latzug")] },
+    localStorage["gym-log"] = JSON.stringify({ version: 1, plan: "brust-arme", sessions: [], active: null, days: [
+      { id: "a", name: "Oberkörper", exercises: [ex("1", "Kniebeuge"), ex("2", "Bankdrücken"), ex("3", "Rudern")] },
+      { id: "b", name: "Unterkörper", exercises: [ex("4", "Beinpresse"), ex("5", "Schulterdrücken"), ex("6", "Latzug")] },
     ] });
   });
   await page.reload();
-  assert.equal(await target(0), "20 kg 8 Wdh.");
+  assert.equal(await target(0), "20 kg 8 Mal");
   await page.locator(".target").first().click();
   await kg.fill("0");
   await kg.press("Enter");
@@ -92,18 +136,31 @@ async function walk(browser, tag, device) {
   await page.locator(".target").nth(0).click();
   await kg.hover(); // waits until the row has finished opening
   await page.getByRole("button", { name: "kg weniger" }).click({ force: true }); // greyed out at 0 kg, a finger can still tap it
-  assert.equal(await target(1), "20 kg 8 Wdh.", "a greyed-out button changes nothing");
+  assert.equal(await target(1), "20 kg 8 Mal", "a greyed-out button changes nothing");
   await kg.fill("62,5");
-  assert.equal(await target(1), "20 kg 8 Wdh.", "half-typed numbers do not count");
-  await tap("Wdh. mehr");
-  assert.equal(await target(0), "62,5 kg 9 Wdh.");
-  assert.equal(await target(2), "62,5 kg 8 Wdh.");
+  assert.equal(await target(1), "20 kg 8 Mal", "half-typed numbers do not count");
+  await tap("Mal mehr");
+  assert.equal(await target(0), "62,5 kg 9 Mal");
+  assert.equal(await target(2), "62,5 kg 8 Mal");
   await kg.fill("");
-  await tap("Wdh. weniger");
-  await tap("Wdh. mehr");
-  assert.equal(await target(0), "62,5 kg 9 Wdh.", "an empty field keeps the old number");
+  await tap("Mal weniger");
+  await tap("Mal mehr");
+  assert.equal(await target(0), "62,5 kg 9 Mal", "an empty field keeps the old number");
   await page.getByText("Nicht geändert.").waitFor();
   await shot("satz-aendern");
+  // A tap on the circle right after typing: the tap counts, and so does the new weight.
+  await kg.fill("65");
+  await box("Satz 1 geschafft").check();
+  assert.equal(await target(0), "65 kg 9 Mal");
+  assert.equal(await target(2), "65 kg 8 Mal");
+  await box("Satz 1 geschafft").uncheck();
+  await page.locator(".target").first().click();
+  await kg.fill("62,5");
+  // iPhones keep the field active while another button is tapped.
+  await page.evaluate(() => addEventListener("mousedown", (e) => e.preventDefault(), { capture: true, once: true }));
+  await box("Satz 1 geschafft").check();
+  assert.equal(await target(0), "62,5 kg 9 Mal");
+  await box("Satz 1 geschafft").uncheck();
   await box("Satz 1 geschafft").check();
   await box("Satz 2 geschafft").check();
   await shot("training");
@@ -111,9 +168,9 @@ async function walk(browser, tag, device) {
   assert.equal(await page.locator(".plate :checked").count(), 2, "ticks survive a reload");
   assert.equal(await page.locator(".ring").innerText(), "2/9");
   await tap("Training beenden");
-  await page.getByRole("heading", { name: "Ganzkörper B" }).waitFor();
-  await tap("Ganzkörper A");
-  assert.equal(await target(0), "62,5 kg 10 Wdh.");
+  await page.getByRole("heading", { name: "Unterkörper" }).waitFor();
+  await tap("Oberkörper");
+  assert.equal(await target(0), "62,5 kg 10 Mal");
   await box("Satz 1 geschafft").check();
   await tap("Training beenden");
 
@@ -122,13 +179,13 @@ async function walk(browser, tag, device) {
   await page.getByPlaceholder("z. B. Bankdrücken").fill("Klimmzug");
   await page.getByRole("combobox", { name: "Gewicht" }).selectOption("none");
   await page.getByRole("checkbox", { name: "Sekunden zählen" }).check();
-  assert.equal(await page.getByRole("textbox", { name: "Sek. von" }).inputValue(), "30");
+  assert.equal(await page.getByRole("textbox", { name: "Sekunden, mindestens" }).inputValue(), "30");
   await page.getByRole("checkbox", { name: "Sekunden zählen" }).uncheck();
-  await page.getByRole("textbox", { name: "Wdh. bis" }).tap(); // a tap selects the old number
+  await page.getByRole("textbox", { name: "Mal, höchstens" }).tap(); // a tap selects the old number
   await page.keyboard.type("15");
   await page.keyboard.press("Enter");
-  assert.equal(await page.getByRole("textbox", { name: "Wdh. bis" }).inputValue(), "15");
-  assert.equal(await page.getByRole("textbox", { name: "Wdh. von" }).inputValue(), "8");
+  assert.equal(await page.getByRole("textbox", { name: "Mal, höchstens" }).inputValue(), "15");
+  assert.equal(await page.getByRole("textbox", { name: "Mal, mindestens" }).inputValue(), "8");
   await shot("plan");
   await tap("Fertig");
 

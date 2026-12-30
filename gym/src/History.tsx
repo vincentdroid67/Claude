@@ -36,7 +36,7 @@ export function History({ state, update }: { state: State; update: Update }) {
           <p className="quiet">{best(curve.unit, curve.kind)} pro Training</p>
           {curve.points.length > 1
             ? <Chart key={exId} points={curve.points} unit={curve.unit} />
-            : <p>Bisher {fmt(curve.points[0].value)} {curve.unit.replace(".", "")}. Ab dem zweiten Training kommt die Kurve.</p>}
+            : <p>Bisher {fmt(curve.points[0].value)} {curve.unit}. Ab dem zweiten Training kommt die Kurve.</p>}
         </section>
       )}
       {[...state.sessions].reverse().map((s) => (
@@ -52,7 +52,7 @@ export function History({ state, update }: { state: State; update: Update }) {
 }
 
 const best = (unit: string, kind: Kind) =>
-  unit === "Sek." ? "Längste Zeit" : unit === "Wdh." ? "Meiste Wiederholungen"
+  unit === "Sekunden" ? "Längste Zeit" : unit === "Mal" ? "Bester Satz"
     : kind.load === "extra" ? "Meistes Extra-Gewicht" : kind.load === "pair" ? "Schwerster Satz, eine Hantel" : "Schwerster Satz";
 
 const W = 340, H = 180, LEFT = 12, RIGHT = 12, TOP = 34, BOTTOM = 30;
@@ -92,11 +92,20 @@ function Chart({ points, unit }: { points: Point[]; unit: string }) {
   );
 }
 
-function download(text: string, name: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+async function download(text: string, name: string) {
   const now = new Date();
   const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
-  Object.assign(document.createElement("a"), { href: url, download: `${name}-${day}.json` }).click();
+  const file = new File([text], `${name}-${day}.json`, { type: "application/json" });
+  // iPhone and iPad: the share sheet, with "In Dateien sichern". An app on the home screen has no list of downloads.
+  if (CSS.supports("-webkit-touch-callout", "none") && navigator.canShare?.({ files: [file] })) {
+    try {
+      return await navigator.share({ files: [file] });
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return; // closed by the person
+    }
+  }
+  const url = URL.createObjectURL(file);
+  Object.assign(document.createElement("a"), { href: url, download: file.name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
@@ -155,7 +164,7 @@ function Backup({ state, update }: { state: State; update: Update }) {
     <section aria-label="Sicherung">
       <h2>Sicherung</h2>
       <p className="quiet">Deine Daten liegen nur auf diesem Gerät.</p>
-      <button className="wide" onClick={() => download(JSON.stringify(state), "gym-log")}>Sicherung speichern</button>
+      <button className="wide" onClick={() => void download(JSON.stringify(state), "gym-log")}>Sicherung speichern</button>
       <FileButton onState={(next) => replace(next, "Sicherung eingespielt.")} />
       {previous !== null && <button className="text" onClick={undo}>Einspielen rückgängig machen</button>}
       <p role="status">{message}</p>
@@ -169,7 +178,7 @@ export function Rescue({ text, goOn }: { text: string; goOn: (next: State) => vo
     <>
       <Bar title="Daten nicht lesbar" />
       <p className="lead">Es wurde nichts gelöscht. Speichere zuerst die alten Daten.</p>
-      <button className="primary glass" onClick={() => download(text, "gym-defekt")}>Alte Daten speichern</button>
+      <button className="primary glass" onClick={() => void download(text, "gym-defekt")}>Alte Daten speichern</button>
       <button className="wide" onClick={() => location.reload()}>Noch einmal versuchen</button>
       <FileButton onState={goOn} />
       <button className="text danger" onClick={() => { if (confirm("Mit leerer App neu anfangen?")) goOn(emptyState()); }}>Neu anfangen</button>
