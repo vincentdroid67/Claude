@@ -1,6 +1,6 @@
 # Meine Apps
 
-Vier Apps für Handy, Tablet und PC. Sie laufen im Browser, auch ohne Internet.
+Fünf Apps für Handy, Tablet und PC. Sie laufen im Browser, auch ohne Internet.
 Kein Konto, keine Werbung, keine Kosten.
 
 Tippe auf ein Icon, dann öffnet sich die App.
@@ -22,6 +22,12 @@ Tippe auf ein Icon, dann öffnet sich die App.
       Spanisch lernen: Die App plant, wann ein Wort wieder dran ist
     </td>
     <td align="center" valign="top" width="50%">
+      <a href="https://vincentdroid67.github.io/Claude/ibv/"><img src="ibv/apple-touch-icon.png" width="80" height="80" alt=""><br><strong>IBV-Trainer</strong></a><br>
+      Rechnungswesen üben, mit Plan bis zur Schulaufgabe
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" colspan="2">
       <a href="https://vincentdroid67.github.io/Claude/gym/"><img src="gym/public/apple-touch-icon.png" width="80" height="80" alt=""><br><strong>Gym-Log</strong></a><br>
       Training abhaken und sehen, was heute dran ist
     </td>
@@ -49,6 +55,7 @@ Wer die Browser-Daten löscht, löscht auch alles in den Apps. Darum lieber ab u
 |---|---|
 | **Puder & Pickel 2** | Einstellungen → „In Datei sichern“ |
 | **Vokabeltrainer** | Einstellungen → „Backup und Import“ |
+| **IBV-Trainer** | Einstellungen → „Code kopieren“ und den Code aufheben |
 | **Gym-Log** | Verlauf → „Sicherung speichern“ |
 | **Puder & Pickel** | geht dort nicht |
 
@@ -84,6 +91,18 @@ Mehr dazu: [Anleitung](puder-und-pickel/README.md) und [Design](puder-und-pickel
 
 Mehr dazu: [Beschreibung](spec.md) und [15 Studien zum Vokabellernen](research.md)
 
+### IBV-Trainer
+
+- **Themen:** Vorräte, Fremdwährung, Kapitalerhöhung und Ergebnisverwendung.
+- **Heute:** ein Plan mit 11 Einheiten. Den Tag der Schulaufgabe stellst du selbst ein.
+- **Üben:** Jede Aufgabe hat neue Zahlen. Die App zeigt dir den Rechenweg.
+- **Proben:** zwei ganze Schulaufgaben mit je 65 Minuten.
+- **Nachschlagen:** ein Zettel pro Thema und Sätze für die Begründung.
+- **Zwei Geräte:** „Code kopieren“ → auf dem anderen Gerät einfügen → „Übernehmen“.
+- Öffnet sich beim ersten Mal der Vokabeltrainer? Dann lade die Seite einmal neu.
+
+Mehr dazu: [Beschreibung](ibv/README.md)
+
 ### Gym-Log
 
 - **Heute:** Übungen mit Gewicht und Wiederholungen. Ein Tipp, und der Satz ist geschafft.
@@ -95,15 +114,16 @@ Mehr dazu: [Beschreibung](gym/README.md)
 
 ## Für Entwickler
 
-Jede App ist ein eigenes Projekt mit eigenen Paketen. Alles ist in TypeScript geschrieben.
+Jede App ist ein eigenes Projekt. Der IBV-Trainer ist in JavaScript geschrieben, die anderen in TypeScript.
 
 | Ordner | Inhalt |
 |---|---|
 | `src/`, `public/`, `tests/`, `e2e/` | **Vokabeltrainer.** Er liegt direkt im Hauptordner. Mit React, Tailwind und Dexie |
 | `puder-und-pickel-v2/` | **Puder & Pickel 2.** Ohne Framework, mit Canvas und SVG |
 | `puder-und-pickel/` | **Puder & Pickel.** Auch ohne Framework |
+| `ibv/` | **IBV-Trainer.** Ganz ohne Pakete |
 | `gym/` | **Gym-Log.** Mit React |
-| `.github/workflows/` | prüft und baut alle vier Apps und stellt sie online |
+| `.github/workflows/` | prüft und baut alle fünf Apps und stellt sie online |
 | `.claude/`, `CLAUDE.md` | Regeln und Skills für Claude Code |
 
 **Starten:** Du brauchst [Node.js](https://nodejs.org) ab Version 22.12.
@@ -116,7 +136,9 @@ npm test         # Tests ausführen
 npm run build    # fertige App bauen
 ```
 
-Vokabeltrainer und Gym-Log haben dazu `npm run e2e`: ein Rundgang auf iPhone- und iPad-Größe.
+Der **IBV-Trainer** braucht kein `npm install` und kein `npm run dev`. Öffne einfach `ibv/index.html` im Browser.
+
+Vokabeltrainer, IBV-Trainer und Gym-Log haben dazu `npm run e2e`. Das testet die App im Browser und braucht Playwright.
 
 **Online stellen:** Was in den Branch `claude/sharp-feynman-l3vst8` kommt, wird geprüft und gebaut.
 Nach etwa zwei Minuten ist es online. Ist ein Test rot, bleibt die alte Version online.
@@ -139,4 +161,5 @@ Nach etwa zwei Minuten ist es online. Ist ein Test rot, bleibt die alte Version 
 
 ## Schriften
 
-Atkinson Hyperlegible Next und Shantell Sans, beide unter der SIL Open Font License.
+Alle Schriften stehen unter der SIL Open Font License:
+Atkinson Hyperlegible Next, Shantell Sans, Hanken Grotesk und Special Gothic Condensed One.
