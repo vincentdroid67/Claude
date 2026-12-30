@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs><pattern id="b" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M0 0h10v14H0z" fill="#1f3fc2"/></pattern></defs>
+  <path fill="#ffd91a" d="M0 0h512v512H0z"/>
+  <path fill="#fff" d="M106 106h300v300H106z"/>
+  <path fill="url(#b)" d="M106 106h100v300H106zM206 206h100v200H206zM306 306h100v100H306z"/>
+  <path fill="none" stroke="#1c1a16" stroke-width="12" d="M106 106h300v300H106zM206 106v300M306 106v300M106 206h300M106 306h300"/>
+</svg>
