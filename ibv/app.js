@@ -53,17 +53,22 @@
 
   /* ---------- Speicher ---------- */
   const KEY = 'ibv-trainer-1';
-  const frisch = (gen = 0) => ({ v: 1, gen, ex: '2027-01-12', plan: {}, eh: {}, sk: {}, fe: [], wd: {}, pr: {}, chat: [], set: { gr: 0 }, saat: Math.floor(Math.random() * 1e9), ts: 0 });
+  const frisch = (gen = 0) => ({ v: 1, gen, ex: '2027-01-12', plan: {}, eh: {}, sk: {}, sz: {}, fe: [], wd: {}, pr: {}, chat: [], set: { gr: 0 }, saat: Math.floor(Math.random() * 1e9), ts: 0 });
   let S = frisch(), leer = true, doc = null, dbOk = false, haelt = true, schreibt = false, offen = false, uhrDb = 0;
   const laden = d => { if (d && d.v === 1) { S = { ...frisch(), ...d }; leer = false; } };
   const misch = r => {
     if (!r || r.v !== 1) return; anpassen(r); const ga = S.gen || 0, gb = r.gen || 0; if (gb < ga) return; if (gb > ga) { S = { ...frisch(), ...r, wo: S.wo }; leer = false; return; } const neu = leer || r.ts > S.ts; leer = false;
     for (const n in r.eh) { const a = S.eh[n], b = r.eh[n]; if (!a || (b.d && !a.d) || (!a.d && !b.d && (b.i || 0) > (a.i || 0))) S.eh[n] = b; }
-    for (const k in r.sk) if (neu || !S.sk[k]) S.sk[k] = r.sk[k];
+    /* Pro Baustein gilt der Stand, der zuletzt geübt wurde (sz). Seine offenen Fehler kommen mit. Ohne Zeit gewinnt, wo mehr geübt wurde. */
+    const zeit = (x, k) => (x.sz || {})[k] || 0, dort = Object.keys(r.sk || {}).filter(k => { if (!S.sk[k]) return true; const d = zeit(r, k) - zeit(S, k) || r.sk[k].length - S.sk[k].length; return d ? d > 0 : neu; });
+    const bleibt = S.fe.filter(f => !dort.includes(f.s)), dazu = (r.fe || []).filter(f => dort.includes(f.s) || (!S.sk[f.s] && !bleibt.some(x => x.s === f.s)));
+    S.fe = [...bleibt, ...dazu].sort((a, b) => a.t - b.t).slice(-40); for (const k of dort) { S.sk[k] = r.sk[k]; S.sz[k] = zeit(r, k); }
     for (const k in r.wd) if (!S.wd[k] || r.wd[k].t > S.wd[k].t) S.wd[k] = r.wd[k];
     for (const k in r.pr) if (!S.pr[k] || (r.pr[k].ts || 0) > (S.pr[k].ts || 0)) S.pr[k] = r.pr[k];
-    if (neu) for (const k of ['ex', 'plan', 'fe', 'chat', 'set', 'saat']) S[k] = r[k] ?? S[k]; S.ts = Math.max(S.ts, r.ts || 0);
+    if (neu) for (const k of ['ex', 'plan', 'chat', 'set', 'saat']) S[k] = r[k] ?? S[k]; S.ts = Math.max(S.ts, r.ts || 0);
   };
+  /* Ein Code füllt auf, der neuere Stand gewinnt. Ist hier noch nichts gelernt, gilt er ganz. Sonst behält das Gerät seine Schriftgröße. */
+  const uebernimm = r => { if (!Object.keys(S.sk).length && !Object.keys(S.pr).length && !Object.values(S.eh).some(e => e.i || e.d)) leer = true; misch({ ...r, gen: S.gen, set: leer ? r.set : S.set }); sichern(); };
   const inDb = async () => {
     if (!doc || !dbOk) return; if (schreibt) { offen = true; return; }
     schreibt = true; try { await doc.set({ ts: S.ts, j: JSON.stringify(S) }); } catch (e) { if (e && ['revoked', 'not_granted', 'capability_disabled', 'invalid_argument'].includes(e.code)) doc = null; }
@@ -87,7 +92,7 @@
   };
 
   /* ---------- Lernstand ---------- */
-  const skLog = (s, ok) => { if (!I.SK[s]) return; (S.sk[s] = S.sk[s] || []).push(ok ? 1 : 0); S.sk[s] = S.sk[s].slice(-8); if (ok) { const i = S.fe.findIndex(f => f.s === s); if (i >= 0) S.fe.splice(i, 1); } };
+  const skLog = (s, ok) => { if (!I.SK[s]) return; (S.sk[s] = S.sk[s] || []).push(ok ? 1 : 0); S.sk[s] = S.sk[s].slice(-8); S.sz[s] = Date.now(); if (ok) { const i = S.fe.findIndex(f => f.s === s); if (i >= 0) S.fe.splice(i, 1); } };
   const skWert = s => { const a = (S.sk[s] || []).slice(-4); return a.reduce((x, y) => x + y, 0) / 4; };
   const skName = s => { const n = (S.sk[s] || []).length, v = skWert(s); return !n ? 'noch offen' : v >= 0.75 ? 'sitzt' : v >= 0.5 ? 'fast' : 'noch wackelig'; };
   const thWert = th => { const k = Object.keys(I.SK).filter(s => I.SK[s].th === th); return k.reduce((x, s) => x + skWert(s), 0) / k.length; };
@@ -157,10 +162,16 @@
     huelle(`<div class="schmal abschnitt"><h1>Einstellungen</h1><div class="felder" style="margin-top:20px">
       <div class="feld"><label for="ex">Tag der Schulaufgabe</label><div class="ein"><input type="date" id="ex" value="${S.ex}" min="${heute()}"></div><p class="rm tipp" style="margin-top:8px">Änderst du den Tag, verteile ich die offenen Einheiten neu.</p></div>
       <fieldset class="feld"><legend>Schriftgröße</legend><div class="reiter">${['Normal', 'Groß', 'Sehr groß'].map((t, i) => `<button type="button" data-gr="${i}" aria-pressed="${(S.set.gr || 0) === i}">${t}</button>`).join('')}</div></fieldset>
+      <div class="feld"><p><b>Lernstand mitnehmen</b></p><p class="leise" style="margin-bottom:10px">Der Code enthält deinen ganzen Fortschritt. Heb ihn auch als Sicherung auf.</p><button type="button" class="kn klein" id="mk">Code kopieren</button><p class="rm" id="mks"></p><textarea id="mt" readonly hidden aria-label="Dein Code" style="margin-top:10px"></textarea>
+        <label for="mc" style="margin-top:22px">Code von einem anderen Gerät</label><textarea id="mc" placeholder="Hier einfügen" autocomplete="off" autocapitalize="off" spellcheck="false" style="min-height:92px"></textarea><button type="button" class="kn klein" id="mn" style="margin-top:10px">Übernehmen</button><p class="rm" id="ms"></p></div>
       <div class="feld"><p><b>Von vorn anfangen</b></p><p class="leise" style="margin-bottom:10px">Das löscht deinen ganzen Lernstand.</p><button type="button" class="kn klein" id="weg">Lernstand löschen</button><div id="sicher" hidden class="hinw" style="margin-top:10px"><p>Wirklich alles löschen? Das geht nicht zurück.</p><button type="button" class="kn klein" id="ja">Ja, alles löschen</button></div></div>
       <button type="button" class="kn voll" id="zur">Fertig</button></div></div>`);
     $('#ex').onchange = e => { if (e.target.value) { S.ex = e.target.value; planNeu(); sag('Gespeichert. Der Plan ist angepasst.'); } };
     $$('[data-gr]', app).forEach(b => b.onclick = () => { S.set.gr = +b.dataset.gr; groesse(); sichern(); zEinst(); });
+    const melde = (el, art, text) => { el.className = 'rm ' + art; el.textContent = text; sag(text); };
+    $('#mk').onclick = async () => { const code = M.packen(S), t = $('#mt'), m = $('#mks'); try { await navigator.clipboard.writeText(code); melde(m, 'gut', 'Kopiert. Füg den Code auf dem anderen Gerät in den Einstellungen ein.'); } catch { t.value = code; t.hidden = false; t.focus(); t.select(); melde(m, 'tipp', 'Kopier diesen Text. Füg ihn auf dem anderen Gerät in den Einstellungen ein.'); } };
+    $('#mn').onclick = () => { const r = M.lesen($('#mc').value); if (r.fehler) return melde($('#ms'), 'falsch', { leer: 'Füg zuerst den Code ein.', fremd: 'Das ist kein Lernstand-Code. Er fängt mit IBV1 an.', kaputt: 'Der Code ist nicht vollständig. Kopier ihn noch einmal.' }[r.fehler]);
+      uebernimm(r.stand); groesse(); zEinst(); $('#mn').focus(); melde($('#ms'), 'gut', `Übernommen. Geschafft: ${I.EH.filter(x => istFertig(x.n)).length} von ${I.EH.length} Einheiten. Geübt: ${Object.keys(S.sk).length} von ${Object.keys(I.SK).length} Bausteinen.`); };
     $('#weg').onclick = () => { $('#sicher').hidden = false; }; $('#ja').onclick = () => { S = frisch((S.gen || 0) + 1); sichern(); groesse(); geh('heute'); }; $('#zur').onclick = () => geh('heute');
   }
   const groesse = () => { document.documentElement.dataset.gr = S.set.gr || 0; };

@@ -3,7 +3,7 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "test": "node test/zahlen.js && node test/stoff.js",
+    "test": "node test/zahlen.js && node test/stoff.js && node test/mitnehmen.js",
     "build": "node bauen.js dist",
     "e2e": "node bauen.js dist && node test/offline.js dist"
   }
