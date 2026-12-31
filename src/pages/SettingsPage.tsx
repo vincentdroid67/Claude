@@ -78,26 +78,28 @@ export default function SettingsPage() {
               Stimme
             </label>
             <select id="voice" className="field" value={inUse && s.voiceURI === inUse.voiceURI ? s.voiceURI : ""} onChange={(e) => save({ voiceURI: e.target.value })}>
-              <option value="">Automatisch: {voiceLabel(voices[0])}</option>
+              <option value="">Automatisch</option>
               {voices.map((v) => (
                 <option key={v.voiceURI} value={v.voiceURI}>
                   {voiceLabel(v)}
                 </option>
               ))}
             </select>
+            {inUse && <p className="mt-2 text-mute">Jetzt: {voiceLabel(inUse)}</p>}
           </div>
         )}
         {voices !== null && couldSoundBetter(inUse) && (
           <div className="rounded-[1rem] bg-almost/10 px-4 py-3">
-            <p className="font-semibold text-almost">Klingt die Stimme wie ein Roboter?</p>
-            <p>Lade eine bessere. Sie ist kostenlos.</p>
-            <ol className="mt-1 list-decimal pl-6">
+            <p className="font-semibold text-almost">{inUse ? "Klingt die Stimme wie ein Roboter?" : "So lädst du eine Stimme:"}</p>
+            {inUse && <p>Lade eine bessere. Sie ist kostenlos.</p>}
+            <ol className="mt-1 list-decimal space-y-1 pl-6">
               <li>iPhone-Einstellungen öffnen</li>
-              <li>Bedienungshilfen, Gesprochene Inhalte, Stimmen</li>
-              <li>Spanisch, Spanien</li>
-              <li>Eine Stimme mit „Premium“ laden, sonst „Verbessert“</li>
+              <li>Bedienungshilfen → Gesprochene Inhalte → Stimmen (in neuem iOS vielleicht: Lesen & Sprechen)</li>
+              <li>Spanisch → Spanien</li>
+              <li>Stimme mit „Premium“ laden. Gibt es keine? Dann „Verbessert“.</li>
               <li>Diese App ganz schließen und neu öffnen</li>
             </ol>
+            <p className="mt-2 text-mute">Nicht gefunden? Oben in den Einstellungen nach „Stimmen“ suchen.</p>
           </div>
         )}
         <Toggle label="Automatisch vorlesen" checked={s.autoPlayAudio} onChange={(v) => save({ autoPlayAudio: v })} />

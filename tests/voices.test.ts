@@ -35,6 +35,10 @@ describe("choosing the voice", () => {
     ]);
   });
 
+  it("a voice the browser lists twice is shown once", () => {
+    expect(spanishVoices([premiumES, { ...premiumES }])).toHaveLength(1);
+  });
+
   it("automatic: the best voice; a chosen voice wins while it is on this device", () => {
     const all = [compactES, enhancedES, premiumMX];
     expect(pickVoice(all, "")).toBe(enhancedES);

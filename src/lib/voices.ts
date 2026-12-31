@@ -31,7 +31,7 @@ const fromSpain = (v: VoiceInfo) => norm(v.lang) === "es-es";
  */
 export function spanishVoices<T extends VoiceInfo>(voices: T[]): T[] {
   return voices
-    .filter((v) => norm(v.lang).startsWith("es"))
+    .filter((v, i) => norm(v.lang).startsWith("es") && voices.findIndex((x) => x.voiceURI === v.voiceURI) === i) // each voice once
     .sort(
       (a, b) =>
         Number(voiceQuality(a) === "novelty") - Number(voiceQuality(b) === "novelty") ||

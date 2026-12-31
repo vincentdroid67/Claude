@@ -412,7 +412,14 @@ describe("voices", () => {
     device([{ voiceURI: "com.apple.voice.compact.es-ES.Monica", name: "Mónica", lang: "es-ES" }]);
     renderApp("#/settings");
     expect(await screen.findByText("Klingt die Stimme wie ein Roboter?")).toBeTruthy();
-    expect(screen.getByRole("option", { name: "Automatisch: Mónica (Spanien, einfach)" })).toBeTruthy();
+    expect(screen.getByText("Jetzt: Mónica (Spanien, einfach)")).toBeTruthy();
+  });
+
+  it("no Spanish voice: the steps to get one, without asking about a robot voice", async () => {
+    device([{ voiceURI: "com.apple.voice.premium.de-DE.Anna", name: "Anna", lang: "de-DE" }]);
+    renderApp("#/settings");
+    expect(await screen.findByText("So lädst du eine Stimme:")).toBeTruthy();
+    expect(screen.queryByText("Klingt die Stimme wie ein Roboter?")).toBeNull();
   });
 
   it("the best voice is used; a chosen voice is saved and used for Testen", async () => {
@@ -422,7 +429,7 @@ describe("voices", () => {
       { voiceURI: "com.apple.voice.premium.es-MX.Paulina", name: "Paulina", lang: "es-MX" },
     ]);
     renderApp("#/settings");
-    expect(await screen.findByRole("option", { name: "Automatisch: Marisol (Spanien, Premium)" })).toBeTruthy();
+    expect(await screen.findByText("Jetzt: Marisol (Spanien, Premium)")).toBeTruthy();
     expect(screen.queryByText("Klingt die Stimme wie ein Roboter?")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Testen/ }));
     expect(spoken.at(-1)?.voice).toBe("com.apple.voice.premium.es-ES.Marisol");
