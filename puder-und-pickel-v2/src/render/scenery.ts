@@ -1,7 +1,6 @@
 // Small helpers for the pictures of the other places.
 
-import { mix, rgba } from '../game/color';
-import { NIGHT_BLUE } from './window';
+import { NIGHT_BLUE, mix, rgba } from '../game/color';
 
 type Ctx = CanvasRenderingContext2D;
 

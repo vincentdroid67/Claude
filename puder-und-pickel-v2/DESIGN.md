@@ -259,6 +259,34 @@ Papierstern, rot-weiße Birnen und Christbaum kann man kaufen. Wer sie schon hat
 Damit es auch auf schwachen Handys flüssig läuft, wird alles, was still liegt, als Bild gemerkt.
 Wer am Handy „weniger Bewegung“ einstellt: Bei ihm fährt kein Wagen, und nichts zappelt.
 
+## Das Musik-Update
+
+Jeder Ort klingt anders. Alles entsteht im Handy, es gibt keine Musik-Dateien.
+
+| Ort | Musik | Wer die Melodie spielt | Was man noch hört |
+|---|---|---|---|
+| Salon | Bossa nova, wie in einer Hotelbar | Vibrafon, dann Gitarre | Shaker |
+| Strand | Calypso | Steel-Drum, dann Marimba | Ukulele, Wellen |
+| Spukschloss | Langsamer Walzer | Spieluhr, dann ein Gespenst | Cembalo, Wind, Turmuhr |
+| Nachtschicht | Blues auf Zehenspitzen | gezupfte Geige, dann Vibrafon | Fingerschnipsen, Eule |
+
+| Entscheidung | Warum so |
+|---|---|
+| Die Musik ist leise. Bei nassen, leisen Geräuschen geht sie noch weiter zurück | Der Ekel soll zu hören sein |
+| Nach jedem Thema spielt nur die Band. Themen und Instrumente wechseln | Man soll sie lange aushalten |
+| Die Melodie ist hoch. Beim Bass sind die hohen Anteile stark | Handy-Lautsprecher spielen fast nichts Tiefes |
+| Musik und Geräusche haben eigene Schalter | Viele hören lieber ihre eigene Musik |
+| Wer den Ton schon aus hatte, hört auch keine Musik | Niemand wird überrascht |
+| Legst du das Handy weg, schweigt alles. Danach geht es an derselben Stelle weiter | Wie bei einem echten Musiker |
+
+Der Start:
+
+| Entscheidung | Warum so |
+|---|---|
+| Erst steht das Titelbild da, noch ohne Licht. Dann ist das Spiel geladen, und die Glühbirnen gehen an | Man wartet nicht auf eine leere Seite |
+| Wer zu früh tippt, liest „Einen Moment …“. Danach geht es von selbst weiter | Kein Tippen geht verloren |
+| Ohne Internet kommt eine klare Meldung mit „Nochmal versuchen“ | Man weiß, was zu tun ist |
+
 ## Zwei Sprachen
 
 | Entscheidung | Warum so |

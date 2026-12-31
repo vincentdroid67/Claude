@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { answerUntil, renderApp } from "./helpers";
-import { addWord, autoFillVerbForms, db, getLastBackupAt, getSettings, recordAnswer, setLastBackupAt } from "../../src/db";
+import { addWord, autoFillVerbForms, db, getLastBackupAt, getSettings, recordAnswer, recordConjAnswer, setLastBackupAt } from "../../src/db";
 import { conjugate } from "../../src/lib/conjugator";
 import { PERSON_LABELS } from "../../src/lib/conjugation";
 import { DEFAULT_SETTINGS, type Person, type Word } from "../../src/lib/types";
@@ -68,8 +68,8 @@ describe("backup and import", () => {
     fireEvent.change(await screen.findByLabelText(/oder hier einfügen/), { target: { value: "Hier ist deine Liste:\nmesa;Tisch;la;noun;;;Unidad 1" } });
     fireEvent.click(screen.getByRole("button", { name: "Vorschau" }));
     expect(await screen.findByText("1 neu, 0 doppelt, 0 fehlerhaft")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "1 Wörter importieren" }));
-    expect(await screen.findByText("✓ 1 Wörter importiert.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "1 Wort übernehmen" }));
+    expect(await screen.findByText("✓ 1 Wort importiert.")).toBeTruthy();
     expect(await db.words.count()).toBe(1);
   });
 
@@ -213,7 +213,7 @@ describe("more practice rounds", () => {
     card = await recordAnswer(card, "wrong", "", 1000, DEFAULT_SETTINGS);
     await recordAnswer(card, "wrong", "", 1000, DEFAULT_SETTINGS);
     renderApp("#/mistakes");
-    fireEvent.click(await button("Alle 1 üben"));
+    fireEvent.click(await button("Das Wort üben"));
     await answerUntil("Geschafft.", { Tisch: "la mesa" });
   });
 
@@ -317,5 +317,120 @@ describe("every page opens", () => {
     await addWord(mesa);
     renderApp(hash);
     expect(await screen.findByRole("heading", { level: 1, name: title })).toBeTruthy();
+  });
+});
+
+describe("verb forms in the mistakes list and the statistics", () => {
+  /** tener, yo, presente answered wrong twice */
+  async function tengoWrongTwice() {
+    await addWord(tener);
+    await autoFillVerbForms(["presente"]);
+    const yo = (await db.verbForms.toArray()).find((f) => f.person === "yo")!;
+    let card = (await db.conjCards.get(yo.id))!;
+    card = await recordConjAnswer(card, "wrong", "teno", 1000, DEFAULT_SETTINGS);
+    await recordConjAnswer(card, "wrong", "teno", 1000, DEFAULT_SETTINGS);
+    return yo;
+  }
+
+  it("a form answered wrong twice is on the mistakes list and can be practised", async () => {
+    await tengoWrongTwice();
+    renderApp("#/mistakes");
+    expect(await screen.findByText("Verbformen")).toBeTruthy();
+    expect(screen.getByText("tengo")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Die Verbform üben" }));
+    await answerUntil("Geschafft.", () => "tengo");
+    fireEvent.click(await button("Fertig"));
+    expect(await screen.findByRole("heading", { level: 1, name: "Fehler-Liste" })).toBeTruthy();
+  });
+
+  it("the statistics show the verb forms and the hardest ones", async () => {
+    await tengoWrongTwice();
+    await db.conjCards.toCollection().modify((c) => {
+      if (c.reps > 0) c.lapses = 2;
+    });
+    renderApp("#/stats");
+    expect(await screen.findByText("Verbformen")).toBeTruthy();
+    expect(screen.getByText("Schwerste Formen")).toBeTruthy();
+    expect(screen.getByText("tengo")).toBeTruthy();
+  });
+});
+
+describe("import: the preview belongs to the text", () => {
+  it("changing the text removes the old preview", async () => {
+    renderApp("#/data");
+    const box = await screen.findByLabelText(/oder hier einfügen/);
+    fireEvent.change(box, { target: { value: "mesa;Tisch;la" } });
+    fireEvent.click(screen.getByRole("button", { name: "Vorschau" }));
+    expect(await screen.findByText("1 neu, 0 doppelt, 0 fehlerhaft")).toBeTruthy();
+    fireEvent.change(box, { target: { value: "mesa;Tisch;la;noun;La mesa es grande.;;" } });
+    expect(screen.queryByText("1 neu, 0 doppelt, 0 fehlerhaft")).toBeNull();
+  });
+});
+
+describe("import: example sentences for words you already have", () => {
+  it("the preview says ergänzt, and the sentence is saved", async () => {
+    const w = await addWord({ ...mesa, exampleEs: undefined, exampleDe: undefined });
+    renderApp("#/data");
+    fireEvent.change(await screen.findByLabelText(/oder hier einfügen/), {
+      target: { value: "mesa;Tisch;la;noun;La mesa es grande.;Der Tisch ist groß.;Unidad 1\nperro;Hund;el;noun;;;" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Vorschau" }));
+    expect(await screen.findByText("Beispielsatz kommt dazu")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "2 Wörter übernehmen" }));
+    expect(await screen.findByText("✓ 1 neu, 1 mit neuem Satz.")).toBeTruthy();
+    expect((await db.words.get(w.id))?.exampleEs).toBe("La mesa es grande.");
+  });
+});
+
+describe("voices", () => {
+  /** A device with these voices; returns what was spoken and with which voice. */
+  function device(voices: { voiceURI: string; name: string; lang: string }[]) {
+    const spoken: { text: string; voice?: string }[] = [];
+    vi.stubGlobal("speechSynthesis", {
+      getVoices: () => voices,
+      speak: (u: { text: string; voice?: { voiceURI: string } }) => spoken.push({ text: u.text, voice: u.voice?.voiceURI }),
+      cancel: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
+    vi.stubGlobal(
+      "SpeechSynthesisUtterance",
+      class {
+        voice?: unknown;
+        lang = "";
+        rate = 1;
+        constructor(public text: string) {}
+      },
+    );
+    return spoken;
+  }
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("only a simple voice: the settings explain how to get a better one", async () => {
+    device([{ voiceURI: "com.apple.voice.compact.es-ES.Monica", name: "Mónica", lang: "es-ES" }]);
+    renderApp("#/settings");
+    expect(await screen.findByText("Klingt die Stimme wie ein Roboter?")).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Automatisch: Mónica (Spanien, einfach)" })).toBeTruthy();
+  });
+
+  it("the best voice is used; a chosen voice is saved and used for Testen", async () => {
+    const spoken = device([
+      { voiceURI: "com.apple.voice.compact.es-ES.Monica", name: "Mónica", lang: "es-ES" },
+      { voiceURI: "com.apple.voice.premium.es-ES.Marisol", name: "Marisol", lang: "es-ES" },
+      { voiceURI: "com.apple.voice.premium.es-MX.Paulina", name: "Paulina", lang: "es-MX" },
+    ]);
+    renderApp("#/settings");
+    expect(await screen.findByRole("option", { name: "Automatisch: Marisol (Spanien, Premium)" })).toBeTruthy();
+    expect(screen.queryByText("Klingt die Stimme wie ein Roboter?")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Testen/ }));
+    expect(spoken.at(-1)?.voice).toBe("com.apple.voice.premium.es-ES.Marisol");
+    fireEvent.change(screen.getByLabelText("Stimme"), { target: { value: "com.apple.voice.premium.es-MX.Paulina" } });
+    await waitFor(async () => expect((await getSettings()).voiceURI).toBe("com.apple.voice.premium.es-MX.Paulina"));
+    await waitFor(() => {
+      fireEvent.click(screen.getByRole("button", { name: /Testen/ }));
+      expect(spoken.at(-1)?.voice).toBe("com.apple.voice.premium.es-MX.Paulina");
+    });
   });
 });

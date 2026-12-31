@@ -154,3 +154,41 @@ describe("backup advice on the start page", () => {
     expect(backupAdvice(0, false, null, now)).toBeNull();
   });
 });
+
+describe("CSV import fills empty example sentences", () => {
+  const mine = (p: Partial<{ exampleEs: string; exampleDe: string }> = {}) => ({ id: "w1", spanish: "mesa", article: "la" as const, german: "Tisch; Schreibtisch", ...p });
+  const row = "mesa;Tisch;la;noun;La mesa es grande.;Der Tisch ist groß.;Unidad 1";
+
+  it("a word without sentences gets both", () => {
+    const [r] = parseCsv(row, [mine()]);
+    expect(r.status).toBe("fill");
+    expect(r.fill?.id).toBe("w1");
+    expect(r.fill?.fields).toEqual({ exampleEs: "La mesa es grande.", exampleDe: "Der Tisch ist groß." });
+  });
+
+  it("never overwrites; the German half only goes to the same Spanish sentence", () => {
+    expect(parseCsv(row, [mine({ exampleEs: "Otra frase.", exampleDe: "Ein anderer Satz." })])[0].status).toBe("duplicate");
+    expect(parseCsv(row, [mine({ exampleEs: "Otra frase." })])[0].status).toBe("duplicate"); // other sentence: no translation added
+    expect(parseCsv(row, [mine({ exampleEs: "la mesa es grande" })])[0].fill?.fields).toEqual({ exampleDe: "Der Tisch ist groß." });
+    expect(parseCsv(row, [mine({ exampleDe: "Der Tisch ist groß." })])[0].fill?.fields).toEqual({ exampleEs: "La mesa es grande." });
+  });
+
+  it("a row without sentence, a plain text list, a word twice in the list: doppelt", () => {
+    expect(parseCsv("mesa;Tisch;la", [mine()])[0].status).toBe("duplicate");
+    expect(parseCsv(row, ["mesa"])[0].status).toBe("duplicate");
+    expect(parseCsv(`${row}\n${row}`, [mine()]).map((r) => r.status)).toEqual(["fill", "duplicate"]);
+  });
+
+  it("a later row of the same word can still fill it", () => {
+    expect(parseCsv(`mesa;Tisch;la\n${row}`, [mine()]).map((r) => r.status)).toEqual(["duplicate", "fill"]);
+  });
+
+  it("only the same word: same article and a shared German meaning", () => {
+    const capital = { id: "k", spanish: "capital", article: "el" as const, german: "das Kapital" };
+    const hauptstadt = "capital;Hauptstadt;la;noun;Madrid es la capital.;Madrid ist die Hauptstadt.;";
+    expect(parseCsv(hauptstadt, [capital])[0].status).toBe("duplicate"); // la capital ≠ el capital
+    expect(parseCsv("capital;Kapital;el;noun;El capital crece.;Das Kapital wächst.;", [capital])[0].status).toBe("fill");
+    // two words you have with this Spanish text and the same meaning: unclear, nothing is filled
+    expect(parseCsv(row, [mine(), { ...mine(), id: "w2" }])[0].status).toBe("duplicate");
+  });
+});

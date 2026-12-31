@@ -1,0 +1,225 @@
+/* Das Schulheft. Ein Kästchen ist ein Punkt in der Probe.
+   Gelb = Umschlag und wichtig. Blau = von dir (Kuli). Rot = noch nicht (Rotstift). Grün = richtig. Schwarz = tippen.
+   Nachts wird aus dem Heft eine Schultafel mit Kreide.
+   Text: Atkinson Hyperlegible Next, denn b, d, p und q sind dort klar verschieden. Ziffern: Hanken Grotesk, denn dort sieht die Null nicht aus wie Ø.
+   Große Titel: Special Gothic Condensed One. Sie ist schmal, deshalb nur ab 28 Pixel. Lizenzen: schrift-lizenz.txt */
+@font-face{font-family:Trainer;font-weight:200 800;font-display:swap;src:url(schrift-text.woff2) format("woff2")}
+@font-face{font-family:Trainer;font-weight:200 800;font-display:swap;unicode-range:U+30-39;size-adjust:96%;src:url(schrift-zahlen.woff2) format("woff2")}
+@font-face{font-family:Titel;font-weight:400;font-display:swap;src:url(schrift-titel.woff2) format("woff2")}
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#18342d);--ink:light-dark(#1c1a16,#f4f2e7);--mut:light-dark(#5a564c,#b9c9bf);
+--karo:light-dark(#c3d2ee,#3c5f54);--lin:light-dark(#cbc7bb,#456359);
+--um:light-dark(#ffd91a,#0f2621);--umink:light-dark(#1c1a16,#f4f2e7);--ummut:light-dark(#474023,#b9c9bf);
+--gelb:light-dark(#ffd91a,#ffe066);--gelbink:#1c1a16;--stift:light-dark(#fff0a3,#5a5f2c);
+--tast:light-dark(#1c1a16,#ffe066);--tastink:light-dark(#ffffff,#1c1a16);
+--blau:light-dark(#1f3fc2,#a9c8ff);--blauink:light-dark(#ffffff,#10241f);
+--gut:light-dark(#0b6a3e,#9fe6b3);--gutfl:light-dark(#e2f3e7,#1f4d3a);--fal:light-dark(#c0261b,#ffb09c);--falfl:light-dark(#fdeae6,#4b2f28);--zeigfl:light-dark(#fff6cc,#2a4a3a);
+--rand:18px;--titel:Titel,"Arial Narrow","Roboto Condensed",Trainer,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body,#app{height:100%}html{-webkit-text-size-adjust:100%}html[data-gr="1"]{font-size:112.5%}html[data-gr="2"]{font-size:125%}
+body{margin:0;background:var(--bg);color:var(--ink);font:1.0938rem/1.6 Trainer,system-ui,-apple-system,"Segoe UI",sans-serif;word-spacing:.04em;overflow-x:clip}
+h1,h2,.gross{margin:0;text-wrap:balance}
+h1,.gross{font:400 clamp(2.5rem,1.95rem + 2.6vw,3.7rem)/1 var(--titel);letter-spacing:.004em;word-spacing:.02em}
+h1 .leise{font:700 1.1rem/1 Trainer,sans-serif;white-space:nowrap}
+h1.frage{font:700 clamp(1.4rem,1.25rem + .8vw,1.7rem)/1.3 Trainer,sans-serif;letter-spacing:0}
+h2{font-size:1.3rem;font-weight:800;line-height:1.25}
+p{margin:0}b,strong{font-weight:700}
+button,input,textarea{font:inherit;color:inherit;word-spacing:inherit;border-radius:0}
+button{cursor:pointer;background:none;border:0;padding:0;text-align:start}
+:focus-visible{outline:3px solid var(--blau);outline-offset:2px}
+[hidden]{display:none!important}
+.unsicht{position:absolute;top:0;left:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.mitte{max-width:1080px;width:100%;margin-inline:auto;padding-inline:max(var(--rand),env(safe-area-inset-left))}
+.schmal{max-width:716px;width:100%;margin-inline:auto;padding-inline:var(--rand)}
+.leise,.quelle{color:var(--mut)}.quelle{margin-top:8px;font-size:1rem}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:square;stroke-linejoin:miter;flex:none}
+
+/* Kästchen: malen, füllen */
+.kaestchen{position:relative;display:block;height:var(--k);border:1.5px solid var(--ink);background:var(--bg)}
+.kaestchen::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--ink) 1.5px,transparent 1.5px) -1.5px 0/calc((100% + 1.5px)/var(--n)) 100%}
+.kaestchen i,.balken i{position:absolute;inset:0 auto 0 0;width:var(--f);background:repeating-linear-gradient(-58deg,var(--blau) 0 3.2px,transparent 3.2px 4.6px);transition:width 1s cubic-bezier(.3,.7,.2,1)}
+.balken{position:relative;height:14px;overflow:hidden;background:linear-gradient(90deg,var(--karo) 1px,transparent 1px) 0 0/14px 14px var(--bg);border:1px solid var(--karo)}
+
+/* Zum Tippen: Schwarz ist der nächste Schritt */
+.kn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:10px 20px;font-weight:700;text-align:center;line-height:1.25;border:1.5px solid var(--ink)}
+.kn.haupt{background:var(--tast);border-color:var(--tast);color:var(--tastink)}
+.kn.voll{width:100%}
+.kn.klein{min-height:44px;padding:8px 14px}
+.kn:disabled{opacity:.45;cursor:default}
+.rund{flex:none;display:inline-grid;place-items:center;width:44px;height:44px}
+.rund[aria-pressed=true]{background:var(--blau);color:var(--blauink)}
+.link{flex:none;min-height:44px;font-weight:700;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1.5px}
+.reiter{display:flex;flex-wrap:wrap}.reiter button{min-width:44px;min-height:44px;padding:8px 14px;border:1.5px solid var(--ink);font-weight:700;text-align:center}.reiter button+button{margin-inline-start:-1.5px}.reiter button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+@media(hover:hover){.plan button:hover,.opt button:not(:disabled):hover,.chips button:hover,.sk:has(button):hover{background:var(--zeigfl)}.kn:not(.haupt):not(:disabled):hover{background:var(--zeigfl);color:var(--ink)}.haupt:hover{text-decoration:underline;text-underline-offset:4px}}
+
+/* Umschlag und Startseite */
+.band{background:var(--um);color:var(--umink);padding-block:14px 0}
+.band .kn.haupt{min-height:60px;font-size:1.2rem}
+.kopfz{display:flex;align-items:start;justify-content:space-between;gap:16px}
+.frist{line-height:1.35;color:var(--ummut)}.frist b{display:block;color:var(--umink);font-size:1.2rem}
+.held{display:grid;gap:30px}
+.dran1{padding-top:26px;display:grid;gap:14px}.dran1 p{color:var(--ummut)}.dran1 h1{font-size:clamp(3.2rem,2.1rem + 5.2vw,5.4rem);line-height:.96}
+.dran1 .kn{margin-top:6px}
+
+/* Das Blatt: kariertes Papier, alles sitzt auf den Linien */
+.rahmen{container-type:inline-size}
+.blatt{--k:calc((100cqw + var(--rand))/13);width:calc(var(--k)*13);padding:var(--k) var(--k) calc(var(--k)*1);color:var(--ink);
+background:linear-gradient(var(--karo) 1px,transparent 1px) 0 0/var(--k) var(--k),linear-gradient(90deg,var(--karo) 1px,transparent 1px) 0 0/var(--k) var(--k),var(--bg)}
+.blatt>p{line-height:var(--k);font-size:min(1rem,calc(var(--k)*.58));background:var(--bg);margin:1px 0 0 1px;box-shadow:0 -1px var(--bg);width:calc(var(--k)*11 - 1px);padding-bottom:0}
+.pos{display:block;width:calc(var(--k)*11 + 1.5px);margin-bottom:0}.pos+.pos,.blatt>p+.pos{margin-top:var(--k)}
+.pos>span:first-child{display:flex;justify-content:space-between;gap:10px;height:calc(var(--k) - 1px);margin:1px 0 0 1px;line-height:calc(var(--k) - 2px);background:var(--bg);white-space:nowrap;font-size:min(1.0938rem,calc(var(--k)*.74))}
+.pos>span:first-child b{font-weight:800}.pos .kaestchen{width:calc(var(--k)*var(--n) + 1.5px);height:calc(var(--k) + 1.5px)}
+.pos:disabled{cursor:default;color:inherit}
+
+.abschnitt{padding-block:30px 40px}
+.hinw{background:var(--falfl);padding:16px var(--rand);margin-inline:calc(-1*var(--rand));display:grid;gap:12px;justify-items:start}
+.abschnitt>.hinw{margin-top:-30px;margin-bottom:30px}
+.naechst{display:grid;gap:12px;justify-items:start;border-top:1.5px solid var(--ink);padding-top:18px}
+/* Plan wie im Hausaufgabenheft: links der Tag, rechts die Aufgabe */
+.plan{list-style:none;margin:16px calc(-1*var(--rand)) 0;padding:0;border-top:1.5px solid var(--ink)}
+.plan button{display:grid;grid-template-columns:4.1rem 1fr auto;gap:14px;align-items:center;width:100%;min-height:68px;padding:9px var(--rand);border-bottom:1px solid var(--karo)}
+.wann{line-height:1.1;color:var(--mut);font-size:.95rem}.wann b{display:block;font:400 1.75rem/1 var(--titel);color:var(--ink)}
+.was{line-height:1.35}.was b,.was small{display:block}.was b{overflow-wrap:anywhere}.was small{color:var(--mut);font-size:.96rem}
+.plan .dran button{background:var(--gelb);color:var(--gelbink);border-color:var(--gelb);padding-block:16px}.dran .wann,.dran .was small,.dran .wann b{color:inherit}.dran .was b{font-size:1.2rem}
+.spaet:not(.dran) .wann,.spaet:not(.dran) .wann b{color:var(--fal)}
+.fertig .was b,.fertig .wann b{color:var(--mut);font-weight:400}.hk{color:var(--gut);font-size:1.7rem;font-weight:700;line-height:1}
+
+/* Unten: vier Wörter, das aktive ist angestrichen */
+.nav{position:sticky;bottom:0;z-index:5;background:var(--bg);border-top:1.5px solid var(--ink);padding-bottom:env(safe-area-inset-bottom)}
+.nav div{display:flex;justify-content:space-between;max-width:716px;margin-inline:auto;padding-inline:calc(var(--rand) - 8px)}
+.nav button{min-height:54px;padding:0 8px;font-weight:700;font-size:min(1rem,4.2vw);color:var(--mut)}
+.nav button[aria-current=page]{color:var(--gelbink);background:linear-gradient(var(--gelb),var(--gelb)) center/100% 1.75em no-repeat}
+.seite{min-height:100%;display:flex;flex-direction:column}.seite>main{flex:1}
+
+/* Lernkarten */
+.oben{position:sticky;top:0;z-index:4;background:var(--bg)}
+.oben>div{display:flex;align-items:center;gap:8px;max-width:716px;margin-inline:auto;padding:6px 8px}
+.weg{flex:1;display:grid;gap:4px}.weg small{font-size:.92rem;line-height:1.1;color:var(--mut)}
+.karte{flex:1;padding-block:20px 34px;display:grid;gap:20px;align-content:start}
+.mitte.karte{max-width:716px}
+.unten{position:sticky;bottom:0;z-index:4;background:var(--bg);border-top:1.5px solid var(--ink)}
+.unten>div{max-width:716px;margin-inline:auto;display:flex;align-items:stretch}
+.unten .kn{border:0;min-height:62px;padding:10px 18px calc(10px + env(safe-area-inset-bottom))}.unten .kn+.kn:not(.haupt){border-inline-start:1.5px solid var(--ink)}
+.unten .haupt{flex:1;font-size:1.15rem}
+#sich{flex-wrap:wrap;gap:10px;align-items:center;padding:12px var(--rand)}#sich .kn{border:1.5px solid var(--ink);min-height:48px;padding:8px 16px}
+.karte,.md,.felder,.inn,.fertigz,.pteil{grid-template-columns:minmax(0,1fr)}
+.md{display:grid;gap:16px}.md ul,.md ol{margin:0;padding-inline-start:1.4em;display:grid;gap:9px}.md li::marker{font-weight:800}.md ul>li::marker{content:"–  ";font-weight:400}.md ul{padding-inline-start:1.25em}
+/* Fachwörter sind mit Textmarker angestrichen */
+.karte>.md>p b,.karte>.md li b{background:linear-gradient(var(--stift),var(--stift)) 0 70%/100% 1.15em no-repeat;padding-inline:.12em;margin-inline:-.12em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.karte>.md>.merk b{background:none}
+.merk{background:var(--gelb);color:var(--gelbink);padding:18px;font-weight:700;font-size:1.14em;line-height:1.45}
+.karte>.md>.merk{margin-inline:calc(-1*var(--rand));padding-inline:var(--rand)}
+/* Formeln stehen auf Karopapier */
+.rech{padding:14px 16px;font-weight:700;font-size:1.1em;line-height:1.4;hyphens:none;display:grid;gap:6px;font-variant-numeric:tabular-nums;border:1px solid var(--karo);
+background:linear-gradient(var(--karo) 1px,transparent 1px) 0 -1px/16px 16px,linear-gradient(90deg,var(--karo) 1px,transparent 1px) -1px 0/16px 16px,var(--bg);padding:17px}
+.rech p{justify-self:start;background:var(--bg);padding:2px 6px;margin-inline-start:-6px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:start;vertical-align:top;padding:9px 8px 9px 0;border-bottom:1px solid var(--karo);line-height:1.4}th{font-weight:700;vertical-align:bottom;border-bottom:1.5px solid var(--ink)}
+td.z,th.z{text-align:end;padding-inline:8px 12px}td.z:last-child,th.z:last-child{padding-inline-end:0}
+tr.su td{font-weight:700;border-top:1.5px solid var(--ink);border-bottom:4px double var(--ink)}
+table.eng{font-size:.9rem}.eng td,.eng th{padding-inline:0 4px}.eng td.z,.eng th.z{padding-inline:6px}.eng td.z:last-child,.eng th.z:last-child{padding-inline-end:0}.eng td:first-child{overflow-wrap:anywhere}html[data-gr="1"] table{font-size:.95rem}html[data-gr="1"] table.eng{font-size:.82rem}html[data-gr="2"] table{font-size:.86rem}html[data-gr="2"] table.eng{font-size:.76rem}
+.scroll{overflow-x:auto}
+summary{cursor:pointer;font-weight:700;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:50px}summary::-webkit-details-marker{display:none}
+summary::after{content:"+";flex:none;width:1em;text-align:center;font-weight:400;font-size:1.7rem;line-height:1}details[open]>summary::after{content:"−"}
+details.ang{border-block:1.5px solid var(--ink)}details.ang+details.ang{margin-top:-21.5px}details.ang[open]{padding-bottom:16px}
+.inn{display:grid;gap:10px}.inn td,.inn th{padding-block:6px}.ang ul{margin:0;padding-inline-start:1.1em;display:grid;gap:7px;list-style:"–  "}
+.bish{margin:0;gap:0;font-variant-numeric:tabular-nums}.bish div{display:flex;justify-content:space-between;gap:14px;padding:6px 0;border-bottom:1px solid var(--karo);line-height:1.4}.bish div:last-child{border:0}.bish dt{overflow-wrap:anywhere}.bish dd{flex:none;margin:0;font-weight:700;white-space:nowrap;color:var(--blau)}
+/* Felder: Karopapier, geschrieben wird in Kuliblau */
+.felder{display:grid;gap:24px}
+.feld label,.feld legend{font-weight:700;display:block;margin-bottom:7px;padding:0;line-height:1.35}
+fieldset{border:0;margin:0;padding:0}
+.ein{display:flex;align-items:center;border:1.5px solid var(--ink);overflow:hidden;background:linear-gradient(var(--karo) 1px,transparent 1px) 0 -1px/13px 13px,linear-gradient(90deg,var(--karo) 1px,transparent 1px) -1px 0/13px 13px,var(--bg)}
+.ein:focus-within,textarea:focus-visible{outline:3px solid var(--blau);outline-offset:0}
+.ein input{flex:1;width:100%;min-height:52px;border:0;background:none;padding:8px 14px;font-size:1.4rem;font-weight:700;color:var(--blau);font-variant-numeric:tabular-nums;outline:0}
+.ein .u{align-self:stretch;display:grid;place-items:center;padding-inline:10px 12px;color:var(--mut);background:var(--bg);white-space:nowrap}.ein .vz{padding-inline-start:12px;font-weight:700;color:var(--blau)}
+.such.ein,.ein:has([type=date]){background:var(--bg)}.such input{font-size:1.15rem;font-weight:400;color:inherit}
+textarea{width:100%;min-height:128px;border:1.5px solid var(--ink);color:var(--blau);background:repeating-linear-gradient(transparent 0 calc(1.7em - 1px),var(--karo) calc(1.7em - 1px) 1.7em) 0 12px local,var(--bg);line-height:1.7;padding:12px 14px;resize:vertical}
+::placeholder{color:var(--mut);opacity:1}
+.rm{margin-top:8px;line-height:1.45}
+.rm:empty{display:none}
+.rm button{font-weight:700;text-decoration:underline;text-underline-offset:4px;min-height:44px;display:block}
+[data-st=gut] .ein{border-color:var(--gut);background:var(--gutfl)}[data-st=falsch] .ein{border-color:var(--fal);background:var(--falfl)}[data-st=gez] .ein{background:var(--zeigfl)}[data-st=leer] .ein{border-style:dashed}
+[data-st=gut] .u,[data-st=falsch] .u,[data-st=gez] .u{background:none}[data-st=gut] input,[data-st=gut] .vz{color:var(--gut)}
+.rm.gut{color:var(--gut);font-weight:700}.rm.falsch{color:var(--fal)}.rm.falsch b,.rm.falsch button{color:var(--ink)}.rm.gez,.rm.tipp{background:var(--zeigfl);padding:10px 14px}
+/* Ankreuzen */
+.opt,.chips{border-top:1.5px solid var(--ink)}
+.opt button,.chips button{display:flex;align-items:center;gap:14px;min-height:56px;width:100%;padding:10px 4px;border-bottom:1px solid var(--karo);line-height:1.4}
+.opt button::before,.chips button::before{content:"";flex:none;display:grid;place-items:center;width:26px;height:26px;border:1.5px solid var(--ink);background:var(--bg);font-size:22px;font-weight:800;line-height:1}
+.opt button.gut{color:var(--gut);font-weight:700}.opt button.gut::before{content:"✓";border-color:var(--gut)}
+.opt button.falsch{color:var(--fal);text-decoration:line-through}.opt button.falsch::before{content:"×";border-color:var(--fal);font-size:28px}
+.opt button.an{color:var(--blau);font-weight:700}.opt button.an::before{content:"×";font-size:28px}
+.opt button:disabled{cursor:default}
+.otab{border-top:1.5px solid var(--ink)}
+.zeile{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding:14px 0;border-bottom:1px solid var(--karo);align-items:center}
+.zeile .vg{grid-column:1/-1;line-height:1.35}.zeile .vg small{display:block;color:var(--mut);font-size:.96rem}
+.zeile.kopf{display:none}.zelle{font-variant-numeric:tabular-nums}.zelle.fest{font-weight:700;padding:4px 0}
+.zelle .ein input{min-height:48px;padding:6px 9px;font-size:1.15rem}.zelle .ein .u{padding-inline:4px 9px;font-size:.96rem}.zelle .ein .vz{padding-inline-start:9px}
+.zeile .rm{grid-column:1/-1;margin:0}
+/* Korrektur */
+.fertigz{display:grid;gap:10px;justify-items:start;background:var(--gutfl);padding:18px var(--rand);margin-inline:calc(-1*var(--rand))}
+.fertigz>p:first-child b{font-size:1.25rem;line-height:1.3;color:var(--gut)}
+.fertigz.halb{background:var(--falfl)}.fertigz.halb>p:first-child b{color:var(--fal)}
+.fertigz.muster{background:var(--zeigfl)}.fertigz.muster>p:first-child b{color:inherit;font-size:1.1rem}
+.chips button{font-weight:600}.chips button.nein{color:var(--fal)}.chips button.nein::before{content:"×";border-color:var(--fal);font-size:28px}
+.reihe{margin:0;padding:0;list-style:none;display:grid;counter-reset:r}
+.reihe li{counter-increment:r;display:flex;gap:14px;align-items:center;min-height:48px;padding:6px 4px;font-weight:700;color:var(--blau)}.reihe li::before{content:counter(r);flex:none;display:grid;place-items:center;width:26px;height:26px;background:var(--blau);color:var(--blauink);font-size:18px;line-height:1;font-weight:800}
+.haken{display:grid;gap:2px;width:100%}.haken label{display:flex;gap:14px;align-items:flex-start;min-height:44px;padding:9px 0;font-weight:400;margin:0;cursor:pointer}
+.haken input{appearance:none;flex:none;width:26px;height:26px;margin:0;border:1.5px solid var(--ink);background:var(--bg);display:grid;place-items:center}.haken input:checked::after{content:"✓";color:var(--blau);font-size:25px;font-weight:800;line-height:1}
+
+/* Bilder zu den Erklärungen */
+.bild{line-height:1.3}
+.tk{display:grid;grid-template-columns:1fr 1fr}.tk>b{text-align:center;padding-bottom:7px;border-bottom:2.5px solid var(--ink)}.tk>div{display:grid;align-content:start;padding-bottom:12px}.tk>div+div{border-left:2.5px solid var(--ink)}
+.tk span{overflow-wrap:anywhere;padding:10px;border-bottom:1px solid var(--karo)}.tk>div:first-of-type span{padding-inline-start:0}.tk span.an,.tk>div:first-of-type span.an{background:var(--gelb);color:var(--gelbink);font-weight:700;padding-inline:10px}
+/* 20 Pixel hoch ist ein Kästchen, also 2,50 € */
+.saeulen{display:grid;grid-template-columns:6rem 6rem;gap:0 40px;align-items:end;text-align:center}
+.saeulen div{display:grid;gap:6px;justify-items:center}.saeulen b{white-space:nowrap}.saeulen i{display:block;width:60px;border:1.5px solid var(--ink);background:linear-gradient(var(--ink) 1.5px,transparent 1.5px) 0 -1.5px/20px 20px,linear-gradient(90deg,var(--ink) 1.5px,transparent 1.5px) -1.5px 0/20px 20px,var(--bg)}.saeulen .an i{background:linear-gradient(var(--ink) 1.5px,transparent 1.5px) 0 -1.5px/20px 20px,linear-gradient(90deg,var(--ink) 1.5px,transparent 1.5px) -1.5px 0/20px 20px,repeating-linear-gradient(-58deg,var(--blau) 0 3.2px,transparent 3.2px 4.6px),var(--bg)}
+.leiste{display:flex;margin-block:8px 14px;border:1.5px solid var(--ink)}.leiste+.leiste{margin-top:-1px}.leiste span{display:grid;place-content:center;text-align:center;min-height:60px;padding:4px 6px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}.leiste span+span{border-inline-start:1.5px solid var(--ink)}.leiste .an{background:var(--gelb);color:var(--gelbink)}.leiste .bl{background:var(--blau);color:var(--blauink)}.leiste .lu{font-weight:400}
+.baum{display:grid;grid-template-columns:1fr 1fr;text-align:center}.baum .w{grid-column:1/-1;font-weight:800;padding-bottom:9px;border-bottom:2.5px solid var(--ink)}.baum .r{display:grid;align-content:start}.baum .r+.r{border-inline-start:2.5px solid var(--ink)}.baum .r>*{padding:11px 8px;border-bottom:1px solid var(--karo)}.baum .r>.an{background:var(--gelb);color:var(--gelbink);font-weight:700;border:0}
+
+/* Üben: die ganze Zeile ist zum Tippen da */
+.th{display:grid;margin-top:38px}.th h2{padding-bottom:9px;border-bottom:1.5px solid var(--ink)}
+.sk{position:relative;display:grid;grid-template-columns:1fr auto auto;gap:14px;align-items:center;min-height:62px;padding:8px 0;border-bottom:1px solid var(--karo)}
+.sk b{overflow-wrap:anywhere;line-height:1.35;display:block}.sk small{display:block;color:var(--mut);font-size:.96rem;line-height:1.4}
+.sk .kn{border:0;padding:0 2px;min-height:44px;color:var(--blau);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1.5px}.sk .kn::after{content:"";position:absolute;inset:0}.sk .kn:hover{background:none!important;color:var(--blau)!important}
+.pkte{display:flex}.pkte i{display:grid;place-items:center;width:20px;height:20px;border:1.5px solid var(--ink);background:var(--bg);font-style:normal;font-size:20px;font-weight:800;line-height:1}.pkte i+i{margin-inline-start:-1.5px}.pkte i.g{background:repeating-linear-gradient(-58deg,var(--blau) 0 3.2px,transparent 3.2px 4.6px),var(--bg)}.pkte i.f::before{content:"×";color:var(--fal)}
+.raster{display:grid;margin-top:20px}
+.kachel{display:grid;gap:2px;width:100%;border:1.5px solid var(--ink);padding:16px 18px}.kachel small{font-size:1rem;line-height:1.4}.kachel b{font-size:1.15rem}
+.kachel.stark{background:var(--gelb);border-color:var(--gelb);color:var(--gelbink);padding:20px 18px}.kachel.stark b{font:400 2rem/1.05 var(--titel)}
+
+/* Nachschlagen */
+.zettel{border-bottom:1.5px solid var(--ink)}.zettel summary{font:400 1.85rem/1.1 var(--titel);min-height:70px}.zettel summary::after{font-family:Trainer,sans-serif;font-size:2rem}.zettel .md{padding-bottom:28px}
+.zettel .merk{margin-inline:calc(-1*var(--rand));padding-inline:var(--rand)}
+.such{display:flex;margin-block:20px 14px}
+
+/* Probe */
+.uhr{font:400 1.9rem/1 var(--titel);padding-inline-end:10px;font-variant-numeric:tabular-nums}.uhr.rot{color:var(--fal)}
+.pteil{border-top:1.5px solid var(--ink);padding-top:18px;display:grid;gap:18px}
+.zahl{display:grid;gap:10px;background:var(--um);color:var(--umink);margin:-20px calc(-1*var(--rand)) 0;padding:22px var(--rand) 26px}.zahl .gross{font-size:clamp(4rem,2.4rem + 7vw,6rem);line-height:.9}
+.ziel{--k:calc((100cqw - 1.5px)/16);width:100%}.ziel .kaestchen{--n:16}.ziel .kaestchen+.kaestchen{margin-top:-1.5px}
+.ziel u{position:absolute;top:-1.5px;bottom:-7px;width:4px;margin-left:-2px;background:var(--fal)}
+.aw{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--karo);line-height:1.4}.aw small{grid-column:1/-1;color:var(--mut);font-size:.96rem}.aw .g{color:var(--gut);font-weight:700}.aw .f{color:var(--fal);font-weight:700}
+.stufe{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap}.stufe div{display:flex}.stufe .rund{border:1.5px solid var(--ink);font-weight:700;font-size:1.3rem}.stufe .rund+.rund{margin-inline-start:-1.5px}
+
+/* Claude: du schreibst auf Gelb, Claude antwortet als Text */
+#hilfe{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column}
+.chatseite{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;padding-top:26px}
+.chat{flex:1;min-height:0;display:flex;flex-direction:column;gap:18px;padding-block:20px;overflow-y:auto}
+#hilfe .chat{padding-inline:var(--rand);width:100%;max-width:716px;margin-inline:auto}
+.blase{flex:none}.blase.u{align-self:flex-end;max-width:86%;background:var(--gelb);color:var(--gelbink);padding:12px 16px;white-space:pre-wrap}.blase.a{align-self:stretch;padding-bottom:18px;border-bottom:1px solid var(--karo)}
+.chatseite>.kopfz{padding-bottom:14px;border-bottom:1.5px solid var(--ink)}
+.blase .md{gap:10px}
+.vor{display:flex;flex-wrap:wrap;gap:8px}
+.schr{flex:none;border-top:1.5px solid var(--ink);background:var(--bg);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.schr form{display:flex;align-items:stretch;max-width:680px;margin-inline:auto}.schr textarea{min-height:52px;max-height:150px;padding:10px 12px;line-height:1.6;background:var(--bg)}
+.schr .rund{width:52px;height:auto;min-height:52px;border:1.5px solid var(--ink);border-inline-end:0}.schr .rund.haupt{background:var(--tast);border-color:var(--tast);color:var(--tastink)}
+.anh{display:flex;gap:10px;align-items:center;max-width:680px;margin:0 auto 8px}.anh img{height:52px}.anh .rund{border:0}
+.seite.cl{height:100%;min-height:0}.seite.cl main{display:flex;flex-direction:column;min-height:0}.seite.cl .schr{padding-inline:0}
+
+@media(min-width:640px){.zeile{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.2fr)}.zeile .vg{grid-column:auto}.zeile.kopf{display:grid;font-weight:700;padding:8px 0}.raster{grid-template-columns:1.25fr 1fr}.opt.kurz{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}.opt.kurz{display:grid;column-gap:24px}.dran1 .kn{justify-self:start;min-width:280px;width:auto}}
+@media(min-width:760px){.blatt{--k:min(34px,calc((100cqw + var(--rand))/13))}
+/* Der rote Rand wie im Heft */
+.mitte.karte{max-width:760px;padding-inline:62px 18px;background:linear-gradient(var(--fal),var(--fal)) 38px 0/1.5px 100% no-repeat}.karte>.md>.merk,.fertigz,.hinw,.zahl,.zettel .merk{margin-inline:0;padding-inline:20px}.zahl{margin-top:0}.unten>div,.oben>div{max-width:760px}.plan{margin-inline:0}.plan button{padding-inline:14px}.schmal .zettel .merk{padding-inline:20px}}
+@media(min-width:860px){.held{grid-template-columns:1fr auto;gap:56px;align-items:end}.rahmen{width:442px}.dran1{align-self:center;padding-block:40px 56px}.blatt{--k:34px}.mitte.abschnitt>*{max-width:720px}.band{padding-top:22px}
+.nav{order:-1;top:0;bottom:auto;border-top:0;border-bottom:1.5px solid var(--ink)}.nav div{max-width:1080px;justify-content:start;gap:22px}.schmal{max-width:760px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

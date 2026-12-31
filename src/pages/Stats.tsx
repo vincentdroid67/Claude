@@ -4,7 +4,9 @@ import { db } from "../db";
 import { useSettings } from "../hooks";
 import { formatDate, learningDayStart } from "../lib/dates";
 import { accuracy, boxCounts, dueDates, estimatedRecall, forecast, hardestWords, planDay, streak } from "../lib/stats";
+import type { ConjCard, VerbForm, Word } from "../lib/types";
 import { PageHeader, ProgressBar, Section, SpanishWord } from "../components/ui";
+import { FormRows } from "./Conjugate";
 
 function Bars({ items }: { items: { label: string; value: number }[] }) {
   const max = Math.max(1, ...items.map((i) => i.value));
@@ -34,14 +36,45 @@ function Figure({ value, label }: { value: ReactNode; label: string }) {
 
 const pct = (v: number | null) => (v === null ? "–" : `${Math.round(v * 100)} %`);
 
+/** Verb forms: how many are learned, how well you know them, which are the hardest. */
+function VerbStats({ forms, conjCards, words, now, dayStartsAtHour }: { forms: VerbForm[]; conjCards: ConjCard[]; words: Word[]; now: number; dayStartsAtHour: number }) {
+  const active = conjCards.filter((c) => c.state !== "suspended");
+  const learned = active.filter((c) => c.state === "review").length;
+  const formById = new Map(forms.map((f) => [f.id, f]));
+  const hardest = active
+    .filter((c) => c.lapses > 0 && formById.has(c.id))
+    .sort((a, b) => b.lapses - a.lapses)
+    .slice(0, 5)
+    .map((c) => formById.get(c.id)!);
+  return (
+    <Section title="Verbformen">
+      <ProgressBar label="Gelernt" value={learned} max={active.length} />
+      <p className="text-mute">Weißt du jetzt (geschätzt): {pct(estimatedRecall(active, now, dayStartsAtHour))}</p>
+      {hardest.length > 0 && (
+        <>
+          <h3 className="font-semibold">Schwerste Formen</h3>
+          <FormRows forms={hardest} words={new Map(words.map((w) => [w.id, w]))} />
+        </>
+      )}
+    </Section>
+  );
+}
+
 export default function Stats() {
   const settings = useSettings();
   const data = useLiveQuery(async () => {
-    const [cards, words, logs, exams] = await Promise.all([db.cards.toArray(), db.words.toArray(), db.logs.toArray(), db.exams.toArray()]);
-    return { cards, words, logs, exams, now: Date.now() };
+    const [cards, words, logs, exams, forms, conjCards] = await Promise.all([
+      db.cards.toArray(),
+      db.words.toArray(),
+      db.logs.toArray(),
+      db.exams.toArray(),
+      db.verbForms.toArray(),
+      db.conjCards.toArray(),
+    ]);
+    return { cards, words, logs, exams, forms, conjCards, now: Date.now() };
   }, []);
   if (!data) return null;
-  const { cards, words, logs, exams, now } = data;
+  const { cards, words, logs, exams, forms, conjCards, now } = data;
   const h = settings.dayStartsAtHour;
   const todayLogs = logs.filter((l) => l.timestamp >= learningDayStart(now, h));
   const plan = planDay(cards, todayLogs, words, settings, now, exams);
@@ -75,6 +108,8 @@ export default function Stats() {
       <Section title="Fällig in den nächsten 7 Tagen">
         <Bars items={days.map((d, i) => ({ label: i === 0 ? "Heute" : formatDate(d.day).split(",")[0], value: d.count }))} />
       </Section>
+
+      {forms.length > 0 && <VerbStats forms={forms} conjCards={conjCards} words={words} now={now} dayStartsAtHour={h} />}
 
       <Section title="Schwerste Wörter">
         {hard.length === 0 ? (

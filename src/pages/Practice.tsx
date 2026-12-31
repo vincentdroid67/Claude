@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db";
 import { navigate, useSettings, useWakeTick } from "../hooks";
-import { mistakeList } from "../lib/practice";
+import { mistakeForms, mistakeList } from "../lib/practice";
 import { planConj } from "../lib/conjugation";
 import { upcomingExams } from "../lib/examPlan";
 import { LinkRow, PageHeader } from "../components/ui";
@@ -21,7 +21,7 @@ export default function Practice() {
       db.exams.toArray(),
     ]);
     const conj = planConj(conjCards, forms, Date.now());
-    return { mistakes: mistakeList(words, cards, logs).length, conj: conj.reviews.length + conj.fresh.length, exams: upcomingExams(exams, Date.now(), settings.dayStartsAtHour).length };
+    return { mistakes: mistakeList(words, cards, logs).length + mistakeForms(forms, conjCards, logs).length, conj: conj.reviews.length + conj.fresh.length, exams: upcomingExams(exams, Date.now(), settings.dayStartsAtHour).length };
   }, [settings.dayStartsAtHour, wake]);
 
   return (
@@ -42,7 +42,7 @@ export default function Practice() {
         <LinkRow
           icon="mistake"
           title="Fehler-Liste"
-          text="Wörter, die du oft falsch hast."
+          text="Wörter und Verbformen, die du oft falsch hast."
           onClick={() => navigate("/mistakes")}
           badge={counts && counts.mistakes > 0 ? <Badge className="bg-bad/15 text-bad">{counts.mistakes}</Badge> : undefined}
         />

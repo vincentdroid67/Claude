@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>IBV Trainer</title>
+<meta name="description" content="Lernen für die IBV-Schulaufgabe, auch ohne Internet">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffd91a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f2621" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="IBV">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="schrift-text.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="schrift-titel.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<div id="app">
+  <section class="band" style="padding-bottom:40px"><div class="mitte"><p class="gross">IBV Trainer</p><p>Die Aufgaben werden geladen.</p></div></section>
+</div>
+<div id="hilfe" hidden></div>
+<div id="ansage" class="unsicht" role="status" aria-live="polite"></div>
+<script src="engine.js"></script>
+<script src="inhalt.js"></script>
+<script src="mitnehmen.js"></script>
+<script src="web.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

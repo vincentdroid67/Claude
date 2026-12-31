@@ -15,6 +15,7 @@ import {
   setLastBackupAt,
   requestPersistentStorage,
   persistRequestDone,
+  importCsv,
   autoFillVerbForms,
   fillVerbForms,
   saveVerbForms,
@@ -277,5 +278,28 @@ describe("persist request at the start", () => {
     expect(await request).toBe(true);
     await new Promise((r) => setTimeout(r, 0));
     expect(done).toBe(true);
+  });
+});
+
+describe("CSV import with example sentences", () => {
+  it("adds new words and fills only fields that are still empty; the edit time stays", async () => {
+    useDatabase(new VocabDB("t-import-fill"));
+    const a = await addWord(mesa);
+    const b = await addWord({ ...mesa, spanish: "silla", german: "Stuhl", exampleEs: "Ya tengo una frase." });
+    const r = await importCsv(
+      [{ ...mesa, spanish: "perro", german: "Hund" }],
+      [
+        { id: a.id, pair: { exampleEs: "La mesa es grande.", exampleDe: "Der Tisch ist groß." } },
+        { id: b.id, pair: { exampleEs: "Otra frase.", exampleDe: "Ein anderer Satz." } }, // has a sentence: only the same one gets a translation
+        { id: "gone", pair: { exampleEs: "x" } }, // deleted meanwhile
+      ],
+      777,
+    );
+    expect(r).toEqual({ added: 1, filled: 1 });
+    const after = await db.words.get(a.id);
+    expect(after).toMatchObject({ exampleEs: "La mesa es grande.", exampleDe: "Der Tisch ist groß." });
+    expect(after?.updatedAt).toBeUndefined(); // a merge must not prefer this version because of the sentence
+    expect((await db.words.get(b.id))?.exampleEs).toBe("Ya tengo una frase."); // never overwritten
+    expect(await db.words.count()).toBe(3);
   });
 });

@@ -16,6 +16,9 @@ import { NIGHT } from '../data/monsters';
 import { PETRA_PAGES, PETRA_POINTS } from '../data/petra';
 import { MOTIFS, type Motif } from '../data/motifs';
 import { phoneLanguage, type Lang } from '../i18n';
+import { SAVE_KEY, flag, num, obj, savedText, strings, type KeyValueStore } from './store';
+
+export { OLD_SAVE_KEY, SAVE_KEY, getStore, type KeyValueStore } from './store';
 
 export interface Photo {
   id: string;
@@ -158,7 +161,7 @@ export interface SaveData {
   photos: Photo[];
   totals: Totals;
   dayStats: Counters;
-  settings: { sound: boolean; vibration: boolean; lang: Lang };
+  settings: { music: boolean; sound: boolean; vibration: boolean; lang: Lang };
   decor: { owned: string[]; wall: string; table: string; bulbs: string; items: string[] };
   regulars: Record<string, RegularState>;
   /** Which regulars come today, which feast it is, who botched a face, whether somebody has a bad back, and what covers the faces at another place, fixed when the day begins. */
@@ -176,16 +179,7 @@ export interface SaveData {
   trips: Record<AwayId, Trip>;
 }
 
-export const SAVE_KEY = 'puder-und-pickel:v2';
-/** Version 1 of the game: read once to carry its progress over, never written. */
-export const OLD_SAVE_KEY = 'puder-und-pickel:v1';
 export const MAX_PHOTOS = 24;
-
-export interface KeyValueStore {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
-}
 
 export function newCounters(): Counters {
   return Object.fromEntries(COUNTER_KEYS.map((k) => [k, 0])) as Counters;
@@ -206,7 +200,7 @@ export function defaultSave(seedBase = Math.floor(Math.random() * 1e9), lang: La
     photos: [],
     totals: { ...newCounters(), cleanStreak: 0, bestCleanStreak: 0, bestSqueeze: 0 },
     dayStats: newCounters(),
-    settings: { sound: true, vibration: true, lang },
+    settings: { music: true, sound: true, vibration: true, lang },
     decor: { owned: [DEFAULT_DECOR.wall, DEFAULT_DECOR.table, DEFAULT_DECOR.bulbs], ...DEFAULT_DECOR, items: [] },
     regulars: {},
     plan: null,
@@ -219,10 +213,6 @@ export function defaultSave(seedBase = Math.floor(Math.random() * 1e9), lang: La
     trips: tripList({}, 0),
   };
 }
-
-const num = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
-const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
-const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
 const upTo = (v: unknown, max: number) => Math.min(max, Math.max(0, Math.floor(num(v, 0))));
 const text = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -364,8 +354,10 @@ export function normalize(raw: unknown): SaveData {
     },
     dayStats: counters(r.dayStats),
     settings: {
-      sound: typeof settings.sound === 'boolean' ? settings.sound : true,
-      vibration: typeof settings.vibration === 'boolean' ? settings.vibration : true,
+      // a save from before there was music: whoever wanted silence keeps it
+      music: flag(settings.music, flag(settings.sound, true)),
+      sound: flag(settings.sound, true),
+      vibration: flag(settings.vibration, true),
       // a save from before there was a choice stays German
       lang: settings.lang === 'en' ? 'en' : 'de',
     },
@@ -410,7 +402,7 @@ export function loadSave(store: KeyValueStore | null): SaveData {
   const fresh = () => defaultSave(undefined, phoneLanguage());
   if (!store) return fresh();
   try {
-    const text = store.getItem(SAVE_KEY) ?? store.getItem(OLD_SAVE_KEY);
+    const text = savedText(store);
     return text ? normalize(JSON.parse(text)) : fresh();
   } catch {
     return fresh();
@@ -467,18 +459,4 @@ export function buy(save: SaveData, id: string): BuyResult {
 
 export function addPhoto(save: SaveData, photo: Photo): SaveData {
   return { ...save, photos: [photo, ...save.photos.filter((p) => p.id !== photo.id)].slice(0, MAX_PHOTOS) };
-}
-
-export function getStore(): KeyValueStore | null {
-  try {
-    const s = window.localStorage;
-    // a save that is there counts, even if there is no room for anything new right now
-    if (s.getItem(SAVE_KEY) ?? s.getItem(OLD_SAVE_KEY)) return s;
-    const probe = '__pp_probe__';
-    s.setItem(probe, '1');
-    s.removeItem(probe);
-    return s;
-  } catch {
-    return null;
-  }
 }

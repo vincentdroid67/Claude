@@ -61,7 +61,7 @@ export function intervalFor(stability: number): number {
 }
 
 /** Chance (0–1) to remember the card now. null for cards without memory data. */
-export function retrievability(card: Card, now: number, dayStartsAtHour: number): number | null {
+export function retrievability(card: Pick<Card, "stability" | "lastReviewed">, now: number, dayStartsAtHour: number): number | null {
   if (!card.stability || card.lastReviewed === undefined) return null;
   const elapsed = Math.max(0, daysBetween(card.lastReviewed, now, dayStartsAtHour));
   return fsrs.forgetting_curve(elapsed, card.stability);

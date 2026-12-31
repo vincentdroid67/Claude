@@ -1,6 +1,7 @@
 import { saveSettings } from "../db";
 import { navigate, usePersisted, useSettings } from "../hooks";
-import { speak, useSpanishVoice } from "../speech";
+import { speak, useSpanishVoices } from "../speech";
+import { couldSoundBetter, pickVoice, voiceLabel } from "../lib/voices";
 import type { Settings, StudyMode, Tense } from "../lib/types";
 import { TENSE_LABELS, TENSES } from "../lib/conjugation";
 import { Choice, Icon, PageHeader, Section, Toggle } from "../components/ui";
@@ -20,7 +21,8 @@ function NumberField({ label, value, min, max, onChange }: { label: string; valu
 
 export default function SettingsPage() {
   const s = useSettings();
-  const voice = useSpanishVoice();
+  const voices = useSpanishVoices();
+  const inUse = voices ? pickVoice(voices, s.voiceURI) : null;
   const persisted = usePersisted();
   const save = (patch: Partial<Settings>) => void saveSettings(patch);
   const setMode = (studyMode: StudyMode) => save({ studyMode });
@@ -64,12 +66,39 @@ export default function SettingsPage() {
       </Section>
 
       <Section title="Audio">
-        <p>
-          Spanische Stimme:{" "}
-          {voice === null ? "wird gesucht" : voice ? <b className="text-good">✓ gefunden</b> : <b className="text-bad">✗ nicht gefunden</b>}
-        </p>
-        {voice === false && (
-          <p className="text-mute">iPhone/iPad: Einstellungen, Bedienungshilfen, Gesprochene Inhalte, Stimmen, Spanisch laden.</p>
+        {voices === null && <p>Spanische Stimme: wird gesucht</p>}
+        {voices?.length === 0 && (
+          <p>
+            Spanische Stimme: <b className="text-bad">✗ nicht gefunden</b>
+          </p>
+        )}
+        {voices && voices.length > 0 && (
+          <div>
+            <label className="label" htmlFor="voice">
+              Stimme
+            </label>
+            <select id="voice" className="field" value={inUse && s.voiceURI === inUse.voiceURI ? s.voiceURI : ""} onChange={(e) => save({ voiceURI: e.target.value })}>
+              <option value="">Automatisch: {voiceLabel(voices[0])}</option>
+              {voices.map((v) => (
+                <option key={v.voiceURI} value={v.voiceURI}>
+                  {voiceLabel(v)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {voices !== null && couldSoundBetter(inUse) && (
+          <div className="rounded-[1rem] bg-almost/10 px-4 py-3">
+            <p className="font-semibold text-almost">Klingt die Stimme wie ein Roboter?</p>
+            <p>Lade eine bessere. Sie ist kostenlos.</p>
+            <ol className="mt-1 list-decimal pl-6">
+              <li>iPhone-Einstellungen öffnen</li>
+              <li>Bedienungshilfen, Gesprochene Inhalte, Stimmen</li>
+              <li>Spanisch, Spanien</li>
+              <li>Eine Stimme mit „Premium“ laden, sonst „Verbessert“</li>
+              <li>Diese App ganz schließen und neu öffnen</li>
+            </ol>
+          </div>
         )}
         <Toggle label="Automatisch vorlesen" checked={s.autoPlayAudio} onChange={(v) => save({ autoPlayAudio: v })} />
         <div>
