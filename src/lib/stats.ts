@@ -141,7 +141,8 @@ export function forecast(
 }
 
 /** Average chance (0–1) to remember the learned cards right now. null = nothing learned yet. */
-export function estimatedRecall(cards: Card[], now: number, dayStartsAtHour: number): number | null {
+/** Works for word cards and verb-form cards alike. */
+export function estimatedRecall(cards: Omit<Card, "direction">[], now: number, dayStartsAtHour: number): number | null {
   const values = cards
     .filter((c) => c.state === "review")
     .map((c) => retrievability(c, now, dayStartsAtHour))

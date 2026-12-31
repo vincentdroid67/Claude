@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS, newId } from "./lib/types";
 import type { Scheduler } from "./lib/scheduler";
 import { fsrsScheduler, migrateCards } from "./lib/scheduler";
 import type { Result } from "./lib/types";
-import { duplicateKey } from "./lib/csv";
+import { duplicateKey, fillableFields, type ExampleFields } from "./lib/csv";
 import { PERSONS, regularPresente } from "./lib/conjugation";
 import { conjugate } from "./lib/conjugator";
 
@@ -134,6 +134,27 @@ export async function updateWord(id: string, input: WordInput, now = Date.now())
       const form = conjugate(input.spanish, f.tense)?.[f.person];
       if (form) await db.verbForms.update(f.id, { form, irregular: isIrregular(input.spanish, f.tense, f.person, form) });
     }
+  });
+}
+
+/**
+ * A word list (CSV): add the new words and fill empty example sentences of words you already have.
+ * One transaction: on an error nothing changes. The rule is checked again on the word as it is now.
+ * updatedAt stays: a filled sentence must not make this version beat an edit made on the other device
+ * (the merge fills empty sentences from both devices instead).
+ */
+export async function importCsv(fresh: WordInput[], fills: { id: string; pair: ExampleFields }[], now = Date.now()): Promise<{ added: number; filled: number }> {
+  return db.transaction("rw", db.words, db.cards, async () => {
+    const added = await addWords(fresh, now);
+    let filled = 0;
+    for (const { id, pair } of fills) {
+      const w = await db.words.get(id);
+      const patch = w ? fillableFields(w, pair) : null;
+      if (!patch) continue;
+      await db.words.update(id, patch);
+      filled++;
+    }
+    return { added, filled };
   });
 }
 

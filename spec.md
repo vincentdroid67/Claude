@@ -414,7 +414,8 @@ tener;haben;;verb;Tengo un perro.;Ich habe einen Hund.;Unidad 3
 - Kopfzeile steht einmal im Code (`CSV_HEADER` in `src/lib/csv.ts`).
 - Datei wählen oder Text einfügen, dann „Vorschau“.
 - Man darf die ganze Chatbot-Antwort einfügen: Zeilen ohne `;` (Text, ```-Zeilen, die Liste „Unsicher“) und die Kopfzeile überspringt die App, egal wo sie stehen.
-- Vorschau vor dem Import mit Anzahl neu / Duplikat / fehlerhaft.
+- Vorschau vor dem Import mit Anzahl neu / ergänzt / doppelt / fehlerhaft.
+- **Ergänzen** (seit 31.12.2026): Ein Wort, das es schon gibt, bekommt aus der Liste seinen fehlenden Beispielsatz („+ ergänzt“). Nur leere Felder, nie überschreiben. Die deutsche Hälfte kommt nur zum selben spanischen Satz (und umgekehrt), damit das Paar zusammenpasst. Nur dasselbe Wort: gleicher Artikel und mindestens eine gemeinsame deutsche Bedeutung („el capital“ = Kapital bekommt nicht den Satz von „la capital“ = Hauptstadt). Passt es zu mehreren Wörtern: nichts. Alles in einer Transaktion (`importCsv`), die Regel wird beim Speichern noch einmal geprüft. Der Zeitstempel „bearbeitet“ bleibt, damit ein ergänzter Satz beim Abgleich keine Änderung vom anderen Gerät verdrängt. Grund: Lückensätze brauchen Beispielsätze.
 - Fehlerhafte Zeilen rot markieren und überspringen, nicht alles abbrechen.
 
 ### Vokabeln vom Foto (über einen Chatbot)
@@ -461,6 +462,7 @@ Darum (bis ich etwas anderes entscheide): Backup-Datei per AirDrop und **Zusamme
 
 Regeln beim Zusammenführen (`mergeBackups` in `src/lib/merge.ts`):
 
+- Beispielsätze: Ein leerer Beispielsatz wird beim Zusammenführen vom anderen Gerät gefüllt (nie überschrieben).
 - Wörter von beiden Geräten. Gleiche id → die neuere Änderung (`updatedAt`) gewinnt.
 - Gleiches Wort auf beiden Geräten neu angelegt (gleiches Spanisch, andere id), z. B. dieselbe Liste auf iPhone und iPad importiert → nur einmal, unter der lokalen id. Karten, Verbformen und Logs vom anderen Gerät ziehen zum lokalen Wort um. So geht kein Lernstand verloren.
 - Karten: die zuletzt abgefragte gewinnt (`lastReviewed`). Logs: alle.
@@ -489,6 +491,7 @@ Die Startseite beantwortet nur eine Frage: Was lerne ich heute?
 - Trefferquote der letzten 7 und 30 Tage.
 - Karten pro Fach (Fach 1–6).
 - Top 10 der schwersten Wörter (meiste `lapses`).
+- **Verbformen** (wenn es welche gibt): gelernt von allen, „weißt du jetzt (geschätzt)“, die 5 schwersten Formen.
 - Vorschau: wie viele Karten in den nächsten 7 Tagen fällig werden.
 
 ## Üben
@@ -502,7 +505,7 @@ Eigener Tab neben dem normalen Lernplan. Vier Modi:
 | **Lückensätze** | Der eigene Beispielsatz mit Lücke: „La ___ es grande.“ → „mesa“. Das Wort wird auch als Mehrzahl, anderes Geschlecht oder Verbform gefunden („Tengo“, „he hablado“). Unidad wählen oder alle, 20 pro Runde. Fehlender Akzent oder kleiner Tippfehler = fast richtig. Danach ganzer Satz + Übersetzung. | **Nein**, wie „Prüfung üben“. |
 | **Frei üben** | Zufällige Fragen aus allem, was gespeichert ist, auch Gelerntes: Wörter, Verbformen oder beides (dann etwa halb und halb). Unidad wählen oder alle. 20 pro Runde, „Noch eine Runde“. Nie dasselbe Wort zweimal hintereinander. Wunsch des Nutzers (25.12.2026): nach den Tageswörtern weiterlernen. | **Nein.** Nichts wird gespeichert, auch nicht die Statistik. |
 | **Hören** | Die App spricht das spanische Wort (es-ES). Bedeutung aus 4 antippen. Kein Lesen, kein Schreiben. Höchstens 20 pro Runde. Ohne spanische Stimme steht das Wort zusätzlich da. | **Nein.** Wiedererkennen ist leichter als Abrufen, der Plan würde zu optimistisch. |
-| **Fehler-Liste** | Wörter mit mindestens 2 falschen Antworten (beide Richtungen zusammen). Nach 3× richtig hintereinander fliegen sie raus. „Alle üben“. | **Ja.** Wie normales Lernen. |
+| **Fehler-Liste** | Wörter mit mindestens 2 falschen Antworten (beide Richtungen zusammen). Nach 3× richtig hintereinander fliegen sie raus. „Alle üben“. Seit 31.12.2026 auch **Verbformen** nach derselben Regel, mit eigenem Knopf (Runde nur mit diesen Formen). | **Ja.** Wie normales Lernen. |
 | **Konjugieren** | Siehe „Konjugationsmodus“. | **Ja**, mit eigenen Karten. |
 
 ## Bewusst nicht bauen
@@ -582,6 +585,8 @@ Diese Fälle müssen als automatische Tests laufen. Ein Meilenstein ist erst fer
 | Lückensatz „Tengo dos hermanos.“ (tener) | „___ dos hermanos.“, Lösung „Tengo“; „estar“ trifft nicht „Esta“ |
 | `syllables("ventana")` | ven · ta · na (36 Wörter: `tests/syllables.test.ts`) |
 | Doppeltipp auf „Umdrehen“ | nur umgedreht, keine Antwort gespeichert (`tests/ui/quiz.test.tsx`, `npm run e2e`) |
+| Verbform 2× falsch | steht in der Fehler-Liste; nach 3× richtig hintereinander weg; pausierte nicht |
+| Liste mit Beispielsatz für ein vorhandenes Wort ohne Satz | „+ ergänzt“, Satz wird gespeichert; vorhandener Satz bleibt unverändert |
 | Frei üben, eine Runde | gelernte und neue Wörter, Verbformen; pausierte nicht; nie zweimal dasselbe Wort hintereinander; Karten, Logs und Statistik unverändert |
 | Wort löschen | auch seine Verbformen, Konjugations-Karten und Logs weg |
 | Zusammenführen | neuere Änderung gewinnt; zuletzt abgefragte Karte gewinnt; gleiches Wort nur einmal; Einstellungen lokal; mit sich selbst = unverändert |

@@ -3,7 +3,7 @@
 
 import type { Backup } from "../db";
 import type { Tense } from "./types";
-import { duplicateKey } from "./csv";
+import { duplicateKey, fillableFields } from "./csv";
 
 const edited = (w: { createdAt: number; updatedAt?: number }) => w.updatedAt ?? w.createdAt;
 const reviewed = (c: { lastReviewed?: number }) => c.lastReviewed ?? -1;
@@ -20,7 +20,7 @@ function unite<T extends { id: string }>(local: T[], incoming: T[], pick: (a: T,
 
 /**
  * Everything from both devices, nothing lost:
- * - words: the newer edit wins.
+ * - words: the newer edit wins; an empty example sentence is filled from the other version.
  * - a word added on both devices (same Spanish, other id) is kept once, under the local id.
  *   Its cards, verb forms and logs from the other device move over to the local word.
  * - cards and verb-form cards: the one answered last wins (it has the newest learning state).
@@ -92,11 +92,24 @@ export function mergeBackups(local: Backup, incoming: Backup): Backup {
     const id = wordId(w.id);
     filledTenses.set(id, [...new Set([...(filledTenses.get(id) ?? []), ...(w.autoTenses ?? [])])]);
   }
+  // All versions of a word (also the one moved over from the other device), for empty example sentences.
+  const versions = new Map<string, Backup["words"]>();
+  for (const w of [...local.words, ...incoming.words]) versions.set(wordId(w.id), [...(versions.get(wordId(w.id)) ?? []), w]);
+  const withSentences = (w: Backup["words"][number]) => {
+    let out = w;
+    for (const v of versions.get(w.id) ?? []) {
+      const fill = fillableFields(out, v); // only empty fields, the pair stays a pair
+      if (fill) out = { ...out, ...fill };
+    }
+    return out;
+  };
   const words = unite(
     local.words,
     incoming.words.filter((w) => !wordMap.has(w.id)),
     (a, b) => (edited(b) > edited(a) ? b : a),
-  ).map((w) => (filledTenses.get(w.id)?.length ? { ...w, autoTenses: filledTenses.get(w.id) } : w));
+  )
+    .map(withSentences)
+    .map((w) => (filledTenses.get(w.id)?.length ? { ...w, autoTenses: filledTenses.get(w.id) } : w));
   return {
     ...local,
     words,

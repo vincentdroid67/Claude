@@ -15,7 +15,7 @@ import Exam from "./pages/Exam";
 import Cloze from "./pages/Cloze";
 import Free from "./pages/Free";
 import Listen from "./pages/Listen";
-import Mistakes, { MistakesLearn } from "./pages/Mistakes";
+import Mistakes, { MistakesFormsLearn, MistakesLearn } from "./pages/Mistakes";
 import Conjugate, { ConjLearn, VerbFormsEditor } from "./pages/Conjugate";
 import ExamDates from "./pages/ExamDates";
 import { TabBar } from "./components/ui";
@@ -55,6 +55,7 @@ export default function App() {
   else if (route === "/listen") page = <Listen />;
   else if (route === "/mistakes") page = <Mistakes />;
   else if (route === "/mistakes/learn") page = <MistakesLearn />;
+  else if (route === "/mistakes/forms") page = <MistakesFormsLearn />;
   else if (route === "/exam-date") page = <ExamDates />;
   else if (route === "/conj") page = <Conjugate />;
   else if (route === "/conj/learn") page = <ConjLearn />;

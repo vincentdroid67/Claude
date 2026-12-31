@@ -150,23 +150,58 @@ export interface Mistake {
   lastWrong: number; // timestamp
 }
 
+/** Wrong answers of one word or verb form, or null when it is not (or no longer) on the list. */
+function mistakeOf(logs: ReviewLog[]): { wrong: number; lastWrong: number } | null {
+  const ls = [...logs].sort((a, b) => a.timestamp - b.timestamp);
+  const wrong = ls.filter((l) => l.result === "wrong");
+  if (wrong.length < MISTAKE_MIN_WRONG) return null;
+  let rightInARow = 0;
+  for (let i = ls.length - 1; i >= 0 && ls[i].result !== "wrong"; i--) rightInARow++;
+  if (rightInARow >= MISTAKE_CLEARED_AFTER) return null;
+  return { wrong: wrong.length, lastWrong: wrong[wrong.length - 1].timestamp };
+}
+
+/** Logs grouped by a key (word id, verb form id); logs without a key are left out. */
+function groupLogs(logs: ReviewLog[], keyOf: (l: ReviewLog) => string | undefined): Map<string, ReviewLog[]> {
+  const out = new Map<string, ReviewLog[]>();
+  for (const l of logs) {
+    const key = keyOf(l);
+    if (!key) continue;
+    const list = out.get(key);
+    if (list) list.push(l);
+    else out.set(key, [l]);
+  }
+  return out;
+}
+
+const byMostWrong = (a: { wrong: number; lastWrong: number }, b: { wrong: number; lastWrong: number }) => b.wrong - a.wrong || b.lastWrong - a.lastWrong;
+
 /** Words you often get wrong (both directions together), most wrong answers first. Paused words are left out. */
 export function mistakeList(words: Word[], cards: Card[], logs: ReviewLog[]): Mistake[] {
   const wordOfCard = new Map(cards.map((c) => [c.id, c.wordId]));
-  const byWord = new Map<string, ReviewLog[]>();
-  for (const l of logs) {
-    const wordId = wordOfCard.get(l.cardId);
-    if (wordId) byWord.set(wordId, [...(byWord.get(wordId) ?? []), l]);
-  }
+  const byWord = groupLogs(logs, (l) => wordOfCard.get(l.cardId));
   const result: Mistake[] = [];
   for (const w of activeWords(words, cards)) {
-    const ls = (byWord.get(w.id) ?? []).sort((a, b) => a.timestamp - b.timestamp);
-    const wrong = ls.filter((l) => l.result === "wrong");
-    if (wrong.length < MISTAKE_MIN_WRONG) continue;
-    let rightInARow = 0;
-    for (let i = ls.length - 1; i >= 0 && ls[i].result !== "wrong"; i--) rightInARow++;
-    if (rightInARow >= MISTAKE_CLEARED_AFTER) continue;
-    result.push({ word: w, wrong: wrong.length, lastWrong: wrong[wrong.length - 1].timestamp });
+    const m = mistakeOf(byWord.get(w.id) ?? []);
+    if (m) result.push({ word: w, ...m });
   }
-  return result.sort((a, b) => b.wrong - a.wrong || b.lastWrong - a.lastWrong);
+  return result.sort(byMostWrong);
+}
+
+export interface FormMistake {
+  form: VerbForm;
+  wrong: number;
+  lastWrong: number;
+}
+
+/** Verb forms you often get wrong, same rule as words. Paused forms are left out. */
+export function mistakeForms(forms: VerbForm[], conjCards: ConjCard[], logs: ReviewLog[]): FormMistake[] {
+  const active = new Set(conjCards.filter((c) => c.state !== "suspended").map((c) => c.id));
+  const byForm = groupLogs(logs, (l) => (active.has(l.cardId) ? l.cardId : undefined));
+  const result: FormMistake[] = [];
+  for (const form of forms) {
+    const m = active.has(form.id) ? mistakeOf(byForm.get(form.id) ?? []) : null;
+    if (m) result.push({ form, ...m });
+  }
+  return result.sort(byMostWrong);
 }

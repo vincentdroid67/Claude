@@ -114,7 +114,7 @@ export function FormRows({ forms, words }: { forms: VerbForm[]; words: Map<strin
               {f.form}
             </div>
             <div className="text-mute">
-              {words.get(f.wordId)?.spanish}, {PERSON_LABELS[f.person]}, {TENSE_LABELS[f.tense]}
+              <span lang="es">{words.get(f.wordId)?.spanish}</span>, <span lang="es">{PERSON_LABELS[f.person]}</span>, {TENSE_LABELS[f.tense]}
             </div>
           </div>
         </li>
@@ -271,8 +271,11 @@ export function VerbFormsEditor({ wordId }: { wordId: string }) {
 
 // ---------- practice: /conj/learn ----------
 
-/** Practise verb forms with the same session rules and scheduler as words. */
-export function ConjLearn() {
+/**
+ * Practise verb forms with the same session rules and scheduler as words: due forms and a few new ones.
+ * `onlyFormIds`: these forms only (the mistakes list), due or not; answers count normally. `back`: where "Fertig" leads.
+ */
+export function ConjLearn({ onlyFormIds, back = "/conj" }: { onlyFormIds?: string[]; back?: string }) {
   const settings = useSettings();
   const [cards, setCards] = useState<Map<string, ConjCard> | null>(null);
   const [forms, setForms] = useState<Map<string, VerbForm>>(new Map());
@@ -297,9 +300,14 @@ export function ConjLearn() {
       setForms(new Map(f.map((x) => [x.id, x])));
       setWords(new Map(w.map((x) => [x.id, x])));
       setCards(new Map(c.map((x) => [x.id, x])));
-      const plan = planConj(c, f, Date.now());
       // Each form is its own item, so the gap rule between a word's two directions does not apply.
       const toSession = (x: ConjCard): SessionCard => ({ id: x.id, wordId: x.id, state: x.state });
+      if (onlyFormIds) {
+        const chosen = c.filter((x) => onlyFormIds.includes(x.id) && x.state !== "suspended");
+        show(createSession(chosen.map((x) => ({ ...toSession(x), state: "review" })), []));
+        return;
+      }
+      const plan = planConj(c, f, Date.now());
       show(createSession(plan.reviews.map(toSession), plan.fresh.map(toSession)));
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -320,7 +328,7 @@ export function ConjLearn() {
       .catch(() => alert("Speichern hat nicht geklappt. Bitte App neu laden."));
   }
 
-  if (!cards) return <Screen top={<TopBar closeTo="/conj" />} />;
+  if (!cards) return <Screen top={<TopBar closeTo={back} />} />;
 
   if (!item || !session) {
     const wrong = tally.wrong.map((id) => forms.get(id)).filter((f): f is VerbForm => !!f);
@@ -333,7 +341,7 @@ export function ConjLearn() {
           wrong.length > 0 && <FormRows forms={wrong} words={words} />
         }
       >
-        <button className="btn-primary w-full" autoFocus onClick={() => navigate("/conj")}>
+        <button className="btn-primary w-full" autoFocus onClick={() => navigate(back)}>
           Fertig
         </button>
       </Summary>
@@ -342,10 +350,10 @@ export function ConjLearn() {
 
   const form = forms.get(item.cardId);
   const verb = form && words.get(form.wordId);
-  if (!form || !verb) return <Screen top={<TopBar closeTo="/conj" />} />;
+  if (!form || !verb) return <Screen top={<TopBar closeTo={back} />} />;
 
   const done = session.step - 1;
-  const top = <TopBar done={done} total={done + session.queue.length + 1} closeTo="/conj" />;
+  const top = <TopBar done={done} total={done + session.queue.length + 1} closeTo={back} />;
   if (item.kind === "preview") {
     return <ConjPreview key={session.step} form={form} verb={verb} top={top} onNext={() => show(afterPreview(session, item))} />;
   }

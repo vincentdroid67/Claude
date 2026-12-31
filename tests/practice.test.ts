@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeWords, buildExam, buildFreeRound, FREE_ROUND_SIZE, listenChoices, mistakeList, score, sortTags, wordsWithTags, type FreeItem } from "../src/lib/practice";
+import { activeWords, buildExam, buildFreeRound, FREE_ROUND_SIZE, listenChoices, mistakeForms, mistakeList, score, sortTags, wordsWithTags, type FreeItem } from "../src/lib/practice";
 import type { Card, ConjCard, ReviewLog, Result, VerbForm, Word } from "../src/lib/types";
 
 const word = (id: string, p: Partial<Word> = {}): Word => ({ id, spanish: id, german: `de-${id}`, article: null, wordType: "noun", tags: [], createdAt: 0, ...p });
@@ -161,5 +161,30 @@ describe("free practice (Frei üben)", () => {
       const round = buildFreeRound(many.slice(0, 6), manyCards.slice(0, 12), [], [], [], "words", rnd);
       for (let i = 1; i < round.length; i++) expect(wordOf(round[i])).not.toBe(wordOf(round[i - 1]));
     }
+  });
+});
+
+describe("mistake list: verb forms", () => {
+  const f = (id: string): VerbForm => ({ id, wordId: "tener", tense: "indefinido", person: "yo", form: id, irregular: true });
+  const c = (id: string, state: ConjCard["state"] = "review"): ConjCard => ({ id, wordId: "tener", state, box: 1, due: 0, lapses: 0, reps: 3 });
+  const l = (cardId: string, result: Result, t: number): ReviewLog => ({ id: `${cardId}${t}`, cardId, timestamp: t, result, userAnswer: "", responseTimeMs: 0 });
+
+  it("2× wrong: on the list; 3× right in a row: off again; paused forms stay out", () => {
+    const forms = [f("tuve"), f("tuvo"), f("tuvimos"), f("tuviste")];
+    const cards = [c("tuve"), c("tuvo"), c("tuvimos"), c("tuviste", "suspended")];
+    const logs = [
+      l("tuve", "wrong", 1), l("tuve", "wrong", 2), l("tuve", "wrong", 3), // 3× wrong
+      l("tuvo", "wrong", 1), l("tuvo", "correct", 2), l("tuvo", "wrong", 4), // 2× wrong, last wrong
+      l("tuvimos", "wrong", 1), l("tuvimos", "wrong", 2), l("tuvimos", "correct", 3), l("tuvimos", "almost", 4), l("tuvimos", "correct", 5), // cleared
+      l("tuviste", "wrong", 1), l("tuviste", "wrong", 2), // paused
+    ];
+    expect(mistakeForms(forms, cards, logs).map((m) => [m.form.id, m.wrong])).toEqual([
+      ["tuve", 3],
+      ["tuvo", 2],
+    ]);
+  });
+
+  it("logs of word cards do not count for verb forms", () => {
+    expect(mistakeForms([f("tuve")], [c("tuve")], [l("other", "wrong", 1), l("other", "wrong", 2)])).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { addWords, clearAll, db, exportAll, fillVerbFormsLater, getLastBackupAt, importAll, parseBackup, setLastBackupAt, type Backup } from "../db";
+import { clearAll, db, exportAll, fillVerbFormsLater, importCsv, getLastBackupAt, importAll, parseBackup, setLastBackupAt, type Backup } from "../db";
 import { CSV_HEADER, parseCsv, type CsvRow } from "../lib/csv";
 import { formatDate } from "../lib/dates";
 import { mergeBackups } from "../lib/merge";
@@ -78,6 +78,7 @@ async function copyText(text: string): Promise<boolean> {
 
 const STATUS = {
   new: { text: "✓ neu", cls: "text-good" },
+  fill: { text: "+ Ergänzung", cls: "text-jacaranda" },
   duplicate: { text: "= doppelt", cls: "text-almost" },
   error: { text: "✗ Fehler", cls: "text-bad" },
 };
@@ -125,6 +126,7 @@ export default function DataPage() {
 
   const onMerge = run(async () => {
     if (!pending) return;
+    setRows(null); // a list preview no longer fits the words after this
     const local = await exportAll();
     const merged = mergeBackups(local, pending);
     await importAll(merged);
@@ -135,6 +137,7 @@ export default function DataPage() {
 
   const onReplace = run(async () => {
     if (!pending) return;
+    setRows(null);
     const local = await exportAll();
     if (!confirm(`Alle Daten auf diesem Gerät werden ersetzt.\n\nHier: ${counts(local)}.\nBackup: ${counts(pending)}.\n\nBackup einspielen?`)) return;
     await importAll(pending);
@@ -149,8 +152,8 @@ export default function DataPage() {
   }
 
   async function preview(text: string) {
-    const existing = (await db.words.toArray()).map((w) => w.spanish);
-    setRows(parseCsv(text, existing));
+    // Whole words: a word you already have can get its missing example sentence from the list.
+    setRows(parseCsv(text, await db.words.toArray()));
   }
 
   const onCsvFile = run(async () => {
@@ -164,9 +167,10 @@ export default function DataPage() {
   const onCsvImport = run(async () => {
     if (!rows) return;
     const fresh = rows.filter((r) => r.status === "new" && r.word).map((r) => r.word!);
-    const n = await addWords(fresh);
+    const fills = rows.filter((r) => r.status === "fill" && r.fill).map((r) => ({ id: r.fill!.id, pair: r.fill!.pair }));
+    const { added, filled } = await importCsv(fresh, fills);
     fillVerbFormsLater();
-    setMsg(`✓ ${n} Wörter importiert.`);
+    setMsg(filled === 0 ? `✓ ${added} ${added === 1 ? "Wort" : "Wörter"} importiert.` : `✓ ${added} neu, ${filled} mit neuem Satz.`);
     setRows(null);
     setCsvText("");
   });
@@ -174,6 +178,7 @@ export default function DataPage() {
   const onClear = run(async () => {
     if (!confirm("Wirklich ALLE Wörter und Lernstände löschen?")) return;
     if (!confirm("Sicher? Das geht nicht rückgängig. Hast du ein Backup?")) return;
+    setRows(null);
     await clearAll();
     setMsg("✓ Alles gelöscht.");
   });
@@ -235,7 +240,10 @@ mesa;"Tisch; Schreibtisch";la;noun;La mesa es grande.;Der Tisch ist groß.;Unida
         </pre>
         <button className="btn w-full" onClick={onCsvFile}>Datei wählen</button>
         <label className="label" htmlFor="csv">oder hier einfügen (auch die ganze Chatbot-Antwort):</label>
-        <textarea id="csv" className="field min-h-[6rem] font-mono text-[0.9rem]" value={csvText} onChange={(e) => setCsvText(e.target.value)} autoCorrect="off" autoCapitalize="off" spellCheck={false} />
+        <textarea id="csv" className="field min-h-[6rem] font-mono text-[0.9rem]" value={csvText} onChange={(e) => {
+            setCsvText(e.target.value);
+            setRows(null); // the preview belongs to the old text
+          }} autoCorrect="off" autoCapitalize="off" spellCheck={false} />
         <button className="btn w-full" disabled={!csvText.trim()} onClick={run(() => preview(csvText))}>Vorschau</button>
 
         {rows && rows.length === 0 && (
@@ -246,20 +254,28 @@ mesa;"Tisch; Schreibtisch";la;noun;La mesa es grande.;Der Tisch ist groß.;Unida
         {rows && rows.length > 0 && (
           <div className="space-y-3">
             <p className="font-semibold">
-              {count("new")} neu, {count("duplicate")} doppelt, {count("error")} fehlerhaft
+              {count("new")} neu, {count("fill") > 0 && `${count("fill")} mit neuem Satz, `}
+              {count("duplicate")} doppelt, {count("error")} fehlerhaft
             </p>
             <ul className="max-h-96 space-y-1 overflow-y-auto">
               {rows.map((r) => (
                 <li key={r.line} className={r.status === "error" ? "rounded-[0.6rem] bg-bad/12 p-1" : "p-1"}>
                   <span className={`font-semibold ${STATUS[r.status].cls}`}>{STATUS[r.status].text}</span>{" "}
                   <span className="muted">Z. {r.line}:</span>{" "}
-                  {r.word ? `${r.word.article ? r.word.article + " " : ""}${r.word.spanish} = ${r.word.german}` : r.raw}
+                  {r.word ? (
+                    <>
+                      <span lang="es">{`${r.word.article ? r.word.article + " " : ""}${r.word.spanish}`}</span> = {r.word.german}
+                    </>
+                  ) : (
+                    r.raw
+                  )}
                   {r.error && <span className="block text-bad">{r.error}</span>}
+                  {r.fill && <span className="block text-mute">{r.fill.fields.exampleEs ? "Beispielsatz kommt dazu" : "Übersetzung kommt dazu"}</span>}
                 </li>
               ))}
             </ul>
-            <button className="btn-primary w-full" disabled={count("new") === 0} onClick={onCsvImport}>
-              {count("new")} Wörter importieren
+            <button className="btn-primary w-full" disabled={count("new") + count("fill") === 0} onClick={onCsvImport}>
+              {count("new") + count("fill") === 1 ? "1 Wort übernehmen" : `${count("new") + count("fill")} Wörter übernehmen`}
             </button>
           </div>
         )}
