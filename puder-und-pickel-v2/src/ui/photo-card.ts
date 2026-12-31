@@ -1,7 +1,8 @@
 // A picture to send to friends: before and after as Polaroids on the vanity table.
 
 import type { Photo } from '../game/save';
-import { kissSvg, productArt, tableTop } from './art';
+import { kissSvg, productArt } from './art';
+import { tableTop } from './frame-art';
 import { tr, trAny } from '../i18n';
 
 const W = 1080;

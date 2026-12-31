@@ -25,6 +25,7 @@ import { contestById, type Contest } from '../data/contests';
 import { afterVisit, newRegularState, regularCustomer, whenSheComes, MAX_HEARTS } from '../game/regulars';
 import { BONUS_MONEY, checkQuests, makeQuests, questDef } from '../game/quests';
 import { STICKERS, newStickers } from '../game/stickers';
+import { frameLook, glanceOf, sameTitle } from '../game/glance';
 import { REGULARS } from '../data/regulars';
 import { CHAIR_ZONE, CHANDELIER_TIP, COFFEE_TIP, DECOR, FISH_TIME, decorById, type Decor, type DecorSlot } from '../data/decor';
 import { THANKS } from '../data/monsters';
@@ -45,10 +46,9 @@ import { MAX_POINTS, contestNow, contestant, cupsOf, enteredToday, lacking, verd
 import { celebrate, countKisses, dawn, freshPlace, isOpen, kissesHere, ladderOf, readAbout, starsHere, travel } from '../game/places';
 import { duePage, lettersLit, petraLoses, petraOpen, pointsLeft, turnPage } from '../game/petra';
 import { addPhoto, buy, defaultSave, getStore, loadSave, newCounters, normalize, placeDecor, writeSave, COUNTER_KEYS, SAVE_KEY, type Counters, type Photo, type SaveData } from '../game/save';
-import { lighten, mix } from '../game/color';
+import { mix } from '../game/color';
 import { breakable, genitive } from '../game/words';
 import { clamp } from '../render/geom';
-import { NIGHT_BLUE } from '../render/window';
 import { MAX_BACKUP_BYTES, packSave, unpackSave } from '../game/backup';
 import { MAX_FACES, designLook, faceCustomer, newFace, surpriseFace, type FaceDesign } from '../game/faces';
 import { button, clear, euro, h, reducedMotion, reveal, wait } from './dom';
@@ -68,10 +68,17 @@ import { newsCard, newspaper } from './paper';
 import { CHEERS, contestPoster, jury, scoreboard, tasteCard, triumph } from './contest';
 import { cupSvg } from './contest-art';
 import { botchNote, isPetra, neonSign } from './petra';
-import { BELL, CREST, ICONS, MOON, browArt, bulbGlow, bulbSvg, decorArt, heartSvg, jarArt, kissSvg, polishArt, productArt, stickerArt, tableTop } from './art';
+import { BELL, ICONS, MOON, browArt, decorArt, heartSvg, jarArt, kissSvg, polishArt, productArt, stickerArt } from './art';
+import { nameFrame, paintFrame, type Frame } from './frame';
+import { tableTop } from './frame-art';
+import type { Front } from './front';
+import { hangSign, logo, titleTable, type TitleGoal } from './title';
 import * as sfx from '../audio';
-import { buzz, setVibrationEnabled } from '../haptics';
-import { language, setLanguage, tr, trAny, type Lang, type Text } from '../i18n';
+import { buzz } from '../haptics';
+import { language, loadTexts, setLanguage, tr, trAny, type Lang, type Text } from '../i18n';
+import { tuneFor } from '../music/compose';
+import { playTune, updateMusic } from '../music/player';
+import { obeySwitches, switchRows } from './switches';
 
 type Phase = 'title' | 'page' | 'book' | 'intro' | CloseUp | 'skin' | 'makeup' | 'votes' | 'result' | 'faces' | 'builder';
 /** Between the skin and the make-up, one after the other. */
@@ -227,6 +234,12 @@ const missing = (e: HTMLElement): number => {
 /** Rough outline of the head in face space: steam only works on the face. */
 const onFace = (fx: number, fy: number) => Math.hypot((fx - 200) / 115, (fy - 265) / 155) < 1;
 
+/** Lets the sounds and the music begin. */
+function wakeUp(): void {
+  sfx.unlockAudio();
+  updateMusic();
+}
+
 export class Game {
   private save: SaveData;
   private store = getStore();
@@ -251,6 +264,7 @@ export class Game {
   private tapsFrom = 0;
 
   // elements
+  private frame: Frame;
   private app: HTMLElement;
   private top: HTMLElement;
   private glassUi: HTMLElement;
@@ -332,49 +346,30 @@ export class Game {
   /** who opened the sheet: for people with a keyboard or a screen reader */
   private sheetFrom: Element | null = null;
   private albumTab: 'sticker' | 'kundinnen' | 'fotos' = 'sticker';
-  private toastBox!: HTMLElement;
+  private toastBox: HTMLElement;
   // customers in a hurry
   private timeLeft = 0;
   private timerShown = -1;
   private late = false;
-  private tableEl!: HTMLElement;
-  /** What the wall says when there is no room for the mirror. */
-  private tooLow = h('span', {});
 
   private embedded: boolean;
   /** A new version of the game waits for a good moment. */
   private outdated = false;
 
-  constructor(root: HTMLElement, opts: { restore?: unknown; embedded?: boolean } = {}) {
+  /** The title page stands there already. The game goes on with it and switches the light on. */
+  constructor(front: Front, opts: { restore?: unknown; embedded?: boolean } = {}) {
     this.embedded = opts.embedded ?? false;
     this.save = loadSave(this.store);
     // Without storage (some preview frames) take the progress the host kept for us.
     const kept = (opts.restore as { save?: unknown } | undefined)?.save;
     if (kept && (!this.store || this.store.getItem(SAVE_KEY) === null)) this.save = normalize(kept);
-    sfx.setSoundEnabled(this.save.settings.sound);
-    setVibrationEnabled(this.save.settings.vibration);
+    obeySwitches(this.save.settings);
     this.streak = this.save.totals.cleanStreak;
 
-    const canvas = h('canvas', { class: 'stage' });
-    this.glassUi = h('div', { class: 'glass-ui' });
-    this.noteBox = h('div', { class: 'note-box' });
-    this.bubbleBox = h('div', { class: 'bubble-box', 'aria-live': 'polite' });
-    this.hintBox = h('div', { class: 'hint-box', 'aria-live': 'polite' });
-    this.gaugeBox = h('div', { class: 'gauge-box' });
-    this.centerBox = h('div', { class: 'center-box' });
-    this.toastBox = h('div', { class: 'toast-box', 'aria-live': 'polite' });
-    this.glassUi.append(this.centerBox, this.noteBox, this.bubbleBox, this.gaugeBox, this.hintBox, this.toastBox);
-    this.top = h('div', { class: 'topbar' });
-    this.tableUi = h('div', { class: 'table-ui' });
-    this.sheet = h('div', { class: 'sheet', hidden: true });
-
-    const bulbs = (n: number, cls: string) => h('div', { class: `bulbs ${cls}`, html: Array.from({ length: n }, () => `<i>${bulbSvg()}</i>`).join('') });
-    const glass = h('div', { class: 'glass' }, canvas, this.glassUi);
-    const mirror = h('div', { class: 'mirror' }, bulbs(6, 'top'), bulbs(4, 'left'), bulbs(4, 'right'), h('span', { class: 'crest', html: CREST }), glass);
-    this.tableEl = h('div', { class: 'table' }, this.tableUi);
-    const tooLow = h('div', { class: 'too-low' }, h('p', {}, h('span', { class: 'tape-strip', 'aria-hidden': 'true' }), this.tooLow));
-    this.app = h('div', { class: 'app' }, h('div', { class: 'wall' }, this.top, mirror), this.tableEl, tooLow, this.sheet);
-    root.append(this.app);
+    this.frame = front.frame;
+    const { canvas } = front.frame;
+    ({ app: this.app, top: this.top, glassUi: this.glassUi, tableUi: this.tableUi, sheet: this.sheet } = front.frame);
+    ({ centerBox: this.centerBox, noteBox: this.noteBox, bubbleBox: this.bubbleBox, gaugeBox: this.gaugeBox, hintBox: this.hintBox, toastBox: this.toastBox } = front.frame);
 
     this.stage = new Stage(canvas);
     this.stage.onTick = (dt) => this.tick(dt);
@@ -389,16 +384,22 @@ export class Game {
     canvas.addEventListener('pointercancel', (e) => this.onUp(e.pointerId));
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     this.app.addEventListener('click', (e) => performance.now() < this.tapsFrom && e.stopPropagation(), { capture: true });
-    // sound may only start after a touch
-    window.addEventListener('pointerdown', () => sfx.unlockAudio(), { capture: true });
+    // sound may only start after a touch. For some phones that is only when the finger leaves the glass
+    for (const touch of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(touch, wakeUp, { capture: true });
+    // … or somebody tapped the title page before the game was there
+    if (navigator.userActivation?.hasBeenActive) wakeUp();
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         // a call came in: not every phone says that the finger is gone
         for (const id of [...this.pointers.keys()]) this.onUp(id);
         sfx.sfxSquish(0);
+        sfx.restAudio();
         this.persist();
         this.renewNow();
-      } else if (this.phase === 'title' && this.sheet.hidden) {
+        return;
+      }
+      sfx.wakeAudio();
+      if (this.phase === 'title' && this.sheet.hidden) {
         // the app may have slept for days: another season, another guest
         this.applyDecor();
         this.loadDay();
@@ -412,17 +413,15 @@ export class Game {
     this.applyLanguage();
     this.applyDecor();
     this.loadDay();
-    this.showTitle();
+    this.showTitle(front);
+    this.app.classList.remove('dark');
+    front.handOver((goal) => this.open(goal));
   }
 
   /** Speaks the language the player chose. */
   private applyLanguage(): void {
-    const { lang } = this.save.settings;
-    setLanguage(lang);
-    document.documentElement.lang = lang;
-    document.title = tr('Puder & Pickel 2');
-    this.stage.canvas.setAttribute('aria-label', tr('Spiegel'));
-    this.tooLow.textContent = tr('Zu wenig Platz! Dreh dein Handy oder mach das Fenster größer.');
+    setLanguage(this.save.settings.lang);
+    nameFrame(this.frame);
   }
 
   /** Who has an appointment now: the customers of the day, or the monsters of the night. */
@@ -430,10 +429,9 @@ export class Game {
     return this.save.night ? this.monsters : this.day;
   }
 
-  /** The colours of the wall: around the mirror (light, dark) and behind the customer (top, bottom). At night they are darker. */
+  /** The colours of the wall: around the mirror (light, dark) and behind the customer (top, bottom). */
   private get wall(): string[] {
-    const colors = placeById(this.save.place)?.colors ?? decorById(this.save.decor.wall)!.colors;
-    return this.save.night ? colors.map((c) => mix(c, NIGHT_BLUE, 0.5)) : [...colors];
+    return frameLook(glanceOf(this.save)).wall;
   }
 
   /** Paints the salon the way the player decorated it. On the way only the mirror comes along. */
@@ -441,21 +439,10 @@ export class Game {
     const d = this.save.decor;
     const { night } = this.save;
     const away = placeById(this.save.place);
-    const wall = this.wall;
-    const css = document.documentElement.style;
-    css.setProperty('--wall', wall[0]);
-    css.setProperty('--wall-d', wall[1]);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', wall[0]);
-    const top = tableTop(away?.table ?? d.table);
-    this.tableEl.style.backgroundColor = top.color;
-    this.tableEl.style.backgroundImage = top.image;
-    this.tableEl.style.backgroundSize = top.size;
-    const bulbs = decorById(d.bulbs)!.colors;
-    this.app.querySelectorAll<HTMLElement>('.bulbs i').forEach((el, i) => {
-      const c = bulbs[i % bulbs.length];
-      el.innerHTML = bulbSvg(lighten(c, 0.5));
-      el.style.boxShadow = bulbGlow(c);
-    });
+    const look = frameLook(glanceOf(this.save));
+    const { wall, bulbs } = look;
+    paintFrame(this.frame, look);
+    playTune(tuneFor(this.save));
     const { lost, read } = this.save.petra;
     // her sign hangs across the street from the first page about her until the last
     const petra = read > 0 && read < PETRA_PAGES.length ? lettersLit(lost) : undefined;
@@ -470,8 +457,6 @@ export class Game {
       show: this.contest && away ? { curtain: away.curtain, star: away.star } : undefined,
       cups: away ? [] : cupsOf(this.save),
     });
-    this.app.dataset.place = this.save.place;
-    this.app.classList.toggle('gold', d.items.includes('goldspiegel'));
     this.portraits.clear();
     // the notes on the mirror show the new wall too
     if (this.phase === 'book') this.centerBox.querySelectorAll<HTMLImageElement>('.appt-face').forEach((img, i) => (img.src = this.portraitOf(this.shift[i])));
@@ -687,50 +672,41 @@ export class Game {
 
   // ================================================================ title
 
-  private showTitle(): void {
+  /** `front`: the title page from before the game was here. */
+  private showTitle(front?: Front): void {
     this.free = null;
     this.squeeze = null;
     this.setPhase('title');
     this.stage.setCustomer(null);
     this.stage.markers = false;
-    clear(this.centerBox);
     clear(this.noteBox);
     this.quiet();
     this.hint(null);
     this.gauge(null);
-    const animate = !reducedMotion();
-    this.centerBox.append(
-      h(
-        'div',
-        { class: `logo${animate ? ' write' : ''}` },
-        h('h1', { class: 'logo-text' }, h('span', {}, tr('Puder')), h('span', { class: 'amp' }, '&'), h('span', {}, tr('Pickel'))),
-        h('p', { class: 'logo-sub' }, tr('Salon für harte Fälle')),
-        this.save.totals.customers > 0 ? this.sign() : null,
-      ),
-    );
+    const now = glanceOf(this.save);
+    const sign = now.served ? this.sign() : null;
+    if (front && sameTitle(front.glance, now)) {
+      // everything stands there already, only the stars were missing. A finger may just be on a button
+      if (sign) hangSign(this.centerBox.querySelector('.sign'), sign);
+      return;
+    }
+    clear(this.centerBox);
+    this.centerBox.append(logo(sign));
     clear(this.tableUi);
-    const fresh = this.save.totals.customers === 0 && this.save.today.length === 0 && this.save.day === 1;
-    this.tableUi.append(
-      h(
-        'div',
-        { class: 'title-table' },
-        button(fresh ? tr('Salon öffnen') : tr(this.save.night ? 'Weiter mit Nacht {n}' : 'Weiter mit Tag {n}', { n: this.save.day }), () => this.showBook(), { class: 'btn primary big' }),
-        h(
-          'div',
-          { class: 'row' },
-          button(tr('Nur ausdrücken'), () => this.startSqueeze(), { class: 'btn' }),
-          button(tr('Frei schminken'), () => this.showFaces(), { class: 'btn' }),
-        ),
-        h(
-          'div',
-          { class: 'row' },
-          button(tr('Laden'), () => this.openShop(), { class: 'btn' }),
-          button(tr('Album'), () => this.openAlbum(), { class: 'btn' }),
-          button(tr('Einstellungen'), () => this.openSettings(), { class: 'btn' }),
-        ),
-      ),
-    );
+    this.tableUi.append(titleTable(now, (goal) => this.open(goal)));
     this.renewNow();
+  }
+
+  private open(goal: TitleGoal): void {
+    const ways: Record<TitleGoal, () => void> = {
+      book: () => this.showBook(),
+      squeeze: () => this.startSqueeze(),
+      faces: () => this.showFaces(),
+      shop: () => this.openShop(),
+      album: () => this.openAlbum(),
+      settings: () => this.openSettings(),
+    };
+    ways[goal]();
   }
 
   // ================================================================ appointment book
@@ -3299,7 +3275,7 @@ export class Game {
       }
       show(
         note(tr('In der Datei: Tag {fileDay} und {fileMoney}. Jetzt hast du: Tag {day} und {money}. Der jetzige Stand geht dann weg.', { fileDay: save.day, fileMoney: euro(save.money), day: this.save.day, money: euro(this.save.money) })),
-        h('div', { class: 'row' }, button(tr('Abbrechen'), () => show(), { class: 'btn' }), button(tr('Diesen Stand nehmen'), () => this.takeSave(save, 'Spielstand geladen: Tag {n}'), { class: 'btn primary' })),
+        h('div', { class: 'row' }, button(tr('Abbrechen'), () => show(), { class: 'btn' }), button(tr('Diesen Stand nehmen'), () => void this.takeSave(save, 'Spielstand geladen: Tag {n}'), { class: 'btn primary' })),
       );
     };
     show();
@@ -3307,11 +3283,12 @@ export class Game {
   }
 
   /** Goes on with another save, as if the game had just been opened. */
-  private takeSave(save: SaveData, news: Text): void {
+  private async takeSave(save: SaveData, news: Text): Promise<void> {
+    // without its texts it goes on in German. Losing the save would be worse
+    await loadTexts(save.settings.lang).catch(() => undefined);
     this.save = save;
     this.persist();
-    sfx.setSoundEnabled(save.settings.sound);
-    setVibrationEnabled(save.settings.vibration);
+    obeySwitches(save.settings);
     this.streak = save.totals.cleanStreak;
     this.applyLanguage();
     this.applyDecor();
@@ -3323,8 +3300,14 @@ export class Game {
   }
 
   /** Another language: everything on the screen is written again. */
-  private speak(lang: Lang): void {
+  private async speak(lang: Lang): Promise<void> {
     if (lang === language()) return;
+    try {
+      await loadTexts(lang);
+    } catch {
+      this.openSettings('Das Laden hat nicht geklappt. Hast du Internet?');
+      return;
+    }
     this.save = { ...this.save, settings: { ...this.save.settings, lang } };
     this.persist();
     this.applyLanguage();
@@ -3332,50 +3315,33 @@ export class Game {
     this.openSettings();
   }
 
-  private openSettings(): void {
-    const body = h('div', { class: 'settings' });
-    const render = () => {
-      clear(body);
-      const toggle = (label: string, on: boolean, flip: () => void) =>
-        button([h('span', {}, label), h('span', { class: `switch${on ? ' on' : ''}`, 'aria-hidden': 'true' })], flip, {
-          class: 'setting',
-          role: 'switch',
-          'aria-checked': String(on),
-        });
-      const speaks = (lang: Lang, name: string) =>
-        button(name, () => this.speak(lang), { class: `tab${language() === lang ? ' on' : ''}`, role: 'radio', 'aria-checked': String(language() === lang), lang });
-      body.append(
-        h('div', { class: 'setting', role: 'radiogroup', 'aria-label': tr('Sprache') }, h('span', {}, tr('Sprache')), h('div', { class: 'tabs' }, speaks('de', 'Deutsch'), speaks('en', 'English'))),
-        toggle(tr('Ton'), this.save.settings.sound, () => {
-          this.save = { ...this.save, settings: { ...this.save.settings, sound: !this.save.settings.sound } };
-          sfx.setSoundEnabled(this.save.settings.sound);
-          sfx.sfxClick();
-          this.persist();
-          render();
-        }),
-        toggle(tr('Vibration'), this.save.settings.vibration, () => {
-          this.save = { ...this.save, settings: { ...this.save.settings, vibration: !this.save.settings.vibration } };
-          setVibrationEnabled(this.save.settings.vibration);
-          buzz(30);
-          this.persist();
-          render();
-        }),
-      );
-      const reset = button(tr('Spiel neu starten'), () => {
-        if (reset.dataset.armed) {
-          this.takeSave(defaultSave(undefined, language()), 'Alles neu. Viel Spaß!');
-        } else {
-          reset.dataset.armed = '1';
-          reset.textContent = tr('Wirklich? Alles wird gelöscht.');
-          reset.classList.add('danger');
-          this.pauseTaps(700);
-        }
-      }, { class: 'btn' });
-      body.append(this.backupBox(), h('div', { class: 'reset' }, reset));
-      if (!this.store) body.append(h('p', { class: 'note-small' }, tr('Hier kann das Spiel nicht speichern. Dein Fortschritt geht beim Schließen verloren.')));
-      body.append(h('p', { class: 'note-small' }, tr('Schriften: Shantell Sans und Atkinson Hyperlegible Next (SIL Open Font License).')));
-    };
-    render();
+  private openSettings(trouble?: Text): void {
+    const speaks = (lang: Lang, name: string) =>
+      button(name, () => void this.speak(lang), { class: `tab${language() === lang ? ' on' : ''}`, role: 'radio', 'aria-checked': String(language() === lang), lang });
+    const reset = button(tr('Spiel neu starten'), () => {
+      if (reset.dataset.armed) {
+        void this.takeSave(defaultSave(undefined, language()), 'Alles neu. Viel Spaß!');
+      } else {
+        reset.dataset.armed = '1';
+        reset.textContent = tr('Wirklich? Alles wird gelöscht.');
+        reset.classList.add('danger');
+        this.pauseTaps(700);
+      }
+    }, { class: 'btn' });
+    const body = h(
+      'div',
+      { class: 'settings' },
+      h('div', { class: 'setting', role: 'radiogroup', 'aria-label': tr('Sprache') }, h('span', {}, tr('Sprache')), h('div', { class: 'tabs' }, speaks('de', 'Deutsch'), speaks('en', 'English'))),
+      trouble ? h('p', { class: 'note-small', role: 'status' }, tr(trouble)) : null,
+      ...switchRows(this.save.settings, (settings) => {
+        this.save = { ...this.save, settings };
+        this.persist();
+      }),
+      this.backupBox(),
+      h('div', { class: 'reset' }, reset),
+      this.store ? null : h('p', { class: 'note-small' }, tr('Hier kann das Spiel nicht speichern. Dein Fortschritt geht beim Schließen verloren.')),
+      h('p', { class: 'note-small' }, tr('Schriften: Shantell Sans und Atkinson Hyperlegible Next (SIL Open Font License).')),
+    );
     this.openSheet(tr('Einstellungen'), body);
   }
 }

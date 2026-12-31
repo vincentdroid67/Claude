@@ -21,6 +21,9 @@ export function mix(a: string, b: string, t: number): string {
   return rgbToHex([x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t]);
 }
 
+/** The colour of the night: over the street, the salon and the wall around the mirror. */
+export const NIGHT_BLUE = '#080C24';
+
 export const darken = (hex: string, t: number): string => mix(hex, '#000000', t);
 export const lighten = (hex: string, t: number): string => mix(hex, '#ffffff', t);
 
