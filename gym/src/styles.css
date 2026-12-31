@@ -235,7 +235,7 @@ dl { margin: .9rem 0 .4rem; } dt { font-weight: 620; } dd { margin: 0 0 .6rem; c
 .chart .area { fill: url(#under); stroke: none; }
 .chart circle { fill: #fff; stroke: var(--blue); stroke-width: 4; }
 .chart .axis { stroke: rgb(235 235 245 / .24); }
-.chart text { font-size: 15px; fill: var(--mute); }
+.point { margin: .4rem 0 0; }
 .chart .value { font-size: 21px; font-weight: 700; fill: #fff; }
 
 /* iPad: Apple puts the tab bar at the top, with the words beside the symbols */

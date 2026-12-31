@@ -96,6 +96,17 @@ describe("mergeBackups (iPhone + iPad)", () => {
     expect(mergeBackups(incoming, local).verbForms.map((f) => [f.id, f.form])).toEqual([["f2", "tengo"]]);
   });
 
+  it("an example sentence added on one device is kept, and a newer edit from the other device too", () => {
+    const local = backup({ words: [word("v", { german: "Tisch", exampleEs: "La mesa es grande.", exampleDe: "Der Tisch ist groß." })] });
+    const incoming = backup({ words: [word("v", { german: "Tisch; Schreibtisch", updatedAt: 9 })] });
+    const [w] = mergeBackups(local, incoming).words;
+    expect(w.german).toBe("Tisch; Schreibtisch"); // the newer edit wins
+    expect(w.exampleEs).toBe("La mesa es grande."); // the sentence from this device stays
+    // the same word under another id on the other device: its sentence moves over too
+    const other = backup({ words: [word("x", { spanish: word("v").spanish, exampleEs: "Otra.", exampleDe: "Andere." })] });
+    expect(mergeBackups(backup({ words: [word("v")] }), other).words.map((x) => [x.id, x.exampleEs])).toEqual([["v", "Otra."]]);
+  });
+
   it("tenses the app already filled in are kept from both devices", () => {
     const local = backup({ words: [word("v", { spanish: "tener", autoTenses: ["presente"], updatedAt: 9 })] });
     const incoming = backup({ words: [word("v", { spanish: "tener", autoTenses: ["indefinido"], updatedAt: 1 }), word("w", { spanish: "Tener" })] });

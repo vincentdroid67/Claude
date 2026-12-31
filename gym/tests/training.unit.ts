@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addStartPlan, changeSet, currentDay, doneCount, emptyState, finish, isForgotten, newExercise, openSets, parseNumber, progress, removeDay, setKind, planText, setsText, setText, startPlan, suggest, weightMissing, type Day, type State } from "../src/training";
+import { addStartPlan, backupTime, changeSet, currentDay, doneCount, easier, emptyState, finish, isForgotten, newExercise, notBackedUp, oneRep, openSets, parseNumber, progress, removeDay, setKind, planText, setsText, setText, startPlan, suggest, weightMissing, type Day, type Exercise, type Kind, type State } from "../src/training";
 import { KEY, load, parseState, save } from "../src/store";
 
 const ex = newExercise("Bank", { sets: 3, repMin: 8, repMax: 10, startWeight: 60 });
@@ -49,6 +49,88 @@ describe("suggest", () => {
     expect(weightMissing(cable, suggest(cable, { sets: sets(0, 10, 10, 10) })[0])).toBe(true);
     expect(plain(suggest(cable, { sets: sets(25, 10, 10, 10) }))[0]).toEqual([27.5, 8]);
     expect(weightMissing({ ...cable, load: "extra" }, { w: 0, r: 8 })).toBe(false);
+  });
+});
+
+/** one workout per list of sets, oldest first */
+const trained = (e: Exercise, list: ReturnType<typeof sets>[], kind: Kind = { load: e.load }): State => ({ ...emptyState(), days: [{ id: "d", name: "D", exercises: [e] }],
+  sessions: list.map((s, i) => ({ id: `${i}`, date: i + 1, dayId: "d", dayName: "D", entries: [{ exId: e.id, name: e.name, ...kind, sets: s }] })) });
+
+describe("stuck", () => {
+  const same = (w: number, n = 4) => Array.from({ length: n }, () => sets(w, 9, 9, 8));
+  const next = (e: Exercise, list: ReturnType<typeof sets>[], kind?: Kind) => plain(openSets(trained(e, list, kind), e));
+  it("takes off about a tenth after three workouts without progress, same repetitions", () => {
+    expect(next(ex, same(60))).toEqual([[55, 9], [55, 9], [55, 8]]);
+    expect(next(ex, [sets(60, 9, 9, 8), sets(60, 9, 8, 8), sets(60, 9, 9, 8), sets(60, 8, 7, 7)])).toEqual([[55, 8], [55, 8], [55, 8]]);
+    expect(next(ex, [...same(50, 2), ...same(60)])[0]).toEqual([55, 9]);
+  });
+  it("not earlier, and not when anything got better", () => {
+    expect(next(ex, same(60, 3))[0]).toEqual([60, 10]);
+    expect(next(ex, [...same(60, 3), sets(60, 9, 9, 9)])[0]).toEqual([60, 10]);
+    expect(next(ex, [sets(57.5, 10, 10, 10), ...same(60, 3)])[0]).toEqual([60, 10]);
+    expect(easier(trained(ex, Array.from({ length: 4 }, () => sets(60, 10, 10, 10))), ex)).toBeNull();
+  });
+  it("not after workouts that were cut short", () =>
+    expect(next(ex, [sets(60, 9, 9, 8), sets(60, 9), sets(60, 9), sets(60, 9)])[0]).toEqual([60, 10]));
+  it("never while the curve goes up", () => {
+    const list = [sets(60, 8, 8, 8), ...Array.from({ length: 3 }, () => sets(60, 10, 7, 7))];
+    expect(progress(trained(ex, list), ex.id).points.map((p) => p.value)).toEqual([76, 80, 80, 80]);
+    expect(next(ex, list)).toEqual([[60, 10], [60, 8], [60, 8]]);
+  });
+  it("sees more repetitions in sets without extra weight", () => {
+    const dips = { ...ex, load: "extra" as const };
+    const mixed = (r: number) => [...sets(5, 8), ...sets(0, r, r)];
+    expect(next(dips, [mixed(6), mixed(6), mixed(6), mixed(7)])[0]).toEqual([5, 9]);
+    expect(next(dips, [mixed(6), mixed(6), mixed(6), mixed(6)])).toEqual([[2.5, 8], [0, 8], [0, 8]]);
+  });
+  it("happens once, then it goes up again", () => {
+    expect(next(ex, [...same(60), sets(55, 9, 9, 8)])).toEqual([[55, 10], [55, 10], [55, 9]]);
+    expect(next(ex, [...same(60), sets(55, 9, 9, 8), sets(55, 10, 10, 10)])[0]).toEqual([57.5, 8]);
+  });
+  it("takes off at least one step, but never everything", () => {
+    const curls = { ...ex, load: "pair" as const, step: 2 };
+    expect(next(curls, same(10))[0]).toEqual([8, 9]);
+    expect(next(curls, same(2))[0]).toEqual([2, 10]);
+    const dips = { ...ex, load: "extra" as const };
+    expect(next(dips, same(2.5))[0]).toEqual([0, 9]);
+    expect(next(dips, same(0))[0]).toEqual([0, 10]);
+  });
+  it("leaves training without weight and other kinds of weight alone", () => {
+    expect(easier(trained({ ...ex, bodyweight: true }, same(0), { bodyweight: true }), { ...ex, bodyweight: true })).toBeNull();
+    expect(easier(trained(ex, same(60), { load: "pair" }), ex)).toBeNull();
+    expect(easier(trained({ ...ex, step: 0 }, same(60)), { ...ex, step: 0 })).toBeNull();
+  });
+});
+
+describe("curve", () => {
+  it("sees more repetitions as progress", () => {
+    const s = trained(ex, [sets(30, 6), sets(30, 7), sets(30, 8), sets(32.5, 6)]);
+    expect(progress(s, ex.id).points.map((p) => p.value)).toEqual([36, 37, 38, 39]);
+    expect([oneRep({ w: 60, r: 1 }), oneRep({ w: 60, r: 0 }), oneRep({ w: 10, r: 11 })]).toEqual([60, 0, 13.7]);
+  });
+  it("takes the best set, not the heaviest", () =>
+    expect(progress(trained(ex, [[...sets(60, 1), ...sets(50, 10)]]), ex.id).points[0]).toEqual({ date: 1, value: 66.7, set: { w: 50, r: 10 } }));
+  it("does not calculate with extra weight, but shows the most repetitions", () => {
+    const dips = { ...ex, load: "extra" as const };
+    expect(progress(trained(dips, [sets(5, 6, 8, 7)]), ex.id)).toMatchObject({ estimated: false, points: [{ value: 5, set: { w: 5, r: 8 } }] });
+  });
+});
+
+describe("backup", () => {
+  it("counts the workouts since the last one", () => {
+    const s = trained(ex, [1, 2, 3, 4, 5].map(() => sets(60, 8)));
+    expect(notBackedUp(s)).toBe(5);
+    expect(notBackedUp({ ...s, backup: 3 })).toBe(2);
+    expect(parseState(JSON.stringify({ ...s, backup: 3 })).backup).toBe(3);
+    expect(() => parseState(JSON.stringify({ ...s, backup: "gestern" }))).toThrow();
+  });
+  it("in the middle of a workout: this workout still has to be saved later", () => {
+    let s = trained(ex, [sets(60, 8)]);
+    s = changeSet(s, s.days[0], ex, 0, { done: true }, 1000);
+    s = { ...s, backup: backupTime(s, 2000) };
+    s = finish(changeSet(s, s.days[0], ex, 1, { done: true }, 3000));
+    expect(notBackedUp(s)).toBe(1);
+    expect(notBackedUp({ ...s, backup: backupTime(s, 4000) })).toBe(0);
   });
 });
 
@@ -188,8 +270,8 @@ describe("workout", () => {
   });
   it("shows the best set per workout", () => {
     const session = (date: number, w: number, r: number) => ({ id: `${date}`, date, dayId: "d", dayName: "D", entries: [{ exId: "x", name: "X", sets: [{ w, r }, { w: w / 2, r: 1 }] }] });
-    expect(progress({ ...emptyState(), sessions: [session(1, 60, 8), session(2, 65, 8)] }, "x")).toEqual({ unit: "kg", kind: {}, points: [{ date: 1, value: 60 }, { date: 2, value: 65 }] });
-    expect(progress({ ...emptyState(), sessions: [session(1, 0, 8)] }, "x")).toEqual({ unit: "Mal", kind: {}, points: [{ date: 1, value: 8 }] });
+    expect(progress({ ...emptyState(), sessions: [session(1, 60, 8), session(2, 65, 8)] }, "x")).toEqual({ unit: "kg", kind: {}, estimated: true, points: [{ date: 1, value: 76, set: { w: 60, r: 8 } }, { date: 2, value: 82.3, set: { w: 65, r: 8 } }] });
+    expect(progress({ ...emptyState(), sessions: [session(1, 0, 8)] }, "x")).toEqual({ unit: "Mal", kind: {}, estimated: false, points: [{ date: 1, value: 8, set: { w: 0, r: 8 } }] });
   });
   it("remembers the kind when the exercise is deleted during the workout, and a correction counts for all sets", () => {
     let s = kinds();

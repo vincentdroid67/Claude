@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, fillVerbFormsLater } from "./db";
+import { setPreferredVoice } from "./speech";
 import { SettingsContext, useRoute } from "./hooks";
 import { DEFAULT_SETTINGS, type Settings } from "./lib/types";
 import Home from "./pages/Home";
@@ -15,7 +16,7 @@ import Exam from "./pages/Exam";
 import Cloze from "./pages/Cloze";
 import Free from "./pages/Free";
 import Listen from "./pages/Listen";
-import Mistakes, { MistakesLearn } from "./pages/Mistakes";
+import Mistakes, { MistakesFormsLearn, MistakesLearn } from "./pages/Mistakes";
 import Conjugate, { ConjLearn, VerbFormsEditor } from "./pages/Conjugate";
 import ExamDates from "./pages/ExamDates";
 import { TabBar } from "./components/ui";
@@ -29,6 +30,10 @@ export default function App() {
   useEffect(() => {
     document.documentElement.style.fontSize = `${settings.fontSize}px`;
   }, [settings.fontSize]);
+
+  useEffect(() => {
+    setPreferredVoice(settings.voiceURI);
+  }, [settings.voiceURI]);
 
   // The app fills in the verb forms: at the start and when other tenses are chosen.
   const tenses = settings.conjTenses.join(",");
@@ -55,6 +60,7 @@ export default function App() {
   else if (route === "/listen") page = <Listen />;
   else if (route === "/mistakes") page = <Mistakes />;
   else if (route === "/mistakes/learn") page = <MistakesLearn />;
+  else if (route === "/mistakes/forms") page = <MistakesFormsLearn />;
   else if (route === "/exam-date") page = <ExamDates />;
   else if (route === "/conj") page = <Conjugate />;
   else if (route === "/conj/learn") page = <ConjLearn />;

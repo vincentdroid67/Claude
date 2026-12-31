@@ -2,7 +2,7 @@
 // Three layers: the street, what falls from the sky, and the wall with holes where the glass is. Only the middle one moves.
 
 import { chance, makeRng, pick, range, type Rng } from '../game/rng';
-import { darken, lighten, mix, rgba } from '../game/color';
+import { NIGHT_BLUE, darken, lighten, mix, rgba } from '../game/color';
 import { petraSign } from './sign';
 
 export type View = 'winter' | 'fruehling' | 'sommer' | 'herbst' | 'silvester' | 'halloween';
@@ -111,9 +111,6 @@ export function drawWindow(ctx: Ctx, w: number, h: number, view: View, wall: str
     ctx.restore();
   }
 }
-
-/** The colour of the night: over the street, the salon and the wall around the mirror. */
-export const NIGHT_BLUE = '#080C24';
 
 /** The same street, only later: hardly a light on, and the moon is out. */
 function asleep(s: Scene): Scene {

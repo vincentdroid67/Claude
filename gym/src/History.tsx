@@ -1,12 +1,13 @@
 import { useState, type ChangeEvent } from "react";
 import type { Update } from "./App";
+import { BACKUP_TEXT, download, saveBackup, sharesFiles } from "./backup";
 import { Bar } from "./Bar";
 import { focusTitle } from "./focus";
 import { keep, parseState, PREVIOUS_KEY } from "./store";
-import { addStartPlan, emptyState, fmt, progress, setsText, type Kind, type Point, type Session, type State } from "./training";
+import { addStartPlan, backupTime, emptyState, fmt, notBackedUp, notBackedUpText, progress, setsText, setText, type Curve, type Session, type State } from "./training";
 
 const longDate = (t: number) => new Date(t).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "long", year: "numeric" });
-const shortDate = (t: number) => new Date(t).toLocaleDateString("de-DE", { day: "numeric", month: "numeric" });
+const shortDate = (t: number) => new Date(t).toLocaleDateString("de-DE", { day: "numeric", month: "long" });
 
 export function History({ state, update }: { state: State; update: Update }) {
   const [picked, setPicked] = useState<string | null>(null);
@@ -33,10 +34,10 @@ export function History({ state, update }: { state: State; update: Update }) {
               {[...names].map(([id, name]) => <option key={id} value={id}>{name || "Übung ohne Namen"}</option>)}
             </select>
           </label>
-          <p className="quiet">{best(curve.unit, curve.kind)} pro Training</p>
+          <p className="quiet">{meaning(curve)}</p>
           {curve.points.length > 1
-            ? <Chart key={exId} points={curve.points} unit={curve.unit} />
-            : <p>Bisher {fmt(curve.points[0].value)} {curve.unit}. Ab dem zweiten Training kommt die Kurve.</p>}
+            ? <Chart key={exId} curve={curve} />
+            : <p>Bisher {curve.estimated && "etwa "}{fmt(curve.points[0].value)} {curve.unit}. Ab dem zweiten Training kommt die Kurve.</p>}
         </section>
       )}
       {[...state.sessions].reverse().map((s) => (
@@ -51,13 +52,13 @@ export function History({ state, update }: { state: State; update: Update }) {
   );
 }
 
-const best = (unit: string, kind: Kind) =>
-  unit === "Sekunden" ? "Längste Zeit" : unit === "Mal" ? "Bester Satz"
-    : kind.load === "extra" ? "Meistes Extra-Gewicht" : kind.load === "pair" ? "Schwerster Satz, eine Hantel" : "Schwerster Satz";
+const meaning = ({ unit, kind, estimated }: Curve) =>
+  estimated ? `Geschätzt: So viel schaffst du 1 Mal${kind.load === "pair" ? ", je Hantel" : ""}.`
+    : `${unit === "Sekunden" ? "Längste Zeit" : unit === "Mal" ? "Bester Satz" : kind.load === "extra" ? "Meistes Extra-Gewicht" : "Schwerster Satz"} pro Training`;
 
-const W = 340, H = 180, LEFT = 12, RIGHT = 12, TOP = 34, BOTTOM = 30;
+const W = 340, H = 160, LEFT = 12, RIGHT = 12, TOP = 34, BOTTOM = 10;
 
-function Chart({ points, unit }: { points: Point[]; unit: string }) {
+function Chart({ curve: { points, unit, kind } }: { curve: Curve }) {
   const [index, setIndex] = useState(points.length - 1);
   const at = Math.min(index, points.length - 1);
   const values = points.map((p) => p.value);
@@ -72,41 +73,26 @@ function Chart({ points, unit }: { points: Point[]; unit: string }) {
     setIndex(Math.max(0, Math.min(points.length - 1, i)));
   };
   return (
-    <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img"
-      aria-label={`Von ${fmt(values[0])} auf ${fmt(values.at(-1)!)} ${unit} in ${points.length} Trainings`}
-      onPointerDown={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}
-      onPointerMove={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}>
-      <line className="axis" x1={LEFT} x2={W - RIGHT} y1={H - BOTTOM} y2={H - BOTTOM} />
-      <line className="axis" x1={x(at)} x2={x(at)} y1={TOP - 8} y2={H - BOTTOM} />
-      <defs>
-        <linearGradient id="under" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#0091ff" stopOpacity=".42" /><stop offset="1" stopColor="#0091ff" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <polygon className="area" points={`${LEFT},${H - BOTTOM} ${line} ${W - RIGHT},${H - BOTTOM}`} />
-      <polyline points={line} />
-      <circle cx={x(at)} cy={y(p.value)} r="6" />
-      <text className="value" x={x(at)} y="18" textAnchor={anchor}>{fmt(p.value)} {unit}</text>
-      <text x={x(at)} y={H - 8} textAnchor={anchor}>{shortDate(p.date)}</text>
-    </svg>
+    <>
+      <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img"
+        aria-label={`Von ${fmt(values[0])} auf ${fmt(values.at(-1)!)} ${unit} in ${points.length} Trainings`}
+        onPointerDown={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}
+        onPointerMove={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}>
+        <line className="axis" x1={LEFT} x2={W - RIGHT} y1={H - BOTTOM} y2={H - BOTTOM} />
+        <line className="axis" x1={x(at)} x2={x(at)} y1={TOP - 8} y2={H - BOTTOM} />
+        <defs>
+          <linearGradient id="under" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#0091ff" stopOpacity=".42" /><stop offset="1" stopColor="#0091ff" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <polygon className="area" points={`${LEFT},${H - BOTTOM} ${line} ${W - RIGHT},${H - BOTTOM}`} />
+        <polyline points={line} />
+        <circle cx={x(at)} cy={y(p.value)} r="6" />
+        <text className="value" x={x(at)} y="18" textAnchor={anchor}>{fmt(p.value)} {unit}</text>
+      </svg>
+      <p className="point">{shortDate(p.date)}{unit === "kg" && `: ${setText(p.set, kind)}`}</p>
+    </>
   );
-}
-
-async function download(text: string, name: string) {
-  const now = new Date();
-  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
-  const file = new File([text], `${name}-${day}.json`, { type: "application/json" });
-  // iPhone and iPad: the share sheet, with "In Dateien sichern". An app on the home screen has no list of downloads.
-  if (CSS.supports("-webkit-touch-callout", "none") && navigator.canShare?.({ files: [file] })) {
-    try {
-      return await navigator.share({ files: [file] });
-    } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") return; // closed by the person
-    }
-  }
-  const url = URL.createObjectURL(file);
-  Object.assign(document.createElement("a"), { href: url, download: file.name }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 function FileButton({ onState }: { onState: (next: State) => void }) {
@@ -123,7 +109,7 @@ function FileButton({ onState }: { onState: (next: State) => void }) {
     }
     input.value = "";
     setWrong(next === null);
-    if (next) onState(next);
+    if (next) onState({ ...next, backup: backupTime(next) }); // the file is still there
   };
   return (
     <>
@@ -153,6 +139,7 @@ function Backup({ state, update }: { state: State; update: Update }) {
     update(() => addStartPlan(next)); // a file from an older version does not have it yet
     setMessage(done);
   };
+  const open = notBackedUp(state);
   const undo = () => {
     try {
       replace(parseState(previous!), "Rückgängig gemacht.");
@@ -163,8 +150,10 @@ function Backup({ state, update }: { state: State; update: Update }) {
   return (
     <section aria-label="Sicherung">
       <h2>Sicherung</h2>
-      <p className="quiet">Deine Daten liegen nur auf diesem Gerät.</p>
-      <button className="wide" onClick={() => void download(JSON.stringify(state), "gym-log")}>Sicherung speichern</button>
+      <p className="quiet">Deine Daten liegen nur auf diesem Gerät. Löschst du die App, sind sie weg.</p>
+      {state.sessions.length > 0 && <p>{open ? notBackedUpText(open) : "Alle Trainings sind gesichert."}</p>}
+      {sharesFiles && <p>Tippe auf den Knopf, dann auf „In Dateien sichern“.</p>}
+      <button className="wide" onClick={() => { setMessage(""); void saveBackup(state, update).then((o) => setMessage(BACKUP_TEXT[o])); }}>Sicherung speichern</button>
       <FileButton onState={(next) => replace(next, "Sicherung eingespielt.")} />
       {previous !== null && <button className="text" onClick={undo}>Einspielen rückgängig machen</button>}
       <p role="status">{message}</p>

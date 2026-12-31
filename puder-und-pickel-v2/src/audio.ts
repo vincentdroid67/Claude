@@ -4,6 +4,8 @@ type Ctx = AudioContext;
 
 let ctx: Ctx | null = null;
 let master: GainNode | null = null;
+/** where the music goes in: past the switch of the sounds, but through the same end */
+let music: GainNode | null = null;
 let noise: AudioBuffer | null = null;
 let enabled = true;
 let squish: { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode; lfo: OscillatorNode } | null = null;
@@ -28,6 +30,8 @@ export function unlockAudio(): void {
       comp.threshold.value = -14;
       comp.ratio.value = 4;
       master.connect(comp).connect(ctx.destination);
+      music = ctx.createGain();
+      music.connect(comp);
       noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const d = noise.getChannelData(0);
       // brown-ish noise: wetter than white noise
@@ -38,11 +42,32 @@ export function unlockAudio(): void {
         d[i] = last * 3.2 + w * 0.12;
       }
     }
-    // after a phone call it can also be "interrupted"
-    if (ctx.state !== 'running') ctx.resume().catch(() => undefined);
+    wakeAudio();
   } catch {
     ctx = null;
   }
+}
+
+/** Nobody looks at the game: it is silent, and the phone can rest. */
+export function restAudio(): void {
+  ctx?.suspend().catch(() => undefined);
+}
+
+/** Goes on where it stopped: after a rest, or after a phone call. Before the first touch there is nothing to wake. */
+export function wakeAudio(): void {
+  ctx?.resume().catch(() => undefined);
+}
+
+/** Where the music goes in. Before the first touch there is no such place. */
+export const musicOut = (): { ctx: AudioContext; out: AudioNode } | null => (ctx && music ? { ctx, out: music } : null);
+
+/** The best sounds are wet and quiet. While you hear them the music steps back: how far, how fast, how long, and how fast it returns. */
+const ROOM = { volume: 0.4, quick: 0.05, stay: 0.4, slow: 0.5 };
+function makeRoom(t: number): void {
+  if (!music) return;
+  music.gain.cancelScheduledValues(t);
+  music.gain.setTargetAtTime(ROOM.volume, t, ROOM.quick);
+  music.gain.setTargetAtTime(1, t + ROOM.stay, ROOM.slow);
 }
 
 function ready(): Ctx | null {
@@ -70,6 +95,7 @@ function noiseBurst(c: Ctx, t: number, opts: { type: BiquadFilterType; freq: num
   src.connect(f).connect(g).connect(master!);
   src.start(t, Math.random() * 1.5);
   src.stop(t + opts.attack + opts.decay + 0.05);
+  makeRoom(t);
 }
 
 function tone(c: Ctx, t: number, freq: number, opts: { type?: OscillatorType; peak: number; attack: number; decay: number; to?: number }): void {
@@ -132,6 +158,7 @@ export function sfxSquish(pressure: number): void {
   squish.gain.gain.setTargetAtTime(0.05 + pressure * 0.32, t, 0.05);
   squish.filter.frequency.setTargetAtTime(220 + pressure * 520, t, 0.08);
   squish.lfo.frequency.setTargetAtTime(5 + pressure * 9, t, 0.1);
+  makeRoom(t);
 }
 
 function stopSquish(): void {
@@ -398,6 +425,7 @@ function often(id: string, gap: number): Ctx | null {
   const now = performance.now();
   if (!c || now - (lastAt[id] ?? 0) < gap) return null;
   lastAt[id] = now;
+  makeRoom(c.currentTime);
   return c;
 }
 

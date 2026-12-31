@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { checkReq, evaluate, kissesFor, EMPTY_ANALYSIS, type Analysis } from '../src/game/evaluate';
 import { atMouth, dirtyTeeth, feastCustomer, generateCustomer, generateDay, isSpot, runnyNose, withEar, withGross, withTeeth, withTroubles, type Customer, type PimpleSpec } from '../src/game/customer';
 import { squeezeFace } from '../src/game/squeeze';
@@ -9,7 +9,7 @@ import { deltaEHex, hexToRgb, mix, contrast, rgbToHex, type RGB } from '../src/g
 import { buy, defaultSave, getStore, loadSave, newCounters, normalize, placeDecor, writeSave, addPhoto, MAX_PHOTOS, OLD_SAVE_KEY, SAVE_KEY, type KeyValueStore, type RegularState, type SaveData } from '../src/game/save';
 import { packSave, unpackSave } from '../src/game/backup';
 import { DECOR } from '../src/data/decor';
-import { tableTop } from '../src/ui/art';
+import { tableTop } from '../src/ui/frame-art';
 import { BRUSHES, LAYER_BLEND, RARE_PRODUCTS, STARTER_PRODUCTS, PRODUCTS } from '../src/data/catalog';
 import { OCCASIONS } from '../src/data/occasions';
 import { TOOLS } from '../src/data/tools';
@@ -35,7 +35,7 @@ import type { Goo } from '../src/render/goo';
 import { makeRng } from '../src/game/rng';
 import { breakable, genitive } from '../src/game/words';
 import { EN } from '../src/data/en';
-import { phoneLanguage, setLanguage, tr, trAny } from '../src/i18n';
+import { loadTexts, phoneLanguage, setLanguage, tr, trAny } from '../src/i18n';
 
 const a = (patch: Partial<Analysis>): Analysis => ({ ...EMPTY_ANALYSIS, ...patch });
 
@@ -1177,11 +1177,24 @@ describe('save', () => {
     expect(s.totals.pimples).toBe(41);
     expect(s.totals.zysten).toBe(0);
     expect(s.settings.sound).toBe(false);
+    expect(s.settings.music).toBe(false);
     expect(s.decor.wall).toBe('wand-gruen');
     writeSave(store, { ...s, money: 1 });
     expect(JSON.parse(store.data.get(OLD_SAVE_KEY)!).money).toBe(55);
     expect(loadSave(store).money).toBe(1);
     expect(store.data.has(SAVE_KEY)).toBe(true);
+  });
+
+  it('has music. Whoever switched the sound off before there was any keeps the silence', () => {
+    const music = (settings: object) => normalize({ v: 2, day: 4, settings }).settings.music;
+    expect(defaultSave(1).settings.music).toBe(true);
+    expect(music({ sound: true, vibration: true })).toBe(true);
+    expect(music({ sound: false, vibration: true })).toBe(false);
+    expect(music({})).toBe(true);
+    // two switches of their own
+    expect(music({ sound: false, music: true })).toBe(true);
+    expect(music({ sound: true, music: false })).toBe(false);
+    expect(music({ sound: true, music: 'laut' })).toBe(true);
   });
 
   it('buys tools and decor, but not what comes with the salon', () => {
@@ -1278,6 +1291,7 @@ describe('own faces', () => {
 });
 
 describe('two languages', () => {
+  beforeAll(() => loadTexts('en'));
   afterEach(() => setLanguage('de'));
 
   it('fill in the same things, and English has nothing German in it', () => {

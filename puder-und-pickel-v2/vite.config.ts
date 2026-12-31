@@ -1,7 +1,7 @@
 /// <reference types="vitest/config" />
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 // A phone that has the app only looks for a new icon when the address of the picture changes.
@@ -11,15 +11,33 @@ const icon = (file: string) => {
   return `${file}?v=${print.digest('hex').slice(0, 8)}`;
 };
 
+/** The title page, its writing and the game: the phone fetches them side by side and not one after another. */
+const sideBySide: Plugin = {
+  name: 'side-by-side',
+  transformIndexHtml: {
+    order: 'post',
+    handler(_html, { bundle }) {
+      const files = Object.values(bundle ?? {});
+      const game = files.filter((f) => f.type === 'chunk' && f.facadeModuleId?.endsWith('/src/play.ts'));
+      const fonts = files.filter((f) => /-latin-wght-normal.*\.woff2$/.test(f.fileName));
+      const link = (rel: string, file: string, more = {}) => ({ tag: 'link', attrs: { rel, crossorigin: true, href: `./${file}`, ...more }, injectTo: 'head' as const });
+      return [...fonts.map((f) => link('preload', f.fileName, { as: 'font', type: 'font/woff2' })), ...game.map((f) => link('modulepreload', f.fileName))];
+    },
+  },
+};
+
 // base "./" keeps every path relative, so the game works in a sub-folder
 // (GitHub Pages /Claude/v2/puder-und-pickel/) and as a preview page.
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
   build: {
     target: 'es2022',
     assetsInlineLimit: 0,
+    // `build:single` packs everything into one page: there the parts must not be files
+    rolldownOptions: mode === 'single' ? { output: { codeSplitting: false } } : {},
   },
   plugins: [
+    mode !== 'single' && sideBySide,
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false,
@@ -56,4 +74,4 @@ export default defineConfig({
     // and its settings stay as they are.
     include: ['tests/**/*.unit.ts'],
   },
-});
+}));

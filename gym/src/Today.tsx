@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Update } from "./App";
+import { BACKUP_TEXT, saveBackup, sharesFiles } from "./backup";
 import { Bar } from "./Bar";
 import { focusTitle } from "./focus";
 import { calm, nativeSwitch } from "./glass";
 import { LensBar } from "./LensBar";
 import { NumberField } from "./NumberField";
 import { keep } from "./store";
-import { changeSet, currentDay, dayLabel, doneCount, finish, isForgotten, lastEntry, openSets, planText, repsText, setsText, setText, startPlan, weightMissing, weightText, type Day, type Exercise, type State } from "./training";
+import { BACKUP_AFTER, changeSet, currentDay, dayLabel, doneCount, easier, finish, isForgotten, lastEntry, notBackedUp, notBackedUpText, openSets, planText, repsText, setsText, setText, startPlan, weightMissing, weightText, type Day, type Exercise, type State } from "./training";
 
 const CHOSEN = "gym-tag";
 
@@ -19,6 +20,9 @@ export function Today({ state, saved, update, goToPlan }: { state: State; saved:
   const timer = useRef(0);
   const [message, setMessage] = useState("");
   const [heard, setHeard] = useState("");
+  // Only right after a workout. Stays while the next one begins, so no set moves under the finger.
+  const [remind, setRemind] = useState(false);
+  const [trouble, setTrouble] = useState("");
 
   if (!state.days.length) {
     return (
@@ -53,8 +57,17 @@ export function Today({ state, saved, update, goToPlan }: { state: State; saved:
     update(finish);
     setChosen(null);
     show(null);
+    setRemind(true);
     setMessage(count === 1 ? "Gespeichert: 1 Satz." : `Gespeichert: ${count} Sätze.`);
     window.scrollTo(0, 0);
+    focusTitle();
+  };
+
+  const secure = async () => {
+    setTrouble("");
+    const outcome = await saveBackup(state, update);
+    if (outcome !== "saved") return setTrouble(BACKUP_TEXT[outcome]);
+    setMessage(BACKUP_TEXT.saved);
     focusTitle();
   };
 
@@ -64,7 +77,14 @@ export function Today({ state, saved, update, goToPlan }: { state: State; saved:
         {sets.length > 0 && <Ring done={sets.filter((s) => s.done).length} total={sets.length} />}
       </Bar>
       {sets.length > 0 && <p className="lead">{left === 0 ? "Alles geschafft!" : left === 1 ? "Noch 1 Satz" : `Noch ${left} Sätze`}</p>}
-      <div role="status">{message && saved && <p className="notice">{message} Nächstes Mal: {dayLabel(day)}.</p>}</div>
+      <div role="status">{message && saved && <p className="notice">{message}{count === 0 && ` Nächstes Mal: ${dayLabel(day)}.`}</p>}</div>
+      {remind && notBackedUp(state) >= BACKUP_AFTER && (
+        <section aria-label="Sicherung">
+          <p>{notBackedUpText(notBackedUp(state))}{sharesFiles && " Tippe auf den Knopf, dann auf „In Dateien sichern“."}</p>
+          <button className="wide" onClick={() => void secure()}>Sicherung speichern</button>
+          <p role="status">{trouble}</p>
+        </section>
+      )}
       <p className="unseen" role="status">{heard}</p>
       {isForgotten(state.active, Date.now()) && (
         <section aria-label="Offenes Training">
@@ -155,6 +175,7 @@ function ExerciseCard({ state, day, ex, isNew, open, toggle, stay, update, ticke
         <div className="unfold"><div>
           {ex.hint && <p>{ex.hint}</p>}
           {last && <p className="quiet">Zuletzt: {setsText(last.sets, last)}</p>}
+          {easier(state, ex) && <p className="tip">3 Trainings ohne Fortschritt. Heute etwas leichter.</p>}
           {sets.some((s) => weightMissing(ex, s)) ? <p className="tip">Trag zuerst dein Gewicht ein.</p>
             : isNew && <p className="tip">Satz gemacht? Tippe auf den Kreis.</p>}
           <ol className="sets">

@@ -92,6 +92,7 @@ export interface Settings {
   examSpacing: number; // before a test: gap = this share of the time left (0.1–0.3)
   conjTenses: Tense[]; // the app fills in these tenses for every verb
   syllableColors: boolean; // Spanish words in coloured syllables (LRS aid)
+  voiceURI: string; // chosen Spanish voice; "" = the most natural one on this device
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -109,6 +110,7 @@ export const DEFAULT_SETTINGS: Settings = {
   examSpacing: 0.2,
   conjTenses: ["presente"],
   syllableColors: true,
+  voiceURI: "",
 };
 
 export const WORD_TYPE_LABELS: Record<WordType, string> = {
