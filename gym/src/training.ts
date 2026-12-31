@@ -30,8 +30,11 @@ export interface Entry extends Kind { exId: string; name: string; sets: SetEntry
 export interface Session { id: string; date: number; dayId: string; dayName: string; entries: Entry[] }
 /** The running workout. Holds only exercises that were touched. kind stays readable when the exercise is deleted from the plan. */
 export interface Active { dayId: string; date: number; touched: Record<string, { name: string; kind?: Kind; sets: OpenSet[] }> }
-/** plan: the start plan that was entered last. Without this mark it would come back after being deleted. */
-export interface State { version: 1; days: Day[]; sessions: Session[]; active: Active | null; plan?: string }
+/**
+ * plan: the start plan that was entered last. Without this mark it would come back after being deleted.
+ * backup: when the last backup file was saved.
+ */
+export interface State { version: 1; days: Day[]; sessions: Session[]; active: Active | null; plan?: string; backup?: number }
 
 export const emptyState = (): State => ({ version: 1, days: [], sessions: [], active: null });
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -129,6 +132,39 @@ export function suggest(ex: Exercise, entry: Pick<Entry, "sets" | keyof Kind> | 
   });
 }
 
+const STUCK_AFTER = 3;
+/**
+ * Stuck: the same top weight for a while, and none of the last 3 workouts was better than the one before them.
+ * Better = more weight moved in total, or more repetitions in the best set. A workout that was cut short says nothing.
+ * Then about 10 % less, at least one step, and up again from there. null = not stuck, or nothing to take off.
+ */
+export function easier(state: State, ex: Exercise): OpenSet[] | null {
+  if (ex.bodyweight || !(ex.step > 0)) return null;
+  const recent = state.sessions.flatMap((s) => s.entries.filter((e) => e.exId === ex.id)).slice(-STUCK_AFTER - 1);
+  if (recent.length <= STUCK_AFTER || recent.some((e) => e.sets.length < ex.sets || e.bodyweight || e.load !== ex.load || !e.seconds !== !ex.seconds)) return null;
+  const top = (e: Entry) => Math.max(...e.sets.map((s) => s.w));
+  const moved = (e: Entry) => e.sets.reduce((sum, s) => sum + Math.round(s.w * 100) * s.r, 0);
+  const reps = (e: Entry) => e.sets.reduce((sum, s) => sum + s.r, 0);
+  const most = (e: Entry) => Math.max(...e.sets.filter((s) => s.w === top(e)).map((s) => s.r));
+  // the last part: sets without extra weight move 0 kg, there only the repetitions tell
+  const better = (a: Entry, b: Entry) => moved(a) > moved(b) || most(a) > most(b) || (moved(a) === moved(b) && reps(a) > reps(b));
+  const [first, ...later] = recent;
+  const last = later[later.length - 1].sets;
+  const full = last.every((s) => s.r >= topReps(ex));
+  if (full || later.some((e) => top(e) !== top(first) || better(e, first))) return null;
+  const lighter = (w: number) => {
+    const less = Math.round((w - ex.step * Math.max(1, Math.round((w * 0.1) / ex.step))) * 100) / 100;
+    return less > 0 ? less : ex.load === "extra" ? 0 : w;
+  };
+  const sets = Array.from({ length: ex.sets }, (_, i) => {
+    const prev = last[Math.min(i, last.length - 1)];
+    return { w: lighter(prev.w), r: Math.min(Math.max(prev.r, ex.repMin), topReps(ex)), done: false };
+  });
+  return sets.some((s, i) => s.w < last[Math.min(i, last.length - 1)].w) ? sets : null;
+}
+
+const today = (state: State, ex: Exercise) => easier(state, ex) ?? suggest(ex, lastEntry(state, ex.id));
+
 /** The plan does not know the weight and nobody has entered one yet. */
 export const weightMissing = (ex: Exercise, s: SetEntry) => !ex.bodyweight && ex.load !== "extra" && ex.startWeight === 0 && s.w === 0;
 
@@ -143,7 +179,7 @@ export function currentDay(state: State): Day | undefined {
 
 export function openSets(state: State, ex: Exercise): OpenSet[] {
   const sets = state.active?.touched[ex.id]?.sets;
-  if (!sets) return suggest(ex, lastEntry(state, ex.id));
+  if (!sets) return today(state, ex);
   // The plan may have changed during the workout. Ticked sets always stay.
   const length = Math.max(ex.sets, sets.map((s) => s.done).lastIndexOf(true) + 1);
   return Array.from({ length }, (_, i) => sets[i] ?? { ...sets[sets.length - 1], done: false });
@@ -158,7 +194,7 @@ export function setKind(state: State, exId: string, kind: Partial<Exercise>): St
   const ex = days.flatMap((d) => d.exercises).find((e) => e.id === exId);
   const touched = state.active?.touched[exId];
   if (!ex || !state.active || !touched) return { ...state, days };
-  const fresh = suggest(ex, lastEntry(state, exId));
+  const fresh = today(state, ex);
   const sets = touched.sets.map((s, i) => (s.done ? s : fresh[Math.min(i, fresh.length - 1)]));
   return { ...state, days, active: { ...state.active, touched: { ...state.active.touched, [exId]: { ...touched, kind: kindOf(ex), sets } } } };
 }
@@ -199,19 +235,38 @@ export function removeDay(state: State, dayId: string): State {
   return { ...s, days: s.days.filter((d) => d.id !== dayId) };
 }
 
-export interface Point { date: number; value: number }
-/** Best set per workout: heaviest weight, or most repetitions (seconds) when no weight was used. */
-export function progress(state: State, exId: string): { unit: "kg" | "Mal" | "Sekunden"; kind: Kind; points: Point[] } {
+/** A backup is due after this many workouts without one. */
+export const BACKUP_AFTER = 5;
+/** Workouts carry the time of their first set. One that is still running is not complete in the file, so it does not count yet. */
+export const backupTime = ({ active }: State, now = Date.now()) => (active && doneCount(active) ? Math.min(active.date - 1, now) : now);
+export const notBackedUp = (state: State) => state.sessions.filter((s) => s.date > (state.backup ?? 0)).length;
+export const notBackedUpText = (n: number) => (n === 1 ? "1 Training ist noch nicht gesichert." : `${n} Trainings sind noch nicht gesichert.`);
+
+/** The weight someone could probably lift once (Epley: weight × (1 + repetitions / 30)). So more repetitions count as progress too. */
+export const oneRep = ({ w, r }: SetEntry) => Math.round((r > 1 ? w * (1 + r / 30) : w * r) * 10) / 10;
+
+/** set: the best set of that workout, value comes from it */
+export interface Point { date: number; value: number; set: SetEntry }
+export interface Curve { unit: "kg" | "Mal" | "Sekunden"; kind: Kind; estimated: boolean; points: Point[] }
+/**
+ * Best set per workout: estimated strength, or most repetitions (seconds) when no weight was used.
+ * Extra weight on top of the own body stays as it is: the app does not know the weight of the body.
+ */
+export function progress(state: State, exId: string): Curve {
   const found = state.sessions.flatMap((s) => {
     const entry = s.entries.find((e) => e.exId === exId);
     return entry ? [{ date: s.date, entry }] : [];
   });
   const kind = kindOf(found.at(-1)?.entry ?? {});
   const weighted = found.some((f) => f.entry.sets.some((s) => s.w > 0));
+  const estimated = weighted && kind.load !== "extra" && !kind.seconds;
+  const value = (s: SetEntry) => (estimated ? oneRep(s) : weighted ? s.w : s.r);
+  const best = (sets: SetEntry[]) => sets.reduce((a, b) => (value(b) > value(a) || (value(b) === value(a) && b.r > a.r) ? b : a));
   return {
     unit: weighted ? "kg" : kind.seconds ? "Sekunden" : "Mal",
     kind,
-    points: found.map((f) => ({ date: f.date, value: Math.max(...f.entry.sets.map((s) => (weighted ? s.w : s.r))) })),
+    estimated,
+    points: found.map((f) => { const set = best(f.entry.sets); return { date: f.date, value: value(set), set }; }),
   };
 }
 

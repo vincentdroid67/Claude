@@ -234,11 +234,25 @@ async function walk(browser, tag, device) {
     s.sessions = [40, 42.5, 42.5, 45, 47.5, 47.5, 50, 55].map((w, i) => ({
       ...first, id: "s" + i, date: Date.UTC(2026, 9, 1 + i * 7), entries: [{ ...first.entries[0], sets: [{ w, r: 9 }, { w, r: 8 }] }],
     }));
+    delete s.backup;
     localStorage["gym-log"] = JSON.stringify(s);
   });
   await page.reload();
   await tap("Verlauf");
+  await page.getByText("8 Trainings sind noch nicht gesichert.").waitFor();
+  assert.equal((await page.locator(".chart text").allTextContents()).join(" | ").replace(/\s+/g, " "), "71,5 kg");
+  assert.equal((await page.locator(".point").innerText()).replace(/\s+/g, " "), "19. November: 55 kg, 9 Mal");
+  const inside = async (what) => assert(await page.locator(".chart").evaluate((svg) => {
+    const box = svg.getBoundingClientRect();
+    return [...svg.querySelectorAll("text")].every((t) => { const r = t.getBoundingClientRect(); return r.left >= box.left - 1 && r.right <= box.right + 1; });
+  }), `${what}: text sticks out of the chart`);
+  await inside("last point");
   await shot("verlauf");
+  const chart = await page.locator(".chart").boundingBox();
+  for (const part of [0.02, 0.2, 0.32, 0.5, 0.68, 0.8]) {
+    await page.locator(".chart").click({ position: { x: chart.width * part, y: chart.height / 2 } });
+    await inside(`point at ${part}`);
+  }
   // the ring counts only what is in the plan: a deleted exercise must not fill it
   await tap("Heute");
   await box("Satz 1 geschafft").check();
@@ -248,7 +262,36 @@ async function walk(browser, tag, device) {
   await tap("Übung löschen");
   await tap("Heute");
   assert.equal(await page.locator(".ring").innerText(), "0/6");
-  await page.getByRole("button", { name: "Training beenden" }).waitFor();
+  // Nine workouts without a backup: the app reminds after the workout, one tap saves.
+  await tap("Training beenden");
+  await page.getByText("9 Trainings sind noch nicht gesichert.").waitFor();
+  await page.waitForTimeout(600);
+  await shot("sicherung");
+  const first = await place(0);
+  await page.evaluate(() => { document.querySelector(".notice").style.display = "none"; }); // goes away with the first tick, as before
+  const moved = first - (await place(0));
+  await box("Satz 1 geschafft").check();
+  assert.equal(await place(0), first - moved, "the reminder stays while the next workout begins");
+  await box("Satz 1 geschafft").uncheck();
+  await Promise.all([page.waitForEvent("download"), tap("Sicherung speichern")]);
+  await page.getByText("Sicherung gespeichert.").waitFor();
+  await page.locator("h1:focus").waitFor();
+  assert.equal(await page.getByText("noch nicht gesichert").count(), 0);
+  await tap("Verlauf");
+  await page.getByText("Alle Trainings sind gesichert.").waitFor();
+  // Stuck at the same weight: today a little less, and the app says why.
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage["gym-log"]);
+    const day = s.days[0], ex = day.exercises[0];
+    s.active = null;
+    s.sessions = [0, 1, 2, 3].map((i) => ({ id: "f" + i, date: Date.UTC(2026, 10, 1 + i * 7), dayId: s.days[1].id, dayName: "x",
+      entries: [{ exId: ex.id, name: ex.name, sets: [{ w: 40, r: 9 }, { w: 40, r: 8 }, { w: 40, r: 8 }] }] }));
+    localStorage["gym-log"] = JSON.stringify(s);
+  });
+  await page.reload();
+  assert.equal(await target(0), "35 kg 9 Mal");
+  await page.getByText("3 Trainings ohne Fortschritt.").waitFor();
+  await shot("leichter");
   assert.deepEqual(errors, []);
   await context.close();
   console.log(tag, "ok");

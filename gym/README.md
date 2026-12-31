@@ -13,6 +13,9 @@ Training abhaken und sehen, was heute dran ist. Eigene App, unabhängig vom Voka
 - **Fehlt ein Gewicht im Plan**, fragt die App danach („Gewicht?“). Sie erfindet keine Zahl.
 - **Arten von Gewicht:** Stange/Gerät, 2 Hanteln (Zahl = eine Hantel), Körper + Extra-Gewicht, nur der Körper. Dazu Sekunden statt Wiederholungen.
 - **Steigerung:** jedes Mal eine Wiederholung mehr (Sekunden: 5 mehr). Alle Sätze am Maximum → mehr Gewicht, wieder ab dem Minimum. Ohne Gewicht bleibt es beim Maximum.
+- **Festgefahren** (`easier`): Gleiches Gewicht und 3 vollständige Trainings ohne Fortschritt → etwa 10 % weniger, mindestens ein Schritt. Solange die Kurve steigt, passiert das nicht. Die Übung sagt das dazu. Von dort geht es wieder hoch. „10 %“ und „3 Trainings“ sind übliche Faustregeln, nicht nach Studien gesucht.
+- **Kurve = geschätzte Kraft** (`oneRep`, Epley-Formel: Gewicht × (1 + Wiederholungen / 30)). Vorher zählte nur das schwerste Gewicht, mehr Wiederholungen sah man nicht. Der beste Satz steht mit dabei. Ab etwa 45 kg kann die Kurve kurz etwas sinken, wenn das Gewicht steigt. Extra-Gewicht (Dips) bleibt ungerechnet: Das Körpergewicht ist nicht bekannt.
+- **Erinnerung an die Sicherung:** nach dem Training, wenn 5 oder mehr noch nicht gesichert sind (`backup` = Zeitpunkt der letzten Sicherung). Wer das Teilen-Menü schließt, wird wieder erinnert.
 - **Updates kommen sofort:** Die neue Version lädt offene Fenster selbst neu (`public/update.js`). Vorher sah man nach einem Update erst beim zweiten Öffnen die neue App. Kommt die App wieder nach vorn, sucht sie nach einem Update (`main.tsx`).
 - **Keine Pausenuhr.** Vom Nutzer so gewünscht.
 - **Kein Konto, kein Server.** Daten liegen in `localStorage` (Schlüssel `gym-log`).
@@ -20,7 +23,7 @@ Training abhaken und sehen, was heute dran ist. Eigene App, unabhängig vom Voka
 - Vor dem Einspielen einer Sicherung wird der alte Stand in `gym-log:vorher` gemerkt (Rückgängig).
 - Zwei offene Fenster gleichen sich ab (`storage`-Ereignis).
 - Getippte Zahlen zählen erst beim Verlassen des Feldes, und zwar beim Loslassen des Fingers. Früher: der Knopf rutscht weg (`afterTap`). Später: React nimmt den Haken desselben Tipps zurück (`App.tsx`). Das Datum ist das des ersten abgehakten Satzes.
-- Neue freiwillige Felder (`load`, `seconds`, `hint`, `plan`) brauchen keine Migration: Fehlt eins, gilt das alte Verhalten. Bei anderen Änderungen am Datenformat: `version` erhöhen, Migration und Test schreiben.
+- Neue freiwillige Felder (`load`, `seconds`, `hint`, `plan`, `backup`) brauchen keine Migration: Fehlt eins, gilt das alte Verhalten. Bei anderen Änderungen am Datenformat: `version` erhöhen, Migration und Test schreiben.
 
 ## Warum diese Übungen
 
