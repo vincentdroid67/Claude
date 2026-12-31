@@ -1,14 +1,14 @@
 // Prüft den Code zum Mitnehmen des Lernstands.
 // Start: node test/mitnehmen.js
 const E = require('../engine.js'); global.E = E;
-const I = require('../inhalt.js'); global.I = I;
+const I = require('../inhalt.js'); global.I = I; require('../probe.js');
 const M = require('../mitnehmen.js');
 const probleme = []; let geprueft = 0;
 const gleich = (name, ist, soll) => { geprueft++; const a = JSON.stringify(ist), b = JSON.stringify(soll); if (a !== b) probleme.push(`${name}: ${a} statt ${b}`); };
 const code = o => M.siegeln(JSON.stringify(o));
 
 const f = I.FRAGEN[0].id, stand = { v: 1, gen: 3, ex: '2027-01-12', plan: { 1: '2026-12-30' }, eh: { 1: { i: 0, fa: 2, d: 5, vor: { vorrat: 0 } }, 2: { i: 7, fa: 2, z: { i: 7, z: { v: { x: '1' } } } } }, sk: { oe: [1, 0, 1] }, sz: { oe: 900 },
-  fe: [{ s: 'oe', a: 'Schoki AG', l: 'Ø-Wert „neu“', t: 9 }], wd: { [f]: { r: 1, f: 0, t: 4 } }, pr: { p1: { start: 1, ts: 2, ai: 1, v: { '0.0.b': 'Größer & <b>kleiner</b> ✓' } } }, chat: [{ r: 'u', t: 'privat' }], set: { gr: 1 }, saat: 42, ts: 1000, wo: { eh: 2 } };
+  fe: [{ s: 'oe', a: 'Schoki AG', l: 'Ø-Wert „neu“', t: 9 }], wd: { [f]: { r: 1, f: 0, t: 4 } }, pr: { p1: { start: 1, ts: 2, ai: 1, v: { '0.0.b': 'Größer & <b>kleiner</b> ✓' } }, p3: { start: 1, ts: 2, n: 123456789, v: {} } }, chat: [{ r: 'u', t: 'privat' }], set: { gr: 1 }, saat: 42, ts: 1000, wo: { eh: 2 } };
 
 /* Hin und zurück */
 const c = M.packen(stand), r = M.lesen(c);

@@ -289,6 +289,7 @@
   E.neu = {
     vorratL: () => geb.vorrat(true), vorrat: () => geb.vorrat(false), fo: () => geb.fw('F', E.rnd() < 0.5 && !!E.mitIfrs), foH: () => geb.fw('F', false), vk: () => geb.fw('V', true), kapv: geb.kapv, kapr: geb.kapr,
     ruecklage: () => { const a = geb.erg(false); a.teile = a.teile.slice(0, 2); return a; }, erg: () => geb.erg(true), juer: geb.juer, netto: geb.netto };
+  Object.assign(E, { ri, pick, WARE, FIRMA });
   E.felder = a => a.teile.flatMap(t => [...(t.tab || []).flatMap(r => [r.fm, r.fw]).filter(Boolean), ...t.fs]);
   g.E = E;
   if (typeof module !== 'undefined') module.exports = E;

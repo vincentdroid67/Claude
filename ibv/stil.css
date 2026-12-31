@@ -39,6 +39,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .kaestchen{position:relative;display:block;height:var(--k);border:1.5px solid var(--ink);background:var(--bg)}
 .kaestchen::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--ink) 1.5px,transparent 1.5px) -1.5px 0/calc((100% + 1.5px)/var(--n)) 100%}
 .kaestchen i,.balken i{position:absolute;inset:0 auto 0 0;width:var(--f);background:repeating-linear-gradient(-58deg,var(--blau) 0 3.2px,transparent 3.2px 4.6px);transition:width 1s cubic-bezier(.3,.7,.2,1)}
+.kaestchen .gel,.leg .gel{background:repeating-linear-gradient(-58deg,var(--blau) 0 1px,transparent 1px 6px)}
 .balken{position:relative;height:14px;overflow:hidden;background:linear-gradient(90deg,var(--karo) 1px,transparent 1px) 0 0/14px 14px var(--bg);border:1px solid var(--karo)}
 
 /* Zum Tippen: Schwarz ist der nächste Schritt */
@@ -67,6 +68,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .blatt{--k:calc((100cqw + var(--rand))/13);width:calc(var(--k)*13);padding:var(--k) var(--k) calc(var(--k)*1);color:var(--ink);
 background:linear-gradient(var(--karo) 1px,transparent 1px) 0 0/var(--k) var(--k),linear-gradient(90deg,var(--karo) 1px,transparent 1px) 0 0/var(--k) var(--k),var(--bg)}
 .blatt>p{line-height:var(--k);font-size:min(1rem,calc(var(--k)*.58));background:var(--bg);margin:1px 0 0 1px;box-shadow:0 -1px var(--bg);width:calc(var(--k)*11 - 1px);padding-bottom:0}
+.leg{display:flex;gap:16px}.leg span{display:flex;align-items:center;gap:7px}.leg i{width:calc(var(--k)*.72);height:calc(var(--k)*.72);border:1.5px solid var(--ink)}.leg i:not(.gel){background:repeating-linear-gradient(-58deg,var(--blau) 0 3.2px,transparent 3.2px 4.6px)}
 .pos{display:block;width:calc(var(--k)*11 + 1.5px);margin-bottom:0}.pos+.pos,.blatt>p+.pos{margin-top:var(--k)}
 .pos>span:first-child{display:flex;justify-content:space-between;gap:10px;height:calc(var(--k) - 1px);margin:1px 0 0 1px;line-height:calc(var(--k) - 2px);background:var(--bg);white-space:nowrap;font-size:min(1.0938rem,calc(var(--k)*.74))}
 .pos>span:first-child b{font-weight:800}.pos .kaestchen{width:calc(var(--k)*var(--n) + 1.5px);height:calc(var(--k) + 1.5px)}

@@ -103,7 +103,7 @@
   const fehler = (f, k) => { if (f.s && I.SK[f.s]) { S.fe.push({ s: f.s, a: k.a ? k.a.t : '', l: f.l, t: Date.now() }); S.fe = S.fe.slice(-40); } };
 
   /* ---------- Zufall, der beim Neuladen gleich bleibt ---------- */
-  const zuf = n => { let a = (n ^ S.saat) >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+  const strom = a => { a >>>= 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }, zuf = n => strom(n ^ S.saat);
   const erfinde = (g, n) => { E.mitIfrs = istFertig(7) || geuebt('ifrs'); E.rnd = n === undefined ? Math.random : zuf(n * 7919 + 13); const a = E.neu[g](); E.rnd = Math.random; return a; };
   const misc = (a, r = Math.random) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const teileKarten = (a, x = {}) => a.teile.map((t, ti) => ({ k: 'teil', a, ti, ...x, ende: ti === a.teile.length - 1 }));
@@ -140,13 +140,15 @@
 
   /* ---------- Startseite ---------- */
   /* So verteilen sich die 32 Punkte in beiden Proben */
-  const PUNKTE = [['vorrat', 'Vorräte', 10], ['erg', 'Ergebnisverwendung', 11], ['ford', 'Fremdwährung', 8], ['kap', 'Kapitalerhöhung', 3]];
+  const PUNKTE = [['vorrat', 'Vorräte', 10, [1, 2]], ['erg', 'Ergebnisverwendung', 11, [4, 5]], ['ford', 'Fremdwährung', 8, [6, 7]], ['kap', 'Kapitalerhöhung', 3, [3]]];
+  /* Anteil der gelernten Karten einer Einheit. karten() nur für angefangene Einheiten aufrufen, denn es legt die Wiederholung fest. */
+  const gelernt = n => { const eh = S.eh[n]; return !eh ? 0 : eh.d ? 1 : eh.i ? eh.i / (karten(n, eh).length - 1) : 0; };
   const blatt = vor => { const w = (f, th) => th === 'ford' ? (f('ford') + f('verb')) / 2 : f(th);
-    return `<div class="rahmen"><div class="blatt"><p>Ein Kästchen ist ein Punkt in der Probe.</p><p>Blau heißt: Das kannst du schon.</p>${PUNKTE.map(([th, t, n]) => { const v = Math.round(w(thWert, th) * 100); return `<button type="button" class="pos" data-th="${th}" data-f="${v}" style="--n:${n};--f:${vor ? w(x => vor[x] || 0, th) : v}%" aria-label="${t}: ${n} Punkte, davon sitzen ${v} Prozent"><span><b>${t}</b>${n} Punkte</span><span class="kaestchen"><i></i></span></button>`; }).join('')}</div></div>`; };
+    return `<div class="rahmen"><div class="blatt"><p>Ein Kästchen ist ein Punkt in der Probe.</p><p class="leg"><span><i class="gel"></i>gelernt</span><span><i></i>kannst du allein</span></p>${PUNKTE.map(([th, t, n, eh]) => { const v = Math.round(w(thWert, th) * 100), gel = Math.round(eh.reduce((a, x) => a + gelernt(x), 0) / eh.length * 100); return `<button type="button" class="pos" data-th="${th}" data-f="${v}" style="--n:${n};--f:${vor ? w(x => vor[x] || 0, th) : v}%" aria-label="${t}: ${n} Punkte, ${gel} Prozent gelernt, ${v} Prozent kannst du allein"><span><b>${t}</b>${n} Punkte</span><span class="kaestchen"><i class="gel" style="--f:${gel}%"></i><i></i></span></button>`; }).join('')}</div></div>`; };
   function zHeute() {
     const u = naechste(), rest = tage(heute(), S.ex), fert = I.EH.filter(x => istFertig(x.n)).length, spaet = I.EH.filter(x => !istFertig(x.n) && wann(x) < heute()), eh = u && S.eh[u.n], ges = u ? karten(u.n).length : 1, pro = eh ? Math.round((eh.i || 0) / ges * 100) : 0;
     const frist = rest > 1 ? `Noch ${rest} Tage` : rest === 1 ? 'Morgen ist es so weit' : rest === 0 ? 'Heute gilt es' : 'Geschafft';
-    const jetzt1 = u ? `<h1>${tx(u.t)}</h1><p>${u.probe ? '' : `Einheit\u00a0${u.n}, `}${u.probe ? 'Rund' : 'rund'} ${u.min}\u00a0Minuten</p>${pro ? `<div class="balken" role="img" aria-label="${pro} Prozent geschafft"><i style="--f:${pro}%"></i></div>` : ''}<button type="button" class="kn haupt voll" id="los">${pro ? 'Weiterlernen' : 'Starten'}</button>`
+    const jetzt1 = u ? `<h1>${tx(u.t)}</h1><p>${u.probe ? '' : `Einheit\u00a0${u.n}, `}${u.probe ? 'Rund' : 'rund'} ${u.min}\u00a0Minuten</p>${pro ? `<div class="balken" role="img" aria-label="${pro} Prozent geschafft"><i style="--f:${pro}%"></i></div><p id="kst">${eh.i} von ${ges - 1} Karten gelernt.${haelt || dbOk ? ' Das ist gespeichert.' : ''}</p>` : ''}<button type="button" class="kn haupt voll" id="los">${pro ? 'Weiterlernen' : 'Starten'}</button>`
       : `<h1>Alle Einheiten sind geschafft</h1><p>Übe jetzt mit neuen Zahlen, bis jeder Baustein sitzt.</p><button type="button" class="kn haupt voll" id="uebl">Zu den Übungen</button>`;
     huelle(`<section class="band"><div class="mitte"><div class="kopfz"><p class="frist"><b>${frist}</b>Schulaufgabe am ${tag(S.ex).replace(' ', '\u00a0')}</p><button type="button" class="link" id="einst">Einstellungen</button></div>
       <div class="held"><div class="dran1">${jetzt1}</div>${blatt()}</div></div></section>
@@ -162,14 +164,16 @@
     huelle(`<div class="schmal abschnitt"><h1>Einstellungen</h1><div class="felder" style="margin-top:20px">
       <div class="feld"><label for="ex">Tag der Schulaufgabe</label><div class="ein"><input type="date" id="ex" value="${S.ex}" min="${heute()}"></div><p class="rm tipp" style="margin-top:8px">Änderst du den Tag, verteile ich die offenen Einheiten neu.</p></div>
       <fieldset class="feld"><legend>Schriftgröße</legend><div class="reiter">${['Normal', 'Groß', 'Sehr groß'].map((t, i) => `<button type="button" data-gr="${i}" aria-pressed="${(S.set.gr || 0) === i}">${t}</button>`).join('')}</div></fieldset>
-      <div class="feld"><p><b>Lernstand mitnehmen</b></p><p class="leise" style="margin-bottom:10px">Der Code enthält deinen ganzen Fortschritt. Heb ihn auch als Sicherung auf.</p><button type="button" class="kn klein" id="mk">Code kopieren</button><p class="rm" id="mks"></p><textarea id="mt" readonly hidden aria-label="Dein Code" style="margin-top:10px"></textarea>
+      <div class="feld"><p><b>Lernstand mitnehmen</b></p><p class="leise" style="margin-bottom:10px">Der Code enthält deinen ganzen Fortschritt. Heb ihn auch als Sicherung auf.</p><button type="button" class="kn klein" id="mk">Code kopieren</button>${navigator.share ? ' <button type="button" class="kn klein" id="mg">Code teilen</button>' : ''}<p class="rm" id="mks"></p><textarea id="mt" readonly hidden aria-label="Dein Code" style="margin-top:10px"></textarea>
         <label for="mc" style="margin-top:22px">Code von einem anderen Gerät</label><textarea id="mc" placeholder="Hier einfügen" autocomplete="off" autocapitalize="off" spellcheck="false" style="min-height:92px"></textarea><button type="button" class="kn klein" id="mn" style="margin-top:10px">Übernehmen</button><p class="rm" id="ms"></p></div>
       <div class="feld"><p><b>Von vorn anfangen</b></p><p class="leise" style="margin-bottom:10px">Das löscht deinen ganzen Lernstand.</p><button type="button" class="kn klein" id="weg">Lernstand löschen</button><div id="sicher" hidden class="hinw" style="margin-top:10px"><p>Wirklich alles löschen? Das geht nicht zurück.</p><button type="button" class="kn klein" id="ja">Ja, alles löschen</button></div></div>
       <button type="button" class="kn voll" id="zur">Fertig</button></div></div>`);
     $('#ex').onchange = e => { if (e.target.value) { S.ex = e.target.value; planNeu(); sag('Gespeichert. Der Plan ist angepasst.'); } };
     $$('[data-gr]', app).forEach(b => b.onclick = () => { S.set.gr = +b.dataset.gr; groesse(); sichern(); zEinst(); });
     const melde = (el, art, text) => { el.className = 'rm ' + art; el.textContent = text; sag(text); };
-    $('#mk').onclick = async () => { const code = M.packen(S), t = $('#mt'), m = $('#mks'); try { await navigator.clipboard.writeText(code); melde(m, 'gut', 'Kopiert. Füg den Code auf dem anderen Gerät in den Einstellungen ein.'); } catch { t.value = code; t.hidden = false; t.focus(); t.select(); melde(m, 'tipp', 'Kopier diesen Text. Füg ihn auf dem anderen Gerät in den Einstellungen ein.'); } };
+    const gib = async (weg, text) => { const code = M.packen(S), t = $('#mt'), m = $('#mks'); try { await weg(code); melde(m, 'gut', text); } catch (e) { if (e && e.name === 'AbortError') return; t.value = code; t.hidden = false; t.focus(); t.select(); melde(m, 'tipp', 'Kopier diesen Text. Füg ihn auf dem anderen Gerät in den Einstellungen ein.'); } };
+    $('#mk').onclick = () => gib(c => navigator.clipboard.writeText(c), 'Kopiert. Füg den Code auf dem anderen Gerät in den Einstellungen ein.');
+    if ($('#mg')) $('#mg').onclick = () => gib(text => navigator.share({ text }), 'Geteilt. Füg den Code auf dem anderen Gerät in den Einstellungen ein.');
     $('#mn').onclick = () => { const r = M.lesen($('#mc').value); if (r.fehler) return melde($('#ms'), 'falsch', { leer: 'Füg zuerst den Code ein.', fremd: 'Das ist kein Lernstand-Code. Er fängt mit IBV1 an.', kaputt: 'Der Code ist nicht vollständig. Kopier ihn noch einmal.' }[r.fehler]);
       uebernimm(r.stand); groesse(); zEinst(); $('#mn').focus(); melde($('#ms'), 'gut', `Übernommen. Geschafft: ${I.EH.filter(x => istFertig(x.n)).length} von ${I.EH.length} Einheiten. Geübt: ${Object.keys(S.sk).length} von ${Object.keys(I.SK).length} Bausteinen.`); };
     $('#weg').onclick = () => { $('#sicher').hidden = false; }; $('#ja').onclick = () => { S = frisch((S.gen || 0) + 1); sichern(); groesse(); geh('heute'); }; $('#zur').onclick = () => geh('heute');
@@ -232,15 +236,16 @@
     const fertig = () => fs.every(f => { const s = st(f); return s.ok || s.gez || s.vgl; });
     const abschluss = () => {
       if (z.fertig || !fertig()) return; z.fertig = 1; const g = {};
-      fs.forEach(f => { if (!f.s) return; const s = st(f), v = f.k === 't' ? (s.h || []).filter(Boolean).length / f.p.length : s.erst ? (s.tipp ? 0.5 : 1) : 0; (g[f.s] = g[f.s] || []).push(v); });
-      if (!fs.every(f => f.k === 't')) for (const s in g) skLog(s, g[s].reduce((x, y) => x + y, 0) / g[s].length >= 0.75);
+      fs.forEach(f => { if (!f.s) return; const s = st(f), v = s.schau ? null : f.k === 't' ? (s.h || []).filter(Boolean).length / f.p.length : s.erst ? (s.tipp ? 0.5 : 1) : 0; (g[f.s] = g[f.s] || []).push(v); });
+      /* Nur angeschaut (null) zählt weder als Fehler noch als Erfolg */
+      if (!fs.every(f => f.k === 't')) for (const s in g) if (g[s].some(x => x !== null)) skLog(s, g[s].reduce((x, y) => x + y, 0) / g[s].length >= 0.75);
       z.gut = fs.filter(f => f.k !== 't').every(f => st(f).erst);
     };
     const leiste = () => {
       const fb = $('#fb');
       if (z.fertig) {
-        const w = fs.filter(f => f.k !== 't' && !st(f).erst && f.s && I.SK[f.s] && I.SK[f.s].g !== 'satz'), g = w[0] && I.SK[w[0].s].g;
-        fb.innerHTML = `<div class="fertigz${z.gut ? '' : ' halb'}"><p><b>${z.gut ? 'Alles richtig.' : 'Geschafft. Ein Teil war noch wackelig.'}</b></p>${g ? `<p>Übe es kurz mit neuen Zahlen. Dann sitzt es.</p><button type="button" class="kn klein" id="aehn">Ähnliche Aufgabe</button>` : ''}</div>`;
+        const w = fs.filter(f => f.k !== 't' && !st(f).erst && f.s && I.SK[f.s] && I.SK[f.s].g !== 'satz'), g = w[0] && I.SK[w[0].s].g, schau = !z.gut && fs.filter(f => f.k !== 't').every(f => st(f).schau);
+        fb.innerHTML = `<div class="fertigz${z.gut ? '' : ' halb'}"><p><b>${z.gut ? 'Alles richtig.' : schau ? 'Angeschaut. Das zählt nicht als Fehler.' : 'Geschafft. Ein Teil war noch wackelig.'}</b></p>${g ? `<p>${schau ? 'Probier es jetzt selbst mit neuen Zahlen.' : 'Übe es kurz mit neuen Zahlen. Dann sitzt es.'}</p><button type="button" class="kn klein" id="aehn">Ähnliche Aufgabe</button>` : ''}</div>`;
         if ($('#aehn')) $('#aehn').onclick = () => { merke(); ueb(g); }; unten(['Weiter', weiter, 'haupt']);
       } else { fb.innerHTML = ''; const nurW = fs.every(f => f.k !== 'z'); unten(['Tipp', tipp], ['Lösung', loesung], nurW ? null : ['Prüfen', pruefen, 'haupt']); }
     };
@@ -252,7 +257,7 @@
       const x = $('[data-st=falsch] input, [data-st=leer] input'); if (z.fertig) $('#fb').scrollIntoView({ block: 'center' }); else if (x) { x.closest('.zeile, .feld').scrollIntoView({ block: 'center' }); }
     };
     const tipp = () => { const f = fs.find(f => { const s = st(f); return !s.ok && !s.gez && !s.vgl && !s.tipp && f.tip && !(s.n && s.msg && s.msg.includes(f.tip)); }); if (!f) { const t = 'Mehr Tipps gibt es hier nicht. Tippe auf „Lösung“.'; $('#fb').innerHTML = `<p class="rm tipp">${t}</p>`; $('#fb').scrollIntoView({ block: 'center' }); sag(t); return; } st(f).tipp = 1; nach(); const el = $(`[data-z="${f.id}"], [data-w="${f.id}"]`); if (el) el.scrollIntoView({ block: 'center' }); };
-    const loesung = () => { fs.forEach(f => { const s = st(f); if (s.ok || s.gez || s.vgl) return; if (f.k === 't') { s.vgl = 1; s.h = s.h || []; return; } if (!s.n) fehler(f, k); s.gez = 1; if (f.k === 'z') z.v[f.id] = E.z(f.w, f.d); }); nach(); };
+    const loesung = () => { fs.forEach(f => { const s = st(f); if (s.ok || s.gez || s.vgl) return; if (!s.n) s.schau = 1; if (f.k === 't') { s.vgl = 1; s.h = s.h || []; return; } s.gez = 1; if (f.k === 'z') z.v[f.id] = E.z(f.w, f.d); }); nach(); };
     const bind = () => {
       const ins = $$('#fe input[data-f]');
       ins.forEach((e, i) => { e.oninput = () => { z.v[e.dataset.f] = e.value; const s = z.s[e.dataset.f]; if (s) s.leer = 0; }; e.onchange = merke; e.onkeydown = v => { if (v.key === 'Enter') { v.preventDefault(); const n = ins.slice(i + 1).find(x => !x.readOnly && !x.value); if (n) n.focus(); else pruefen(); } }; });
@@ -323,7 +328,7 @@
       <div class="raster"><button type="button" class="kachel stark" data-g="${w}"><b>${gab ? 'Das übst du am besten jetzt' : 'Gleich loslegen'}</b><small>${tx(Object.values(I.SK).find(s => s.g === w).t)}</small></button><button type="button" class="kachel" id="schnell"><b>Schnelle Fragen</b><small>Aus den Themen, die schon dran waren</small></button></div>
       ${fe.length ? `<section class="th"><h2>Deine Fehler</h2>${fe.slice(0, 5).map(([s, l]) => `<div class="sk"><span><b>${tx(I.SK[s].t)}</b><small>${l.length === 1 ? 'einmal' : l.length + '-mal'}, zuletzt: ${tx(l[l.length - 1].l)}</small></span><span></span><button type="button" class="kn klein" data-g="${I.SK[s].g}">Üben</button></div>`).join('')}</section>` : ''}
       ${reihen}<section class="th"><h2>Grundlagen</h2>${['netto', 'satz'].map(skz).join('')}</section>
-      <section class="th"><h2>Proben</h2>${['p1', 'p2'].map(p => { const x = S.pr[p]; return `<div class="sk"><span><b>${I.PROBEN[p].t}</b><small>${x && x.ab ? `${pz(peSumme(p))} von 32 Punkten` : x && x.start ? 'läuft gerade' : `Heb sie dir für ${tag(wann(I.EH.find(u => u.probe === p)))} auf.`}</small></span><span></span><button type="button" class="kn klein" data-p="${p}">Öffnen</button></div>`; }).join('')}</section></div>`);
+      <section class="th"><h2>Proben</h2>${Object.keys(I.PROBEN).map(p => { const x = S.pr[p]; return `<div class="sk"><span><b>${I.PROBEN[p].t}</b><small>${x && x.ab ? `${pz(peSumme(p))} von 32 Punkten` : x && x.start ? 'läuft gerade' : I.PROBEN[p].neu ? 'Jedes Mal andere Zahlen. Schreib zuerst Probe 1 und 2.' : `Heb sie dir für ${tag(wann(I.EH.find(u => u.probe === p)))} auf.`}</small></span><span></span><button type="button" class="kn klein" data-p="${p}">Öffnen</button></div>`; }).join('')}</section></div>`);
     $$('[data-g]', app).forEach(b => b.onclick = () => ueb(b.dataset.g)); $$('[data-p]', app).forEach(b => b.onclick = () => zProbe(b.dataset.p));
     $('#schnell').onclick = () => { const l = wahlFragen(f => f.ab === 1 || istFertig(f.ab), 10); uebung([...l.map((f, i) => ({ k: 'quiz', f, vor: `Frage ${i + 1} von ${l.length}` })), { k: 'fende' }], 'Schnelle Fragen'); };
   }
@@ -331,7 +336,7 @@
 
   /* ---------- Nachschlagen ---------- */
   function zZettel() {
-    huelle(`<div class="schmal abschnitt"><h1>Nachschlagen</h1><div class="such ein"><input id="su" type="search" placeholder="Wort suchen, z. B. Agio" aria-label="Wort suchen"></div><div id="zl">${I.ZETTEL.map(z => `<details class="zettel"><summary>${tx(z.t)}</summary>${md(z.md)}</details>`).join('')}<details class="zettel"><summary>Sätze für die Begründung</summary><div class="md">${Object.values(I.SAETZE).map(s => `<div class="satzz"><p><b>${tx(s.w)}</b></p><p>${tx(s.s)}</p></div>`).join('')}</div></details></div><p id="nix" hidden>Dazu steht hier nichts. Frag Claude.</p></div>`);
+    huelle(`<div class="schmal abschnitt"><h1>Nachschlagen</h1><div class="such ein"><input id="su" type="search" placeholder="Wort suchen, z. B. Agio" aria-label="Wort suchen"></div><div id="zl">${I.ZETTEL.map(z => `<details class="zettel"><summary>${tx(z.t)}</summary>${md(z.md)}</details>`).join('')}<details class="zettel"><summary>Sätze für die Begründung</summary><div class="md">${Object.values(I.SAETZE).map(s => `<div class="satzz"><p><b>${tx(s.w)}</b></p><p>${tx(s.s)}</p></div>`).join('')}</div></details></div><p id="nix" hidden>Dazu steht hier nichts. ${ohneKi ? 'Such ein anderes Wort.' : 'Frag Claude.'}</p></div>`);
     $('#su').oninput = e => { const q = e.target.value.trim().toLowerCase(); let n = 0; $$('.zettel').forEach(d => { const t = q.length > 1 && blank(d.textContent).toLowerCase().includes(q); d.hidden = q.length > 1 && !t; d.open = !!t; n += !d.hidden; $$('tr,li,.rech p,.merk,.satzz', d).forEach(x => x.style.background = t && blank(x.textContent).toLowerCase().includes(q) ? 'var(--stift)' : ''); $$('.merk', d).forEach(x => x.style.background = ''); }); $('#nix').hidden = !!n; };
   }
 
@@ -339,6 +344,8 @@
   let takt = 0;
   const peT = (p, id) => { const pr = S.pr[p]; return pr.be && pr.be[id] !== undefined ? pr.be[id] : 0; };
   const peSumme = p => S.pr[p] && S.pr[p].be ? E.R(Object.values(S.pr[p].be).reduce((a, b) => a + b, 0), 1) : 0;
+  /* Der Startwert n macht die Zahlen von Probe 3 fest, auch nach dem Neuladen und auf einem anderen Gerät */
+  const aufg = p => { E.rnd = strom((S.pr[p] || {}).n || 0); try { return I.PROBEN[p].auf(); } finally { E.rnd = Math.random; } };
   const pid = (ai, ti, f) => `${ai}.${ti}.${f.id}`;
   function zProbe(p) {
     clearInterval(takt); P = null; const pb = I.PROBEN[p], pr = S.pr[p]; seite = 'heute';
@@ -352,11 +359,11 @@
 4. Danach zeige ich dir jeden Punkt.
 
 > Ziel: mindestens ${pb.ziel} von 32 Punkten. Das ist mein Richtwert. Euren Notenschlüssel kenne ich nicht.`)}${zuf1 ? '<div class="hinw"><p>Mach zuerst die Einheiten 1 bis 7. Sonst verbrauchst du die Probe zu früh.</p></div>' : ''}</main><footer class="unten"><div><button type="button" class="kn haupt" id="st">Probe starten</button></div></footer></div>`;
-    $('#zu').onclick = () => geh('heute'); $('#st').onclick = () => { S.pr[p] = { start: Date.now(), v: {}, ts: Date.now() }; sichern(); zLauf(p, 0); }; scrollTo(0, 0);
+    $('#zu').onclick = () => geh('heute'); $('#st').onclick = () => { S.pr[p] = { start: Date.now(), v: {}, ts: Date.now(), ...(pb.neu ? { n: Math.floor(Math.random() * 1e9) } : {}) }; sichern(); zLauf(p, 0); }; scrollTo(0, 0);
   }
   const pfeld = (f, id, v, i) => f.k === 'z' ? `<div class="feld"><label for="p${i}">${tx(f.lk || f.l)}</label><div class="ein"><input id="p${i}" data-id="${id}" type="text" inputmode="decimal" autocomplete="off" value="${esc(v ?? '')}">${f.u ? `<span class="u">${tx(f.u)}</span>` : ''}</div></div>` : f.k === 'w' ? `<fieldset class="feld"><legend>${tx(f.lk || f.l)}</legend><div class="opt kurz">${f.o.map(o => `<button type="button" data-id="${id}" data-v="${esc(o)}" aria-pressed="${v === o}" class="${v === o ? 'an' : ''}">${tx(o)}</button>`).join('')}</div></fieldset>` : `<div class="feld"><label for="p${i}">${tx(f.lk || f.l)}</label><textarea id="p${i}" data-id="${id}" placeholder="${ohneKi ? 'Schreib auf Papier oder hier.' : 'Auf Papier schreiben. Tippst du es hier ein, kann Claude es bewerten.'}">${esc(v ?? '')}</textarea></div>`;
   function zLauf(p, ai) {
-    const pb = I.PROBEN[p], pr = S.pr[p], A = pb.auf(), a = A[ai]; let n = 0; pr.ai = ai; S.wo = { pr: p };
+    const pb = I.PROBEN[p], pr = S.pr[p], A = aufg(p), a = A[ai]; let n = 0; pr.ai = ai; S.wo = { pr: p };
     app.innerHTML = `<div class="seite"><header class="oben"><div><button type="button" class="rund" id="zu" aria-label="Probe verlassen">${ic('zu')}</button><div class="reiter" style="flex:1;flex-wrap:nowrap">${A.map((x, i) => `<button type="button" data-a="${i}" aria-pressed="${i === ai}" aria-label="${x.t}">${i + 1}</button>`).join('')}</div><span class="uhr" id="uhr" role="timer"></span></div></header><main class="mitte karte">${ai === 0 ? md(pb.intro) : ''}<h1>${a.t} <span class="leise">${a.be}\u00a0BE</span></h1>${md(a.md)}${a.teile.map((t, ti) => `<section class="pteil"><p><b>${t.nr}</b> ${tx(t.q)} <b>(${t.be} BE)</b></p><div class="felder">${t.fs.map(f => pfeld(f, pid(ai, ti, f), pr.v[pid(ai, ti, f)], n++)).join('')}</div></section>`).join('')}</main><footer class="unten"><div>${ai < 2 ? `<button type="button" class="kn haupt" id="wt">Weiter zu Aufgabe ${ai + 2}</button>` : '<button type="button" class="kn haupt" id="ab">Abgeben</button>'}</div><div id="sich" hidden></div></footer></div>`;
     const spei = () => { pr.ts = Date.now(); sichern(); };
     $$('[data-id]').forEach(e => { if (e.matches('button')) e.onclick = () => { pr.v[e.dataset.id] = e.dataset.v; $$(`[data-id="${e.dataset.id}"]`).forEach(x => { x.className = x === e ? 'an' : ''; x.setAttribute('aria-pressed', x === e); }); spei(); }; else { e.oninput = () => { pr.v[e.dataset.id] = e.value; }; e.onchange = spei; } });
@@ -367,13 +374,13 @@
     clearInterval(takt); tick(); takt = setInterval(tick, 1000);
   }
   function abgeben(p) {
-    const A = I.PROBEN[p].auf(), pr = S.pr[p]; S.wo = null; pr.ab = Date.now(); pr.dauer = Math.round((pr.ab - pr.start) / 60000); pr.be = {}; pr.h = pr.h || {}; pr.vl = {}; const g = {};
+    const A = aufg(p), pr = S.pr[p]; S.wo = null; pr.ab = Date.now(); pr.dauer = Math.round((pr.ab - pr.start) / 60000); pr.be = {}; pr.h = pr.h || {}; pr.vl = {}; const g = {};
     A.forEach((a, ai) => a.teile.forEach((t, ti) => { let s = 0; t.fs.forEach(f => { if (f.k === 't') return; const r = E.pruef(f, pr.v[pid(ai, ti, f)]); if (r.ok) s += f.be || 0; else if (I.SK[f.s] && I.SK[f.s].g !== 'satz') pr.vl[f.s] = (pr.vl[f.s] || 0) + (f.be || 0.5); if (f.s) (g[f.s] = g[f.s] || []).push(r.ok ? 1 : 0); if (!r.ok && f.s) fehler(f, { a: { t: I.PROBEN[p].t } }); }); pr.be[`${ai}.${ti}`] = E.R(s, 1); }));
     for (const s in g) skLog(s, g[s].reduce((x, y) => x + y, 0) / g[s].length >= 0.75);
-    const u = I.EH.find(x => x.probe === p); S.eh[u.n] = { i: 0, fa: I.FASSUNG, d: Date.now() }; pr.ts = Date.now(); sichern(); zAuswert(p); scrollTo(0, 0);
+    const u = I.EH.find(x => x.probe === p); if (u) S.eh[u.n] = { i: 0, fa: I.FASSUNG, d: Date.now() }; pr.ts = Date.now(); sichern(); zAuswert(p); scrollTo(0, 0);
   }
   function zAuswert(p) {
-    const pb = I.PROBEN[p], pr = S.pr[p], A = pb.auf(); pr.h = pr.h || {};
+    const pb = I.PROBEN[p], pr = S.pr[p], A = aufg(p); pr.h = pr.h || {};
     const texte = A.flatMap((a, ai) => a.teile.flatMap((t, ti) => t.fs.filter(f => f.k === 't').map(f => ({ f, id: pid(ai, ti, f), k: `${ai}.${ti}`, max: t.be }))));
     const verl = Object.keys(pr.vl || {}).sort((a, b) => pr.vl[b] - pr.vl[a]).filter((s, i, l) => l.findIndex(x => I.SK[x].g === I.SK[s].g) === i).slice(0, 3);
     app.innerHTML = `<div class="seite"><header class="oben"><div><button type="button" class="rund" id="zu" aria-label="Schließen">${ic('zu')}</button><b style="flex:1">${tx(pb.t)}</b><button type="button" class="rund" id="frag" aria-label="Claude fragen" ${sample ? '' : 'hidden'}>${ic('claude')}</button></div></header><main class="mitte karte"><div class="zahl" id="zahl"></div>
@@ -382,7 +389,7 @@
         <div>${t.fs.filter(f => f.k !== 't').map(f => { const v = pr.v[pid(ai, ti, f)], r = E.pruef(f, v); return `<div class="aw"><span>${tx(f.lk || f.l)}: <b>${f.k === 'z' ? E.z(f.w, f.d) + ' ' + tx(f.u || '') : tx(f.r)}</b></span><span class="${r.ok ? 'g' : 'f'}">${r.ok ? '✓ ' + pz(f.be || 0) : r.leer ? 'leer' : tx(v)}</span><small>${tx(f.rw || '')}</small></div>`; }).join('')}</div>
         ${t.tab ? `<details class="ang"><summary>Tabelle ansehen</summary>${tabelle([['Vorgang', 'kg', '€'], ...t.tab.map(r => [`${r.l}${r.i ? ' (' + r.i + ')' : ''}`, r.m ? E.z(r.m) : '', r.w ? E.z(r.w) : ''])])}</details>` : ''}
         ${t.fs.filter(f => f.k === 't').map(f => { const id = pid(ai, ti, f), h = pr.h[id] || []; return `<div class="fertigz muster"><p><b>${tx(f.l)}</b></p>${String(pr.v[id] || '').trim() ? `<p class="leise">Dein Text: ${tx(pr.v[id])}</p>` : ''}<p><b>Muster:</b> ${tx(f.m)}</p><div class="haken">${f.p.map((x, i) => `<label><input type="checkbox" data-hh="${id}" data-i="${i}" data-k="${ai}.${ti}" ${h[i] ? 'checked' : ''}><span>${tx(x)} <b>(${pz(f.be / f.p.length)} BE)</b></span></label>`).join('')}</div><p class="rm" data-kih="${id}"></p></div>`; }).join('')}</section>`).join('')}`).join('')}
-      <div class="naechst">${verl.length ? `<h2>Das übst du jetzt</h2><p>Hier hast du die meisten Punkte verloren:</p><div class="vor">${verl.map(s => `<button type="button" class="kn klein" data-g="${I.SK[s].g}">${tx(I.SK[s].t)}</button>`).join('')}</div>` : '<h2>Alle Zahlen stimmen</h2><p>Schau jetzt noch auf deine Begründungen.</p>'}<button type="button" class="kn klein" id="nochmal">Probe noch einmal schreiben</button></div></main><footer class="unten"><div><button type="button" class="kn haupt" id="fe">Fertig</button></div></footer></div>`;
+      <div class="naechst">${verl.length ? `<h2>Das übst du jetzt</h2><p>Hier hast du die meisten Punkte verloren:</p><div class="vor">${verl.map(s => `<button type="button" class="kn klein" data-g="${I.SK[s].g}">${tx(I.SK[s].t)}</button>`).join('')}</div>` : '<h2>Alle Zahlen stimmen</h2><p>Schau jetzt noch auf deine Begründungen.</p>'}<button type="button" class="kn klein" id="nochmal">${pb.neu ? 'Neue Probe mit anderen Zahlen' : 'Probe noch einmal schreiben'}</button>${pb.neu ? '' : '<p class="leise">Andere Zahlen gibt es in Probe 3. Du findest sie unter „Üben“.</p>'}</div></main><footer class="unten"><div><button type="button" class="kn haupt" id="fe">Fertig</button></div></footer></div>`;
     const zahl = () => { const s = peSumme(p); $('#zahl').innerHTML = `<p>Geschafft in ${pr.dauer} Minuten</p><p class="gross">${pz(s)} von 32</p><div class="rahmen"><div class="ziel" role="img" aria-label="${pz(s)} von 32 Kästchen sind blau. Das Ziel sind ${pb.ziel}."><span class="kaestchen"><i style="--f:${Math.min(16, s) / 16 * 100}%"></i></span><span class="kaestchen"><i style="--f:${Math.max(0, s - 16) / 16 * 100}%"></i><u style="left:${(pb.ziel - 16) / 16 * 100}%"></u></span></div></div><p>${s >= pb.ziel ? `Ziel erreicht: mindestens ${pb.ziel} Punkte.` : `Der rote Strich ist das Ziel: ${pb.ziel} Punkte. Es fehlen noch ${pz(pb.ziel - s)}.`}</p>`; $$('[data-bs]').forEach(e => e.textContent = pz(peT(p, e.dataset.bs))); };
     const merk = () => { pr.ts = Date.now(); sichern(); zahl(); };
     const plus = (k, d, max) => { pr.be[k] = Math.max(0, Math.min(max, E.R(peT(p, k) + d, 1))); };
@@ -480,5 +487,5 @@ ${l.map((x, i) => `TEXT ${i + 1}\nFrage: ${x.f.l}\nKriterien: ${x.f.p.map((p, j)
   addEventListener('pagehide', () => { if (S.wo) S.wo.t = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { } inDb(); });
   const hot = globalThis.claude && claude.hot; if (hot && hot.snapshot) hot.snapshot(() => S);
   if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
-  if (location.hostname === '127.0.0.1') globalThis.__t = { get S() { return S; }, get P() { return P; }, karten, felder, zeig: i => { P.i = i; zKarte(); }, geh };
+  if (location.hostname === '127.0.0.1') globalThis.__t = { get S() { return S; }, get P() { return P; }, karten, felder, aufg, zeig: i => { P.i = i; zKarte(); }, geh };
 }

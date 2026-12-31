@@ -56,7 +56,7 @@ const mach = modus => {
     const t = $('#fb').textContent;
     if (!P.z[i0].fertig) return 'nicht fertig: ' + t + ' ' + $$('.rm.falsch').map(x => x.textContent).join(' | ');
     if (modus === 'richtig' && !t.startsWith('Alles richtig')) return 'nicht alles richtig: ' + t;
-    if (modus !== 'richtig' && fs.some(f => f.k !== 't') && !t.startsWith('Geschafft')) return 'falsches Lob: ' + t;
+    if (modus !== 'richtig' && fs.some(f => f.k !== 't') && !t.startsWith(modus === 'loesung' ? 'Angeschaut' : 'Geschafft')) return 'falsches Lob: ' + t;
     kn('Weiter').click();
   } else if (k.k === 'ende') { kn('Zur Übersicht').click(); return null; }
   else return 'unbekannte Karte ' + k.k;

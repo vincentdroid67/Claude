@@ -14,7 +14,7 @@
     return aus;
   };
   const probe = p => {
-    const id = k => /^[\w.]+$/.test(k), aus = { ...zahlen(p, ['start', 'ab', 'dauer', 'ts']), ...([0, 1, 2].includes(p.ai) ? { ai: p.ai } : {}), v: nur(p.v, (k, v) => id(k) && typeof v === 'string', v => v.slice(0, 5000)) };
+    const id = k => /^[\w.]+$/.test(k), aus = { ...zahlen(p, ['start', 'ab', 'dauer', 'ts', 'n']), ...([0, 1, 2].includes(p.ai) ? { ai: p.ai } : {}), v: nur(p.v, (k, v) => id(k) && typeof v === 'string', v => v.slice(0, 5000)) };
     if (p.h !== undefined) aus.h = nur(p.h, (k, v) => id(k) && Array.isArray(v), v => Array.from(v, Boolean));
     if (p.be !== undefined) aus.be = nur(p.be, (k, v) => id(k) && istZahl(v));
     if (p.vl !== undefined) aus.vl = nur(p.vl, (k, v) => Object.hasOwn(I.SK, k) && istZahl(v));

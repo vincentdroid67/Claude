@@ -20,16 +20,26 @@ const pr = []; let n = 0; const ck = (name, ok, info) => { n++; if (!ok) pr.push
     await p.evaluate(() => __t.geh('ueben')); await p.click(`[data-p="${id}"]`); await breit(p, id + ' Start'); await p.click('#st');
     for (let ai = 0; ai < 3; ai++) {
       await breit(p, `${id} Aufgabe ${ai + 1}`); if (richtig) await bild(p, `${id}-a${ai + 1}`);
-      if (richtig) await p.evaluate(({ id, ai }) => { const a = I.PROBEN[id].auf()[ai]; a.teile.forEach((t, ti) => t.fs.forEach(f => { const e = document.querySelectorAll(`[data-id="${ai}.${ti}.${f.id}"]`); if (f.k === 'w') [...e].find(x => x.dataset.v === f.r).click(); else { e[0].value = f.k === 't' ? f.m : E.z(f.w, f.d); e[0].oninput(); e[0].onchange(); } })); }, { id, ai });
+      if (richtig) await p.evaluate(({ id, ai }) => { const a = __t.aufg(id)[ai]; a.teile.forEach((t, ti) => t.fs.forEach(f => { const e = document.querySelectorAll(`[data-id="${ai}.${ti}.${f.id}"]`); if (f.k === 'w') [...e].find(x => x.dataset.v === f.r).click(); else { e[0].value = f.k === 't' ? f.m : E.z(f.w, f.d); e[0].oninput(); e[0].onchange(); } })); }, { id, ai });
       if (ai < 2) await p.click('#wt'); else { await p.click('#ab'); await p.click('#abj'); }
     }
     const erst = await p.textContent('.gross'); if (richtig) await p.evaluate(() => document.querySelectorAll('[data-hh]').forEach(c => c.click()));
     const dann = await p.textContent('.gross'); await breit(p, id + ' Auswertung'); if (richtig) await bild(p, id + '-ende'); return [erst, dann];
   };
   const p = await neu();
-  for (const id of ['p1', 'p2']) { const r = await probe(p, id, true); ck(id + ' alles richtig = 32 Punkte', r[1] === '32 von 32', r); console.log(id, 'richtig:', r.join(' → ')); }
-  const leer = await neu(); for (const id of ['p1', 'p2']) { const r = await probe(leer, id, false); ck(id + ' leer = 0 Punkte', r[0] === '0 von 32', r); const v = await leer.evaluate(() => [...document.querySelectorAll('.vor [data-g]')].map(x => x.textContent)); ck(id + ' Übungsvorschläge', v.length === 3, v); }
+  for (const id of ['p1', 'p2', 'p3']) { const r = await probe(p, id, true); ck(id + ' alles richtig = 32 Punkte', r[1] === '32 von 32', r); console.log(id, 'richtig:', r.join(' → ')); }
+  const leer = await neu(); for (const id of ['p1', 'p2', 'p3']) { const r = await probe(leer, id, false); ck(id + ' leer = 0 Punkte', r[0] === '0 von 32', r); const v = await leer.evaluate(() => [...document.querySelectorAll('.vor [data-g]')].map(x => x.textContent)); ck(id + ' Übungsvorschläge', v.length === 3, v); }
   ck('Probe gilt als geschafft', await p.evaluate(() => !!(__t.S.eh[8].d && __t.S.eh[10].d)));
+
+  /* Probe 3: gleiche Zahlen beim Weitermachen, neue Zahlen bei der nächsten */
+  const q = await neu(), text = () => q.innerText('main'); await q.evaluate(() => __t.geh('ueben')); await q.click('[data-p="p3"]'); await q.click('#st'); const t1 = await text(); await q.click('#zu'); await q.reload(); await q.waitForFunction(() => globalThis.__t);
+  await q.evaluate(() => { __t.S.saat = 99; __t.geh('ueben'); }); await q.click('[data-p="p3"]'); ck('Probe 3 behält ihre Zahlen', await text() === t1); for (let i = 0; i < 2; i++) await q.click('#wt'); await q.click('#ab'); await q.click('#abj'); ck('Probe 3 zählt nicht als Einheit', await q.evaluate(() => !Object.values(__t.S.eh).some(e => e.d)));
+  ck('Knopf für neue Zahlen', /anderen Zahlen/.test(await q.innerText('#nochmal'))); await q.click('#nochmal'); await q.click('#st'); ck('Probe 3 hat danach neue Zahlen', await text() !== t1); await q.context().close();
+
+  /* Startseite zeigt gelernte Karten. Lösung ansehen zählt nicht als Fehler. */
+  const kl = await neu(); await kl.click('#los'); const neutral = await kl.evaluate(() => { const kn = t => [...document.querySelectorAll('#un button')].find(b => b.textContent === t); let texte = []; for (let n = 0; n < 60 && __t.P.i < 12; n++) { if (kn('Lösung')) { kn('Lösung').click(); texte.push(document.querySelector('#fb').textContent); } else if (kn('Weiter')) kn('Weiter').click(); else document.querySelector('.opt button').click(); } return { fe: __t.S.fe.length, sk: Object.keys(__t.S.sk).length, texte }; });
+  ck('Angeschaut ist kein Fehler', !neutral.fe && !neutral.sk && neutral.texte.length && neutral.texte.every(x => x.startsWith('Angeschaut')), neutral); await kl.evaluate(() => __t.geh('heute')); const kst = await kl.innerText('#kst'); ck('Karten und Speichern sichtbar', /^12 von \d+ Karten gelernt. Das ist gespeichert.$/.test(kst), kst);
+  const lage = await kl.evaluate(() => [...document.querySelectorAll('.pos')].map(x => [x.dataset.th, parseInt(x.querySelector('.gel').style.getPropertyValue('--f')), x.getAttribute('aria-label')])); ck('Gelernte Karten schraffiert', lage[0][1] > 10 && lage[0][1] < 50 && lage.slice(1).every(x => x[1] === 0) && /Prozent gelernt, 0 Prozent kannst du allein/.test(lage[0][2]), lage); ck('Startseite legt keine Einheit an', await kl.evaluate(() => Object.keys(__t.S.eh).join() === '1')); await breit(kl, 'Start angefangen'); await bild(kl, 'start-karten'); await kl.context().close();
 
   /* Üben: jeder Baustein, 4 Runden richtig */
   const g = await p.evaluate(() => Object.keys(I.SK).map(s => I.SK[s].g).filter((x, i, l) => l.indexOf(x) === i));
@@ -49,7 +59,7 @@ const pr = []; let n = 0; const ck = (name, ok, info) => { n++; if (!ok) pr.push
   /* Nachschlagen: jedes Fachwort findbar */
   await p.evaluate(() => __t.geh('nachschlagen')); await p.evaluate(() => document.querySelectorAll('.zettel').forEach(d => d.open = true)); await breit(p, 'Nachschlagen'); await bild(p, 'zettel');
   for (const w of ['Agio', 'Betriebsstoff', 'Liquidität', 'Rückstellung', 'Entnahme', 'Jahresüberschuss rückwärts', 'Höchstwertprinzip', 'Stichtagskurs', 'Verwendung', 'teilweise', 'IFRS', '§ 256a', 'Starker Euro', 'Bonus', 'Mehrung']) { await p.fill('#su', w); ck('Suche ' + w, await p.evaluate(() => document.querySelector('#nix').hidden)); }
-  await p.fill('#su', 'Quatschwort'); ck('Suche ohne Treffer', await p.isVisible('#nix'));
+  await p.fill('#su', 'Quatschwort'); ck('Suche ohne Treffer', await p.isVisible('#nix') && !/Claude/.test(await p.innerText('#nix')));
 
   /* Startseite, Einstellungen, Plan */
   const h = await neu(() => { localStorage.setItem('ibv-trainer-1', JSON.stringify({ v: 1, gen: 0, ex: '2027-01-12', plan: {}, eh: { 1: { i: 0, d: 1 } }, sk: {}, fe: [], wd: {}, pr: {}, chat: [], set: { gr: 0 }, saat: 5, ts: 1 })); });
