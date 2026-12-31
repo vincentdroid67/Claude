@@ -2,8 +2,7 @@
 // Bar, cabinet and chandelier belong to the room behind the customer, in units of 1 % of the shorter side.
 // The fish swim behind a hole in the wall, like the snow behind the window. The armchair moves with whoever sits in it.
 
-import { darken, mix, rgba } from '../game/color';
-import { NIGHT_BLUE } from './window';
+import { NIGHT_BLUE, darken, mix, rgba } from '../game/color';
 
 type Ctx = CanvasRenderingContext2D;
 

@@ -4,33 +4,23 @@
 
 import { EN_CASTLE } from './en-castle';
 import { EN_PLACES } from './en-places';
+import { EN_TITLE } from './en-title';
 
 export const EN = {
-  // ================================================================ title, chrome, settings
-  'Puder & Pickel 2': 'Powder & Pimples 2',
-  Puder: 'Powder',
-  Pickel: 'Pimples',
-  'Salon für harte Fälle': 'Salon for tough cases',
-  'Salon öffnen': 'Open the salon',
-  'Weiter mit Tag {n}': 'Continue with day {n}',
-  'Frei schminken': 'Free play',
-  Laden: 'Shop',
-  Album: 'Album',
-  Einstellungen: 'Settings',
+  // ================================================================ chrome, settings
   Menü: 'Menu',
   Schließen: 'Close',
-  Spiegel: 'Mirror',
   'Tag {n}': 'Day {n}',
   'Geld: {n} Euro': 'Money: {n} euros',
   'Noch {time}': '{time} left',
   'Zu spät': 'Too late',
   Sprache: 'Language',
-  Ton: 'Sound',
+  Musik: 'Music',
+  Geräusche: 'Sounds',
   Vibration: 'Vibration',
   'Spiel neu starten': 'Start over',
   'Wirklich? Alles wird gelöscht.': 'Really? Everything will be deleted.',
   'Alles neu. Viel Spaß!': 'All new. Have fun!',
-  'Zu wenig Platz! Dreh dein Handy oder mach das Fenster größer.': 'Not enough room! Turn your phone or make the window bigger.',
   'Hier kann das Spiel nicht speichern. Dein Fortschritt geht beim Schließen verloren.': 'The game can’t save here. Your progress is lost when you close it.',
   'Schriften: Shantell Sans und Atkinson Hyperlegible Next (SIL Open Font License).': 'Fonts: Shantell Sans and Atkinson Hyperlegible Next (SIL Open Font License).',
   Spielstand: 'Saved game',
@@ -204,7 +194,6 @@ export const EN = {
   'Ich habe noch Rotz im Gesicht! Wisch das bitte ab.': 'I still have snot on my face! Please wipe it off.',
 
   // ================================================================ only squeezing, no order
-  'Nur ausdrücken': 'Just squeezing',
   'Rekord: {n} ml': 'Record: {n} ml',
   'Neuer Rekord!': 'New record!',
   'Nächstes Gesicht': 'Next face',
@@ -1440,7 +1429,6 @@ export const EN = {
   // ================================================================ night shift
   Nachtschicht: 'Night shift',
   'Nacht {n}': 'Night {n}',
-  'Weiter mit Nacht {n}': 'Continue with night {n}',
   '22 Uhr': '10 pm',
   '0 Uhr': 'Midnight',
   '3 Uhr': '3 am',
@@ -1525,7 +1513,8 @@ export const EN = {
   'Ich sehe mich im Spiegel nicht. Sag mir, wie ich aussehe!': 'I can’t see myself in the mirror. Tell me how I look!',
   'Mein Date mag Knoblauch. Hilfe!': 'My date likes garlic. Help!',
 
-  // ================================================================ the other places
+  // ================================================================ in files of their own: the title, the other places
+  ...EN_TITLE,
   ...EN_PLACES,
   ...EN_CASTLE,
 };

@@ -2,7 +2,7 @@
 
 @font-face {
   font-family: 'Shantell Sans';
-  src: url('./fonts/shantell-sans-latin-full-normal.woff2') format('woff2');
+  src: url('./fonts/shantell-sans-latin-wght-normal.woff2') format('woff2');
   font-weight: 300 800;
   font-style: normal;
   font-display: swap;
@@ -10,7 +10,7 @@
 }
 @font-face {
   font-family: 'Shantell Sans';
-  src: url('./fonts/shantell-sans-latin-ext-full-normal.woff2') format('woff2');
+  src: url('./fonts/shantell-sans-latin-ext-wght-normal.woff2') format('woff2');
   font-weight: 300 800;
   font-style: normal;
   font-display: swap;
@@ -36,6 +36,7 @@
 :root {
   --wall: #1f4743;
   --wall-d: #153330;
+  --room: #1a3936;
   --rose: #e8c4b6;
   --brass: #b8862b;
   --brass-l: #e2b85a;
@@ -964,7 +965,7 @@ button.sign::after {
   height: 100%;
   border-radius: 10px 10px 0 0;
   overflow: hidden;
-  background: #1a3936;
+  background: var(--room);
   box-shadow: inset 0 0 0 2px rgba(42, 26, 36, 0.35);
 }
 
@@ -975,6 +976,17 @@ button.sign::after {
   height: 100%;
   touch-action: none;
   display: block;
+  transition: opacity 0.45s ease-out;
+}
+
+/* the title page before the game is here: nobody has switched the light on yet */
+.dark .stage {
+  opacity: 0;
+}
+.dark .bulbs i {
+  opacity: 0.25;
+  box-shadow: none !important;
+  animation: none !important;
 }
 
 .glass-ui {

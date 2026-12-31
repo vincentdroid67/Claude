@@ -114,6 +114,8 @@ Küsse zählen dort, wo du sie bekommst. Petra, die Feste und der Rücken sind n
 | **Foto teilen** | Vorher und nachher auf einem Bild. Auf dem Zettel nach dem Schminken oder im Album. |
 | **Jahreszeiten** | Durch das Fenster siehst du Schnee, Blüten, Laub oder Feuerwerk. Es zählt das echte Datum. |
 | **Feste** | Neujahr, Valentinstag, Fasching, Ostern, Oktoberfest, Halloween, Advent, Silvester. Dann kommt jeden Spieltag ein Fest-Gast. |
+| **Musik** | Salon, Strand, Spukschloss und Nachtschicht haben je ein eigenes Stück. Sie beginnt nach dem ersten Tippen. Bei leisem Ekel wird sie noch leiser. |
+| **Eigene Schalter** | Einstellungen: Musik, Geräusche und Vibration gehen einzeln aus. |
 | **Zwei Sprachen** | Einstellungen, dann „Sprache“: Deutsch oder English. Ein neues Spiel nimmt die Sprache vom Handy. |
 
 ## Spielstand
@@ -152,6 +154,21 @@ Die Texte vom Strand und den Wettkämpfen stehen in `en-places.ts`, die vom Spuk
 **Neuer Ort:** Fang in `src/data/places.ts` an. Dazu kommen der Ekel (`covers.ts`), die Wettkämpfe (`contests.ts`), Anlässe,
 Stammkundinnen und ein Bild in `src/render/scenes.ts`. Fehlt etwas, sagen es `npm run build` oder die Tests.
 
+**Schneller Start:** Das Spiel lädt in drei Teilen.
+
+| Teil | Inhalt | Größe (gepackt) |
+| --- | --- | --- |
+| Start (`main.ts`) | nur das Titelbild | 10 KB |
+| Spiel (`play.ts`) | alles andere | 281 KB |
+| Englisch (`data/en.ts`) | alle englischen Texte | 43 KB |
+
+Das Titelbild steht sofort da. Wer schon tippt, bevor das Spiel da ist, muss nicht noch mal tippen.
+Damit das so bleibt: `main.ts`, `ui/front.ts`, `ui/frame.ts` und `ui/title.ts` holen nichts Großes. Ein Test passt darauf auf.
+
+**Musik:** Es gibt keine Musik-Dateien. Die Noten stehen als Text in `src/data/tunes.ts`.
+`src/music/` macht daraus Töne: `compose.ts` verteilt die Noten, `instruments.ts` berechnet den Klang, `player.ts` spielt ab.
+Neues Stück? Noten in `tunes.ts` eintragen. Die Tests prüfen Takte, Akkorde und Tonhöhen.
+
 **Neues App-Icon:** Nur die Bilder in `public/` tauschen. `vite.config.ts` hängt an jede Bild-Adresse einen Fingerabdruck.
 Daran merkt das Handy, dass es ein neues Icon gibt.
 `fresh-icon.js` holt diese Adressen immer zuerst aus dem Netz. So stimmt das Icon schon beim ersten Öffnen nach einem Update.
@@ -162,12 +179,13 @@ In `icon-maskable-512.png` geht der Hintergrund bis zum Rand. Der Kopf bleibt im
 | --- | --- |
 | `src/render/` | Gesichter, Haare, Haarreifen, Make-up-Ebenen, Pickel, Made und Rotz, Behandlungen, Mund und Zähne, Ohren, Rücken, Wachs und Tattoos, Füße, Pfusch im Gesicht, Monster, Deko, Umbauten, Fenster und Wetter, Strand, Spukschloss, Wettkampf-Bühne. In `covers/` liegt der Ekel von der Reise |
 | `src/game/` | Kundinnen, Monster, Aufträge, Bewertung, Sterne, Orte, Wettkämpfe, Petras Punkte, Rücken, Stammkundinnen, Aufgaben, Sticker, Feste, eigene Gesichter, Speicherstand |
-| `src/data/` | Produkte, Werkzeug, Deko, Anlässe, Augenbrauen, Stammkundinnen, schwierige Kundinnen, Sterne, Orte, Wettkämpfe, Monster, Petra, Tattoos, alle Texte auf Englisch (`en*.ts`) |
+| `src/data/` | Produkte, Werkzeug, Deko, Anlässe, Augenbrauen, Stammkundinnen, schwierige Kundinnen, Sterne, Orte, Wettkämpfe, Monster, Petra, Tattoos, Noten (`tunes.ts`), alle Texte auf Englisch (`en*.ts`) |
+| `src/music/` | Instrumente, Komponist und Abspieler |
 | `src/ui/` | Alle Bildschirme und die Zeichnungen der Produkte |
 | `tests/` | Tests (`*.unit.ts`) |
 | `DESIGN.md` | Warum das Spiel so aussieht |
 
-Der Spielstand liegt im Browser (localStorage). Alle Töne entstehen im Code (Web Audio).
+Der Spielstand liegt im Browser (localStorage). Alle Geräusche und die Musik entstehen im Code (Web Audio).
 
 ## Lizenzen
 
