@@ -381,3 +381,56 @@ describe("import: example sentences for words you already have", () => {
     expect((await db.words.get(w.id))?.exampleEs).toBe("La mesa es grande.");
   });
 });
+
+describe("voices", () => {
+  /** A device with these voices; returns what was spoken and with which voice. */
+  function device(voices: { voiceURI: string; name: string; lang: string }[]) {
+    const spoken: { text: string; voice?: string }[] = [];
+    vi.stubGlobal("speechSynthesis", {
+      getVoices: () => voices,
+      speak: (u: { text: string; voice?: { voiceURI: string } }) => spoken.push({ text: u.text, voice: u.voice?.voiceURI }),
+      cancel: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
+    vi.stubGlobal(
+      "SpeechSynthesisUtterance",
+      class {
+        voice?: unknown;
+        lang = "";
+        rate = 1;
+        constructor(public text: string) {}
+      },
+    );
+    return spoken;
+  }
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("only a simple voice: the settings explain how to get a better one", async () => {
+    device([{ voiceURI: "com.apple.voice.compact.es-ES.Monica", name: "Mónica", lang: "es-ES" }]);
+    renderApp("#/settings");
+    expect(await screen.findByText("Klingt die Stimme wie ein Roboter?")).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Automatisch: Mónica (Spanien, einfach)" })).toBeTruthy();
+  });
+
+  it("the best voice is used; a chosen voice is saved and used for Testen", async () => {
+    const spoken = device([
+      { voiceURI: "com.apple.voice.compact.es-ES.Monica", name: "Mónica", lang: "es-ES" },
+      { voiceURI: "com.apple.voice.premium.es-ES.Marisol", name: "Marisol", lang: "es-ES" },
+      { voiceURI: "com.apple.voice.premium.es-MX.Paulina", name: "Paulina", lang: "es-MX" },
+    ]);
+    renderApp("#/settings");
+    expect(await screen.findByRole("option", { name: "Automatisch: Marisol (Spanien, Premium)" })).toBeTruthy();
+    expect(screen.queryByText("Klingt die Stimme wie ein Roboter?")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Testen/ }));
+    expect(spoken.at(-1)?.voice).toBe("com.apple.voice.premium.es-ES.Marisol");
+    fireEvent.change(screen.getByLabelText("Stimme"), { target: { value: "com.apple.voice.premium.es-MX.Paulina" } });
+    await waitFor(async () => expect((await getSettings()).voiceURI).toBe("com.apple.voice.premium.es-MX.Paulina"));
+    await waitFor(() => {
+      fireEvent.click(screen.getByRole("button", { name: /Testen/ }));
+      expect(spoken.at(-1)?.voice).toBe("com.apple.voice.premium.es-MX.Paulina");
+    });
+  });
+});

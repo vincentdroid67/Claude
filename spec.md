@@ -357,7 +357,9 @@ Spanisch braucht vier Extras: Akzente, Artikel, Konjugation und Audio.
 
 ### Audio
 
-- Web Speech API mit einer Stimme `es-ES`. Gibt es keine, Hinweis anzeigen.
+- Web Speech API, kostenlos und ohne Server. Die App nimmt die natürlichste spanische Stimme des Geräts (`src/lib/voices.ts`): Spanien zuerst (wie im Buch), dann Premium > verbessert > einfach; Spaß-Stimmen (Eddy, Grandma …) zuletzt. Wunsch des Nutzers (31.12.2026): „Es hört sich halt echt Kacke an.“
+- Einstellungen → Audio: Stimme wählen (gespeichert als `voiceURI`, gilt nur auf diesem Gerät; fehlt sie, nimmt die App wieder die beste). Ist nur eine einfache Stimme da: Anleitung, wie man in iOS eine Premium-Stimme lädt (kostenlos).
+- Grenze: Die App kann nur Stimmen nutzen, die iOS dem Browser gibt. Siri-Stimmen gibt es dort nicht. Bessere Stimmen aus dem Internet (KI-Stimmen) brauchen Konto oder kosten Geld: erst fragen.
 - Geschwindigkeit einstellbar, Standard 0,85.
 - Lautsprecher-Button beim Wort und beim Beispielsatz.
 

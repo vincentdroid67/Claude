@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, fillVerbFormsLater } from "./db";
+import { setPreferredVoice } from "./speech";
 import { SettingsContext, useRoute } from "./hooks";
 import { DEFAULT_SETTINGS, type Settings } from "./lib/types";
 import Home from "./pages/Home";
@@ -29,6 +30,10 @@ export default function App() {
   useEffect(() => {
     document.documentElement.style.fontSize = `${settings.fontSize}px`;
   }, [settings.fontSize]);
+
+  useEffect(() => {
+    setPreferredVoice(settings.voiceURI);
+  }, [settings.voiceURI]);
 
   // The app fills in the verb forms: at the start and when other tenses are chosen.
   const tenses = settings.conjTenses.join(",");
