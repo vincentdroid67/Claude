@@ -117,4 +117,32 @@ export const EN_GROSS = {
   'einen vollen Bauchnabel': 'a full belly button',
   'Sauberer Bauchnabel': 'Clean belly button',
   'Da steckt noch ein Stein': 'There is still a stone in there',
+
+  // ================================================================ daily tasks
+  'Drück {n} Pickel ganz im Grünen aus.': 'Pop {n} {n|pimple|pimples} fully in the green.',
+  'Klatsch {n} Fliegen auf dem Spiegel.': 'Swat {n} {n|fly|flies} on the mirror.',
+  'Zieh eine Kruste in einem Stück ab.': 'Pull a scab off in one piece.',
+  'Zieh {n} Blasen am Fuß die Haut ab.': 'Peel the skin off {n} {n|blister|blisters}.',
+  'Zieh einen eingewachsenen Nagel raus.': 'Pull out an ingrown nail.',
+  'Putz einen stinkenden Hals ganz sauber.': 'Clean a stinky throat completely.',
+  'Drück {n} Stinke-Brocken aus dem Hals.': 'Press {n} stinky {n|chunk|chunks} out of a throat.',
+  'Hol alles aus einem Bauchnabel raus.': 'Get everything out of a belly button.',
+
+  // ================================================================ stickers
+  'In Zeitlupe': 'In slow motion',
+  'Drück 5 Pickel ganz im Grünen aus.': 'Pop 5 pimples fully in the green.',
+  'Ein Kunstwerk': 'A work of art',
+  'Drück 50 Pickel ganz im Grünen aus.': 'Pop 50 pimples fully in the green.',
+  Fliegenklatsche: 'Fly swatter',
+  'Klatsch 10 Fliegen auf dem Spiegel.': 'Swat 10 flies on the mirror.',
+  'Ein dicker Keks': 'One thick cookie',
+  Wasserschaden: 'Water damage',
+  'Zieh 9 Blasen am Fuß die Haut ab.': 'Peel the skin off 9 blisters.',
+  Nagelprobe: 'Nailed it',
+  'Mach mal Aaah!': 'Say aaah!',
+  'Popcorn-Kino': 'Popcorn movie',
+  'Drück 20 Stinke-Brocken aus Hälsen.': 'Press 20 stinky chunks out of throats.',
+  Bauchgefühl: 'Gut feeling',
+  Juwelierin: 'Jeweler',
+  'Hol 5 schwarze Steine aus Bauchnabeln.': 'Get 5 black stones out of belly buttons.',
 };

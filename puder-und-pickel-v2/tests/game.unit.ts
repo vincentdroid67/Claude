@@ -959,7 +959,7 @@ describe('terrible feet', () => {
     const s = defaultSave(1);
     const got = (n: Partial<SaveData['totals']>) => newStickers({ ...s, totals: { ...s.totals, ...n } });
     expect(got({ fuesse: 1 })).toEqual(['fuss']);
-    expect([got({ huehneraugen: 4 }), got({ huehneraugen: 5 })]).toEqual([[], ['huehnerauge']]);
+    expect([got({ huehneraugen: 2 }), got({ huehneraugen: 3 })]).toEqual([[], ['huehnerauge']]);
     expect([got({ kaese: 29 }), got({ kaese: 30 })]).toEqual([[], ['kaese']]);
   });
 });

@@ -3,6 +3,7 @@
 import { COVERS, coverById, type CoverId } from '../data/covers';
 import { freest } from './busy';
 import { dirtyEar, dirtyFeet, dirtyTeeth, withGross, withStars, type Customer } from './customer';
+import { dirtyNavel, dirtyThroat, fitsNavel, fitsThroat } from './gross';
 import { makeRng } from './rng';
 import type { SaveData } from './save';
 
@@ -38,16 +39,23 @@ function withCovers(day: number, customers: Customer[], covers: readonly CoverId
   }, customers);
 }
 
-const STATIONS = [dirtyTeeth, dirtyEar, dirtyFeet];
+/** What else she can have, and whether she can have it. */
+const STATIONS: readonly { dirty: (c: Customer) => Customer; fits: (c: Customer) => boolean }[] = [
+  // something must be left to squeeze, and a headscarf stays on
+  { dirty: dirtyTeeth, fits: (c) => dirtyTeeth(c).pimples.length > 0 },
+  { dirty: dirtyEar, fits: (c) => c.look.hair !== 'kopftuch' },
+  { dirty: (c) => dirtyFeet(c), fits: () => true },
+  { dirty: dirtyThroat, fits: fitsThroat },
+  { dirty: dirtyNavel, fits: fitsNavel },
+];
 
-/** Whoever has a free face gets the teeth, an ear or the feet: every day another of them. */
+/** Whoever has a free face gets one of them: every day another one. */
 function withStation(day: number, customers: Customer[], seedBase: number): Customer[] {
   const who = customers.findIndex((c) => able(c) && !c.feet);
   if (who < 0) return customers;
   const c = customers[who];
-  // a headscarf stays on, and something must be left to squeeze
-  const fits = STATIONS.filter((s) => (s !== dirtyEar || c.look.hair !== 'kopftuch') && (s !== dirtyTeeth || dirtyTeeth(c).pimples.length > 0));
-  const her = fits[(seedBase + day) % fits.length](c);
+  const fits = STATIONS.filter((s) => s.fits(c));
+  const her = fits[(seedBase + day) % fits.length].dirty(c);
   return customers.map((x, i) => (i === who ? her : x));
 }
 

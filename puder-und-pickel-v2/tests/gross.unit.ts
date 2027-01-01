@@ -7,6 +7,9 @@ import { EMPTY_ANALYSIS, checkReq, evaluate } from '../src/game/evaluate';
 import { missingFor, reqLabel } from '../src/game/orders';
 import { STARTER_PRODUCTS } from '../src/data/catalog';
 import { ADULT } from '../src/game/back';
+import { checkQuests, makeQuests, questDef } from '../src/game/quests';
+import { defaultSave, newCounters, type SaveData } from '../src/game/save';
+import { STICKERS, newStickers } from '../src/game/stickers';
 
 const BASES = Array.from({ length: 30 }, (_, i) => i + 1);
 const DAYS = Array.from({ length: 24 }, (_, i) => i + 1);
@@ -98,5 +101,64 @@ describe('the wishes for a fresh breath and a clean belly button', () => {
     const [c] = generateDay(5, STARTER_PRODUCTS, 3);
     expect([dirtyThroat(c).throat, dirtyThroat(c).reqs.at(-1)]).toEqual([true, { kind: 'throat' }]);
     expect([dirtyNavel(c).navel, dirtyNavel(c).reqs.at(-1)]).toEqual([true, { kind: 'navel' }]);
+  });
+});
+
+describe('tasks about the grossest things', () => {
+  const ABOUT: Record<string, { on: (c: Customer) => boolean; target: number }> = {
+    hals: { on: (c) => c.throat === true, target: 1 },
+    mandeln: { on: (c) => c.throat === true, target: 4 },
+    nabel: { on: (c) => c.navel === true, target: 1 },
+    blasen: { on: (c) => c.feet === 'blisters', target: 3 },
+    zehennagel: { on: (c) => c.feet === 'ingrown', target: 1 },
+    schorf: { on: (c) => c.pimples.some((p) => p.kind === 'schorf'), target: 1 },
+  };
+
+  it('come only when somebody has it today', () => {
+    const seen = new Set<string>();
+    for (let base = 1; base < 120; base++)
+      for (const day of [5, 6, 7, 8]) {
+        const customers = withTroubles(day, generateDay(day, STARTER_PRODUCTS, base, [], 3), STARTER_PRODUCTS, base, 3);
+        for (const q of makeQuests({ day, customers, owned: STARTER_PRODUCTS }, base)) {
+          const about = ABOUT[q.id];
+          if (!about) continue;
+          seen.add(q.id);
+          expect(customers.some(about.on), q.id).toBe(true);
+          expect(q.target).toBe(about.target);
+          expect(checkQuests([q], { ...newCounters(), [questDef(q.id)!.key]: q.target }).fresh).toHaveLength(1);
+        }
+      }
+    expect([...seen].sort()).toEqual(Object.keys(ABOUT).sort());
+  });
+
+  it('ask for perfect pimples only as far as there are enough of them', () => {
+    const [c] = generateDay(5, STARTER_PRODUCTS, 3);
+    const target = (kinds: Customer['pimples'][number]['kind'][]) => questDef('zeitlupe')!.target({ day: 5, customers: [{ ...c, pimples: kinds.map((kind) => ({ ...c.pimples[0], kind })) }], owned: [] });
+    expect(target(['haar', 'popel', 'schorf'])).toBeNull();
+    expect(target(['pustel', 'pustel', 'beule', 'schorf', 'riesig', 'mitesser'])).toBe(2);
+    expect(target(Array.from({ length: 30 }, () => 'pustel' as const))).toBe(5);
+    // flies come to everybody, but not on the very first day
+    const flies = (day: number) => questDef('fliegen')!.target({ day, customers: [c], owned: [] });
+    expect([flies(1), flies(2)]).toEqual([null, 2]);
+  });
+});
+
+describe('stickers for the grossest things', () => {
+  const s = defaultSave(1);
+  const got = (n: Partial<SaveData['totals']>) => newStickers({ ...s, totals: { ...s.totals, ...n } });
+
+  it('wait for whoever has done it, once or often', () => {
+    expect([got({ perfekt: 4 }), got({ perfekt: 5 }), got({ perfekt: 50 })]).toEqual([[], ['zeitlupe'], ['zeitlupe', 'kunstwerk']]);
+    expect([got({ fliegen: 9 }), got({ fliegen: 10 })]).toEqual([[], ['fliegen']]);
+    expect(got({ schorf: 1 })).toEqual(['schorf']);
+    expect([got({ blasen: 8 }), got({ blasen: 9 })]).toEqual([[], ['blasen']]);
+    expect(got({ zehennagel: 1 })).toEqual(['zehennagel']);
+    expect([got({ hals: 1 }), got({ mandeln: 19 }), got({ mandeln: 20 })]).toEqual([['hals'], [], ['mandeln']]);
+    expect([got({ nabel: 1 }), got({ nabel: 5 })]).toEqual([['nabel'], ['nabel', 'nabel-5']]);
+  });
+
+  it('have a picture each', async () => {
+    const { stickerArt } = await import('../src/ui/art');
+    for (const { glyph, id } of STICKERS) expect(stickerArt(glyph, '#fff', true).length, id).toBeGreaterThan(500);
   });
 });

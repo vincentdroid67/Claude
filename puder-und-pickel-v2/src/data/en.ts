@@ -736,7 +736,7 @@ export const EN = {
   'Mach eklige Füße wieder schön.': 'Make gross feet pretty again.',
   'Hol {n} Stück Käse zwischen den Zehen raus.': 'Pull {n} {n|piece|pieces} of cheese out from between the toes.',
   'Auge raus!': 'Pop goes the corn',
-  'Dreh 5 Hühneraugen raus.': 'Twist out 5 corns.',
+  'Dreh 3 Hühneraugen raus.': 'Twist out 3 corns.',
   'Käseplatte': 'Cheese board',
   'Hol 30 Stück Käse zwischen Zehen raus.': 'Get 30 bits of cheese out from between toes.',
   Abgeschminkt: 'Makeup remover',
