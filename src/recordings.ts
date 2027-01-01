@@ -318,3 +318,58 @@ export async function loadRecordings(
   }
   return p;
 }
+
+// ---------- automatic loading in the background ----------
+
+export interface AutoLoad {
+  running: boolean;
+  progress: LoadProgress | null;
+}
+
+let auto: AutoLoad = { running: false, progress: null };
+let autoStop: AbortController | null = null;
+let autoNext: string[] | null = null; // words that came while a run was going
+const listeners = new Set<() => void>();
+
+function setAuto(next: AutoLoad) {
+  auto = next;
+  listeners.forEach((l) => l());
+}
+
+/** For useSyncExternalStore: the state of the background loading. */
+export const autoLoadState = () => auto;
+export function onAutoLoad(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+ * Load recordings for these words in the background (App starts it; nobody has to tap anything).
+ * One run at a time: words that come during a run are loaded right after it.
+ * Too busy or not reachable: it stops and the next start of the app tries again.
+ */
+export function startAutoLoad(texts: string[], options: { get?: Fetch; pause?: number; busyWait?: number } = {}): void {
+  if (auto.running) {
+    autoNext = texts;
+    return;
+  }
+  const ctrl = new AbortController();
+  autoStop = ctrl;
+  setAuto({ running: true, progress: null });
+  loadRecordings(texts, (progress) => setAuto({ running: true, progress }), { ...options, signal: ctrl.signal })
+    .catch((): LoadProgress => ({ done: 0, total: 0, found: 0, unsaved: 0, stop: "offline" }))
+    .then((progress) => {
+      setAuto({ running: false, progress });
+      const next = autoNext;
+      autoNext = null;
+      if (next && progress.stop !== "busy" && progress.stop !== "offline") startAutoLoad(next, options);
+    });
+}
+
+/** Stop the background loading (switched off, or the app closes). */
+export function stopAutoLoad() {
+  autoNext = null;
+  autoStop?.abort();
+}

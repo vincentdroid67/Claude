@@ -2,6 +2,10 @@ import { useEffect } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, fillVerbFormsLater } from "./db";
 import { setPreferredVoice, setRealRecordings } from "./speech";
+import { startAutoLoad, stopAutoLoad } from "./recordings";
+
+/** The background loading of real recordings starts this long after the app (it must not slow the start). */
+const AUTO_LOAD_DELAY_MS = 2000;
 import { SettingsContext, useRoute } from "./hooks";
 import { DEFAULT_SETTINGS, type Settings } from "./lib/types";
 import Home from "./pages/Home";
@@ -38,12 +42,27 @@ export default function App() {
     setRealRecordings(settings.realRecordings);
   }, [settings.realRecordings]);
 
+
   // The app fills in the verb forms: at the start and when other tenses are chosen.
   const tenses = settings.conjTenses.join(",");
   const loaded = row !== undefined;
   useEffect(() => {
     if (loaded) fillVerbFormsLater();
   }, [loaded, tenses]);
+
+  // Real recordings: loaded by themselves in the background, for every word and verb form.
+  const recordingTexts = useLiveQuery(async () => {
+    const [words, forms] = await Promise.all([db.words.toArray(), db.verbForms.toArray()]);
+    return [...words.map((w) => w.spanish), ...forms.map((f) => f.form)].join("\n");
+  }, []);
+  useEffect(() => {
+    if (!loaded || !settings.realRecordings || !recordingTexts) return;
+    const t = setTimeout(() => startAutoLoad(recordingTexts.split("\n")), AUTO_LOAD_DELAY_MS); // after the start
+    return () => {
+      clearTimeout(t);
+      stopAutoLoad();
+    };
+  }, [loaded, settings.realRecordings, recordingTexts]);
 
   // Pages read the settings once when they start (e.g. the day plan): wait until they are loaded.
   if (row === undefined) return null;

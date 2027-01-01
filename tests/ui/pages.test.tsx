@@ -443,7 +443,7 @@ describe("voices", () => {
 });
 
 describe("real voices", () => {
-  it("Für alle Wörter laden: finds the recordings, says how many, and who speaks", async () => {
+  it("loaded by themselves in the background: the settings show real voice and iPhone voice", async () => {
     await addWord(mesa);
     await addWord({ ...mesa, spanish: "ventana", german: "Fenster" });
     vi.stubGlobal(
@@ -457,19 +457,18 @@ describe("real voices", () => {
       }),
     );
     renderApp("#/settings");
-    const load = await button("Für alle Wörter laden");
-    await waitFor(() => expect((load as HTMLButtonElement).disabled).toBe(false)); // the word list is loaded
-    fireEvent.click(load);
-    expect(await screen.findByText("Fertig. Echte Stimme: 1 von 2.", {}, { timeout: 8000 })).toBeTruthy();
+    // nobody taps anything: the app starts loading after its start
+    // (the test browser has no Cache Storage, so "Speicher voll" follows: correct there)
+    expect(await screen.findByText(/^Fertig\. Echte Stimme: 1\. iPhone-Stimme: 1\./, {}, { timeout: 10000 })).toBeTruthy();
     expect(screen.getByText("Wer spricht? (1)")).toBeTruthy();
     expect(screen.getByText(/Eavqwiki, CC BY-SA 4.0/)).toBeTruthy();
-  }, 12000);
+  }, 15000);
 
-  it("switched off: no button, no requests", async () => {
+  it("switched off: no counts, nothing is loaded", async () => {
     await addWord(mesa);
     renderApp("#/settings");
     fireEvent.click(await screen.findByRole("switch", { name: "Echte Stimmen (Internet)" }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Für alle Wörter laden" })).toBeNull());
+    await waitFor(() => expect(screen.queryByText("iPhone-Stimme")).toBeNull());
     expect((await getSettings()).realRecordings).toBe(false);
   });
 });

@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, saveSettings } from "../db";
-import { fileLink } from "../lib/recordings";
-import { foundRecordings, loadRecordings, type LoadProgress } from "../recordings";
+import { fileLink, recordingKey } from "../lib/recordings";
+import { autoLoadState, foundRecordings, onAutoLoad, startAutoLoad, storedRecording } from "../recordings";
 import { navigate, usePersisted, useSettings } from "../hooks";
 import { speak, useSpanishVoices } from "../speech";
 import { couldSoundBetter, pickVoice, voiceLabel } from "../lib/voices";
@@ -23,55 +23,55 @@ function NumberField({ label, value, min, max, onChange }: { label: string; valu
   );
 }
 
-/** Look up and download real recordings for all words and verb forms, and say who speaks (licence). */
+/**
+ * Real recordings: the app loads them by itself in the background (App starts it).
+ * Here: how many words have a real voice, how many the device voice, the state, and who speaks (licence).
+ */
 function RealVoices() {
   const texts = useLiveQuery(async () => {
     const [words, forms] = await Promise.all([db.words.toArray(), db.verbForms.toArray()]);
     return [...words.map((w) => w.spanish), ...forms.map((f) => f.form)];
   }, []);
-  const [progress, setProgress] = useState<LoadProgress | null>(null);
-  const [running, setRunning] = useState(false);
-  const [credits, setCredits] = useState(foundRecordings);
-  const abort = useRef<AbortController | null>(null);
-  useEffect(() => () => abort.current?.abort(), []); // leaving the page stops it; it goes on next time
+  const state = useSyncExternalStore(onAutoLoad, autoLoadState);
+  if (!texts) return null;
 
-  async function load() {
-    if (!texts || running) return;
-    const ctrl = new AbortController();
-    abort.current = ctrl;
-    setRunning(true);
-    const result = await loadRecordings(texts, setProgress, { signal: ctrl.signal });
-    setProgress(result);
-    setRunning(false);
-    setCredits(foundRecordings());
-  }
-
-  const status = !progress
-    ? credits.length > 0 && `Echte Stimme: ${credits.length} Wörter.`
-    : progress.stop === "busy"
-      ? "Wikimedia ist gerade überlastet. Tippe später noch einmal."
-      : progress.stop === "offline"
-        ? "Wikimedia antwortet gerade nicht. Tippe später noch einmal."
-        : progress.stop === "cancelled"
-          ? "Gestoppt."
-          : running
-            ? `Geprüft: ${progress.done} von ${progress.total}. Echte Stimme: ${progress.found}.`
-            : `Fertig. Echte Stimme: ${progress.found} von ${progress.total}.`;
-  // VoiceOver: only the start and the result, not every counted word.
-  const spoken = running ? "Lädt." : progress ? status : "";
-  const unsaved = !running && progress && progress.unsaved > 0 ? "Speicher voll: nicht alle gehen ohne Internet." : "";
+  const keys = [...new Set(texts.map(recordingKey).filter((k): k is string => !!k))];
+  const real = keys.filter((k) => storedRecording(k)).length;
+  const credits = foundRecordings();
+  const p = state.progress;
+  const stopped = !state.running && (p?.stop === "busy" || p?.stop === "offline");
+  const note = state.running
+    ? `Lädt im Hintergrund: ${p?.done ?? 0} von ${p?.total ?? keys.length}.`
+    : stopped
+      ? "Wikimedia antwortet gerade nicht. Die App versucht es beim nächsten Öffnen wieder."
+      : "";
+  const unsaved = !state.running && p && p.unsaved > 0 ? "Speicher voll: nicht alle gehen ohne Internet." : "";
+  // VoiceOver: only the start and the end, not every counted word.
+  const spoken = state.running ? "Lädt echte Stimmen." : p && !p.stop ? `Fertig. Echte Stimme: ${real}. iPhone-Stimme: ${keys.length - real}.` : note;
 
   return (
     <>
-      <button className="btn w-full" disabled={!texts?.length && !running} onClick={running ? () => abort.current?.abort() : load}>
-        {running ? "Stopp" : "Für alle Wörter laden"}
-      </button>
-      <p className="text-mute">Etwa 1 Sekunde pro Wort. Lass die Seite offen. Danach gehen die Aufnahmen auch ohne Internet.</p>
-      {status && <p className="font-semibold">{status}</p>}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-[1rem] bg-raised px-4 py-3">
+          <div className="text-[2rem] leading-none font-[300] tabular-nums">{real}</div>
+          <div className="mt-1 text-mute">Echte Stimme</div>
+        </div>
+        <div className="rounded-[1rem] bg-raised px-4 py-3">
+          <div className="text-[2rem] leading-none font-[300] tabular-nums">{keys.length - real}</div>
+          <div className="mt-1 text-mute">iPhone-Stimme</div>
+        </div>
+      </div>
+      <p className="text-mute">Gezählt: Wörter und Verbformen. Sätze spricht immer die iPhone-Stimme.</p>
+      {note && <p className="font-semibold">{note}</p>}
       {unsaved && <p className="font-semibold text-almost">{unsaved}</p>}
       <p className="sr-only" role="status">
         {spoken} {unsaved}
       </p>
+      {stopped && (
+        <button className="btn w-full" onClick={() => startAutoLoad(texts)}>
+          Nochmal versuchen
+        </button>
+      )}
       {credits.length > 0 && (
         <details>
           <summary className="cursor-pointer font-semibold">Wer spricht? ({credits.length})</summary>
@@ -188,7 +188,7 @@ export default function SettingsPage() {
 
       <Section title="Echte Stimmen">
         <Toggle label="Echte Stimmen (Internet)" checked={s.realRecordings} onChange={(v) => save({ realRecordings: v })} />
-        <p className="text-mute">Muttersprachler von Wikimedia. Nur einzelne Wörter. Fehlt eine Aufnahme, spricht die iPhone-Stimme.</p>
+        <p className="text-mute">Muttersprachler von Wikimedia. Die App lädt sie von selbst, solange sie offen ist. WLAN ist besser.</p>
         {s.realRecordings && <RealVoices />}
       </Section>
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { API, KNOWN_SPEAKERS, MAX_TITLES, TooBusy, fileLink, parseTitle, recordingKey, recordingsIn, searchUrl, titleFor, titlesUrl } from "../src/lib/recordings";
-import { findRecording, foundRecordings, isKept, loadKeptList, loadRecordings, speakers, storedRecording } from "../src/recordings";
+import { autoLoadState, findRecording, foundRecordings, isKept, loadKeptList, loadRecordings, onAutoLoad, speakers, startAutoLoad, stopAutoLoad, storedRecording, type AutoLoad } from "../src/recordings";
 import { speak } from "../src/speech";
 
 const page = (title: string, url = `https://upload.wikimedia.org/x/${encodeURIComponent(title)}`) => ({
@@ -225,5 +225,45 @@ describe("recordings: kept on the device and played", () => {
     const t = Date.now();
     expect((await loadRecordings(["mesa"], () => {}, { get, busyWait: 30000, signal: ctrl.signal })).stop).toBe("cancelled");
     expect(Date.now() - t).toBeLessThan(1000);
+  });
+});
+
+describe("recordings: loading by itself in the background", () => {
+  beforeEach(() => localStorage.clear());
+  const fast = { pause: 0, busyWait: 0 };
+  const finished = () => new Promise<AutoLoad>((done) => {
+    if (!autoLoadState().running) return done(autoLoadState());
+    const off = onAutoLoad(() => {
+      if (!autoLoadState().running) {
+        off();
+        done(autoLoadState());
+      }
+    });
+  });
+
+  it("one run at a time; words that come meanwhile are loaded right after", async () => {
+    const get = wikimedia({ byTitle: { mesa: ["Eavqwiki"], perro: ["Rdrg109"] } });
+    startAutoLoad(["mesa"], { get, ...fast });
+    startAutoLoad(["mesa", "perro"], { get, ...fast }); // a new word while running
+    await finished();
+    await vi.waitFor(() => expect(autoLoadState().running).toBe(false));
+    await finished();
+    expect(storedRecording("perro")?.speaker).toBe("Rdrg109");
+    expect(storedRecording("mesa")?.speaker).toBe("Eavqwiki");
+  });
+
+  it("Wikimedia busy: it stops and does not start again by itself", async () => {
+    startAutoLoad(["mesa"], { get: wikimedia({ status: 429 }), ...fast });
+    startAutoLoad(["mesa", "perro"], { get: wikimedia({ status: 429 }), ...fast });
+    const s = await finished();
+    expect(s.progress?.stop).toBe("busy");
+    expect(autoLoadState().running).toBe(false);
+  });
+
+  it("switched off: stops", async () => {
+    startAutoLoad(["mesa", "perro"], { get: wikimedia({}), pause: 5000, busyWait: 0 });
+    stopAutoLoad();
+    const s = await finished();
+    expect(s.progress?.stop).toBe("cancelled");
   });
 });
