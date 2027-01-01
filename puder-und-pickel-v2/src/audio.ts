@@ -81,7 +81,7 @@ function env(g: GainNode, t: number, peak: number, attack: number, decay: number
   g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
 }
 
-function noiseBurst(c: Ctx, t: number, opts: { type: BiquadFilterType; freq: number; q: number; peak: number; attack: number; decay: number; sweepTo?: number }): void {
+function noiseBurst(c: Ctx, t: number, opts: { type: BiquadFilterType; freq: number; q: number; peak: number; attack: number; decay: number; sweepTo?: number; out?: AudioNode }): void {
   const src = c.createBufferSource();
   src.buffer = noise;
   src.playbackRate.value = 0.8 + Math.random() * 0.4;
@@ -92,20 +92,20 @@ function noiseBurst(c: Ctx, t: number, opts: { type: BiquadFilterType; freq: num
   f.Q.value = opts.q;
   const g = c.createGain();
   env(g, t, opts.peak, opts.attack, opts.decay);
-  src.connect(f).connect(g).connect(master!);
+  src.connect(f).connect(g).connect(opts.out ?? master!);
   src.start(t, Math.random() * 1.5);
   src.stop(t + opts.attack + opts.decay + 0.05);
   makeRoom(t);
 }
 
-function tone(c: Ctx, t: number, freq: number, opts: { type?: OscillatorType; peak: number; attack: number; decay: number; to?: number }): void {
+function tone(c: Ctx, t: number, freq: number, opts: { type?: OscillatorType; peak: number; attack: number; decay: number; to?: number; out?: AudioNode }): void {
   const o = c.createOscillator();
   o.type = opts.type ?? 'sine';
   o.frequency.setValueAtTime(freq, t);
   if (opts.to) o.frequency.exponentialRampToValueAtTime(opts.to, t + opts.attack + opts.decay);
   const g = c.createGain();
   env(g, t, opts.peak, opts.attack, opts.decay);
-  o.connect(g).connect(master!);
+  o.connect(g).connect(opts.out ?? master!);
   o.start(t);
   o.stop(t + opts.attack + opts.decay + 0.05);
 }
@@ -186,6 +186,38 @@ export function sfxPop(big: boolean): void {
   noiseBurst(c, t + 0.03, { type: 'lowpass', freq: 900, q: 3, peak: big ? 0.5 : 0.3, attack: 0.01, decay: 0.25, sweepTo: 180 });
 }
 
+/** what you hear while a pimple swells up. It is cut off when it bursts */
+let swelling: GainNode | null = null;
+
+/** A perfect one swells up: a heart beats louder and louder, and the skin creaks like a balloon. */
+export function sfxSwell(seconds: number): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  const out = (swelling = c.createGain());
+  out.connect(master!);
+  for (const [i, at] of [0, 0.38, 0.7].entries()) {
+    const peak = 0.45 + i * 0.15;
+    tone(c, t + at * seconds, 70, { peak, attack: 0.01, decay: 0.14, to: 42, out });
+    tone(c, t + at * seconds + 0.15, 60, { peak: peak * 0.7, attack: 0.01, decay: 0.16, to: 38, out });
+  }
+  noiseBurst(c, t, { type: 'bandpass', freq: 180, q: 6, peak: 0.3, attack: seconds * 0.9, decay: 0.2, sweepTo: 900, out });
+  for (let i = 0; i < 7; i++) tone(c, t + seconds * (0.3 + i * 0.1), 520 + i * 95, { type: 'triangle', peak: 0.03, attack: 0.02, decay: 0.05, to: 600 + i * 120, out });
+}
+
+/** … and bursts in slow motion: one deep blow, and then it rains. */
+export function sfxBurst(): void {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  swelling?.gain.setTargetAtTime(0, t, 0.02);
+  swelling = null;
+  tone(c, t, 170, { peak: 0.95, attack: 0.004, decay: 1, to: 27 });
+  noiseBurst(c, t, { type: 'bandpass', freq: 1100, q: 1, peak: 0.6, attack: 0.002, decay: 0.16, sweepTo: 260 });
+  noiseBurst(c, t + 0.02, { type: 'lowpass', freq: 800, q: 4, peak: 0.65, attack: 0.02, decay: 1.2, sweepTo: 70 });
+  for (let i = 0; i < 9; i++) noiseBurst(c, t + 0.25 + i * 0.13 + Math.random() * 0.08, { type: 'bandpass', freq: 300 + Math.random() * 420, q: 6, peak: 0.26, attack: 0.03, decay: 0.16, sweepTo: 140 });
+}
+
 export function sfxSplat(size: number): void {
   const c = ready();
   if (!c) return;
@@ -209,6 +241,29 @@ export function sfxWipe(): void {
   if (now - lastWipe < 110) return;
   lastWipe = now;
   noiseBurst(c, c.currentTime, { type: 'highpass', freq: 2200, q: 0.7, peak: 0.07, attack: 0.03, decay: 0.12 });
+}
+
+let lastFly = 0;
+
+/** A fly takes off: a short fat buzz, up and away. */
+export function sfxFly(): void {
+  const c = ready();
+  if (!c) return;
+  const now = performance.now();
+  if (now - lastFly < 350) return;
+  lastFly = now;
+  const t = c.currentTime;
+  const f = 185 + Math.random() * 50;
+  tone(c, t, f, { type: 'sawtooth', peak: 0.05, attack: 0.05, decay: 0.75, to: f * 1.22 });
+  tone(c, t, f * 2.02, { type: 'square', peak: 0.014, attack: 0.05, decay: 0.7, to: f * 2.5 });
+  noiseBurst(c, t, { type: 'bandpass', freq: f * 4, q: 2, peak: 0.05, attack: 0.05, decay: 0.6, sweepTo: f * 5 });
+}
+
+/** A tiny trunk in something thick. */
+export function sfxSip(): void {
+  const c = ready();
+  if (!c) return;
+  noiseBurst(c, c.currentTime, { type: 'bandpass', freq: 500 + Math.random() * 300, q: 9, peak: 0.16, attack: 0.06, decay: 0.07, sweepTo: 1700 });
 }
 
 let lastSlime = 0;
@@ -452,6 +507,15 @@ export function sfxCrumble(): void {
   for (let i = 0; i < 5; i++) tone(c, t + 0.05 + i * 0.035 + Math.random() * 0.02, 1300 + Math.random() * 1700, { type: 'triangle', peak: 0.05, attack: 0.001, decay: 0.03 });
 }
 
+/** A dry crust comes loose bit by bit, and under it is something wet. */
+export function sfxCrackle(): void {
+  const c = often('crackle', 45);
+  if (!c) return;
+  const t = c.currentTime;
+  for (let i = 0; i < 3; i++) noiseBurst(c, t + i * 0.022 * Math.random(), { type: 'bandpass', freq: 1400 + Math.random() * 2600, q: 5, peak: 0.34, attack: 0.001, decay: 0.022 });
+  noiseBurst(c, t, { type: 'bandpass', freq: 420 + Math.random() * 200, q: 6, peak: 0.16, attack: 0.02, decay: 0.07, sweepTo: 760 });
+}
+
 /** Scrubbing with foam. */
 export function sfxBrush(): void {
   const c = often('brush', 85);
@@ -486,6 +550,15 @@ export function sfxSpit(): void {
   const t = c.currentTime;
   noiseBurst(c, t, { type: 'bandpass', freq: 2600, q: 0.8, peak: 0.55, attack: 0.01, decay: 0.22, sweepTo: 700 });
   noiseBurst(c, t + 0.12, { type: 'lowpass', freq: 1100, q: 3, peak: 0.5, attack: 0.01, decay: 0.3, sweepTo: 220 });
+}
+
+/** A blister runs out: it trickles. */
+export function sfxTrickle(): void {
+  const c = often('trickle', 95);
+  if (!c) return;
+  const t = c.currentTime;
+  noiseBurst(c, t, { type: 'bandpass', freq: 2100 + Math.random() * 900, q: 1.4, peak: 0.13, attack: 0.02, decay: 0.09, sweepTo: 1200 });
+  tone(c, t + Math.random() * 0.05, 620 + Math.random() * 700, { peak: 0.05, attack: 0.003, decay: 0.05, to: 1500 });
 }
 
 /** The lamp hums softly. */
@@ -630,6 +703,20 @@ export function sfxSlurp(): void {
   const c = often('slurp', 110);
   if (!c) return;
   noiseBurst(c, c.currentTime, { type: 'bandpass', freq: 420 + Math.random() * 500, q: 5, peak: 0.42, attack: 0.02, decay: 0.12, sweepTo: 900 + Math.random() * 900 });
+}
+
+// ------------------------------------------------------------------ in the throat
+
+/** She gags three times: a croak from deep down, and something wet. */
+export function sfxGag(): void {
+  const c = ready();
+  if (!c) return;
+  for (let i = 0; i < 3; i++) {
+    const t = c.currentTime + i * 0.4;
+    const loud = 1 - i * 0.25;
+    tone(c, t, 205 - i * 20, { type: 'sawtooth', peak: 0.12 * loud, attack: 0.04, decay: 0.24, to: 84 });
+    noiseBurst(c, t + 0.03, { type: 'bandpass', freq: 480, q: 4, peak: 0.36 * loud, attack: 0.03, decay: 0.24, sweepTo: 1400 });
+  }
 }
 
 // ------------------------------------------------------------------ at the back

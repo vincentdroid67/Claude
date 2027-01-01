@@ -125,11 +125,11 @@ describe('who has such a back', () => {
     expect(only({ trait: 'eilig' })).toEqual([false, true, false]);
     expect(only({ trait: 'haertefall' })).toEqual([false, true, false]);
     expect(only({ trait: 'waehlerisch' })).toEqual([false, true, false]);
-    expect(only({ feet: true })).toEqual([false, true, false]);
+    expect(only({ feet: 'corn' })).toEqual([false, true, false]);
     // somebody with dirty teeth only when nobody else is free
     expect(only({ ear: true })).toEqual([false, true, false]);
     // and when all three are like that, nobody
-    const nobody: Partial<Customer>[] = [{ age: 17 }, { regular: { id: 'lena', chapter: 0, of: 4 } }, { trait: 'eilig' }, { trait: 'haertefall' }, { trait: 'waehlerisch' }, { feet: true }];
+    const nobody: Partial<Customer>[] = [{ age: 17 }, { regular: { id: 'lena', chapter: 0, of: 4 } }, { trait: 'eilig' }, { trait: 'haertefall' }, { trait: 'waehlerisch' }, { feet: 'corn' }];
     for (const change of nobody) {
       const all = three.map((c) => ({ ...c, ...change }));
       expect(withBack(6, all, 3)).toBe(all);

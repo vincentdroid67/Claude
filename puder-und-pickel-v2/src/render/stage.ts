@@ -17,7 +17,9 @@ import {
 } from './face';
 import { PaintLayers } from './paint';
 import { PimpleSim } from './pimples';
+import { Flies } from './flies';
 import { Goo, fillWith, type Projector } from './goo';
+import { SlowMotion, drawRim } from './slowmo';
 import { Steam } from './steam';
 import { Care } from './care';
 import { Botch } from './botch';
@@ -25,6 +27,7 @@ import { makeCover } from './covers';
 import type { Cover } from './covers/cover';
 import { Dental } from './dental';
 import { Ear } from './ear';
+import { Throat } from './throat';
 import { Back } from './back';
 import { Feet, drawFootSmell } from './foot';
 import { drawRunnyNose } from './snot';
@@ -88,12 +91,21 @@ export class Stage implements Projector {
   teeth: Dental | null = null;
   /** a blocked ear, it has its own close-up */
   ear: Ear | null = null;
+  /** stones in her throat, it has one too */
+  throat: Throat | null = null;
   /** a bad back, it fills the whole mirror */
   back: Back | null = null;
   /** forgotten feet, they do that too */
   feet: Feet | null = null;
   readonly goo = new Goo();
+  /** they come when the glass stays dirty */
+  readonly flies = new Flies(this.goo.dirt, (x, y) => {
+    this.goo.sip(x, y, 7 * this.flyScale);
+    this.dirty = true;
+  });
   readonly steam = new Steam();
+  /** a perfect pimple bursts in slow motion */
+  readonly slow = new SlowMotion();
   markers = false;
   /** no twinkling for people who asked their phone for less motion */
   calm = false;
@@ -121,7 +133,8 @@ export class Stage implements Projector {
   private shimmerIn = 0;
   private aliveIn = 0;
   private held: Expression | null = null;
-  onTick: ((dt: number) => void) | null = null;
+  /** dt: seconds in front of the mirror, slow: how many of them went by in the mirror */
+  onTick: ((dt: number, slow: number) => void) | null = null;
   overlay: ((ctx: CanvasRenderingContext2D) => void) | null = null;
   private ro: ResizeObserver;
 
@@ -181,9 +194,9 @@ export class Stage implements Projector {
     return this.back?.view ? this.back : this.feet?.view ? this.feet : null;
   }
 
-  /** Through which camera you look: at the face, at the ear, at her back or at a foot. */
+  /** Through which camera you look: at the face, into the throat, at the ear, at her back or at a foot. */
   private get eye(): { x: number; y: number; s: number } {
-    const near = this.inFront;
+    const near = this.inFront ?? (this.throat?.view ? this.throat : null);
     if (near) return near.camera(this.w, this.h);
     return this.ear?.view ? Ear.camera(this.w, this.h) : { x: this.cam.x, y: this.cam.y, s: this.base * this.cam.z };
   }
@@ -202,7 +215,7 @@ export class Stage implements Projector {
     return [(x - e.x) * e.s + this.w / 2, (y - e.y) * e.s + this.h / 2];
   }
 
-  /** From the mirror to the face, or to the ear, the back or the foot while you see that. */
+  /** From the mirror to the face, or to the throat, the ear, the back or the foot while you see that. */
   toFace(sx: number, sy: number): [number, number] {
     const e = this.eye;
     return [(sx - this.w / 2) / e.s + e.x, (sy - this.h / 2) / e.s + e.y];
@@ -248,10 +261,13 @@ export class Stage implements Projector {
     this.cover = null;
     this.teeth = null;
     this.ear = null;
+    this.throat = null;
     this.back = null;
     this.feet = null;
     this.blurred = null;
     this.expr = { ...NEUTRAL };
+    this.slow.stop();
+    this.flies.clear();
     this.goo.clearAll();
     this.steam.clear();
     this.buildCaches();
@@ -279,8 +295,9 @@ export class Stage implements Projector {
     this.cover = this.customer.cover ? makeCover(this.customer.cover, this.geo, this.goo, this.calm) : null;
     this.teeth = this.customer.look.smile ? new Dental(this.geo, this.goo, this.calm) : null;
     this.ear = this.customer.ear ? new Ear(this.geo, this.calm) : null;
+    this.throat = this.customer.throat ? new Throat(this.geo.look, this.goo, this.calm) : null;
     this.back = this.customer.back ? new Back(this.geo, this.goo, this.calm) : null;
-    this.feet = this.customer.feet ? new Feet(this.geo, this.calm) : null;
+    this.feet = this.customer.feet ? new Feet(this.geo, this.goo, this.customer.feet, this.calm) : null;
   }
 
   /** The skin step is over: what still falls or is held up is gone (else it freezes in the mirror). */
@@ -474,8 +491,8 @@ export class Stage implements Projector {
       this.shoal?.update(Math.min(0.2, this.weatherDt));
       this.weatherDt = 0;
     }
-    if (this.paint?.shimmers && !this.calm) {
-      // 12 pictures a second are enough for a twinkle and save battery
+    if ((this.paint?.shimmers || this.throat?.smelly) && !this.calm) {
+      // 12 pictures a second are enough for a twinkle or a cloud, and save battery
       this.shimmerIn -= dt;
       if (this.shimmerIn <= 0) {
         this.shimmerIn = 1 / 12;
@@ -490,20 +507,29 @@ export class Stage implements Projector {
         this.dirty = true;
       }
     }
-    this.onTick?.(dt);
-    if (this.pimples?.busy || this.care?.busy || this.botch?.busy || this.cover?.busy || this.teeth?.busy || this.ear?.busy || this.back?.busy || this.feet?.busy) animating = true;
+    const slow = this.slow.step(dt);
+    if (this.slow.depth) animating = true;
+    this.onTick?.(dt, slow);
+    if (this.pimples?.busy || this.care?.busy || this.botch?.busy || this.cover?.busy || this.teeth?.busy || this.ear?.busy || this.throat?.busy || this.back?.busy || this.feet?.busy) animating = true;
     if (this.goo.busy) {
-      this.goo.update(dt, this);
+      this.goo.update(slow, this);
       animating = true;
     }
     if (this.steam.busy) {
       this.steam.update(dt);
       animating = true;
     }
+    this.flies.calm = this.calm;
+    const buzzing = this.flies.update(slow, this.w, this.h);
     if (animating || this.dirty) {
       this.draw();
       this.dirty = false;
-    } else if (snows) this.drawWeather();
+    } else if (snows || buzzing) this.drawMoving();
+  }
+
+  /** So many pixels is one unit of a fly: on a big mirror they are bigger. */
+  get flyScale(): number {
+    return clamp(Math.min(this.w, this.h) / 260, 1, 1.9);
   }
 
   currentExpression(): Expression {
@@ -517,10 +543,18 @@ export class Stage implements Projector {
     if (this.inFront?.view !== 1) this.drawRoom(this.ctx);
     this.drawFront(this.ctx);
     this.frontFresh = false;
+    this.drawFlies();
   }
 
-  /** Only the weather has moved. The customer is not painted again: that takes far longer. */
-  private drawWeather(): void {
+  private drawFlies(): void {
+    if (!this.flies.count) return;
+    const { ctx, dpr } = this;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.flies.draw(ctx, this.flyScale);
+  }
+
+  /** Only the weather has moved, or a fly. The customer is not painted again: that takes far longer. */
+  private drawMoving(): void {
     const { ctx, w, h, dpr } = this;
     this.front ??= canvas(w * dpr, h * dpr);
     if (!this.frontFresh) {
@@ -532,6 +566,7 @@ export class Stage implements Projector {
     }
     this.drawRoom(ctx);
     ctx.drawImage(this.front, 0, 0, w, h);
+    this.drawFlies();
   }
 
   private drawRoom(ctx: CanvasRenderingContext2D): void {
@@ -556,6 +591,8 @@ export class Stage implements Projector {
     const { w, h, dpr } = this;
     const g = this.geo;
     const ear = this.ear?.view ?? 0;
+    const throat = this.throat?.view ?? 0;
+    const deep = Math.max(ear, throat);
     const near = this.inFront;
     if (!g && this.room.items.includes('sessel')) {
       // nobody there: the empty chair stands further back
@@ -563,20 +600,23 @@ export class Stage implements Projector {
       ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * (w / 2 - 200 * k), dpr * (h * 0.77 - 203 * k));
       armchair(ctx, true, this.room.night);
     }
-    if (g && ear < 1 && near?.view !== 1) {
+    if (g && deep < 1 && near?.view !== 1) {
       this.drawHer(ctx, g);
-      if (!ear && !near) this.goo.drawFace(ctx);
+      if (!deep && !near) this.goo.drawFace(ctx);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (ear && near?.view !== 1) this.ear!.draw(ctx, w, h, dpr);
+    if (throat && near?.view !== 1) this.throat!.draw(ctx, w, h, dpr);
     near?.draw(ctx, w, h, dpr, (this.blurred ??= this.blur()));
     if (this.glare) ctx.drawImage(this.glare, 0, 0, w, h);
     this.goo.drawGlass(ctx, this);
+    if (this.slow.depth) drawRim(ctx, w, h, this.slow.depth);
     this.steam.draw(ctx);
     this.care?.drawGlass(ctx, w, h);
     this.cover?.shown?.draw(ctx, w, h);
     this.teeth?.bowl?.draw(ctx, w, h);
     this.ear?.pad?.draw(ctx, w, h);
+    this.throat?.bag?.draw(ctx, w, h);
     this.back?.pelts?.draw(ctx, w, h);
     this.back?.core?.draw(ctx, h);
     this.feet?.board?.draw(ctx, w, h);
@@ -594,6 +634,7 @@ export class Stage implements Projector {
     ctx.drawImage(this.cacheBack, CACHE_X, CACHE_Y, CACHE_W, CACHE_H);
     this.cover?.drawSkin(ctx);
     this.ear?.drawSmall(ctx, g);
+    this.throat?.drawSmall(ctx, g, this.clock);
     // close to the mouth you do not see them, that saves time
     const eyes = this.cam.y - h / 2 / s < EYES_END;
     if (eyes) {
@@ -660,6 +701,7 @@ export class Stage implements Projector {
     drawSkin(ctx, g);
     this.cover?.drawSkin(ctx);
     this.ear?.drawSmall(ctx, g);
+    this.throat?.drawSmall(ctx, g);
     const expr = { ...NEUTRAL, shut: this.botch?.shut };
     drawEyes(ctx, g, expr);
     drawBrows(ctx, g, expr);
@@ -712,6 +754,7 @@ export function quickPortrait(c: Pick<Customer, 'look' | 'pimples'> & Partial<Cu
   cover?.drawSkin(ctx);
   if (c.look.smile) new Dental(g, null, true).draw(ctx);
   if (c.ear) new Ear(g, true).drawSmall(ctx, g);
+  if (c.throat) new Throat(c.look, null, true).drawSmall(ctx, g);
   const slime = slimeOf(c);
   if (slime) fillWith(slime);
   // pimples as small red dots so you can see the skin is bad
@@ -722,7 +765,7 @@ export function quickPortrait(c: Pick<Customer, 'look' | 'pimples'> & Partial<Cu
       continue;
     }
     const gr = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 2.2);
-    gr.addColorStop(0, p.kind === 'mitesser' ? 'rgba(60,40,28,0.9)' : p.kind === 'zyste' ? 'rgba(140,45,75,0.85)' : 'rgba(200,60,58,0.85)');
+    gr.addColorStop(0, p.kind === 'mitesser' ? 'rgba(60,40,28,0.9)' : p.kind === 'schorf' ? 'rgba(92,44,22,0.95)' : p.kind === 'zyste' ? 'rgba(140,45,75,0.85)' : 'rgba(200,60,58,0.85)');
     gr.addColorStop(1, 'rgba(200,60,58,0)');
     ctx.fillStyle = gr;
     ctx.beginPath();

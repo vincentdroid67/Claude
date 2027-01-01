@@ -5,44 +5,31 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackStep } from '../src/render/back';
 import type { FeetStep } from '../src/render/foot';
+import type { FeetKind } from '../src/game/customer';
 import type { BackChair, BackDoctor as Masseur } from '../src/ui/back-doctor';
 import type { FootDoctor as Doctor } from '../src/ui/foot-doctor';
 import type { Chair } from '../src/ui/dentist';
 import type { EarDoctor as Ears } from '../src/ui/ear-doctor';
+import { SlowMotion } from '../src/render/slowmo';
+import { paper, rows, stubPaper } from './paper';
 
-/** Takes every drawing command and draws nothing. Every point is inside every shape, and all of it is full of colour. */
-const paper = (canvas = { width: 0, height: 0 }): unknown =>
-  new Proxy({ canvas, getImageData: (_x: number, _y: number, w: number, h: number) => ({ width: w, data: new Uint8ClampedArray(w * h * 4).fill(255) }) } as Record<string, unknown>, {
-    get: (own, name) => own[name as string] ?? (name === 'isPointInPath' ? () => true : String(name).startsWith('create') ? () => ({ addColorStop: () => undefined }) : () => undefined),
-  });
-
-beforeAll(() => {
-  vi.stubGlobal('Path2D', function Path2D() {
-    return paper();
-  });
-  vi.stubGlobal('document', {
-    createElement: () => {
-      const canvas = { width: 0, height: 0, getContext: () => ctx };
-      const ctx = paper(canvas);
-      return canvas;
-    },
-  });
-});
+beforeAll(stubPaper);
 afterAll(() => vi.unstubAllGlobals());
 
-/** A finger that goes line by line over a field. */
-const rows = (x: number, y: number, w: number, h: number, gap: number): [number, number][] =>
-  Array.from({ length: Math.ceil(h / gap) + 1 }, (_, i) => i).flatMap((i): [number, number][] => (i % 2 ? [[x + w, y + i * gap], [x, y + i * gap]] : [[x, y + i * gap], [x + w, y + i * gap]]));
+/** Takes every drop, and the mirror stays as dirty as you want. */
+const goop = (dirt = (): number => 0): unknown => new Proxy({ coverage: dirt } as Record<string, unknown>, { get: (own, name) => own[name as string] ?? (() => undefined) });
 
 /** One customer with dirty feet, and what she says and what the hint on the mirror says. */
-async function visit() {
+async function visit(kind: FeetKind = 'corn') {
   const { Feet } = await import('../src/render/foot');
   const { FootDoctor } = await import('../src/ui/foot-doctor');
   const { CORN, GAPS } = await import('../src/render/foot-art');
-  const feet = new Feet({ look: { seed: 5 } } as never, false);
-  const seen = { hint: null as string | null, said: [] as string[], quiet: false, tables: 0 };
+  const goo = goop();
+  const feet = new Feet({ look: { seed: 5, skin: { base: '#E8B08A' } } } as never, goo as never, kind, false);
+  const slow = new SlowMotion();
+  const seen = { hint: null as string | null, said: [] as string[], quiet: false, tables: 0, gauge: null as number | null, out: [] as string[] };
   const chair = {
-    stage: { feet, goo: { coverage: () => 0 } },
+    stage: { feet, goo, slow },
     hint: (t: string | null) => (seen.hint = t),
     say: (t: string) => {
       seen.said.push(t);
@@ -50,16 +37,35 @@ async function visit() {
     },
     quiet: () => (seen.quiet = true),
     changed: () => seen.tables++,
-  } as unknown as Chair;
+    gauge: (p: number | null) => (seen.gauge = p),
+    popped: (p: { kind: string }, _clean: boolean, perfect: boolean) => seen.out.push(`${p.kind}${perfect ? ' perfect' : ''}`),
+    soak: () => undefined,
+  } as unknown as BackChair;
   const doctor: Doctor = new FootDoctor(chair);
   const wait = (seconds: number) => {
-    for (let t = 0; t < seconds; t += 1 / 30) doctor.tick(1 / 30);
+    for (let t = 0; t < seconds; t += 1 / 30) doctor.tick(1 / 30, slow.step(1 / 30));
+  };
+  const waitFor = (over: () => boolean) => {
+    for (let i = 0; i < 900 && !over(); i++) wait(1 / 30);
+    expect(over()).toBe(true);
   };
   /** one finger along these points */
   const drag = (pts: [number, number][], up = true) => {
     doctor.down(...pts[0], 1);
     for (const p of pts.slice(1)) doctor.move(...p, 1);
     if (up) doctor.up(1);
+  };
+  /** Squeezes the thick toe until the pus is out. */
+  const squeeze = () => {
+    const { sim, sore } = feet.ingrown!;
+    for (let n = 0; n < 60 && !sore.popped; n++) {
+      doctor.down(sore.x, sore.y, 1);
+      waitFor(() => sore.popped || sim.pressure > (sim.zoneSoft + sim.zoneHard) / 2);
+      doctor.up(1);
+      wait(0.1);
+    }
+    expect(sore.popped).toBe(true);
+    waitFor(() => !slow.on);
   };
   const lumpAt = (i: number): [number, number] => [GAPS[Math.max(0, i - 1)][0], GAPS[Math.max(0, i - 1)][1] + (i === 0 ? -12 : i === 1 ? 24 : 9)];
   /** Does the whole work of one tool, like a player who knows how. */
@@ -73,6 +79,22 @@ async function visit() {
     },
     korken: () => {
       drag(Array.from({ length: 90 }, (_, i) => [CORN[0] + Math.cos(i / 4) * 26, CORN[1] + Math.sin(i / 4) * 26]));
+      wait(2);
+    },
+    naehnadel: () => {
+      const bags = feet.blisters!.bags;
+      for (const b of bags) drag([[b.x, b.y]]);
+      waitFor(() => bags.every((b) => !b.water));
+      for (const b of bags) drag(Array.from({ length: 60 }, (_, i) => [b.x - b.r * 0.8 + (i / 59) * b.r * 4.5, b.y + i * 0.1]));
+      wait(2);
+    },
+    kneifzange: () => {
+      const nail = feet.ingrown!;
+      squeeze();
+      const [x, y] = nail.tip;
+      drag([[x, y], [x - 20, y + 200]], false);
+      waitFor(() => nail.gone);
+      doctor.up(1);
       wait(2);
     },
     spatel: () => {
@@ -94,7 +116,7 @@ async function visit() {
   };
   doctor.begin();
   wait(2.5);
-  return { feet, doctor, seen, wait, drag, take, work, lumpAt };
+  return { feet, doctor, seen, slow, wait, waitFor, drag, take, work, squeeze, lumpAt };
 }
 
 describe('feet station', () => {
@@ -119,6 +141,25 @@ describe('feet station', () => {
     expect(seen.said.at(-1)).toMatch(/Sandalen|Welt/);
   });
 
+  it.each([
+    ['blisters', 'naehnadel', 'blister', { blisters: 3, nails: 0 }],
+    ['ingrown', 'kneifzange', 'nail', { blisters: 0, nails: 1 }],
+  ] as [FeetKind, FeetStep, string, { blisters: number; nails: number }][])('has %s in place of the corn, and another tool', async (kind, tool, at, out) => {
+    const { feet, doctor, work } = await visit(kind);
+    const steps: string[] = [];
+    expect(feet.state).toBe(0);
+    expect(feet.steps).toEqual(['raspel', tool, 'spatel', 'lack']);
+    for (const step of feet.steps) {
+      steps.push(`${doctor.tool} ${feet.place}`);
+      work[step]();
+      expect(feet.state).toBeGreaterThan(steps.length * 0.2);
+    }
+    expect(steps).toEqual(['raspel heel', `${tool} ${at}`, 'spatel toes', 'lack toes']);
+    expect(doctor.done).toBe(true);
+    expect(feet.state).toBeCloseTo(1);
+    expect({ corns: doctor.corns, blisters: doctor.blisters, nails: doctor.nails }).toEqual({ corns: 0, ...out });
+  });
+
   it('is worth 0.8 when everything is clean but not polished', async () => {
     const { feet, work } = await visit();
     work.raspel();
@@ -140,17 +181,90 @@ describe('feet station', () => {
   });
 
   it.each([
-    ['the hard skin and the corn', ['spatel', 'lack', 'raspel', 'korken']],
-    ['the cheese', ['raspel', 'korken', 'spatel', 'lack']],
-    ['the polish', ['spatel', 'raspel', 'korken', 'lack']],
-  ] as [string, FeetStep[]][])('shows both feet at the end, also when %s came last', async (_, order) => {
-    const { feet, doctor, seen, wait, take } = await visit();
+    ['the corn', 'corn', ['spatel', 'lack', 'raspel', 'korken']],
+    ['the cheese', 'corn', ['raspel', 'korken', 'spatel', 'lack']],
+    ['the polish', 'corn', ['spatel', 'raspel', 'korken', 'lack']],
+    ['the last blister', 'blisters', ['spatel', 'lack', 'raspel', 'naehnadel']],
+    ['the hard skin', 'blisters', ['naehnadel', 'spatel', 'lack', 'raspel']],
+    ['the hard skin', 'ingrown', ['kneifzange', 'spatel', 'lack', 'raspel']],
+  ] as [string, FeetKind, FeetStep[]][])('shows both feet at the end, also when %s came last (%s)', async (_, kind, order) => {
+    const { feet, doctor, seen, wait, take } = await visit(kind);
     for (const tool of order) take(tool);
     expect(doctor.done).toBe(true);
     expect(feet.place).toBe('both');
     wait(4);
     expect(feet.view).toBe(0);
     expect(seen.said.at(-1)).toMatch(/Sandalen|Welt/);
+  });
+
+  it('lets every blister run out before you can pull at it', async () => {
+    const { feet, doctor, seen, wait, drag } = await visit('blisters');
+    doctor.choose('naehnadel');
+    wait(1.5);
+    const [big] = feet.blisters!.bags;
+    expect(seen.hint).toBe('Stich in eine Blase!');
+    drag([[big.x, big.y]], false);
+    expect(seen.hint).toBe('Lass das Wasser raus.');
+    expect(doctor.inHand).toBe('naehnadel');
+    // nothing to pull yet
+    drag([[big.x, big.y], [big.x + 60, big.y]]);
+    expect(feet.blisters!.holds).toBe(false);
+    wait(5);
+    expect(seen.hint).toBe('Zieh die nasse Haut ab.');
+    drag([[big.x - 20, big.y], [big.x, big.y]], false);
+    expect(feet.blisters!.holds).toBe(true);
+    // wet skin is for the tweezers
+    expect(doctor.inHand).toBe('zange');
+    // a second finger takes another tool
+    doctor.choose('spatel');
+    expect(feet.blisters!.holds).toBe(false);
+  });
+
+  it('squeezes the toe first, shows how hard, and gives the nail to the pliers then', async () => {
+    const { feet, doctor, seen, slow, wait, waitFor, drag, squeeze } = await visit('ingrown');
+    doctor.choose('kneifzange');
+    expect(seen.gauge).toBeNull();
+    wait(1.5);
+    expect(seen.gauge).toBe(0);
+    expect(seen.hint).toBe('Drück auf die dicke Stelle.');
+    squeeze();
+    expect(seen.gauge).toBeNull();
+    // a calm finger: the big show, and it counts for the jar
+    expect(seen.out).toEqual(['beule perfect']);
+    waitFor(() => !slow.on && !slow.depth);
+    expect(seen.hint).toBe('Pack den Nagel. Zieh ganz fest!');
+    const [x, y] = feet.ingrown!.tip;
+    drag([[x, y], [x, y + 30]], false);
+    wait(0.5);
+    // the pliers are at the nail, not in the hand
+    expect(doctor.inHand).toBeNull();
+    // and when another tool comes, they let go
+    doctor.choose('lack');
+    wait(0.5);
+    expect(feet.ingrown!.holds).toBe(false);
+    drag([[60, 300], [380, 440]]);
+    expect(seen.hint).toBe('Erst den Nagel raus. Dann der Lack.');
+    expect(feet.nailsLeft).toBe(5);
+  });
+
+  it('hides the gauge when you go away from the toe', async () => {
+    const { feet, doctor, seen, wait } = await visit('ingrown');
+    doctor.choose('kneifzange');
+    wait(1.5);
+    const { sore, sim } = feet.ingrown!;
+    doctor.down(sore.x, sore.y, 1);
+    wait(0.3);
+    expect(seen.gauge).toBeGreaterThan(0);
+    doctor.choose('raspel');
+    wait(0.1);
+    expect(seen.gauge).toBeNull();
+    expect(sim.holding).toBe(false);
+    doctor.choose('kneifzange');
+    wait(1.5);
+    expect(seen.gauge).not.toBeNull();
+    doctor.end();
+    wait(0.1);
+    expect(seen.gauge).toBeNull();
   });
 
   it('lets go of the cheese when you take another tool', async () => {
@@ -274,17 +388,21 @@ async function backVisit(mirror = { w: 340, h: 517, dirt: 0 }) {
   const { Back } = await import('../src/render/back');
   const { BackDoctor } = await import('../src/ui/back-doctor');
   const { GIANT } = await import('../src/game/back');
-  const goo = new Proxy({ coverage: () => mirror.dirt } as Record<string, unknown>, { get: (own, name) => own[name as string] ?? (() => undefined) });
+  const goo = goop(() => mirror.dirt);
   const back = new Back({ look: { seed: 5, browColor: '#3A2418', skin: { base: '#E8B08A' } } } as never, goo as never, false);
-  const seen = { hint: null as string | null, said: [] as string[], out: [] as string[], gauge: null as number | null, soaked: 0 };
+  const seen = { hint: null as string | null, said: [] as string[], out: [] as string[], perfect: 0, gauge: null as number | null, soaked: 0 };
+  const slow = new SlowMotion();
   const chair = {
-    stage: Object.assign(mirror, { back, goo }),
+    stage: Object.assign(mirror, { back, goo, slow }),
     hint: (t: string | null) => (seen.hint = t),
     say: (t: string) => seen.said.push(t),
     quiet: () => undefined,
     changed: () => undefined,
     gauge: (p: number | null) => (seen.gauge = p),
-    popped: (p: { kind: string }) => seen.out.push(p.kind),
+    popped: (p: { kind: string }, _clean: boolean, perfect: boolean) => {
+      seen.out.push(p.kind);
+      if (perfect && p.kind === 'vulkan') seen.perfect++;
+    },
     soak: (kinds: string[]) => (seen.soaked += kinds.length),
   } as unknown as BackChair;
   const doctor: Masseur = new BackDoctor(chair, 'rose');
@@ -293,7 +411,7 @@ async function backVisit(mirror = { w: 340, h: 517, dirt: 0 }) {
   const wait = (seconds: number) => {
     for (let t = 0; t < seconds; t += 1 / 30) {
       now += 1000 / 30;
-      doctor.tick(1 / 30);
+      doctor.tick(1 / 30, slow.step(1 / 30));
     }
   };
   const waitFor = (over: () => boolean) => {
@@ -363,7 +481,7 @@ async function backVisit(mirror = { w: 340, h: 517, dirt: 0 }) {
   };
   doctor.begin();
   waitFor(() => !back.moving && place() === 'left');
-  return { back, doctor, seen, mirror, wait, waitFor, drag, stick, rip, work, place, small, press, GIANT };
+  return { back, doctor, seen, slow, mirror, wait, waitFor, drag, stick, rip, work, place, small, press, GIANT };
 }
 
 describe('back station', () => {
@@ -389,6 +507,17 @@ describe('back station', () => {
     expect(seen.soaked).toBeGreaterThan(0);
     waitFor(() => back.view === 0);
     expect(seen.said.at(-1)).toMatch(/rückwärts|T-Shirt/);
+  });
+
+  it('lets only the giant swell up, in slow motion, and nobody says then that more will come', async () => {
+    const { back, seen, slow, waitFor, work } = await backVisit();
+    work.wachs();
+    work.druecken();
+    expect(back.sim.pimples.filter((p) => p.swell).map((p) => p.kind)).toEqual(['vulkan']);
+    expect(seen.perfect).toBe(1);
+    // after the first and the second part, not after the last one
+    expect(seen.said.filter((t) => /Da kommt noch mehr|Vulkan/.test(t))).toHaveLength(2);
+    waitFor(() => !slow.on && !slow.depth);
   });
 
   it('shows the strips before the pimples, and a tap puts them away', async () => {

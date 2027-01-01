@@ -1,17 +1,18 @@
 // The game itself: one vanity table, many states.
 
 import { Stage, quickPortrait } from '../render/stage';
-import { STEAM_NEEDED, isPulled, type Pimple, type PimpleEvent } from '../render/pimples';
+import { STEAM_NEEDED, isPulled, type Pimple, type PimpleEvent, type PimpleSim } from '../render/pimples';
 import { RAINBOW, STAR } from '../render/paint';
 import { drawPowderBrush } from '../render/brush';
 import { TISSUE, Tissue } from '../render/tissue';
 import { PAD, Pad } from '../render/botch';
 import { drawInstrument } from '../render/instruments';
 import { STEPS, type Step } from '../render/dental';
+import { THROAT_STEPS, type ThroatStep } from '../render/throat';
 import { EAR_STEPS, type EarStep } from '../render/ear';
 import { BACK_STEPS, BACK_TISSUE, type BackStep } from '../render/back';
 import { motifSvg } from '../render/tattoo';
-import { FEET_STEPS, type FeetStep } from '../render/foot';
+import type { FeetStep } from '../render/foot';
 import type { CoverTool } from '../render/covers/cover';
 import type { Critter } from '../render/maggot';
 import type { PimpleKind } from '../game/customer';
@@ -36,7 +37,7 @@ import { isSpot, type Customer } from '../game/customer';
 import { customersToday, planned } from '../game/day';
 import { checkReq, evaluate, EMPTY_ANALYSIS, type Analysis, type SkinStats, type Verdict } from '../game/evaluate';
 import { JAR, JAR_PRICE, ML, jarsFilled } from '../game/jar';
-import { TREATMENTS, isTreatment, reqLabel, type Treatment } from '../game/orders';
+import { BIG_JOBS, TREATMENTS, isTreatment, reqLabel, type Treatment } from '../game/orders';
 import { viewOn } from '../game/season';
 import { isPowder, powderTone } from '../game/powder';
 import { squeezeFace } from '../game/squeeze';
@@ -49,6 +50,7 @@ import { addPhoto, buy, defaultSave, getStore, loadSave, newCounters, normalize,
 import { mix } from '../game/color';
 import { breakable, genitive } from '../game/words';
 import { clamp } from '../render/geom';
+import type { Fly } from '../render/flies';
 import { MAX_BACKUP_BYTES, packSave, unpackSave } from '../game/backup';
 import { MAX_FACES, designLook, faceCustomer, newFace, surpriseFace, type FaceDesign } from '../game/faces';
 import { button, clear, euro, h, reducedMotion, reveal, wait } from './dom';
@@ -57,11 +59,14 @@ import { photoCard, photoFileName } from './photo-card';
 import { builderTable, nameNote } from './builder';
 import { Treatments, type SkinTool } from './treatments';
 import { Dentist, TOOL_NAMES, type Chair } from './dentist';
+import { ThroatDoctor, THROAT_TOOL_NAMES } from './throat-doctor';
 import { EarDoctor, EAR_TOOL_NAMES } from './ear-doctor';
-import { BackDoctor, BACK_TOOL_NAMES } from './back-doctor';
+import { BackDoctor, BACK_TOOL_NAMES, type BackChair } from './back-doctor';
 import { FootDoctor, FEET_TOOL_NAMES, POLISH } from './foot-doctor';
 import { CoverDoctor } from './cover-doctor';
+import { Praise, burst, slowDown } from './show';
 import { coverArt } from './cover-icons';
+import { GROSS_ICONS } from './gross-icons';
 import { fillSign, starNews, starPaper, starSheet, starSign, starsTitle } from './stars';
 import { drive, placePicture, signpost, travelSheet } from './travel';
 import { newsCard, newspaper } from './paper';
@@ -82,7 +87,7 @@ import { obeySwitches, switchRows } from './switches';
 
 type Phase = 'title' | 'page' | 'book' | 'intro' | CloseUp | 'skin' | 'makeup' | 'votes' | 'result' | 'faces' | 'builder';
 /** Between the skin and the make-up, one after the other. */
-const STATIONS = ['teeth', 'ear', 'back', 'feet'] as const;
+const STATIONS = ['teeth', 'throat', 'ear', 'back', 'feet'] as const;
 type Station = (typeof STATIONS)[number];
 /** What covers a face at another place comes off before the skin. */
 type CloseUp = 'cover' | Station;
@@ -140,6 +145,9 @@ const RAINBOW_SWATCH = 'conic-gradient(#FF8FC7, #FFD966, #8EE3B5, #8CC8FF, #C9A2
 
 const pick = <T>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
+/** So much closer comes the mirror when a perfect one swells up. */
+const CLOSER = 1.25;
+
 const SKIN_HINT: Record<SkinTool, Text> = {
   finger: 'Tippe auf einen Pickel.',
   pinzette: 'Tippe auf ein Haar.',
@@ -153,13 +161,15 @@ const SKIN_HINT: Record<SkinTool, Text> = {
 
 const DENTAL_ART: Record<Step, string> = { stocher: ICONS.toothpick, kratzer: ICONS.scaler, buerste: ICONS.toothbrush, wasser: ICONS.water, licht: ICONS.lamp };
 
+const THROAT_ART: Record<ThroatStep, string> = { staebchen: ICONS.swab, schaber: GROSS_ICONS.scraper };
+
 const EAR_ART: Record<EarStep, string> = { haken: ICONS.earHook, staebchen: ICONS.swab };
 
 const BACK_ART: Record<BackStep, string> = { wachs: ICONS.wax, druecken: ICONS.finger, tuch: ICONS.tissue, nadel: ICONS.needle };
 
-const FEET_ART: Record<FeetStep, string> = { raspel: ICONS.grater, korken: ICONS.corkscrew, spatel: ICONS.spatula, lack: ICONS.polish };
+const FEET_ART: Record<FeetStep, string> = { raspel: ICONS.grater, korken: ICONS.corkscrew, naehnadel: GROSS_ICONS.sewing, kneifzange: GROSS_ICONS.pliers, spatel: ICONS.spatula, lack: ICONS.polish };
 
-const TO_STATION: Record<Station, Text> = { teeth: 'Weiter zu den Zähnen', ear: 'Weiter zum Ohr', back: 'Weiter zum Rücken', feet: 'Weiter zu den Füßen' };
+const TO_STATION: Record<Station, Text> = { teeth: 'Weiter zu den Zähnen', throat: 'Weiter zum Hals', ear: 'Weiter zum Ohr', back: 'Weiter zum Rücken', feet: 'Weiter zu den Füßen' };
 
 const TOOL_ART: Record<ToolId, string> = { pinzette: ICONS.tweezers, dampf: ICONS.steam, maske: ICONS.mask, streifen: ICONS.strip };
 
@@ -174,25 +184,26 @@ const STICKS = { pus: 'Da klebt noch Eiter! Wisch das bitte ab.', blood: 'Da ist
 
 /** What is wrong with her, in a few words. */
 function troubles(c: Customer): string {
-  const all = [c.cover ? tr(coverById(c.cover).trouble) : '', c.botched ? tr('Pfusch im Gesicht') : '', tr('{n} Pickel', { n: c.pimples.filter(isSpot).length }), c.pimples.every(isSpot) ? '' : tr('eine Rotznase'), c.look.smile ? tr('eklige Zähne') : '', c.ear ? tr('ein verstopftes Ohr') : '', c.back ? tr('einen Rücken voller Pickel') : '', c.feet ? tr('Käsefüße') : ''].filter(Boolean);
+  const all = [c.cover ? tr(coverById(c.cover).trouble) : '', c.botched ? tr('Pfusch im Gesicht') : '', tr('{n} Pickel', { n: c.pimples.filter(isSpot).length }), c.pimples.every(isSpot) ? '' : tr('eine Rotznase'), c.look.smile ? tr('eklige Zähne') : '', c.throat ? tr('Stinke-Atem') : '', c.ear ? tr('ein verstopftes Ohr') : '', c.back ? tr('einen Rücken voller Pickel') : '', c.feet ? tr('Käsefüße') : ''].filter(Boolean);
   return all.length > 1 ? `${all.slice(0, -1).join(', ')} ${tr('und')} ${all[all.length - 1]}` : all[0];
 }
 
 /** What comes one after the other: "die Haut, dann die Zähne, dann das Make-up". */
 function plan(c: Customer): string {
-  const steps: Text[] = [...(c.cover ? [coverById(c.cover).first] : []), ...(c.botched ? ['das Abwischen' as const] : []), 'die Haut', ...(c.look.smile ? ['die Zähne' as const] : []), ...(c.ear ? ['das Ohr' as const] : []), ...(c.back ? ['der Rücken' as const] : []), ...(c.feet ? ['die Füße' as const] : []), 'das Make-up'];
+  const steps: Text[] = [...(c.cover ? [coverById(c.cover).first] : []), ...(c.botched ? ['das Abwischen' as const] : []), 'die Haut', ...(c.look.smile ? ['die Zähne' as const] : []), ...(c.throat ? ['der Hals' as const] : []), ...(c.ear ? ['das Ohr' as const] : []), ...(c.back ? ['der Rücken' as const] : []), ...(c.feet ? ['die Füße' as const] : []), 'das Make-up'];
   return steps.map((s) => tr(s)).join(`, ${tr('dann')} `);
 }
 
 /** What one customer's skin gave you. `back`: those on her back, they do not count as clean or messy. */
 function newStats() {
-  return { popped: 0, clean: 0, messy: 0, back: 0, mitesser: 0, beulen: 0, riesig: 0, zysten: 0, haare: 0, siebe: 0, maden: 0, popel: 0, vulkan: 0, ml: 0 };
+  return { popped: 0, clean: 0, messy: 0, back: 0, mitesser: 0, beulen: 0, riesig: 0, zysten: 0, haare: 0, siebe: 0, maden: 0, popel: 0, vulkan: 0, perfekt: 0, fliegen: 0, schorf: 0, ml: 0 };
 }
 
 const addCounts = <T extends Counters>(base: T, more: Partial<Counters>): T => ({ ...base, ...Object.fromEntries(COUNTER_KEYS.map((k) => [k, base[k] + (more[k] ?? 0)])) });
 
 function popLine(p: Pimple, clean: boolean): Text {
   if (p.kind === 'popel') return clean ? pick(['Das war ALLES in meiner Nase?!', 'Ahh! Endlich wieder Luft!']) : pick(['HAAAA-TSCHI!', 'Ha… ha… HATSCHI!']);
+  if (p.kind === 'schorf') return clean ? pick(['Am STÜCK! Darf ich die behalten?', 'Die ist ja so dick wie ein KEKS!']) : pick(['Endlich ab! Aber das blutet.', 'Jetzt habe ich Krusten-Krümel überall!']);
   if (!clean && p.kind === 'made') return pick(['Sie ist GEPLATZT?! In mir drin?!', 'Iiih! Nur noch Matsch!']);
   if (!clean) return p.kind === 'haar' ? pick(['Aua! Es ist abgerissen.', 'Autsch! Zu schnell!']) : pick(['Aua! Das blutet ja!', 'Autsch. Das gibt eine Narbe.']);
   switch (p.kind) {
@@ -274,6 +285,7 @@ export class Game {
   private bubbleBox: HTMLElement;
   private hintBox: HTMLElement;
   private gaugeBox: HTMLElement;
+  private praise: Praise;
   private centerBox: HTMLElement;
   private reqEls: HTMLElement[] = [];
 
@@ -305,12 +317,14 @@ export class Game {
   /** 0..1: how far the hand is with rubbing a peephole into a dirty mirror */
   private rubbed = 1;
   private saidGlass = false;
+  private saidFly = false;
   private warnedWish = false;
   private treat: Treatments | null = null;
 
-  // close-ups: what covers the face, teeth, ear, back or feet
+  // close-ups: what covers the face, teeth, throat, ear, back or feet
   private coverDoctor: CoverDoctor | null = null;
   private dentist: Dentist | null = null;
+  private throatDoctor: ThroatDoctor | null = null;
   private earDoctor: EarDoctor | null = null;
   private backDoctor: BackDoctor | null = null;
   private footDoctor: FootDoctor | null = null;
@@ -371,12 +385,16 @@ export class Game {
     ({ app: this.app, top: this.top, glassUi: this.glassUi, tableUi: this.tableUi, sheet: this.sheet } = front.frame);
     ({ centerBox: this.centerBox, noteBox: this.noteBox, bubbleBox: this.bubbleBox, gaugeBox: this.gaugeBox, hintBox: this.hintBox, toastBox: this.toastBox } = front.frame);
 
+    this.praise = new Praise(this.glassUi);
+
     this.stage = new Stage(canvas);
-    this.stage.onTick = (dt) => this.tick(dt);
+    this.stage.onTick = (dt, slow) => this.tick(dt, slow);
     this.stage.overlay = (ctx) => this.drawCursor(ctx);
     this.stage.calm = reducedMotion();
     this.stage.goo.onSplat = (kind, size) => this.onSplat(kind, size);
     this.stage.goo.onSquash = (kind) => this.onSquash(kind);
+    this.stage.flies.onBuzz = () => this.onFly();
+    this.stage.flies.onSip = () => sfx.sfxSip();
 
     canvas.addEventListener('pointerdown', (e) => this.onDown(e));
     canvas.addEventListener('pointermove', (e) => this.onMove(e));
@@ -967,10 +985,11 @@ export class Game {
     this.doneReqs.clear();
     this.warnedResidue = false;
     this.warnedNose = false;
-    this.saidGlass = false;
+    this.saidGlass = this.saidFly = false;
     this.warnedWish = false;
     this.coverDoctor = null;
     this.dentist = null;
+    this.throatDoctor = null;
     this.earDoctor = null;
     this.backDoctor = null;
     this.footDoctor = null;
@@ -1242,7 +1261,7 @@ export class Game {
     sim.holding = false;
     sim.pinchTarget = null;
     this.unfocusAt = 0;
-    const zoom: Record<PimpleKind, number> = { pustel: 4, mitesser: 4, beule: 3.3, riesig: 2.7, zyste: 3.5, haar: 3.6, sieb: 3, made: 3, popel: 2.9, vulkan: 2 };
+    const zoom: Record<PimpleKind, number> = { pustel: 4, mitesser: 4, beule: 3.3, riesig: 2.7, zyste: 3.5, haar: 3.6, sieb: 3, made: 3, popel: 2.9, vulkan: 2, schorf: 3.8 };
     // the hair points downwards: look a bit lower so the pulled hair stays in view
     this.stage.zoomTo(p.kind === 'popel' ? 200 : p.x, p.y + (p.kind === 'haar' ? 22 : p.kind === 'popel' ? 32 : 8), zoom[p.kind], 0.5);
     if (p.kind === 'haar') {
@@ -1252,6 +1271,10 @@ export class Game {
     } else if (p.kind === 'popel') {
       this.skinTool = 'finger';
       this.hint(tr('Pack den Popel. Zieh ganz langsam.'));
+      this.gauge(null);
+    } else if (p.kind === 'schorf') {
+      this.skinTool = 'finger';
+      this.hint(tr('Pack die Kruste. Zieh ganz langsam.'));
       this.gauge(null);
     } else {
       this.skinTool = 'finger';
@@ -1303,6 +1326,12 @@ export class Game {
     }
   }
 
+  /** What you squeeze right now: in her face, on her back, or at her toe. Nothing like that is in her throat. */
+  private get sim(): PimpleSim | null | undefined {
+    const { back, feet, pimples } = this.stage;
+    return this.phase === 'back' ? back?.sim : this.phase === 'feet' ? feet?.ingrown?.sim : this.phase === 'throat' ? null : pimples;
+  }
+
   /** Pressure meter: null hides it. */
   private gauge(pressure: number | null): void {
     if (pressure === null) {
@@ -1310,7 +1339,7 @@ export class Game {
       this.gaugeShown = -1;
       return;
     }
-    const sim = this.phase === 'back' ? this.stage.back?.sim : this.stage.pimples;
+    const { sim } = this;
     const soft = sim?.zoneSoft ?? 0.35;
     const hard = sim?.zoneHard ?? 0.76;
     if (!this.gaugeBox.firstChild) {
@@ -1349,6 +1378,16 @@ export class Game {
         this.say(tr(pick(['Ha… haaa…', 'Das kitzelt! Ha…'])), 1.4);
         this.hint(tr('Langsamer! Sonst muss sie niesen.'));
         break;
+      case 'crack':
+        sfx.sfxCrackle();
+        buzz(8);
+        break;
+      case 'tight':
+        sfx.sfxCreak(1);
+        buzz([20, 30, 20]);
+        this.stage.react({ eyes: 'squeeze', browLift: 1 }, 0.5);
+        this.hint(tr('Langsamer! Sonst reißt die Kruste.'));
+        break;
       case 'back':
         this.hint(tr('Sie kriecht zurück! Drück schnell weiter.'));
         break;
@@ -1358,12 +1397,27 @@ export class Game {
         break;
       case 'ouch':
         sfx.sfxOuch();
+        if (ev.pimple.scab) {
+          sfx.sfxRip();
+          this.hint(tr('Gerissen! Zieh den Rest langsam ab.'));
+        }
         buzz([70, 40, 70], 300);
         this.stage.react({ eyes: 'squeeze', browLift: 0 }, 0.7);
         this.say(tr(pick(['Autsch!', 'Aua! Nicht so fest!', 'Hey! Vorsichtig!', 'Das tut weh!'])), 1.6);
         break;
+      case 'swell': {
+        const { x, y } = ev.pimple;
+        this.quiet();
+        this.hint(null);
+        this.gauge(null);
+        slowDown(this.stage);
+        this.stage.zoomTo(x, y, this.stage.cam.z * CLOSER, 1.2);
+        break;
+      }
       case 'pop': {
         const p = ev.pimple;
+        const watch = burst(this.stage);
+        if (ev.perfect) this.perfect(p);
         if (p.kind === 'popel') {
           if (ev.clean) sfx.sfxPop(false);
           else {
@@ -1371,17 +1425,28 @@ export class Game {
             this.stage.react({ eyes: 'squeeze', browLift: 0 }, 0.9);
           }
         } else if (p.kind === 'haar') sfx.sfxPluck(!ev.clean);
+        else if (p.scab) {
+          sfx.sfxRip();
+          sfx.sfxCrumble();
+        }
         else sfx.sfxPop(p.kind !== 'pustel' && p.kind !== 'mitesser');
-        buzz(ev.clean ? [25, 30, 50] : [90, 40, 140]);
+        if (!watch) buzz(ev.clean ? [25, 30, 50] : [90, 40, 140]);
         this.countPop(p, ev.clean);
-        this.say(tr(this.lovesGoo() && !ev.clean && !isPulled(p.kind) ? pick(['Jaaa! Wie im Horrorfilm!', 'Mehr! Mehr Blut!']) : popLine(p, ev.clean)), 2.4);
+        this.say(tr(this.lovesGoo() && !ev.clean && !isPulled(p.kind) ? pick(['Jaaa! Wie im Horrorfilm!', 'Mehr! Mehr Blut!']) : watch && p.kind !== 'made' ? pick(['Das war ein KUNSTWERK!', 'Wow! Alles in EINEM Schuss!', 'Nochmal! Bitte nochmal!']) : popLine(p, ev.clean)), 2.4);
         this.gauge(null);
-        this.unfocusAt = performance.now() + 1500;
+        if (p === this.stage.pimples?.active) this.unfocusAt = performance.now() + Math.max(1500, watch + 600);
         this.hint(this.stage.pimples?.left === 0 ? tr('Alle Pickel sind weg!') : null);
         this.renderSkinTable();
         break;
       }
     }
+  }
+
+  /** The finger was in the green the whole time. */
+  private perfect(p: Pimple): void {
+    this.stats.perfekt++;
+    const { sim } = this;
+    this.praise.show(p.kind, sim?.row ?? 0);
   }
 
   private countPop(p: Pimple, clean: boolean): void {
@@ -1403,11 +1468,14 @@ export class Game {
     if (p.kind === 'haar') st.haare++;
     if (p.kind === 'sieb') st.siebe++;
     if (p.kind === 'made' && clean) st.maden++;
+    if (p.kind === 'schorf' && clean) st.schorf++;
   }
 
   /** A back is no work of art: its pimples fill the jar, but nobody asks how clean they came out. */
-  private countBack(p: Pimple): void {
+  private countBack(p: Pimple, perfect: boolean): void {
     const st = this.stats;
+    // the small ones on a back go by themselves
+    if (perfect && (p.kind === 'vulkan' || this.phase === 'feet')) this.perfect(p);
     st.ml += ML[p.kind];
     st.back++;
     if (p.kind === 'mitesser') st.mitesser++;
@@ -1432,6 +1500,24 @@ export class Game {
     const lines: Text[] = kind === 'kneifer' ? ['KNACK! Oh, igitt!', 'Der war ja RIESIG!'] : ['Du hast sie ZERDRÜCKT?!', 'Iiih! Die ist geplatzt!', 'Matsch! Bäh!'];
     this.say(tr(pick(this.lovesGoo() ? ['Wundervoll! Mach das nochmal!', 'Dieses Geräusch! Herrlich!'] : lines)), 2.2);
     if (this.phase === 'skin' && !this.stage.pimples?.active) this.hint(this.nextHint());
+  }
+
+  /** They smell the dirt on the mirror. She says it once: then you know what helps. */
+  private onFly(): void {
+    sfx.sfxFly();
+    if (this.saidFly || !this.cur) return;
+    this.saidFly = true;
+    this.say(tr(this.lovesGoo() ? 'Oh, Gäste! Lass sie ruhig trinken.' : pick(['Iiih, Fliegen! Wisch den Spiegel!', 'Iiih! Die trinkt ja von MIR!'])), 3);
+  }
+
+  private onSwat(fly: Fly): void {
+    const { stage } = this;
+    stage.goo.flatten(fly, stage.flyScale);
+    stage.invalidate();
+    this.stats.fliegen++;
+    sfx.sfxSquash();
+    buzz([30, 30, 60]);
+    this.say(tr(this.lovesGoo() ? 'Die Arme! Sie war so schön satt.' : pick(['KLATSCH! Iiih, die war voll!', 'Erwischt! Bäh!'])), 2);
   }
 
   /** Helga: the messier, the better. */
@@ -1497,6 +1583,7 @@ export class Game {
   private goOn(at?: Station): void {
     const next = this.stationAfter(at);
     if (next === 'teeth') this.startTeeth();
+    else if (next === 'throat') this.startThroat();
     else if (next === 'ear') this.startEar();
     else if (next === 'back') this.startBack();
     else if (next === 'feet') this.startFeet();
@@ -1505,6 +1592,8 @@ export class Game {
 
   /** The skin is done: nothing is held or squeezed any more. */
   private handsOff(): void {
+    for (const ev of this.stage.pimples?.finish() ?? []) this.onPimpleEvent(ev);
+    this.stage.slow.stop();
     if (this.stage.pimples?.active) this.unfocus();
     this.treat?.leave();
     // a finger may still be on the skin
@@ -1516,7 +1605,7 @@ export class Game {
   /** For the tasks and the stickers. */
   private popCounts(): Partial<Counters> {
     const st = this.stats;
-    return { pimples: st.popped + st.back, cleanPops: st.clean, mitesser: st.mitesser, beulen: st.beulen, riesig: st.riesig, zysten: st.zysten, haare: st.haare, siebe: st.siebe, maden: st.maden, popel: st.popel, vulkan: st.vulkan };
+    return { pimples: st.popped + st.back, cleanPops: st.clean, mitesser: st.mitesser, beulen: st.beulen, riesig: st.riesig, zysten: st.zysten, haare: st.haare, siebe: st.siebe, maden: st.maden, popel: st.popel, vulkan: st.vulkan, perfekt: st.perfekt, fliegen: st.fliegen, schorf: st.schorf };
   }
 
   // ================================================================ only squeezing: no order, no money, no end
@@ -1612,15 +1701,17 @@ export class Game {
     );
   }
 
-  // ================================================================ close-ups: what covers the face, teeth, ear, back and feet
+  // ================================================================ close-ups: what covers the face, teeth, throat, ear, back and feet
 
   /** Who works up close right now. */
-  private get closeUp(): CoverDoctor | Dentist | EarDoctor | BackDoctor | FootDoctor | null {
+  private get closeUp(): CoverDoctor | Dentist | ThroatDoctor | EarDoctor | BackDoctor | FootDoctor | null {
     switch (this.phase) {
       case 'cover':
         return this.coverDoctor;
       case 'teeth':
         return this.dentist;
+      case 'throat':
+        return this.throatDoctor;
       case 'ear':
         return this.earDoctor;
       case 'back':
@@ -1650,6 +1741,16 @@ export class Game {
         this.runAnalysis();
         table();
       },
+    };
+  }
+
+  /** The same where there is something to squeeze. */
+  private startSqueezing(phase: CloseUp, table: () => void): BackChair {
+    return {
+      ...this.startCloseUp(phase, table),
+      gauge: (p) => this.gauge(p),
+      popped: (p, _clean, perfect) => this.countBack(p, perfect),
+      soak: (kinds) => this.tissue.soak(kinds),
     };
   }
 
@@ -1739,6 +1840,31 @@ export class Game {
     this.goOn('teeth');
   }
 
+  private startThroat(): void {
+    this.throatDoctor = new ThroatDoctor(this.startSqueezing('throat', () => this.renderThroatTable()));
+    this.throatDoctor.begin();
+    this.renderThroatTable();
+  }
+
+  private renderThroatTable(): void {
+    this.renderCloseUpTable(this.throatDoctor!, THROAT_STEPS, THROAT_ART, THROAT_TOOL_NAMES, () => this.leaveThroat());
+  }
+
+  private leaveThroat(): void {
+    const { throatDoctor } = this;
+    if (!throatDoctor) return;
+    if (throatDoctor.waiting) return this.stage.throat!.bag?.dismiss();
+    if (!throatDoctor.done && !this.warnedDirt) {
+      this.warnedDirt = true;
+      this.say(tr('Halt! Mein Hals stinkt noch!'), 3.2);
+      throatDoctor.choose(this.stage.throat!.step!);
+      buzz(30);
+      return;
+    }
+    throatDoctor.end();
+    this.goOn('throat');
+  }
+
   private startEar(): void {
     this.earDoctor = new EarDoctor(this.startCloseUp('ear', () => this.renderEarTable()));
     this.earDoctor.begin();
@@ -1768,12 +1894,7 @@ export class Game {
     const { tattoos } = this.save;
     this.tissue.fresh();
     this.backDoctor = new BackDoctor(
-      {
-        ...this.startCloseUp('back', () => this.renderBackTable()),
-        gauge: (p) => this.gauge(p),
-        popped: (p) => this.countBack(p),
-        soak: (kinds) => this.tissue.soak(kinds),
-      },
+      this.startSqueezing('back', () => this.renderBackTable()),
       // one you have not done yet
       MOTIFS.find((m) => !tattoos.includes(m)) ?? MOTIFS[this.cur!.look.seed % MOTIFS.length],
     );
@@ -1815,7 +1936,7 @@ export class Game {
   }
 
   private startFeet(): void {
-    this.footDoctor = new FootDoctor(this.startCloseUp('feet', () => this.renderFeetTable()));
+    this.footDoctor = new FootDoctor(this.startSqueezing('feet', () => this.renderFeetTable()));
     this.footDoctor.begin();
     this.renderFeetTable();
   }
@@ -1836,7 +1957,8 @@ export class Game {
           ),
         )
       : null;
-    this.renderCloseUpTable(doc, FEET_STEPS, FEET_ART, FEET_TOOL_NAMES, () => this.leaveFeet(), row);
+    // pus from a toe is as good as any other
+    this.renderCloseUpTable(doc, this.stage.feet!.steps, FEET_ART, FEET_TOOL_NAMES, () => this.leaveFeet(), row, doc.tool === 'kneifzange' ? this.jar() : null);
   }
 
   private leaveFeet(): void {
@@ -2068,7 +2190,7 @@ export class Game {
   private analyze(c: Customer): Analysis {
     const { paint, pimples, care } = this.stage;
     const painted = paint && pimples ? paint.analyze(pimples.pimples.filter(isSpot), c.look.skin.base, c.scars) : EMPTY_ANALYSIS;
-    return { ...painted, care: care?.state ?? EMPTY_ANALYSIS.care, teeth: this.stage.teeth?.state ?? 0, ear: this.stage.ear?.state ?? 0, back: this.stage.back?.state ?? 0, feet: this.stage.feet?.state ?? 0, botch: this.stage.botch?.progress ?? 0, cover: this.stage.cover?.state ?? 0 };
+    return { ...painted, care: care?.state ?? EMPTY_ANALYSIS.care, teeth: this.stage.teeth?.state ?? 0, throat: this.stage.throat?.state ?? 0, ear: this.stage.ear?.state ?? 0, back: this.stage.back?.state ?? 0, navel: 0, feet: this.stage.feet?.state ?? 0, botch: this.stage.botch?.progress ?? 0, cover: this.stage.cover?.state ?? 0 };
   }
 
   private runAnalysis(): void {
@@ -2078,7 +2200,7 @@ export class Game {
     let newly = false;
     c.reqs.forEach((r, i) => {
       // before the make-up only these count
-      if (!this.stage.paint && !isTreatment(r) && r.kind !== 'teeth' && r.kind !== 'ear' && r.kind !== 'back' && r.kind !== 'feet' && r.kind !== 'botch' && r.kind !== 'cover') return;
+      if (!this.stage.paint && !isTreatment(r) && r.kind !== 'botch' && !BIG_JOBS.includes(r.kind)) return;
       const res = checkReq(r, this.analysis);
       const el = this.reqEls[i];
       if (res.done && !this.doneReqs.has(i)) {
@@ -2184,6 +2306,8 @@ export class Game {
       strips: this.treat?.strips,
       teeth: this.stage.teeth && !this.stage.teeth.step ? 1 : 0,
       bits: this.dentist?.bits,
+      hals: this.stage.throat && !this.stage.throat.step ? 1 : 0,
+      mandeln: this.throatDoctor?.stones,
       ohren: this.stage.ear && !this.stage.ear.step ? 1 : 0,
       schmalz: this.earDoctor?.wax,
       kneifer: this.earDoctor?.guests,
@@ -2191,6 +2315,8 @@ export class Game {
       wachs: this.backDoctor?.rips,
       fuesse: this.stage.feet && !this.stage.feet.step ? 1 : 0,
       huehneraugen: this.footDoctor?.corns,
+      blasen: this.footDoctor?.blisters,
+      zehennagel: this.footDoctor?.nails,
       kaese: this.footDoctor?.cheese,
       pfusch: c.botched ? 1 : 0,
       eiter: this.stats.ml,
@@ -2580,8 +2706,13 @@ export class Game {
     const [fx, fy] = this.stage.toFace(pt.x, pt.y);
     this.lookAt(fx, fy);
 
+    // who does not want to wait: time goes on as always
+    if (this.stage.slow.on) return this.stage.slow.stop();
+
     // the maggot or the earwig on the mirror
     if (this.stage.goo.squash(pt.x, pt.y)) return this.stage.invalidate();
+    const fly = this.stage.flies.swat(pt.x, pt.y);
+    if (fly) return this.onSwat(fly);
 
     if (this.phase === 'skin') {
       const sim = this.stage.pimples;
@@ -2599,7 +2730,7 @@ export class Game {
               this.hint(null); // the hand needs the room
             }
             buzz(15);
-          } else this.hint(tr(act.kind === 'haar' ? 'Setz die Pinzette am Ende vom Haar an.' : 'Pack den Popel unten am Ende.'));
+          } else this.hint(tr(act.kind === 'haar' ? 'Setz die Pinzette am Ende vom Haar an.' : act.scab ? 'Fass die Kruste an.' : 'Pack den Popel unten am Ende.'));
         } else if (act) {
           if (this.pointers.size >= 2) {
             const [a, b] = [...this.pointers.values()];
@@ -2727,7 +2858,7 @@ export class Game {
   private holdInstrument(pt: { x: number; y: number }): void {
     const { stage } = this;
     const tool = this.closeUp?.inHand;
-    const r = this.phase === 'feet' || this.phase === 'back' || this.phase === 'cover' ? stage.w / 110 : stage.scale() * (this.phase === 'ear' ? 3.4 : 1);
+    const r = this.phase === 'teeth' ? stage.scale() : this.phase === 'ear' ? stage.scale() * 3.4 : stage.w / 110;
     this.cursor = !tool ? null : tool === 'tuch' ? { x: pt.x, y: pt.y, r: BACK_TISSUE * stage.scale(), kind: 'tissue' } : { x: pt.x, y: pt.y, r, kind: 'dental' };
     this.stage.invalidate();
   }
@@ -2832,24 +2963,28 @@ export class Game {
 
   // ================================================================ frame tick
 
-  private tick(_dt: number): void {
+  /** slow: how much of the time went by in the mirror, while a perfect pimple bursts in slow motion */
+  private tick(_dt: number, slow: number): void {
+    for (const { x, y } of this.pointers.values()) this.stage.flies.shoo(x, y);
     this.timerTick(_dt);
     if (this.stage.cover) this.coverDoctor?.tick(_dt);
     // also while the make-up begins: the mouth still has to close
     if (this.stage.teeth) this.dentist?.tick(_dt);
+    if (this.stage.throat) this.throatDoctor?.tick(_dt);
     if (this.stage.ear) this.earDoctor?.tick(_dt);
-    if (this.stage.back) this.backDoctor?.tick(_dt);
-    if (this.stage.feet) this.footDoctor?.tick(_dt);
+    if (this.stage.back) this.backDoctor?.tick(_dt, slow);
+    if (this.stage.feet) this.footDoctor?.tick(_dt, slow);
     if (this.phase === 'skin' || this.phase === 'intro') {
       const sim = this.stage.pimples;
       if (!sim) return;
       if (this.phase === 'skin') {
         if (this.rubbed < 1) this.rubTick(_dt);
-        const events = sim.update(_dt);
+        const events = sim.update(slow);
         for (const ev of events) this.onPimpleEvent(ev);
         const squeezing = sim.active !== null && !isPulled(sim.active.kind);
         const pr = squeezing ? sim.pressure : 0;
-        if (squeezing) this.gauge(pr);
+        // while it swells up, and after that, there is nothing to measure
+        if (squeezing && !sim.active?.swell) this.gauge(pr);
         if (this.crawled && !this.stage.goo.crawling && !sim.active) this.hint(this.nextHint());
         this.crawled = this.stage.goo.crawling;
         const snot = sim.active?.kind === 'popel' ? sim.active.progress : 0;
@@ -2864,7 +2999,7 @@ export class Game {
         if (this.steaming) this.steamTick(_dt);
         this.treat?.tick(_dt);
         if (this.stage.botch?.update(_dt)) this.botchGone();
-        const eyes = this.treat?.eyesShut ? 'closed' : pr > sim.zoneHard ? 'squeeze' : pr > 0.5 || this.steaming ? 'closed' : 'open';
+        const eyes = this.treat?.eyesShut ? 'closed' : pr > sim.zoneHard || sim.tight ? 'squeeze' : pr > 0.5 || this.steaming ? 'closed' : 'open';
         if (eyes !== this.stage.expr.eyes) {
           this.stage.expr = { ...this.stage.expr, eyes };
           this.stage.invalidate();

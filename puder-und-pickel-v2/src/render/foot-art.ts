@@ -27,6 +27,8 @@ function soleTones(s: SkinTone): Tones {
   return { base, shade: mix(base, darken(s.shade, 0.25), 0.62), light: lighten(base, 0.38), blush: mix(s.blush, '#E8766E', 0.35) };
 }
 
+export const soleColor = (s: SkinTone): string => soleTones(s).base;
+
 /** Soft from the edge to the middle, inside `path`. */
 export function rim(ctx: Ctx, path: Path2D, color: string, w: number, strength: number): void {
   ctx.save();

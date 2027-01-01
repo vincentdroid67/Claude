@@ -273,7 +273,8 @@ export class Back {
     return this.moving || this.fresh || this.stale || this.sim.busy || !!this.pelts || !!this.core || !!this.marks || this.sparks.length > 0 || (!!this.tattoo?.done && this.dry < 1) || this.patches.some((p) => p.busy);
   }
 
-  update(dt: number): BackEvent[] {
+  /** slow: how much of the time went by in the mirror, for everything that flies and swells */
+  update(dt: number, slow = dt): BackEvent[] {
     this.clock += dt;
     if (this.view !== this.goal) this.view = this.calm ? this.goal : clamp(this.view + Math.sign(this.goal - this.view) * (dt / 0.45), 0, 1);
     if (this.way < 1) {
@@ -294,7 +295,7 @@ export class Back {
     if (this.fresh) this.beat = 0;
     const { active } = this.sim;
     if (active && active !== this.giant) active.progress = Math.min(0.999, active.progress + dt * QUICK);
-    return [...this.sim.update(dt), ...this.onGlass(dt)];
+    return [...this.sim.update(slow), ...this.onGlass(slow)];
   }
 
   /** What is held up or sticks to the mirror. */

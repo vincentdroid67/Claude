@@ -15,8 +15,23 @@ export const waxColor = base;
 
 const SPECK = ['#F0DDB0', '#4A2408', '#E9C27A', '#2E1405'];
 
+interface LumpColors {
+  dark: string;
+  base: string;
+  light: string;
+  shine: string;
+  /** crumbs in it */
+  specks: readonly string[];
+  hair?: string;
+}
+
 /** One lump around (0, 0). age: 0 fresh .. 1 old */
 export function drawWax(ctx: CanvasRenderingContext2D, r: number, seed: number, age: number): void {
+  drawLump(ctx, r, seed, { dark: dark(age), base: base(age), light: light(age), shine: '#FFF3CF', specks: SPECK, hair: '#2A150A' });
+}
+
+/** A greasy lump around (0, 0), made of whatever somebody had in there. */
+export function drawLump(ctx: CanvasRenderingContext2D, r: number, seed: number, c: LumpColors): void {
   const rng = makeRng(seed);
   const lobes = Array.from({ length: 12 }, (_, i) => {
     const a = (i / 12) * Math.PI * 2 + range(rng, -0.5, 0.5);
@@ -35,30 +50,30 @@ export function drawWax(ctx: CanvasRenderingContext2D, r: number, seed: number, 
   };
   // a hair grew into it
   ctx.lineCap = 'round';
-  ctx.strokeStyle = '#2A150A';
   ctx.lineWidth = Math.max(0.5, r * 0.07);
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; c.hair && i < 2; i++) {
+    ctx.strokeStyle = c.hair;
     const a = range(rng, 0, 6.28);
     ctx.beginPath();
     ctx.moveTo(Math.cos(a) * r * 0.4, Math.sin(a) * r * 0.4);
     ctx.quadraticCurveTo(Math.cos(a + 0.5) * r * 1.1, Math.sin(a + 0.5) * r * 1.1, Math.cos(a + 0.2) * r * 1.55, Math.sin(a + 0.2) * r * 1.5);
     ctx.stroke();
   }
-  heap(r * 0.08, r * 0.14, r * 0.09, dark(age));
-  heap(0, 0, 0, base(age));
-  heap(-r * 0.07, -r * 0.1, -r * 0.13, mix(base(age), light(age), 0.45));
+  heap(r * 0.08, r * 0.14, r * 0.09, c.dark);
+  heap(0, 0, 0, c.base);
+  heap(-r * 0.07, -r * 0.1, -r * 0.13, mix(c.base, c.light, 0.45));
   // crumbs and flakes of skin
   for (let i = 0; i < 9; i++) {
     const [a, d] = [rng() * 6.28, Math.sqrt(rng()) * r * 0.75];
-    ctx.fillStyle = rgba(SPECK[i % SPECK.length], 0.8);
+    ctx.fillStyle = rgba(c.specks[i % c.specks.length], 0.8);
     ctx.fill(ellipse(Math.cos(a) * d, Math.sin(a) * d * 0.85, r * range(rng, 0.05, 0.12), r * range(rng, 0.03, 0.07), a));
   }
   // greasy
-  ctx.fillStyle = rgba('#FFF3CF', 0.85);
+  ctx.fillStyle = rgba(c.shine, 0.85);
   ctx.fill(ellipse(-r * 0.32, -r * 0.36, r * 0.27, r * 0.11, -0.5));
   ctx.fillStyle = 'rgba(255,255,255,0.95)';
   ctx.fill(circle(-r * 0.4, -r * 0.4, r * 0.065));
-  ctx.fillStyle = rgba('#FFF3CF', 0.5);
+  ctx.fillStyle = rgba(c.shine, 0.5);
   ctx.fill(ellipse(r * 0.3, r * 0.05, r * 0.12, r * 0.05, 0.4));
 }
 

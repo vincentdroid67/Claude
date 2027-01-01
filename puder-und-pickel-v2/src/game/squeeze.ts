@@ -6,7 +6,7 @@ import { randomLook } from './look';
 import { int, makeRng, pick, range, shuffle } from './rng';
 
 /** the disgusting ones, and how big they get */
-const WORST = [['riesig', 14, 16.5], ['sieb', 12.5, 14.5], ['made', 9, 10.5], ['popel', 0, 0]] as const;
+const WORST = [['riesig', 14, 16.5], ['sieb', 12.5, 14.5], ['made', 9, 10.5], ['popel', 0, 0], ['schorf', 15, 18.5]] as const;
 
 /** Somebody whose skin is a disaster. The finger is all you need for her. The further you get, the worse it is. */
 export function squeezeFace(seed: number, round: number): Customer {

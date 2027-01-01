@@ -2,6 +2,8 @@
 
 import { makeRng } from '../game/rng';
 import { darken, lighten, mix, rgba } from '../game/color';
+import { Dirt } from './dirt';
+import { drawFlatFly } from './fly-art';
 import { Crawler, type Critter } from './maggot';
 
 export type GooKind = 'pus' | 'gruen' | 'blood' | 'sebum' | 'spucke' | 'rotz' | 'wasser';
@@ -52,6 +54,8 @@ interface Blob {
   kind: GooKind;
   toGlass: boolean;
   life: number;
+  /** a slimy string still ties it to where it came from */
+  from?: [x: number, y: number];
 }
 
 interface Drip {
@@ -71,7 +75,24 @@ export interface Projector {
   splatScale(): number;
 }
 
+/** A string of slime: it gets thinner the further they are apart, and then it snaps. */
+function drawLeash(ctx: CanvasRenderingContext2D, [ax, ay]: [number, number], [bx, by]: [number, number], w: number, t: number, c: GooColor): void {
+  if (w <= 0) return;
+  const [mx, my] = [(ax + bx) / 2 + Math.sin(t * 14 + bx) * w, (ay + by) / 2 + Math.abs(bx - ax) * 0.16 + w];
+  ctx.lineCap = 'round';
+  for (const [color, k, up] of [[c.dark, 0.62, 0], [c.base, 0.48, 0], [c.light, 0.14, w * 0.14]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(0.5, w * k);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay - up);
+    ctx.quadraticCurveTo(mx, my - up, bx, by - up);
+    ctx.stroke();
+  }
+}
+
 export class Goo {
+  /** where the glass is dirty, for those who like that */
+  readonly dirt = new Dirt();
   private blobs: Blob[] = [];
   private drips: Drip[] = [];
   readonly glass: HTMLCanvasElement;
@@ -101,6 +122,7 @@ export class Goo {
     this.glass.width = Math.max(1, Math.round(w * dpr));
     this.glass.height = Math.max(1, Math.round(h * dpr));
     if (old) this.gctx.drawImage(old, 0, 0, this.glass.width, this.glass.height);
+    this.dirt.resize(w, h);
   }
 
   private copy(): HTMLCanvasElement {
@@ -125,6 +147,7 @@ export class Goo {
     this.drips = [];
     this.flung = null;
     this.maggot = null;
+    this.dirt.clear();
     this.gctx.setTransform(1, 0, 0, 1, 0, 0);
     this.gctx.clearRect(0, 0, this.glass.width, this.glass.height);
   }
@@ -148,6 +171,24 @@ export class Goo {
         toGlass,
         life: 0,
       });
+    }
+  }
+
+  /** It goes off right into your face: enormous lumps on slimy strings, and a wreath of drops. big: around 1 */
+  burst(x: number, y: number, kind: GooKind, big: number): void {
+    const { rng } = this;
+    const lumps = 6 + Math.round(big * 3);
+    for (let i = 0; i < lumps; i++) {
+      const a = (i / lumps) * Math.PI * 2 + rng() * 0.7;
+      // every third one comes straight at you
+      const sp = i % 3 ? 70 + rng() * 110 : 10 + rng() * 30;
+      this.blobs.push({ x, y, z: 0, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.85 - 70, vz: 2.7 + rng() * 1.1, r: (4.8 + rng() * 5.4) * big, kind, toGlass: true, life: 0, from: [x, y] });
+    }
+    for (let i = 0; i < 34; i++) {
+      const a = rng() * Math.PI * 2;
+      const sp = 90 + rng() * 230;
+      const toGlass = i % 3 === 0;
+      this.blobs.push({ x, y, z: 0, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.85 - 60, vz: toGlass ? 2.2 + rng() * 1.6 : 0, r: 0.8 + rng() ** 2 * 3.6 * big, kind, toGlass, life: 0 });
     }
   }
 
@@ -210,7 +251,7 @@ export class Goo {
       d.len += d.speed * dt;
       d.speed *= 1 - 0.35 * dt;
       if (d.len >= d.max || d.speed < 2) {
-        this.drawDrip(this.gctx, d);
+        this.dry(d);
         continue;
       }
       ds.push(d);
@@ -259,6 +300,7 @@ export class Goo {
       const grow = 1 + b.z * b.z * 2.4;
       const r = b.r * proj.splatScale() * grow * 0.62;
       const c = GOO_COLORS[b.kind];
+      if (b.from) drawLeash(ctx, proj.toScreen(...b.from), [sx, sy], r * (1 - b.z), b.life, c);
       // wobbles while it flies at you
       const lump = (k: number) => {
         ctx.beginPath();
@@ -288,6 +330,7 @@ export class Goo {
     const g = this.gctx;
     const c = GOO_COLORS[kind];
     const rng = this.rng;
+    this.dirt.add(x, y, r);
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     const lobes: [number, number, number][] = [];
     const n = 5 + Math.floor(rng() * 4);
@@ -389,9 +432,38 @@ export class Goo {
     // bake running drips near the cloth so they can be wiped too
     this.drips = this.drips.filter((d) => {
       const near = Math.hypot(d.x - x1, d.y + d.len / 2 - y1) < r * 2;
-      if (near) this.drawDrip(this.gctx, d);
+      if (near) this.dry(d);
       return !near;
     });
+    this.rub(x0, y0, x1, y1, r);
+  }
+
+  /** A fly drinks from it. */
+  sip(x: number, y: number, r: number): void {
+    this.rub(x, y, x, y, r);
+  }
+
+  /** A fly was under the finger. It was full of this. scale: how big the fly is */
+  flatten({ x, y, turn, full, seed }: { x: number; y: number; turn: number; full: number; seed: number }, scale: number): void {
+    this.splat(x, y, scale * (6 + full * 9), 'pus');
+    this.splat(x + 3, y + 2, scale * 4, 'blood');
+    const g = this.gctx;
+    g.save();
+    g.translate(x, y);
+    g.rotate(turn);
+    g.scale(scale, scale);
+    drawFlatFly(g, seed);
+    g.restore();
+  }
+
+  /** A drop has stopped running. */
+  private dry(d: Drip): void {
+    this.drawDrip(this.gctx, d);
+    this.dirt.add(d.x, d.y + d.len, d.w);
+  }
+
+  private rub(x0: number, y0: number, x1: number, y1: number, r: number): void {
+    this.dirt.rub(x0, y0, x1, y1, r * 0.8);
     const g = this.gctx;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.save();

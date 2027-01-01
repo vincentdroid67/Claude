@@ -21,6 +21,11 @@ export class Peel {
     private short = SHORT,
   ) {}
 
+  /** Where to, or null before the first tug. */
+  get way(): Pt | null {
+    return this.dir;
+  }
+
   /** 0 sticks everywhere .. 1 is off */
   get share(): number {
     return clamp(this.length / this.span, 0, 1);
@@ -42,11 +47,25 @@ export class Peel {
     return this.cut()?.rest ?? this.outline;
   }
 
-  /** Cuts the outline in two, where it is folded. */
-  private cut(): { rest: Pt[]; edge: Pt[] } | null {
+  /** The outline of what is loose, where it was before. */
+  get flap(): Pt[] {
+    return this.cut(-1)?.rest ?? [];
+  }
+
+  /** Where a point of it is now that it is folded over, and how far behind the fold it was. It still sticks: null. */
+  lifted([x, y]: Pt): { at: Pt; far: number } | null {
+    if (!this.dir) return null;
+    const [nx, ny] = this.dir;
+    const far = this.fold - x * nx - y * ny;
+    const by = far * (1 + this.short);
+    return far > 0 ? { at: [x + nx * by, y + ny * by], far } : null;
+  }
+
+  /** Cuts the outline in two, where it is folded. 1: what still sticks, -1: what is loose */
+  private cut(side: 1 | -1 = 1): { rest: Pt[]; edge: Pt[] } | null {
     const { dir, outline } = this;
     if (!dir || this.pulled <= 0) return null;
-    const over = ([x, y]: Pt): number => x * dir[0] + y * dir[1] - this.fold;
+    const over = ([x, y]: Pt): number => (x * dir[0] + y * dir[1] - this.fold) * side;
     const edge: Pt[] = [];
     const rest = outline.flatMap((p, i): Pt[] => {
       const next = outline[(i + 1) % outline.length];
