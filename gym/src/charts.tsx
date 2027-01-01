@@ -53,12 +53,13 @@ export function LineChart({ points, unit, label, minSpan = 0, note }: LineProps)
   );
 }
 
-/** One column per week. The chosen one is blue and shows its number. */
-export function Columns({ items, label }: { items: { value: number; text: string; note: string }[]; label: string }) {
+/** One column per week or day. The chosen one is blue and shows its number. goal = a line to reach. */
+export function Columns({ items, label, goal = 0 }: { items: { value: number; text: string; note: string }[]; label: string; goal?: number }) {
   const H = 150, BASE = H - 4, WIDE = 24;
   const [index, setIndex] = useState(items.length - 1);
   const slot = (W - LEFT - RIGHT) / items.length;
-  const most = Math.max(...items.map((i) => i.value));
+  const most = Math.max(goal, ...items.map((i) => i.value));
+  const level = BASE - (goal / most) * (BASE - TOP);
   const middle = (i: number) => LEFT + slot * (i + 0.5);
   const column = (value: number, i: number) => {
     const tall = (value / most) * (BASE - TOP), r = Math.min(4, tall), left = middle(i) - WIDE / 2;
@@ -70,6 +71,7 @@ export function Columns({ items, label }: { items: { value: number; text: string
       <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${label}: ${items.map((i) => `${i.note} ${i.text}`).join(", ")}`} {...slide(pick)}>
         {items.map((item, i) => item.value > 0 && <path key={i} className={i === index ? "column chosen" : "column"} d={column(item.value, i)} />)}
         <line className="axis" x1={LEFT} x2={W - RIGHT} y1={BASE} y2={BASE} />
+        {goal > 0 && <line className="goal" x1={LEFT} x2={W - RIGHT} y1={level} y2={level} />}
         <text className="value" x={middle(index)} y="18" textAnchor={anchor(middle(index))}>{items[index].text}</text>
       </svg>
       <p className="point">{items[index].note}</p>

@@ -29,14 +29,16 @@ export interface OpenSet extends SetEntry { done: boolean }
 export interface Entry extends Kind { exId: string; name: string; sets: SetEntry[] }
 export interface Session { id: string; date: number; dayId: string; dayName: string; entries: Entry[] }
 export interface Weighing { date: number; kg: number }
+export interface Meal { date: number; g: number; name?: string }
 /** The running workout. Holds only exercises that were touched. kind stays readable when the exercise is deleted from the plan. */
 export interface Active { dayId: string; date: number; touched: Record<string, { name: string; kind?: Kind; sets: OpenSet[] }> }
 /**
  * plan: the start plan that was entered last. Without this mark it would come back after being deleted.
  * backup: when the last backup file was saved.
  * weights: the weight of the body, oldest first, one per day.
+ * meals: protein that was eaten, oldest first. bar: grams of protein in one protein bar.
  */
-export interface State { version: 1; days: Day[]; sessions: Session[]; active: Active | null; plan?: string; backup?: number; weights?: Weighing[] }
+export interface State { version: 1; days: Day[]; sessions: Session[]; active: Active | null; plan?: string; backup?: number; weights?: Weighing[]; meals?: Meal[]; bar?: number }
 
 export const emptyState = (): State => ({ version: 1, days: [], sessions: [], active: null });
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -244,9 +246,13 @@ export const backupTime = ({ active }: State, now = Date.now()) => (active && do
 export const notBackedUp = (state: State) => state.sessions.filter((s) => s.date > (state.backup ?? 0)).length;
 /** What the backup file does not have yet, in words. */
 export function missingInBackup(state: State): string {
-  const open = notBackedUp(state), weights = (state.weights ?? []).filter((w) => w.date > (state.backup ?? 0)).length;
+  const open = notBackedUp(state);
+  const fresh = (list: { date: number }[] = []) => list.filter((x) => x.date > (state.backup ?? 0)).length;
+  const weights = fresh(state.weights), meals = fresh(state.meals);
   if (open) return notBackedUpText(open);
-  return weights === 0 ? "Alles ist gesichert." : weights === 1 ? "1 Gewicht ist noch nicht gesichert." : `${weights} Gewichte sind noch nicht gesichert.`;
+  if (weights) return weights === 1 ? "1 Gewicht ist noch nicht gesichert." : `${weights} Gewichte sind noch nicht gesichert.`;
+  if (meals) return meals === 1 ? "1 Protein-Eintrag ist noch nicht gesichert." : `${meals} Protein-Einträge sind noch nicht gesichert.`;
+  return "Alles ist gesichert.";
 }
 export const notBackedUpText = (n: number) => (n === 1 ? "1 Training ist noch nicht gesichert." : `${n} Trainings sind noch nicht gesichert.`);
 

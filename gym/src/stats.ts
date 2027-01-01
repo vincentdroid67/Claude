@@ -1,5 +1,5 @@
 // Numbers about the past: weeks, muscles, body weight and protein. Without any screen.
-import type { Entry, State } from "./training";
+import type { Entry, Meal, State } from "./training";
 
 export const dayMonth = (t: number) => new Date(t).toLocaleDateString("de-DE", { day: "numeric", month: "long" });
 export const fullDate = (t: number) => new Date(t).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" });
@@ -57,6 +57,20 @@ export function addWeight(state: State, kg: number, now: number): State {
   return { ...state, weights: [...others, { date: now, kg }].sort((a, b) => a.date - b.date) };
 }
 export const removeWeight = (state: State, date: number): State => ({ ...state, weights: (state.weights ?? []).filter((w) => w.date !== date) });
+
+export const addMeal = (state: State, meal: Meal): State => ({ ...state, meals: [...(state.meals ?? []), meal].sort((a, b) => a.date - b.date) });
+export const removeMeal = (state: State, date: number): State => ({ ...state, meals: (state.meals ?? []).filter((m) => m.date !== date) });
+/** Midnight, some calendar days before now. */
+const midnight = (now: number, back: number) => { const d = new Date(now); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - back).getTime(); };
+/** Protein of the last days, oldest first. The last one is today. */
+export const proteinDays = (state: State, now: number, count = 7): { start: number; g: number }[] =>
+  Array.from({ length: count }, (_, i) => {
+    const start = midnight(now, count - 1 - i), end = midnight(now, count - 2 - i);
+    return { start, g: Math.round((state.meals ?? []).reduce((sum, m) => (m.date >= start && m.date < end ? sum + m.g : sum), 0) * 100) / 100 };
+  });
+/** "Heute", "Gestern" or the weekday. */
+export const dayName = (t: number, now: number) =>
+  t >= midnight(now, 0) ? "Heute" : t >= midnight(now, 1) ? "Gestern" : new Date(t).toLocaleDateString("de-DE", { weekday: "long" });
 
 const MEALS = 4;
 const to5 = (g: number) => Math.round(g / 5) * 5;

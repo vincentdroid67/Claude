@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent } from "react";
+import { useState, type ChangeEvent } from "react";
 import type { Update } from "./App";
 import { BACKUP_TEXT, download, saveBackup, sharesFiles } from "./backup";
 import { Bar } from "./Bar";
@@ -8,18 +8,13 @@ import { LensBar } from "./LensBar";
 import { dayMonth, muscles, total, weeks } from "./stats";
 import { keep, parseState, PREVIOUS_KEY } from "./store";
 import { addStartPlan, backupTime, emptyState, fmt, missingInBackup, progress, setsText, setText, type Curve, type Session, type State } from "./training";
+import { useNow } from "./useNow";
 
 const longDate = (t: number) => new Date(t).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "long", year: "numeric" });
 
 export function History({ state, update }: { state: State; update: Update }) {
   const [picked, setPicked] = useState<string | null>(null);
-  const [now, setNow] = useState(Date.now);
-  // A phone keeps the app open for days: then "Diese Woche" must not stay the old week.
-  useEffect(() => {
-    const look = () => { if (document.visibilityState === "visible") setNow(Date.now()); };
-    document.addEventListener("visibilitychange", look);
-    return () => document.removeEventListener("visibilitychange", look);
-  }, []);
+  const [now] = useNow();
   // newest name wins, so a renamed exercise appears once
   const names = new Map(state.sessions.flatMap((s) => s.entries.map((e) => [e.exId, e.name] as const)));
   for (const ex of state.days.flatMap((d) => d.exercises)) if (names.has(ex.id)) names.set(ex.id, ex.name);
@@ -137,8 +132,8 @@ function FileButton({ onState }: { onState: (next: State) => void }) {
 
 const summary = (s: State) => {
   const last = s.sessions.at(-1);
-  const weights = s.weights?.length ?? 0;
-  return `${last ? `${s.sessions.length} Trainings, letztes: ${longDate(last.date)}` : "kein Training"}, ${weights === 1 ? "1 Gewicht" : `${weights} Gewichte`}`;
+  const weights = s.weights?.length ?? 0, meals = s.meals?.length ?? 0;
+  return `${last ? `${s.sessions.length} Trainings, letztes: ${longDate(last.date)}` : "kein Training"}, ${weights === 1 ? "1 Gewicht" : `${weights} Gewichte`}, ${meals}-mal Protein`;
 };
 
 function Backup({ state, update }: { state: State; update: Update }) {
@@ -146,7 +141,7 @@ function Backup({ state, update }: { state: State; update: Update }) {
   const previous = localStorage.getItem(PREVIOUS_KEY);
 
   const replace = (next: State, done: string) => {
-    if (state.days.length || state.sessions.length || state.weights?.length) {
+    if (state.days.length || state.sessions.length || state.weights?.length || state.meals?.length) {
       if (!confirm(`Alles ersetzen?\n\nNeu: ${summary(next)}\nJetzt: ${summary(state)}`)) return;
       if (!keep(localStorage, PREVIOUS_KEY, JSON.stringify(state))) {
         if (!confirm("Der Speicher ist voll. Du kannst das nicht rückgängig machen. Trotzdem ersetzen?")) return;
@@ -167,7 +162,7 @@ function Backup({ state, update }: { state: State; update: Update }) {
     <section aria-label="Sicherung">
       <h2>Sicherung</h2>
       <p className="quiet">Deine Daten liegen nur auf diesem Gerät. Löschst du die App, sind sie weg.</p>
-      {(state.sessions.length > 0 || !!state.weights?.length) && <p>{missingInBackup(state)}</p>}
+      {(state.sessions.length > 0 || !!state.weights?.length || !!state.meals?.length) && <p>{missingInBackup(state)}</p>}
       {sharesFiles && <p>Tippe auf den Knopf, dann auf „In Dateien sichern“.</p>}
       <button className="wide" onClick={() => { setMessage(""); void saveBackup(state, update).then((o) => setMessage(BACKUP_TEXT[o])); }}>Sicherung speichern</button>
       <FileButton onState={(next) => replace(next, "Sicherung eingespielt.")} />

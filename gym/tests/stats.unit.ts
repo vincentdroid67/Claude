@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addWeight, moved, muscleOf, muscles, protein, removeWeight, total, weeks } from "../src/stats";
+import { addMeal, addWeight, dayName, moved, muscleOf, muscles, protein, proteinDays, removeMeal, removeWeight, total, weeks } from "../src/stats";
 import { emptyState, missingInBackup, startPlan, type Entry, type State } from "../src/training";
 import { parseState } from "../src/store";
 
@@ -79,5 +79,39 @@ describe("body weight", () => {
   it("gives a rough amount of protein", () => {
     expect(protein(70)).toEqual({ from: 110, to: 140, meals: 4, mealFrom: 30, mealTo: 35 });
     expect(protein(72.5)).toMatchObject({ from: 115, to: 145 });
+  });
+});
+
+describe("eaten protein", () => {
+  const eat = (...list: [number, number][]) => list.reduce((s, [date, g]) => addMeal(s, { date, g }), emptyState());
+  it("adds up per day, from midnight to midnight", () => {
+    const s = eat([at(5, 12, 0), 30], [at(5, 12, 23), 12.5], [at(4, 12, 23), 20], [at(28, 11), 99]);
+    expect(proteinDays(s, at(5, 12)).map((d) => d.g)).toEqual([0, 0, 0, 0, 0, 20, 42.5]);
+    expect(proteinDays(emptyState(), at(5, 12)).map((d) => d.g)).toEqual(Array(7).fill(0));
+  });
+  it("stays right over the clock change", () => {
+    // 25 October 2026 has 25 hours
+    const s = eat([at(24, 10, 23), 1], [at(25, 10, 0), 2], [at(25, 10, 23), 4], [at(26, 10, 0), 8]);
+    expect(proteinDays(s, at(26, 10), 3).map((d) => d.g)).toEqual([1, 6, 8]);
+  });
+  it("names the days", () => {
+    const now = at(9, 12); // a Wednesday
+    expect([at(9, 12, 0), at(8, 12, 23), at(8, 12, 0), at(7, 12, 23)].map((t) => dayName(t, now))).toEqual(["Heute", "Gestern", "Gestern", "Montag"]);
+  });
+  it("keeps the order, takes one entry back and survives saving", () => {
+    const s = { ...addMeal(eat([at(5, 12), 30], [at(3, 12), 10]), { date: at(4, 12), g: 20, name: "1 Proteinriegel" }), bar: 20 };
+    expect(s.meals?.map((m) => m.g)).toEqual([10, 20, 30]);
+    expect(parseState(JSON.stringify(s))).toEqual(s);
+    expect(removeMeal(s, at(4, 12)).meals?.map((m) => m.g)).toEqual([10, 30]);
+    expect(removeMeal(emptyState(), 1).meals).toEqual([]);
+  });
+  it("refuses a file with nonsense in it", () => {
+    for (const bad of [{ meals: [{ date: 1 }] }, { meals: [{ date: 1, g: 2, name: 3 }] }, { meals: {} }, { bar: "viel" }]) expect(() => parseState(JSON.stringify({ ...emptyState(), ...bad }))).toThrow();
+  });
+  it("has to be backed up too", () => {
+    const s = eat([at(3, 12), 30], [at(5, 12), 10]);
+    expect(missingInBackup(s)).toBe("2 Protein-Einträge sind noch nicht gesichert.");
+    expect(missingInBackup({ ...s, backup: at(4, 12) })).toBe("1 Protein-Eintrag ist noch nicht gesichert.");
+    expect(missingInBackup({ ...s, backup: at(6, 12) })).toBe("Alles ist gesichert.");
   });
 });

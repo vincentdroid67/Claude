@@ -5,7 +5,7 @@ Training abhaken und sehen, was heute dran ist. Eigene App, unabhängig vom Voka
 - **Heute:** was zu tun ist, eine Übung nach der anderen. Ein Tipp auf den Kreis = Satz geschafft.
 - **Plan:** Trainingstage und Übungen.
 - **Verlauf:** Statistiken (gesamt, Kraft, pro Woche, pro Muskel), alte Trainings, Sicherung.
-- **Körper:** Gewicht eintragen, Gewichts-Kurve, Protein pro Tag.
+- **Körper:** Protein eintragen (Essen antippen oder Gramm), Protein der letzten 7 Tage, Gewicht eintragen, Gewichts-Kurve.
 
 ## Entscheidungen
 
@@ -24,7 +24,7 @@ Training abhaken und sehen, was heute dran ist. Eigene App, unabhängig vom Voka
 - Vor dem Einspielen einer Sicherung wird der alte Stand in `gym-log:vorher` gemerkt (Rückgängig).
 - Zwei offene Fenster gleichen sich ab (`storage`-Ereignis).
 - Getippte Zahlen zählen erst beim Verlassen des Feldes, und zwar beim Loslassen des Fingers. Früher: der Knopf rutscht weg (`afterTap`). Später: React nimmt den Haken desselben Tipps zurück (`App.tsx`). Das Datum ist das des ersten abgehakten Satzes.
-- Neue freiwillige Felder (`load`, `seconds`, `hint`, `plan`, `backup`, `weights`) brauchen keine Migration: Fehlt eins, gilt das alte Verhalten. Bei anderen Änderungen am Datenformat: `version` erhöhen, Migration und Test schreiben.
+- Neue freiwillige Felder (`load`, `seconds`, `hint`, `plan`, `backup`, `weights`, `meals`, `bar`) brauchen keine Migration: Fehlt eins, gilt das alte Verhalten. Bei anderen Änderungen am Datenformat: `version` erhöhen, Migration und Test schreiben.
 
 ## Statistik (`stats.ts`, `charts.tsx`)
 
@@ -45,7 +45,10 @@ Training abhaken und sehen, was heute dran ist. Eigene App, unabhängig vom Voka
 | 4 Mahlzeiten | etwa 0,4 g/kg je Mahlzeit: [Schoenfeld 2018](https://pubmed.ncbi.nlm.nih.gov/29497353/). Die DGE nennt 3 bis 4 Portionen |
 
 - Ohne viel Sport nennt die DGE 0,8 g/kg. Bei starkem Übergewicht ist die Zahl der App vermutlich zu hoch (nicht nachgeschlagen).
-- Werte für Lebensmittel: gerundet aus einer Websuche (die Quellen schwanken, z. B. Hähnchenbrust 23 bis 31 g pro 100 g), nur als Gefühl für die Menge.
+- Werte für Lebensmittel (`FOOD` in `Protein.tsx`): gerundet aus einer Websuche, Fleisch roh gewogen. Die Quellen schwanken stark, z. B. Hähnchenbrust 23 bis 31 g, Rindfleisch 20 bis 26 g, Hackfleisch 18 bis 25 g pro 100 g, Shake aus 30 g Pulver 22 bis 25 g. Für gemischtes Hackfleisch gab es keine gute Quelle, 28 g pro 150 g ist vorsichtig geschätzt.
+- **Riegel:** Der Wert ist je nach Marke anders. Die App fragt einmal danach und merkt ihn sich (`bar`).
+- **Eintragen:** Ein Tipp zählt sofort und lässt sich rückgängig machen. Ein Tag geht von Mitternacht bis Mitternacht. Der Balken ist bei 1,6 g/kg voll. Löschen geht für die letzten 7 Tage, ältere Einträge bleiben gespeichert.
+- „Iss etwas mehr, als du verbrauchst“: steht so in vielen Ratgebern (oft von Herstellern), Studien dazu wurden nicht gelesen. Darum nennt die App keine Kalorien.
 - **Grenzen:** Gelesen wurden nur Zusammenfassungen aus der Suche.
 
 ## Warum diese Übungen
