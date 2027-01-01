@@ -67,15 +67,22 @@ export class TooBusy extends Error {
   }
 }
 
+/** The audio file of a stored recording is gone (renamed or deleted on Wikimedia). */
+export class AudioGone extends Error {
+  constructor() {
+    super("Die Aufnahme gibt es nicht mehr.");
+  }
+}
+
 /**
  * Recordings of `word` in an API answer, in the order of `speakers` (unknown speakers after them).
- * Throws TooBusy when Wikimedia asks to try again later.
+ * Any error answer throws (TooBusy when Wikimedia asks to try again later), so no wrong "none" is stored.
  */
 export function recordingsIn(answer: unknown, word: string, speakers: string[] = []): Recording[] {
   const a = answer as { error?: { code?: string }; query?: { pages?: ApiPage[] } };
   if (a?.error) {
     if (/busy|ratelimit|maxlag/i.test(a.error.code ?? "")) throw new TooBusy();
-    return [];
+    throw new Error(`Wikimedia: ${a.error.code ?? "Fehler"}`);
   }
   const found: Recording[] = [];
   for (const p of a?.query?.pages ?? []) {

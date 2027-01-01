@@ -47,7 +47,7 @@ function RealVoices() {
   }
 
   const status = !progress
-    ? credits.length > 0 && `${credits.length} Wörter haben schon eine echte Stimme.`
+    ? credits.length > 0 && `Echte Stimme: ${credits.length} Wörter.`
     : progress.stop === "busy"
       ? "Wikimedia ist gerade überlastet. Tippe später noch einmal."
       : progress.stop === "offline"
@@ -56,7 +56,10 @@ function RealVoices() {
           ? "Gestoppt."
           : running
             ? `Geprüft: ${progress.done} von ${progress.total}. Echte Stimme: ${progress.found}.`
-            : `Fertig. ${progress.found} von ${progress.total} Wörtern haben eine echte Stimme.`;
+            : `Fertig. Echte Stimme: ${progress.found} von ${progress.total}.`;
+  // VoiceOver: only the start and the result, not every counted word.
+  const spoken = running ? "Lädt." : progress ? status : "";
+  const unsaved = !running && progress && progress.unsaved > 0 ? "Speicher voll: nicht alle gehen ohne Internet." : "";
 
   return (
     <>
@@ -64,11 +67,11 @@ function RealVoices() {
         {running ? "Stopp" : "Für alle Wörter laden"}
       </button>
       <p className="text-mute">Etwa 1 Sekunde pro Wort. Lass die Seite offen. Danach gehen die Aufnahmen auch ohne Internet.</p>
-      {status && (
-        <p className="font-semibold" role="status">
-          {status}
-        </p>
-      )}
+      {status && <p className="font-semibold">{status}</p>}
+      {unsaved && <p className="font-semibold text-almost">{unsaved}</p>}
+      <p className="sr-only" role="status">
+        {spoken} {unsaved}
+      </p>
       {credits.length > 0 && (
         <details>
           <summary className="cursor-pointer font-semibold">Wer spricht? ({credits.length})</summary>
@@ -77,6 +80,7 @@ function RealVoices() {
               <li key={word}>
                 <a className="underline" href={fileLink(r.file)} target="_blank" rel="noreferrer">
                   <span lang="es">{word}</span>
+                  <span className="sr-only">, Datei bei Wikimedia</span>
                 </a>
                 : {r.speaker}, {r.license}
               </li>

@@ -1,11 +1,11 @@
-// Spanish audio. Single words: a real recording of a native speaker when there is one (src/recordings.ts).
+// Spanish audio. Single words: a real recording of a native speaker when one is kept (src/recordings.ts).
 // Everything else: the Web Speech API (free, built into the browser), with the voice chosen in the settings
 // or the most natural one (src/lib/voices.ts).
 
 import { useEffect, useState } from "react";
 import { pickVoice, spanishVoices } from "./lib/voices";
-import { recordingKey } from "./lib/recordings";
-import { findRecording, playRecording, stopRecording, storedRecording } from "./recordings";
+import { AudioGone, recordingKey } from "./lib/recordings";
+import { forgetRecording, isKept, playRecording, prepareRecording, stopRecording, storedRecording } from "./recordings";
 
 /** Set by App from the settings ("" = choose automatically). */
 let chosenVoiceURI = "";
@@ -19,8 +19,6 @@ export function setRealRecordings(on: boolean) {
   realRecordings = on;
 }
 
-/** How long a first lookup may take before the device voice speaks (the recording is there next time). */
-const LOOKUP_WAIT_MS = 1500;
 let current = 0; // the newest speak() call; an older one must not speak any more
 
 function allVoices(): SpeechSynthesisVoice[] {
@@ -37,28 +35,18 @@ export function speak(text: string, rate: number) {
   const me = ++current;
   stopRecording();
   if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
-  if (realRecordings && recordingKey(text)) void speakReal(text, rate, me);
-  else speakWithVoice(text, rate);
-}
-
-/** A real recording if there is one; otherwise, or when anything fails, the device voice. */
-async function speakReal(text: string, rate: number, me: number) {
-  try {
-    let r = storedRecording(text);
-    if (r === undefined) {
-      const lookup = findRecording(text);
-      lookup.catch(() => undefined); // offline or too busy: tried again next time
-      r = await Promise.race([lookup, new Promise<undefined>((done) => setTimeout(done, LOOKUP_WAIT_MS))]);
-    }
-    if (me !== current) return; // something else is spoken meanwhile
-    if (r) {
-      await playRecording(r, rate, () => me === current);
-      return;
-    }
-  } catch {
-    // offline, too busy, or the browser did not play it: the device voice speaks
+  const r = realRecordings && recordingKey(text) ? storedRecording(text) : null;
+  // A kept recording plays at once. Otherwise the device voice speaks right away (iPhone allows sound
+  // only directly after a tap) and the recording is fetched in the background for next time.
+  if (r && isKept(r)) {
+    playRecording(r, rate, () => me === current).catch((e: Error) => {
+      if (e instanceof AudioGone) forgetRecording(text);
+      if (me === current) speakWithVoice(text, rate); // the browser did not play it
+    });
+    return;
   }
-  if (me === current) speakWithVoice(text, rate);
+  speakWithVoice(text, rate);
+  if (realRecordings && recordingKey(text)) prepareRecording(text);
 }
 
 function speakWithVoice(text: string, rate: number) {

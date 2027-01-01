@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { API, KNOWN_SPEAKERS, MAX_TITLES, TooBusy, fileLink, parseTitle, recordingKey, recordingsIn, searchUrl, titleFor, titlesUrl } from "../src/lib/recordings";
-import { findRecording, foundRecordings, loadRecordings, speakers, storedRecording } from "../src/recordings";
+import { findRecording, foundRecordings, isKept, loadKeptList, loadRecordings, speakers, storedRecording } from "../src/recordings";
+import { speak } from "../src/speech";
 
 const page = (title: string, url = `https://upload.wikimedia.org/x/${encodeURIComponent(title)}`) => ({
   title,
@@ -47,7 +48,7 @@ describe("recordings: rules", () => {
 
   it("too busy → TooBusy; other errors → nothing", () => {
     expect(() => recordingsIn({ error: { code: "cirrussearch-too-busy-error" } }, "mesa")).toThrow(TooBusy);
-    expect(recordingsIn({ error: { code: "badvalue" } }, "mesa")).toEqual([]);
+    expect(() => recordingsIn({ error: { code: "cirrussearch-backend-error" } }, "mesa")).toThrow("cirrussearch-backend-error"); // never a wrong "none"
     expect(recordingsIn(null, "mesa")).toEqual([]);
   });
 
@@ -108,6 +109,14 @@ describe("recordings: finding and keeping", () => {
     expect(storedRecording("Tengo dos perros y un gato.")).toBeNull(); // sentences: never
   });
 
+  it("an error answer from the search: thrown, nothing stored", async () => {
+    const get = vi.fn(async (u: string) =>
+      Response.json(new URL(u).searchParams.get("titles") ? { query: { pages: [] } } : { error: { code: "internal_api_error_DBQueryError" } }),
+    );
+    await expect(findRecording("mesa", get)).rejects.toThrow();
+    expect(storedRecording("mesa")).toBeUndefined();
+  });
+
   it("too busy: thrown, nothing stored", async () => {
     await expect(findRecording("mesa", wikimedia({ status: 429 }))).rejects.toBeInstanceOf(TooBusy);
     expect(storedRecording("mesa")).toBeUndefined();
@@ -122,7 +131,7 @@ describe("recordings: loading many", () => {
     const seen: number[] = [];
     const get = wikimedia({ byTitle: { mesa: ["Eavqwiki"], tengo: ["Guergana"] } });
     const result = await loadRecordings(["mesa", "la mesa", "perro", "tengo", "La mesa es grande."], (p) => seen.push(p.done), { get, ...fast });
-    expect(result).toEqual({ done: 3, total: 3, found: 2 });
+    expect(result).toEqual({ done: 3, total: 3, found: 2, unsaved: 2 }); // no Cache Storage in the test browser
     expect(seen).toEqual([0, 1, 2, 3]);
   });
 
@@ -130,7 +139,17 @@ describe("recordings: loading many", () => {
     const busy = await loadRecordings(["mesa"], () => {}, { get: wikimedia({ status: 429 }), ...fast });
     expect(busy.stop).toBe("busy");
     const again = await loadRecordings(["mesa"], () => {}, { get: wikimedia({ byTitle: { mesa: ["Eavqwiki"] } }), ...fast });
-    expect(again).toEqual({ done: 1, total: 1, found: 1 });
+    expect(again).toMatchObject({ done: 1, total: 1, found: 1 });
+  });
+
+  it("a stored recording whose file is gone: forgotten, and the next words still load", async () => {
+    await findRecording("mesa", wikimedia({ byTitle: { mesa: ["Eavqwiki"] } }));
+    const gone = wikimedia({ byTitle: { perro: ["Rdrg109"] } });
+    const get = vi.fn(async (u: string) => (u.includes("Eavqwiki-mesa") && !u.startsWith(API) ? new Response("", { status: 404 }) : gone(u)));
+    const result = await loadRecordings(["mesa", "perro"], () => {}, { get, ...fast });
+    expect(result).toMatchObject({ done: 2, found: 1 });
+    expect(result.stop).toBeUndefined();
+    expect(storedRecording("mesa")).toBeUndefined(); // looked up again next time
   });
 
   it("no internet: stops with offline; stopping by hand: cancelled", async () => {
@@ -141,5 +160,70 @@ describe("recordings: loading many", () => {
     const ctrl = new AbortController();
     ctrl.abort();
     expect((await loadRecordings(["mesa"], () => {}, { get: wikimedia({}), signal: ctrl.signal, ...fast })).stop).toBe("cancelled");
+  });
+});
+
+/** A pretend Cache Storage (the test browser has none). */
+function fakeCaches() {
+  const store = new Map<string, Response>();
+  const cache = {
+    match: async (u: string) => store.get(u)?.clone(),
+    put: async (u: string, res: Response) => void store.set(u, res),
+    keys: async () => [...store.keys()].map((u) => new Request(u)),
+  };
+  vi.stubGlobal("caches", { open: async () => cache });
+  return store;
+}
+
+describe("recordings: kept on the device and played", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.unstubAllGlobals();
+  });
+
+  it("a loaded recording is kept and then plays at once; a new word: device voice now, recording in the background", async () => {
+    const store = fakeCaches();
+    const get = wikimedia({ byTitle: { mesa: ["Eavqwiki"], perro: ["Rdrg109"] } });
+    expect(await loadRecordings(["mesa"], () => {}, { get, pause: 0, busyWait: 0 })).toEqual({ done: 1, total: 1, found: 1, unsaved: 0 });
+    expect(store.size).toBe(1);
+    const mesa = storedRecording("mesa")!;
+    expect(isKept(mesa)).toBe(true);
+
+    const play = vi.fn(async () => undefined);
+    HTMLMediaElement.prototype.play = play;
+    HTMLMediaElement.prototype.pause = vi.fn();
+    URL.createObjectURL = vi.fn(() => "blob:x");
+    URL.revokeObjectURL = vi.fn();
+    const said: string[] = [];
+    vi.stubGlobal("speechSynthesis", { speak: (u: { text: string }) => said.push(u.text), cancel: () => {}, getVoices: () => [] });
+    vi.stubGlobal("SpeechSynthesisUtterance", class { constructor(public text: string) {} });
+    vi.stubGlobal("fetch", get);
+
+    speak("la mesa", 1); // kept: the real voice
+    await vi.waitFor(() => expect(play).toHaveBeenCalled());
+    expect(said).toEqual([]);
+
+    speak("perro", 1); // not looked up yet: device voice at once, lookup in the background
+    expect(said).toEqual(["perro"]);
+    await vi.waitFor(() => expect(storedRecording("perro")?.speaker).toBe("Rdrg109"));
+    await vi.waitFor(() => expect(isKept(storedRecording("perro")!)).toBe(true));
+  });
+
+  it("the list of kept files is read at the start", async () => {
+    const store = fakeCaches();
+    store.set("https://upload.wikimedia.org/x/a.wav", new Response("RIFF"));
+    await loadKeptList();
+    expect(isKept({ file: "f", url: "https://upload.wikimedia.org/x/a.wav", speaker: "s", license: "l" })).toBe(true);
+  });
+
+  it("Stopp during the 30 s wait ends at once", async () => {
+    const ctrl = new AbortController();
+    const get = vi.fn(async () => {
+      ctrl.abort(); // tapped while the request was on its way; then Wikimedia is busy
+      return new Response("", { status: 429 });
+    });
+    const t = Date.now();
+    expect((await loadRecordings(["mesa"], () => {}, { get, busyWait: 30000, signal: ctrl.signal })).stop).toBe("cancelled");
+    expect(Date.now() - t).toBeLessThan(1000);
   });
 });

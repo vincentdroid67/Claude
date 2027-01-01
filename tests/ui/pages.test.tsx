@@ -460,7 +460,7 @@ describe("real voices", () => {
     const load = await button("Für alle Wörter laden");
     await waitFor(() => expect((load as HTMLButtonElement).disabled).toBe(false)); // the word list is loaded
     fireEvent.click(load);
-    expect(await screen.findByText("Fertig. 1 von 2 Wörtern haben eine echte Stimme.", {}, { timeout: 8000 })).toBeTruthy();
+    expect(await screen.findByText("Fertig. Echte Stimme: 1 von 2.", {}, { timeout: 8000 })).toBeTruthy();
     expect(screen.getByText("Wer spricht? (1)")).toBeTruthy();
     expect(screen.getByText(/Eavqwiki, CC BY-SA 4.0/)).toBeTruthy();
   }, 12000);

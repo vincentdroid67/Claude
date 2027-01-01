@@ -2,7 +2,7 @@
 // Lookups are remembered in localStorage, audio files in the Cache Storage: after the first time they work offline.
 // None of this is learning data: losing it only means looking up again.
 
-import { KNOWN_SPEAKERS, MAX_TITLES, TooBusy, recordingKey, recordingsIn, searchUrl, titleFor, titlesUrl, type Recording } from "./lib/recordings";
+import { AudioGone, KNOWN_SPEAKERS, MAX_TITLES, TooBusy, recordingKey, recordingsIn, searchUrl, titleFor, titlesUrl, type Recording } from "./lib/recordings";
 
 const STORE = "recordings-v1"; // word → { r: recording or null, at: time of the lookup }
 const SPEAKERS = "recording-speakers-v1"; // speakers found so far (asked for directly next time)
@@ -11,7 +11,32 @@ const RECHECK_MS = 30 * 86400000; // "no recording" is checked again after 30 da
 
 type Entry = { r: Recording | null; at: number };
 type Fetch = (url: string) => Promise<Response>;
-const net: Fetch = (url) => fetch(url);
+const TIMEOUT_MS = 15000; // a hanging connection counts as "not reachable"
+
+/** fetch with a time limit, stopped early by `signal` (the Stopp button). */
+function fetchWithin(url: string, signal?: AbortSignal): Promise<Response> {
+  const ctrl = new AbortController();
+  const stop = () => ctrl.abort();
+  const t = setTimeout(stop, TIMEOUT_MS);
+  signal?.addEventListener("abort", stop);
+  return fetch(url, { signal: ctrl.signal }).finally(() => {
+    clearTimeout(t);
+    signal?.removeEventListener("abort", stop);
+  });
+}
+const net: Fetch = (url) => fetchWithin(url);
+
+/** Audio files kept in the Cache Storage, known without waiting (speak() must decide at once). */
+const kept = new Set<string>();
+
+/** Is this recording ready to play at once (file kept on the device)? */
+export const isKept = (r: Recording) => kept.has(r.url);
+
+/** Reads which audio files are kept (at the start of the app). */
+export async function loadKeptList(): Promise<void> {
+  const cache = await audioCache();
+  for (const req of (await cache?.keys()) ?? []) kept.add(req.url);
+}
 
 function readStore(): Record<string, Entry> {
   try {
@@ -28,6 +53,19 @@ function remember(word: string, entry: Entry) {
     localStorage.setItem(STORE, JSON.stringify(store));
   } catch {
     // storage full: it is looked up again next time
+  }
+}
+
+/** Forget a stored lookup (its audio file is gone): the word is looked up again next time. */
+export function forgetRecording(text: string) {
+  const word = recordingKey(text);
+  if (!word) return;
+  const store = readStore();
+  delete store[word];
+  try {
+    localStorage.setItem(STORE, JSON.stringify(store));
+  } catch {
+    // storage full
   }
 }
 
@@ -106,15 +144,32 @@ async function audioCache(): Promise<Cache | null> {
   }
 }
 
-/** The audio file: from the cache, or downloaded and kept for offline use. */
-async function audioBlob(r: Recording, get: Fetch): Promise<Blob> {
+/**
+ * The audio file: from the cache, or downloaded and kept for offline use.
+ * saved: false when it could not be kept (storage full, no Cache Storage): it needs the internet next time.
+ * Throws AudioGone when the file no longer exists.
+ */
+async function audioBlob(r: Recording, get: Fetch): Promise<{ blob: Blob; saved: boolean }> {
   const cache = await audioCache();
   const hit = await cache?.match(r.url);
-  if (hit) return hit.blob();
+  if (hit) {
+    kept.add(r.url);
+    return { blob: await hit.blob(), saved: true };
+  }
   const res = await get(r.url);
+  if (res.status === 404 || res.status === 410) throw new AudioGone();
   if (!res.ok) throw new Error(`Aufnahme nicht geladen (${res.status})`);
-  await cache?.put(r.url, res.clone()).catch(() => undefined); // not kept: downloaded again next time
-  return res.blob();
+  let saved = false;
+  if (cache) {
+    try {
+      await cache.put(r.url, res.clone());
+      saved = true;
+      kept.add(r.url);
+    } catch {
+      // storage full: downloaded again next time
+    }
+  }
+  return { blob: await res.blob(), saved };
 }
 
 // ---------- playing ----------
@@ -129,7 +184,7 @@ export function stopRecording() {
 
 /** Plays the recording, unless `stillWanted()` says no once the file is there (something else was asked for). */
 export async function playRecording(r: Recording, rate: number, stillWanted: () => boolean = () => true, get: Fetch = net): Promise<void> {
-  const blob = await audioBlob(r, get);
+  const { blob } = await audioBlob(r, get);
   if (!stillWanted()) return;
   const p = getPlayer();
   if (playerUrl) URL.revokeObjectURL(playerUrl);
@@ -160,15 +215,42 @@ function silence(): string {
   return URL.createObjectURL(new Blob([b.buffer], { type: "audio/wav" }));
 }
 
-/** iPhone/iPad allow sound only after a tap: the first tap unlocks the player for all later sounds. */
+/**
+ * iPhone/iPad allow sound only after a tap: a tap unlocks the player and the device voice for later sounds.
+ * touchend and click count as a tap for the browser (touching down does not). Stays on until it worked.
+ */
 export function unlockAudioOnFirstTap() {
   if (typeof window === "undefined" || typeof Audio === "undefined") return;
-  const unlock = () => {
+  const events = ["touchend", "click"] as const;
+  const done = () => events.forEach((e) => window.removeEventListener(e, unlock, true));
+  let voicePrimed = false;
+  function unlock() {
+    if (!voicePrimed && typeof speechSynthesis !== "undefined") {
+      voicePrimed = true;
+      const u = new SpeechSynthesisUtterance(" ");
+      u.volume = 0;
+      speechSynthesis.speak(u); // the first speak() must be inside a tap on iPhone
+    }
     const p = getPlayer();
+    if (!p.paused) return done(); // already playing: unlocked
     p.src = silence();
-    p.play().catch(() => undefined);
-  };
-  window.addEventListener("pointerdown", unlock, { once: true, capture: true });
+    p.play()
+      .then(done)
+      .catch((e: Error) => {
+        if (e.name !== "NotAllowedError") done(); // e.g. stopped at once by a word: it was allowed
+      });
+  }
+  events.forEach((e) => window.addEventListener(e, unlock, true));
+}
+
+/** Look up and keep a recording in the background (speak() does not wait): ready next time. */
+export function prepareRecording(text: string): void {
+  findRecording(text)
+    .then((r) => (r && !isKept(r) ? audioBlob(r, net) : undefined))
+    .catch((e) => {
+      if (e instanceof AudioGone) forgetRecording(text);
+      // offline or too busy: tried again next time
+    });
 }
 
 // ---------- loading many at once ----------
@@ -177,11 +259,13 @@ export interface LoadProgress {
   done: number;
   total: number;
   found: number;
+  unsaved: number; // found, but not kept for offline use (storage full)
   stop?: "busy" | "offline" | "cancelled";
 }
 
 const wait = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve) => {
+    if (signal?.aborted) return resolve();
     const t = setTimeout(resolve, ms);
     signal?.addEventListener("abort", () => {
       clearTimeout(t);
@@ -197,23 +281,30 @@ const wait = (ms: number, signal?: AbortSignal) =>
 export async function loadRecordings(
   texts: string[],
   onProgress: (p: LoadProgress) => void,
-  { get = net, pause = 800, busyWait = 30000, signal }: { get?: Fetch; pause?: number; busyWait?: number; signal?: AbortSignal } = {},
+  { get, pause = 800, busyWait = 30000, signal }: { get?: Fetch; pause?: number; busyWait?: number; signal?: AbortSignal } = {},
 ): Promise<LoadProgress> {
+  const load: Fetch = get ?? ((url) => fetchWithin(url, signal)); // Stopp also stops the request in flight
   const words = [...new Set(texts.map(recordingKey).filter((w): w is string => !!w))];
-  const p: LoadProgress = { done: 0, total: words.length, found: 0 };
+  const p: LoadProgress = { done: 0, total: words.length, found: 0, unsaved: 0 };
   onProgress({ ...p });
   for (const word of words) {
     if (signal?.aborted) return { ...p, stop: "cancelled" };
     const needsNet = storedRecording(word) === undefined;
     for (let attempt = 0; ; attempt++) {
       try {
-        const r = await findRecording(word, get);
+        const r = await findRecording(word, load);
         if (r) {
-          await audioBlob(r, get);
+          const { saved } = await audioBlob(r, load);
           p.found++;
+          if (!saved) p.unsaved++;
         }
         break;
       } catch (e) {
+        if (e instanceof AudioGone) {
+          forgetRecording(word); // looked up again next time; go on with the next word
+          break;
+        }
+        if (signal?.aborted) return { ...p, stop: "cancelled" };
         // A "too busy" answer often arrives without the header the browser needs (CORS), so it looks like
         // a network error. Both: wait, try again, then stop.
         if (attempt >= 2) return { ...p, stop: e instanceof TooBusy ? "busy" : "offline" };

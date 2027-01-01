@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App";
 import { requestPersistentStorage } from "./db";
-import { unlockAudioOnFirstTap } from "./recordings";
+import { loadKeptList, unlockAudioOnFirstTap } from "./recordings";
 import { registerSW } from "virtual:pwa-register";
 
 // Keep data safe: ask the browser to never delete our database.
@@ -11,6 +11,7 @@ void requestPersistentStorage();
 
 // Real recordings: iPhone/iPad play sound only after a tap. The first tap unlocks it.
 unlockAudioOnFirstTap();
+void loadKeptList(); // which recordings are on the device (they play without waiting)
 
 // Updates: the service worker loads a new version by itself ("autoUpdate").
 // Then the page reloads to show it, but never in the middle of a quiz
