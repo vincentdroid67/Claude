@@ -5,7 +5,7 @@
    - Blue = tap here. Green = done. */
 :root {
   --bg: #000; --ink: #fff; --mute: rgb(235 235 245 / .74);
-  --blue: #0091ff; --tint: #5cb8ff; --green: #30d158; --red: #ff8086;
+  --blue: #0091ff; --tint: #6cc0ff; --green: #30d158; --red: #ff8086;
   /* Apple's grey fills and the material for lists */
   --card: rgb(36 37 44 / .74); --fill: rgb(120 120 132 / .34); --line: rgb(235 235 245 / .15);
   --blur: blur(22px) saturate(190%);
@@ -236,11 +236,20 @@ dl { margin: .9rem 0 .4rem; } dt { font-weight: 620; } dd { margin: 0 0 .6rem; c
 .chart circle { fill: #fff; stroke: var(--blue); stroke-width: 4; }
 .chart .axis { stroke: rgb(235 235 245 / .24); }
 .point { margin: .4rem 0 0; }
+/* one colour for the chosen week, grey for the others */
+.column { fill: rgb(235 235 245 / .42); transition: fill .2s; } .column.chosen { fill: var(--blue); }
+.bars li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; margin-top: .6rem; font-variant-numeric: tabular-nums; }
+.bars i { flex: 0 0 100%; margin-top: .25rem; } .bars b { display: block; height: 12px; border-radius: 0 4px 4px 0; background: var(--blue); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(5.3rem, 100%), 1fr)); gap: .7rem; }
+.tiles p { margin: 0; color: var(--mute); } .tiles strong { display: block; font-size: min(1.5rem, 46px); line-height: 1.2; color: var(--ink); }
+.hero { margin: .2rem 0; font-size: min(2.2rem, 60px); line-height: 1.15; font-weight: 700; letter-spacing: -.015em; }
+.pairs { margin: .6rem 0; } .pairs li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; padding: .5rem 0; } .pairs span { min-width: 0; overflow-wrap: anywhere; } .pairs li + li { border-top: .5px solid var(--line); }
+h2 + .segments { margin-top: .7rem; } .over { margin: 1.4rem 0 .7rem; }
 .chart .value { font-size: 21px; font-weight: 700; fill: #fff; }
 
 /* iPad: Apple puts the tab bar at the top, with the words beside the symbols */
 @media (min-width: 700px) {
-  .tabs { top: calc(.7rem + var(--safe-t)); bottom: auto; width: 20rem; margin-left: -10rem; }
+  .tabs { top: calc(.7rem + var(--safe-t)); bottom: auto; width: 27rem; margin-left: -13.5rem; }
   .tabs .cell { grid-auto-flow: column; align-items: center; gap: .5rem; min-height: 2.75rem; font-size: 1rem; }
   .tabs svg { width: 1.4rem; height: 1.4rem; }
   .edge, .bar > span { display: none; }

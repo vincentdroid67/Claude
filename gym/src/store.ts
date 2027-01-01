@@ -25,6 +25,7 @@ function isActive(a: unknown): boolean {
 export function parseState(text: string): State {
   const v: unknown = JSON.parse(text);
   const valid = isObj(v) && v.version === 1 && isActive(v.active) && missingOr(v.plan, str) && missingOr(v.backup, num) &&
+    missingOr(v.weights, (w) => list(w, (x) => num(x.date) && num(x.kg))) &&
     list(v.days, (d) => str(d.id) && str(d.name) && list(d.exercises, (e) =>
       str(e.id) && str(e.name) && [e.sets, e.repMin, e.repMax, e.startWeight, e.step].every(num) && bool(e.bodyweight) && isKind(e) && missingOr(e.hint, str))) &&
     list(v.sessions, (s) => str(s.id) && num(s.date) && str(s.dayId) && str(s.dayName) &&

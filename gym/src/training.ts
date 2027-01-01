@@ -28,13 +28,15 @@ export interface SetEntry { w: number; r: number }
 export interface OpenSet extends SetEntry { done: boolean }
 export interface Entry extends Kind { exId: string; name: string; sets: SetEntry[] }
 export interface Session { id: string; date: number; dayId: string; dayName: string; entries: Entry[] }
+export interface Weighing { date: number; kg: number }
 /** The running workout. Holds only exercises that were touched. kind stays readable when the exercise is deleted from the plan. */
 export interface Active { dayId: string; date: number; touched: Record<string, { name: string; kind?: Kind; sets: OpenSet[] }> }
 /**
  * plan: the start plan that was entered last. Without this mark it would come back after being deleted.
  * backup: when the last backup file was saved.
+ * weights: the weight of the body, oldest first, one per day.
  */
-export interface State { version: 1; days: Day[]; sessions: Session[]; active: Active | null; plan?: string; backup?: number }
+export interface State { version: 1; days: Day[]; sessions: Session[]; active: Active | null; plan?: string; backup?: number; weights?: Weighing[] }
 
 export const emptyState = (): State => ({ version: 1, days: [], sessions: [], active: null });
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);

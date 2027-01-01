@@ -4,7 +4,8 @@ Training abhaken und sehen, was heute dran ist. Eigene App, unabhängig vom Voka
 
 - **Heute:** was zu tun ist, eine Übung nach der anderen. Ein Tipp auf den Kreis = Satz geschafft.
 - **Plan:** Trainingstage und Übungen.
-- **Verlauf:** Kurve pro Übung, alte Trainings, Sicherung.
+- **Verlauf:** Statistiken (gesamt, Kraft, pro Woche, pro Muskel), alte Trainings, Sicherung.
+- **Körper:** Gewicht eintragen, Gewichts-Kurve, Protein pro Tag.
 
 ## Entscheidungen
 
@@ -14,7 +15,7 @@ Training abhaken und sehen, was heute dran ist. Eigene App, unabhängig vom Voka
 - **Arten von Gewicht:** Stange/Gerät, 2 Hanteln (Zahl = eine Hantel), Körper + Extra-Gewicht, nur der Körper. Dazu Sekunden statt Wiederholungen.
 - **Steigerung:** jedes Mal eine Wiederholung mehr (Sekunden: 5 mehr). Alle Sätze am Maximum → mehr Gewicht, wieder ab dem Minimum. Ohne Gewicht bleibt es beim Maximum.
 - **Festgefahren** (`easier`): Gleiches Gewicht und 3 vollständige Trainings ohne Fortschritt → etwa 10 % weniger, mindestens ein Schritt. Solange die Kurve steigt, passiert das nicht. Die Übung sagt das dazu. Von dort geht es wieder hoch. „10 %“ und „3 Trainings“ sind übliche Faustregeln, nicht nach Studien gesucht.
-- **Kurve = geschätzte Kraft** (`oneRep`, Epley-Formel: Gewicht × (1 + Wiederholungen / 30)). Vorher zählte nur das schwerste Gewicht, mehr Wiederholungen sah man nicht. Der beste Satz steht mit dabei. Ab etwa 45 kg kann die Kurve kurz etwas sinken, wenn das Gewicht steigt. Extra-Gewicht (Dips) bleibt ungerechnet: Das Körpergewicht ist nicht bekannt.
+- **Kurve = geschätzte Kraft** (`oneRep`, Epley-Formel: Gewicht × (1 + Wiederholungen / 30)). Vorher zählte nur das schwerste Gewicht, mehr Wiederholungen sah man nicht. Der beste Satz steht mit dabei. Ab etwa 45 kg kann die Kurve kurz etwas sinken, wenn das Gewicht steigt. Extra-Gewicht (Dips) bleibt ungerechnet: Das Körpergewicht ist freiwillig und fehlt vielleicht.
 - **Erinnerung an die Sicherung:** nach dem Training, wenn 5 oder mehr noch nicht gesichert sind (`backup` = Zeitpunkt der letzten Sicherung). Wer das Teilen-Menü schließt, wird wieder erinnert.
 - **Updates kommen sofort:** Die neue Version lädt offene Fenster selbst neu (`public/update.js`). Vorher sah man nach einem Update erst beim zweiten Öffnen die neue App. Kommt die App wieder nach vorn, sucht sie nach einem Update (`main.tsx`).
 - **Keine Pausenuhr.** Vom Nutzer so gewünscht.
@@ -23,7 +24,29 @@ Training abhaken und sehen, was heute dran ist. Eigene App, unabhängig vom Voka
 - Vor dem Einspielen einer Sicherung wird der alte Stand in `gym-log:vorher` gemerkt (Rückgängig).
 - Zwei offene Fenster gleichen sich ab (`storage`-Ereignis).
 - Getippte Zahlen zählen erst beim Verlassen des Feldes, und zwar beim Loslassen des Fingers. Früher: der Knopf rutscht weg (`afterTap`). Später: React nimmt den Haken desselben Tipps zurück (`App.tsx`). Das Datum ist das des ersten abgehakten Satzes.
-- Neue freiwillige Felder (`load`, `seconds`, `hint`, `plan`, `backup`) brauchen keine Migration: Fehlt eins, gilt das alte Verhalten. Bei anderen Änderungen am Datenformat: `version` erhöhen, Migration und Test schreiben.
+- Neue freiwillige Felder (`load`, `seconds`, `hint`, `plan`, `backup`, `weights`) brauchen keine Migration: Fehlt eins, gilt das alte Verhalten. Bei anderen Änderungen am Datenformat: `version` erhöhen, Migration und Test schreiben.
+
+## Statistik (`stats.ts`, `charts.tsx`)
+
+- **Bewegt** = Gewicht × Wiederholungen. Zwei Hanteln zählen doppelt. Das eigene Körpergewicht (z. B. bei Dips) und Halten nach Sekunden zählen nicht mit.
+- **Pro Woche:** die letzten 8 Wochen, Montag bis Sonntag. Leere Wochen bleiben sichtbar. Umschalten zwischen Kilo, Sätzen und Trainingstagen.
+- **Pro Muskel:** die letzten 4 Wochen. Die Zuordnung steht fest in `MUSCLE` und gilt für die Übungen aus dem Startplan. Dips zählen zur Brust. Eigene Übungen heißen „Andere“. Bei neuen Plan-Übungen dort ergänzen (ein Test prüft das).
+- **Kurven** zeigen echte Zeitabstände. Die Gewichts-Kurve zeigt mindestens 4 kg Spanne, damit kleine Schwankungen nicht groß aussehen.
+- **Körpergewicht:** ein Wert pro Tag, der letzte zählt. Keine Bewertung und kein Zielgewicht.
+
+## Protein
+
+**1,6 bis 2 g pro kg Körpergewicht am Tag**, gerundet auf 5 g. Dazu ein Beispiel mit 4 Mahlzeiten.
+
+| Zahl | Quelle |
+|---|---|
+| 1,6 g/kg | Darüber brachte mehr Protein im Schnitt keine zusätzlichen Muskeln: [Morton 2018](https://pubmed.ncbi.nlm.nih.gov/28698222/), 49 Studien. Der genaue Wert ist unsicher |
+| bis 2 g/kg | Obere Grenze der [DGE für Sport](https://www.germanjournalsportsmedicine.com/archive/archive-2020/issue-7-8-9/protein-intake-in-sports-position-of-the-working-group-sports-nutrition-of-the-german-nutrition-society-dge/) (1,2 bis 2 g/kg, ab etwa 5 Stunden Sport pro Woche) |
+| 4 Mahlzeiten | etwa 0,4 g/kg je Mahlzeit: [Schoenfeld 2018](https://pubmed.ncbi.nlm.nih.gov/29497353/). Die DGE nennt 3 bis 4 Portionen |
+
+- Ohne viel Sport nennt die DGE 0,8 g/kg. Bei starkem Übergewicht ist die Zahl der App vermutlich zu hoch (nicht nachgeschlagen).
+- Werte für Lebensmittel: gerundet aus einer Websuche (die Quellen schwanken, z. B. Hähnchenbrust 23 bis 31 g pro 100 g), nur als Gefühl für die Menge.
+- **Grenzen:** Gelesen wurden nur Zusammenfassungen aus der Suche.
 
 ## Warum diese Übungen
 

@@ -33,7 +33,7 @@ async function walk(browser, tag, device) {
       return `${e.className} ${c.position} ${c.backgroundColor} ${c.opacity} ${e.offsetWidth >= document.documentElement.clientWidth && e.offsetHeight > 10}`;
     }));
     assert.deepEqual([...new Set(top)], ["top fixed rgb(0, 0, 0) 1 true"], `${name}: something covers the black strip at the top`);
-    await page.screenshot({ path: path.join(shots, `${tag}-${name}.png`), fullPage: name === "verlauf", animations: "disabled" });
+    await page.screenshot({ path: path.join(shots, `${tag}-${name}.png`), fullPage: ["verlauf", "koerper", "koerper-offen"].includes(name), animations: "disabled" });
   };
   // "20 kg 8 Mal"
   const target = async (n) => (await page.locator(".target").nth(n).innerText()).replace(/\s+/g, " ").replace(/^Satz \d+ /, "").trim();
@@ -93,9 +93,9 @@ async function walk(browser, tag, device) {
   await box("Satz 4 geschafft").uncheck();
   // Drag the lens of the tab bar to "Plan" with one finger, without lifting it.
   const bar = await page.locator("nav").boundingBox();
-  await page.mouse.move(bar.x + bar.width / 6, bar.y + bar.height / 2);
+  await page.mouse.move(bar.x + bar.width / 8, bar.y + bar.height / 2);
   await page.mouse.down();
-  await page.mouse.move(bar.x + bar.width * 0.4, bar.y + bar.height / 2, { steps: 6 });
+  await page.mouse.move(bar.x + bar.width * 0.3, bar.y + bar.height / 2, { steps: 6 });
   await page.waitForTimeout(250);
   await shot("linse");
   // Let go far away from the bar: nothing happens.
@@ -103,9 +103,9 @@ async function walk(browser, tag, device) {
   await page.mouse.up();
   await page.getByRole("heading", { name: "Brust & Bizeps" }).waitFor();
   assert.equal(await page.locator("nav [aria-current]").innerText(), "Heute");
-  await page.mouse.move(bar.x + bar.width / 6, bar.y + bar.height / 2);
+  await page.mouse.move(bar.x + bar.width / 8, bar.y + bar.height / 2);
   await page.mouse.down();
-  await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2, { steps: 9 });
+  await page.mouse.move(bar.x + (bar.width * 3) / 8, bar.y + bar.height / 2, { steps: 9 });
   await page.mouse.up();
   await page.getByRole("heading", { name: "Dein Plan" }).waitFor();
   await tap("Tag löschen");
@@ -190,7 +190,7 @@ async function walk(browser, tag, device) {
   await tap("Fertig");
 
   await tap("Verlauf");
-  await page.locator(".chart").waitFor();
+  await page.locator(".chart").first().waitFor();
   const [file] = await Promise.all([page.waitForEvent("download"), tap("Sicherung speichern")]);
   const backup = await file.path();
   await page.locator("summary").first().click();
@@ -240,17 +240,17 @@ async function walk(browser, tag, device) {
   await page.reload();
   await tap("Verlauf");
   await page.getByText("8 Trainings sind noch nicht gesichert.").waitFor();
-  assert.equal((await page.locator(".chart text").allTextContents()).join(" | ").replace(/\s+/g, " "), "71,5 kg");
-  assert.equal((await page.locator(".point").innerText()).replace(/\s+/g, " "), "19. November: 55 kg, 9 Mal");
-  const inside = async (what) => assert(await page.locator(".chart").evaluate((svg) => {
+  assert.equal((await page.locator(".chart").first().locator("text").allTextContents()).join(" | ").replace(/\s+/g, " "), "71,5 kg");
+  assert.equal((await page.locator(".point").first().innerText()).replace(/\s+/g, " "), "19. November: 55 kg, 9 Mal");
+  const inside = async (what) => assert(await page.locator(".chart").first().evaluate((svg) => {
     const box = svg.getBoundingClientRect();
     return [...svg.querySelectorAll("text")].every((t) => { const r = t.getBoundingClientRect(); return r.left >= box.left - 1 && r.right <= box.right + 1; });
   }), `${what}: text sticks out of the chart`);
   await inside("last point");
   await shot("verlauf");
-  const chart = await page.locator(".chart").boundingBox();
+  const chart = await page.locator(".chart").first().boundingBox();
   for (const part of [0.02, 0.2, 0.32, 0.5, 0.68, 0.8]) {
-    await page.locator(".chart").click({ position: { x: chart.width * part, y: chart.height / 2 } });
+    await page.locator(".chart").first().click({ position: { x: chart.width * part, y: chart.height / 2 } });
     await inside(`point at ${part}`);
   }
   // the ring counts only what is in the plan: a deleted exercise must not fill it
@@ -292,6 +292,76 @@ async function walk(browser, tag, device) {
   assert.equal(await target(0), "35 kg 9 Mal");
   await page.getByText("3 Trainings ohne Fortschritt.").waitFor();
   await shot("leichter");
+
+  // Statistics with the real plan: three weeks, one of them without training.
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage["gym-log"]);
+    const day = 86400000, now = Date.now();
+    const e = (exId, name, w, n, load) => ({ exId, name, ...(load && { load }), sets: Array.from({ length: n }, () => ({ w, r: 10 })) });
+    s.sessions = [21, 7, 0].map((back, i) => ({ id: "w" + i, date: now - back * day, dayId: "x", dayName: "Brust & Bizeps", entries: [
+      e("bankdruecken", "Bankdrücken", 30 + 5 * i, 4), e("schraeg-curls", "Schräg-Curls", 10, 3, "pair"), e("trizeps-druecken", "Trizeps-Drücken", 20, 2)] }));
+    localStorage["gym-log"] = JSON.stringify(s);
+  });
+  await page.reload();
+  await tap("Verlauf");
+  const words = async (where) => (await page.locator(where).allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
+  // 3 × (4 sets of 30, 35, 40 kg + 3 sets of 2 × 10 kg + 2 sets of 20 kg), 10 times each
+  assert.deepEqual(await words(".tiles p"), ["3 Trainings", "27 Sätze", "7.200 kg bewegt"]);
+  assert.deepEqual(await words(".bars li"), ["Brust 12 Sätze", "Bizeps 9 Sätze", "Trizeps 6 Sätze"]);
+  const week = page.getByRole("region", { name: "Pro Woche" });
+  const shown = async () => `${await week.locator(".value").textContent()} | ${await week.locator(".point").innerText()}`;
+  assert.equal(await shown(), "2.600 kg | Diese Woche");
+  assert.equal(await week.locator(".column").count(), 3);
+  const box8 = await week.locator(".chart").boundingBox();
+  const tapWeek = (i) => week.locator(".chart").click({ position: { x: (box8.width * (12 + 39.5 * (i + 0.5))) / 340, y: box8.height / 2 } });
+  await tapWeek(6);
+  assert.equal(await shown(), "2.400 kg | Letzte Woche");
+  await week.getByRole("button", { name: "Sätze" }).click();
+  assert.equal(await shown(), "9 Sätze | Letzte Woche");
+  await week.getByRole("button", { name: "Tage" }).click();
+  assert.equal(await shown(), "1 Tag | Letzte Woche");
+  await tapWeek(5);
+  assert((await shown()).startsWith("0 Tage | Woche ab "));
+  await week.getByRole("button", { name: "Kilo" }).click();
+  await tapWeek(7);
+  await page.waitForTimeout(600);
+  await shot("verlauf");
+
+  // Body weight and protein
+  await tap("Körper");
+  await page.getByText("Trag dein Gewicht ein.").waitFor();
+  await shot("koerper-leer");
+  const field = page.getByRole("textbox", { name: "Gewicht heute in kg" });
+  await field.fill("7");
+  await tap("Gewicht speichern");
+  await page.getByText("Bitte eine Zahl von 30 bis 300.").waitFor();
+  await field.fill("72,5");
+  await tap("Gewicht speichern");
+  await page.getByText("Gespeichert: 72,5 kg.").waitFor();
+  assert.equal((await page.locator(".hero").innerText()).replace(/\s/g, " "), "115 bis 145 g");
+  await page.getByText("Zuletzt 72,5 kg.").waitFor();
+  await field.fill("72");
+  await field.press("Enter"); // the same day again: it is corrected
+  await page.getByText("Gespeichert: 72 kg.").waitFor();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage["gym-log"]).weights.length), 1);
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage["gym-log"]), now = s.weights[0].date;
+    s.weights = [[60, 70], [45, 70.4], [31, 70.2], [20, 71.1], [9, 71.5], [0, 72]].map(([back, kg]) => ({ date: now - back * 86400000, kg }));
+    localStorage["gym-log"] = JSON.stringify(s);
+  });
+  await page.reload();
+  await tap("Körper");
+  await page.getByText(/^Seit .+: 2 kg mehr$/).waitFor();
+  await inside("body weight");
+  await page.waitForTimeout(600);
+  await shot("koerper");
+  await page.locator("summary", { hasText: "So viel Protein" }).click();
+  await page.locator("summary", { hasText: "Alle Einträge" }).click();
+  await page.waitForTimeout(300);
+  await shot("koerper-offen");
+  await page.getByRole("button", { name: /löschen$/ }).first().click();
+  await page.locator("summary:focus", { hasText: "Alle Einträge" }).waitFor(); // stays in the list
+  await page.getByText(/: 1,5 kg mehr$/).waitFor();
   assert.deepEqual(errors, []);
   await context.close();
   console.log(tag, "ok");
