@@ -7,8 +7,9 @@ import { addStartPlan, type State } from "./training";
 import { Today } from "./Today";
 import { Plan } from "./Plan";
 import { History, Rescue } from "./History";
+import { Body } from "./Body";
 
-const TABS = { today: "Heute", plan: "Plan", history: "Verlauf" } as const;
+const TABS = { today: "Heute", plan: "Plan", history: "Verlauf", body: "Körper" } as const;
 type Tab = keyof typeof TABS;
 // Filled shapes, as Apple asks for in tab bars.
 const ICONS: Record<Tab, string> = {
@@ -18,6 +19,8 @@ const ICONS: Record<Tab, string> = {
   plan: "M7.2 2.8h9.6a2.6 2.6 0 0 1 2.6 2.6v13.2a2.6 2.6 0 0 1-2.6 2.6H7.2a2.6 2.6 0 0 1-2.6-2.6V5.4a2.6 2.6 0 0 1 2.6-2.6zM8.7 7a.95.95 0 0 0 0 1.9h6.6a.95.95 0 0 0 0-1.9zM8.7 11.05a.95.95 0 0 0 0 1.9h6.6a.95.95 0 0 0 0-1.9zM8.7 15.1a.95.95 0 0 0 0 1.9h3.6a.95.95 0 0 0 0-1.9z",
   // rising bars
   history: "M4.9 13.2a1.8 1.8 0 0 1 1.8 1.8v3.9a1.8 1.8 0 0 1-3.6 0V15a1.8 1.8 0 0 1 1.8-1.8zM12 8.4a1.8 1.8 0 0 1 1.8 1.8v8.7a1.8 1.8 0 0 1-3.6 0v-8.7A1.8 1.8 0 0 1 12 8.4zM19.1 3.3a1.8 1.8 0 0 1 1.8 1.8v13.8a1.8 1.8 0 0 1-3.6 0V5.1a1.8 1.8 0 0 1 1.8-1.8z",
+  // person
+  body: "M12 2.7a4.1 4.1 0 1 1 0 8.2 4.1 4.1 0 0 1 0-8.2zM12 12.6c4.5 0 7.8 2.5 7.8 6v.9a1.8 1.8 0 0 1-1.8 1.8H6a1.8 1.8 0 0 1-1.8-1.8v-.9c0-3.5 3.3-6 7.8-6z",
 };
 const ITEMS = (Object.keys(TABS) as Tab[]).map((id) => ({ id, label: TABS[id], icon: ICONS[id] }));
 export type Update = (change: (s: State) => State) => void;
@@ -67,6 +70,7 @@ export default function App() {
         {tab === "today" && <Today state={state} saved={saved} update={setState} goToPlan={() => { setTab("plan"); focusTitle(); }} />}
         {tab === "plan" && <Plan state={state} update={setState} />}
         {tab === "history" && <History state={state} update={setState} />}
+        {tab === "body" && <Body state={state} saved={saved} update={setState} />}
       </main>
       <div className="edge" aria-hidden="true" />
       <LensBar kind="tabs" label="Bereiche" items={ITEMS} value={tab} onPick={(t) => {

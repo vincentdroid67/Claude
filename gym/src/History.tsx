@@ -2,15 +2,19 @@ import { useState, type ChangeEvent } from "react";
 import type { Update } from "./App";
 import { BACKUP_TEXT, download, saveBackup, sharesFiles } from "./backup";
 import { Bar } from "./Bar";
+import { Bars, Columns, LineChart } from "./charts";
 import { focusTitle } from "./focus";
+import { LensBar } from "./LensBar";
+import { dayMonth, muscles, total, weeks } from "./stats";
 import { keep, parseState, PREVIOUS_KEY } from "./store";
-import { addStartPlan, backupTime, emptyState, fmt, notBackedUp, notBackedUpText, progress, setsText, setText, type Curve, type Session, type State } from "./training";
+import { addStartPlan, backupTime, emptyState, fmt, missingInBackup, progress, setsText, setText, type Curve, type Session, type State } from "./training";
+import { useNow } from "./useNow";
 
 const longDate = (t: number) => new Date(t).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "long", year: "numeric" });
-const shortDate = (t: number) => new Date(t).toLocaleDateString("de-DE", { day: "numeric", month: "long" });
 
 export function History({ state, update }: { state: State; update: Update }) {
   const [picked, setPicked] = useState<string | null>(null);
+  const [now] = useNow();
   // newest name wins, so a renamed exercise appears once
   const names = new Map(state.sessions.flatMap((s) => s.entries.map((e) => [e.exId, e.name] as const)));
   for (const ex of state.days.flatMap((d) => d.exercises)) if (names.has(ex.id)) names.set(ex.id, ex.name);
@@ -26,9 +30,11 @@ export function History({ state, update }: { state: State; update: Update }) {
   return (
     <>
       <Bar title="Verlauf" />
-      {!curve && <p className="lead">Hier siehst du nach dem ersten Training, ob du stärker wirst.</p>}
+      {!curve && <p className="lead">Nach dem ersten Training kommen hier deine Statistiken.</p>}
+      {curve && <Totals state={state} />}
       {curve && (
-        <section aria-label="Kurve">
+        <section aria-label="Kraft">
+          <h2>Deine Kraft</h2>
           <label className="field">Übung
             <select value={exId} onChange={(e) => setPicked(e.target.value)}>
               {[...names].map(([id, name]) => <option key={id} value={id}>{name || "Übung ohne Namen"}</option>)}
@@ -36,10 +42,14 @@ export function History({ state, update }: { state: State; update: Update }) {
           </label>
           <p className="quiet">{meaning(curve)}</p>
           {curve.points.length > 1
-            ? <Chart key={exId} curve={curve} />
+            ? <LineChart key={exId} points={curve.points} unit={curve.unit} label={`${names.get(exId!)}: von ${fmt(curve.points[0].value)} auf ${fmt(curve.points.at(-1)!.value)} ${curve.unit} in ${curve.points.length} Trainings`}
+                note={(i) => `${dayMonth(curve.points[i].date)}${curve.unit === "kg" ? `: ${setText(curve.points[i].set, curve.kind)}` : ""}`} />
             : <p>Bisher {curve.estimated && "etwa "}{fmt(curve.points[0].value)} {curve.unit}. Ab dem zweiten Training kommt die Kurve.</p>}
         </section>
       )}
+      {curve && <Weekly state={state} now={now} />}
+      <Muscles state={state} now={now} />
+      {curve && <h2 className="over">Alle Trainings</h2>}
       {[...state.sessions].reverse().map((s) => (
         <details key={s.id}>
           <summary><strong>{s.dayName}</strong> <span>{longDate(s.date)}</span></summary>
@@ -56,42 +66,43 @@ const meaning = ({ unit, kind, estimated }: Curve) =>
   estimated ? `Geschätzt: So viel schaffst du 1 Mal${kind.load === "pair" ? ", je Hantel" : ""}.`
     : `${unit === "Sekunden" ? "Längste Zeit" : unit === "Mal" ? "Bester Satz" : kind.load === "extra" ? "Meistes Extra-Gewicht" : "Schwerster Satz"} pro Training`;
 
-const W = 340, H = 160, LEFT = 12, RIGHT = 12, TOP = 34, BOTTOM = 10;
+const MEASURES = { kg: "Kilo", sets: "Sätze", days: "Tage" } as const;
+type Measure = keyof typeof MEASURES;
+const inWords = (n: number, what: Measure) => `${fmt(n)} ${what === "kg" ? "kg" : what === "sets" ? (n === 1 ? "Satz" : "Sätze") : n === 1 ? "Tag" : "Tage"}`;
 
-function Chart({ curve: { points, unit, kind } }: { curve: Curve }) {
-  const [index, setIndex] = useState(points.length - 1);
-  const at = Math.min(index, points.length - 1);
-  const values = points.map((p) => p.value);
-  const low = Math.min(...values), span = Math.max(...values) - low;
-  const x = (i: number) => LEFT + (i / (points.length - 1)) * (W - LEFT - RIGHT);
-  const y = (v: number) => (span ? H - BOTTOM - 8 - ((v - low) / span) * (H - TOP - BOTTOM - 8) : (H + TOP - BOTTOM) / 2);
-  const line = points.map((q, i) => `${x(i)},${y(q.value)}`).join(" ");
-  const p = points[at];
-  const anchor = x(at) < 60 ? "start" : x(at) > W - 60 ? "end" : "middle";
-  const pick = (clientX: number, box: DOMRect) => {
-    const i = Math.round((((clientX - box.left) / box.width) * W - LEFT) / (W - LEFT - RIGHT) * (points.length - 1));
-    setIndex(Math.max(0, Math.min(points.length - 1, i)));
-  };
+function Totals({ state }: { state: State }) {
+  const sum = total(state.sessions), count = state.sessions.length;
   return (
-    <>
-      <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img"
-        aria-label={`Von ${fmt(values[0])} auf ${fmt(values.at(-1)!)} ${unit} in ${points.length} Trainings`}
-        onPointerDown={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}
-        onPointerMove={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}>
-        <line className="axis" x1={LEFT} x2={W - RIGHT} y1={H - BOTTOM} y2={H - BOTTOM} />
-        <line className="axis" x1={x(at)} x2={x(at)} y1={TOP - 8} y2={H - BOTTOM} />
-        <defs>
-          <linearGradient id="under" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#0091ff" stopOpacity=".42" /><stop offset="1" stopColor="#0091ff" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <polygon className="area" points={`${LEFT},${H - BOTTOM} ${line} ${W - RIGHT},${H - BOTTOM}`} />
-        <polyline points={line} />
-        <circle cx={x(at)} cy={y(p.value)} r="6" />
-        <text className="value" x={x(at)} y="18" textAnchor={anchor}>{fmt(p.value)} {unit}</text>
-      </svg>
-      <p className="point">{shortDate(p.date)}{unit === "kg" && `: ${setText(p.set, kind)}`}</p>
-    </>
+    <section aria-label="Gesamt" className="tiles">
+      <p><strong>{fmt(count)}</strong> {count === 1 ? "Training" : "Trainings"}</p>
+      <p><strong>{fmt(sum.sets)}</strong> {sum.sets === 1 ? "Satz" : "Sätze"}</p>
+      <p><strong>{fmt(sum.kg)}</strong> kg bewegt</p>
+    </section>
+  );
+}
+
+function Weekly({ state, now }: { state: State; now: number }) {
+  const [measure, setMeasure] = useState<Measure>("kg");
+  const list = weeks(state, now);
+  const name = (i: number) => (i === list.length - 1 ? "Diese Woche" : i === list.length - 2 ? "Letzte Woche" : `Woche ab ${dayMonth(list[i].start)}`);
+  return (
+    <section aria-label="Pro Woche">
+      <h2>Pro Woche</h2>
+      <LensBar kind="segments" label="Was zeigen?" items={(Object.keys(MEASURES) as Measure[]).map((id) => ({ id, label: MEASURES[id] }))} value={measure} onPick={setMeasure} />
+      <Columns label={`Die letzten ${list.length} Wochen`} items={list.map((w, i) => ({ value: w[measure], text: inWords(w[measure], measure), note: name(i) }))} />
+    </section>
+  );
+}
+
+function Muscles({ state, now }: { state: State; now: number }) {
+  const list = muscles(state, now);
+  if (!list.length) return null;
+  return (
+    <section aria-label="Muskeln">
+      <h2>Sätze pro Muskel</h2>
+      <p className="quiet">In den letzten 4 Wochen</p>
+      <Bars items={list.map((m) => ({ name: m.name, value: m.sets, text: inWords(m.sets, "sets") }))} />
+    </section>
   );
 }
 
@@ -121,7 +132,8 @@ function FileButton({ onState }: { onState: (next: State) => void }) {
 
 const summary = (s: State) => {
   const last = s.sessions.at(-1);
-  return last ? `${s.sessions.length} Trainings, letztes: ${longDate(last.date)}` : "kein Training";
+  const weights = s.weights?.length ?? 0, meals = s.meals?.length ?? 0;
+  return `${last ? `${s.sessions.length} Trainings, letztes: ${longDate(last.date)}` : "kein Training"}, ${weights === 1 ? "1 Gewicht" : `${weights} Gewichte`}, ${meals}-mal Protein`;
 };
 
 function Backup({ state, update }: { state: State; update: Update }) {
@@ -129,7 +141,7 @@ function Backup({ state, update }: { state: State; update: Update }) {
   const previous = localStorage.getItem(PREVIOUS_KEY);
 
   const replace = (next: State, done: string) => {
-    if (state.days.length || state.sessions.length) {
+    if (state.days.length || state.sessions.length || state.weights?.length || state.meals?.length) {
       if (!confirm(`Alles ersetzen?\n\nNeu: ${summary(next)}\nJetzt: ${summary(state)}`)) return;
       if (!keep(localStorage, PREVIOUS_KEY, JSON.stringify(state))) {
         if (!confirm("Der Speicher ist voll. Du kannst das nicht rückgängig machen. Trotzdem ersetzen?")) return;
@@ -139,7 +151,6 @@ function Backup({ state, update }: { state: State; update: Update }) {
     update(() => addStartPlan(next)); // a file from an older version does not have it yet
     setMessage(done);
   };
-  const open = notBackedUp(state);
   const undo = () => {
     try {
       replace(parseState(previous!), "Rückgängig gemacht.");
@@ -151,7 +162,7 @@ function Backup({ state, update }: { state: State; update: Update }) {
     <section aria-label="Sicherung">
       <h2>Sicherung</h2>
       <p className="quiet">Deine Daten liegen nur auf diesem Gerät. Löschst du die App, sind sie weg.</p>
-      {state.sessions.length > 0 && <p>{open ? notBackedUpText(open) : "Alle Trainings sind gesichert."}</p>}
+      {(state.sessions.length > 0 || !!state.weights?.length || !!state.meals?.length) && <p>{missingInBackup(state)}</p>}
       {sharesFiles && <p>Tippe auf den Knopf, dann auf „In Dateien sichern“.</p>}
       <button className="wide" onClick={() => { setMessage(""); void saveBackup(state, update).then((o) => setMessage(BACKUP_TEXT[o])); }}>Sicherung speichern</button>
       <FileButton onState={(next) => replace(next, "Sicherung eingespielt.")} />

@@ -5,7 +5,7 @@
    - Blue = tap here. Green = done. */
 :root {
   --bg: #000; --ink: #fff; --mute: rgb(235 235 245 / .74);
-  --blue: #0091ff; --tint: #5cb8ff; --green: #30d158; --red: #ff8086;
+  --blue: #0091ff; --tint: #6cc0ff; --green: #30d158; --red: #ff8086;
   /* Apple's grey fills and the material for lists */
   --card: rgb(36 37 44 / .74); --fill: rgb(120 120 132 / .34); --line: rgb(235 235 245 / .15);
   --blur: blur(22px) saturate(190%);
@@ -142,7 +142,7 @@ button, summary, .file, .switch, .plate, .lens-bar { -webkit-user-select: none; 
 .wide { background: var(--fill); }
 .text { min-height: 2.75rem; padding: 0; font-weight: 580; }
 .danger { color: var(--red); }
-.text[data-pressed], summary[data-pressed], .plan-row[data-pressed], .target[data-pressed], .exercise[data-pressed] { opacity: .55; }
+.text[data-pressed], summary[data-pressed], .plan-row[data-pressed], .target[data-pressed], .exercise[data-pressed], .foods [data-pressed] { opacity: .55; }
 .file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .notice { padding: .85rem 1.1rem; border-radius: 24px; background: rgb(32 120 60 / .62); margin: 0 0 1.1rem; animation: materialize .5s var(--soft); }
 /* stays in sight above the tab bar until saving works again */
@@ -236,11 +236,29 @@ dl { margin: .9rem 0 .4rem; } dt { font-weight: 620; } dd { margin: 0 0 .6rem; c
 .chart circle { fill: #fff; stroke: var(--blue); stroke-width: 4; }
 .chart .axis { stroke: rgb(235 235 245 / .24); }
 .point { margin: .4rem 0 0; }
+/* one colour for the chosen week, grey for the others */
+.column { fill: rgb(235 235 245 / .42); transition: fill .2s; } .column.chosen { fill: var(--blue); }
+.bars li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; margin-top: .6rem; font-variant-numeric: tabular-nums; }
+.bars i { flex: 0 0 100%; margin-top: .25rem; } .bars b { display: block; height: 12px; border-radius: 0 4px 4px 0; background: var(--blue); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(5.3rem, 100%), 1fr)); gap: .7rem; }
+.tiles p { margin: 0; color: var(--mute); } .tiles strong { display: block; font-size: min(1.5rem, 46px); line-height: 1.2; color: var(--ink); }
+.hero { margin: .2rem 0; font-size: min(2.2rem, 60px); line-height: 1.15; font-weight: 700; letter-spacing: -.015em; }
+/* today's protein: how full, and what can be tapped */
+.meter { height: 14px; margin: .5rem 0 .6rem; border-radius: 999px; overflow: hidden; background: var(--fill); }
+.meter b { display: block; height: 100%; border-radius: inherit; background: var(--blue); transition: width .5s var(--soft), background-color .3s; } .meter.full b { background: var(--green); }
+.said { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; min-height: 2.75rem; margin-top: .5rem; } .said p { margin: 0; font-weight: 580; } .said p:focus { outline: none; }
+.foods { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); gap: .55rem; margin: .2rem 0 .7rem; }
+.foods button { width: 100%; height: 100%; min-height: 3.5rem; padding: .45rem .8rem; border-radius: 18px; background: var(--fill); text-align: left; line-height: 1.25; overflow-wrap: anywhere; transition: opacity .3s; }
+.foods strong, .foods span { display: block; } .foods strong { -webkit-hyphens: auto; hyphens: auto; } .foods span { font-size: 1rem; color: var(--mute); } .foods b { font-weight: 650; color: var(--ink); }
+.facts { margin: .6rem 0; overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; } .facts li + li { margin-top: .7rem; }
+.chart .goal { stroke: #fff; stroke-width: 1.5; }
+.pairs { margin: .6rem 0; } .pairs li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; padding: .5rem 0; } .pairs span { min-width: 0; overflow-wrap: anywhere; } .pairs li + li { border-top: .5px solid var(--line); }
+h2 + .segments { margin-top: .7rem; } .over { margin: 1.4rem 0 .7rem; }
 .chart .value { font-size: 21px; font-weight: 700; fill: #fff; }
 
 /* iPad: Apple puts the tab bar at the top, with the words beside the symbols */
 @media (min-width: 700px) {
-  .tabs { top: calc(.7rem + var(--safe-t)); bottom: auto; width: 20rem; margin-left: -10rem; }
+  .tabs { top: calc(.7rem + var(--safe-t)); bottom: auto; width: 27rem; margin-left: -13.5rem; }
   .tabs .cell { grid-auto-flow: column; align-items: center; gap: .5rem; min-height: 2.75rem; font-size: 1rem; }
   .tabs svg { width: 1.4rem; height: 1.4rem; }
   .edge, .bar > span { display: none; }
@@ -258,7 +276,7 @@ dl { margin: .9rem 0 .4rem; } dt { font-weight: 620; } dd { margin: 0 0 .6rem; c
 @media (prefers-contrast: more) {
   :root { --glass: #000; --card: #0c0d10; --mute: #ebebf5; --line: #8e8e93; --fill: #2c2c30; --blur: none; --red: #ff9ea2; }
   body::before { background: var(--bg); }
-  .glass, .wide, .plate, .segments, .stepper, section, details, input, select { outline: 1.5px solid #c7c7cc; outline-offset: -1.5px; }
+  .glass, .wide, .plate, .segments, .stepper, .foods button, .meter, section, details, input, select { outline: 1.5px solid #c7c7cc; outline-offset: -1.5px; }
   .glass::before { display: none; } .bar::before { background: #000; }
   .primary { background: #0062c8; } .plate:has(:checked) { outline-color: transparent; }
   :is(button, input, select, summary, .glass):focus-visible, .file:focus-within, .plate:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 3px; }

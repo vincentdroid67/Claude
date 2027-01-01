@@ -15,5 +15,5 @@ document.addEventListener("visibilitychange", () => {
   void navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => undefined); // offline: next time
 });
 // The new version asks before it reloads the page: not while a number is being typed or saving fails.
-navigator.serviceWorker?.addEventListener("message", (e) => e.ports[0]?.postMessage(document.querySelector(".notice.bad, .number") !== null));
+navigator.serviceWorker?.addEventListener("message", (e) => e.ports[0]?.postMessage(document.querySelector(".notice.bad, .number, [data-busy]") !== null));
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);

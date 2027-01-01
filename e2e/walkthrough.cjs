@@ -69,6 +69,9 @@ const CONJ = {
 async function run(deviceName, tag) {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ ...devices[deviceName], deviceScaleFactor: 1, serviceWorkers: "block" });
+  // Real recordings (Wikimedia): a stand-in that finds none, so the walkthrough needs no internet
+  // and the device voice speaks. The lookups themselves are tested in tests/recordings.test.ts.
+  await ctx.route(/wikimedia\.org/, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ query: { pages: [] } }) }));
   const page = await ctx.newPage();
   const errors = [];
   const overflows = [];

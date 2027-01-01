@@ -93,6 +93,7 @@ export interface Settings {
   conjTenses: Tense[]; // the app fills in these tenses for every verb
   syllableColors: boolean; // Spanish words in coloured syllables (LRS aid)
   voiceURI: string; // chosen Spanish voice; "" = the most natural one on this device
+  realRecordings: boolean; // single words: recordings of native speakers from Wikimedia (needs internet the first time)
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -111,6 +112,7 @@ export const DEFAULT_SETTINGS: Settings = {
   conjTenses: ["presente"],
   syllableColors: true,
   voiceURI: "",
+  realRecordings: true,
 };
 
 export const WORD_TYPE_LABELS: Record<WordType, string> = {

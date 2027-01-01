@@ -1,4 +1,8 @@
-import { saveSettings } from "../db";
+import { useEffect, useRef, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { db, saveSettings } from "../db";
+import { fileLink } from "../lib/recordings";
+import { foundRecordings, loadRecordings, type LoadProgress } from "../recordings";
 import { navigate, usePersisted, useSettings } from "../hooks";
 import { speak, useSpanishVoices } from "../speech";
 import { couldSoundBetter, pickVoice, voiceLabel } from "../lib/voices";
@@ -16,6 +20,76 @@ function NumberField({ label, value, min, max, onChange }: { label: string; valu
         <button className="btn px-0" onClick={() => onChange(Math.min(max, value + 1))} aria-label={`${label}: mehr`}>+</button>
       </div>
     </div>
+  );
+}
+
+/** Look up and download real recordings for all words and verb forms, and say who speaks (licence). */
+function RealVoices() {
+  const texts = useLiveQuery(async () => {
+    const [words, forms] = await Promise.all([db.words.toArray(), db.verbForms.toArray()]);
+    return [...words.map((w) => w.spanish), ...forms.map((f) => f.form)];
+  }, []);
+  const [progress, setProgress] = useState<LoadProgress | null>(null);
+  const [running, setRunning] = useState(false);
+  const [credits, setCredits] = useState(foundRecordings);
+  const abort = useRef<AbortController | null>(null);
+  useEffect(() => () => abort.current?.abort(), []); // leaving the page stops it; it goes on next time
+
+  async function load() {
+    if (!texts || running) return;
+    const ctrl = new AbortController();
+    abort.current = ctrl;
+    setRunning(true);
+    const result = await loadRecordings(texts, setProgress, { signal: ctrl.signal });
+    setProgress(result);
+    setRunning(false);
+    setCredits(foundRecordings());
+  }
+
+  const status = !progress
+    ? credits.length > 0 && `Echte Stimme: ${credits.length} Wörter.`
+    : progress.stop === "busy"
+      ? "Wikimedia ist gerade überlastet. Tippe später noch einmal."
+      : progress.stop === "offline"
+        ? "Wikimedia antwortet gerade nicht. Tippe später noch einmal."
+        : progress.stop === "cancelled"
+          ? "Gestoppt."
+          : running
+            ? `Geprüft: ${progress.done} von ${progress.total}. Echte Stimme: ${progress.found}.`
+            : `Fertig. Echte Stimme: ${progress.found} von ${progress.total}.`;
+  // VoiceOver: only the start and the result, not every counted word.
+  const spoken = running ? "Lädt." : progress ? status : "";
+  const unsaved = !running && progress && progress.unsaved > 0 ? "Speicher voll: nicht alle gehen ohne Internet." : "";
+
+  return (
+    <>
+      <button className="btn w-full" disabled={!texts?.length && !running} onClick={running ? () => abort.current?.abort() : load}>
+        {running ? "Stopp" : "Für alle Wörter laden"}
+      </button>
+      <p className="text-mute">Etwa 1 Sekunde pro Wort. Lass die Seite offen. Danach gehen die Aufnahmen auch ohne Internet.</p>
+      {status && <p className="font-semibold">{status}</p>}
+      {unsaved && <p className="font-semibold text-almost">{unsaved}</p>}
+      <p className="sr-only" role="status">
+        {spoken} {unsaved}
+      </p>
+      {credits.length > 0 && (
+        <details>
+          <summary className="cursor-pointer font-semibold">Wer spricht? ({credits.length})</summary>
+          <ul className="mt-2 space-y-1">
+            {credits.map(({ word, r }) => (
+              <li key={word}>
+                <a className="underline" href={fileLink(r.file)} target="_blank" rel="noreferrer">
+                  <span lang="es">{word}</span>
+                  <span className="sr-only">, Datei bei Wikimedia</span>
+                </a>
+                : {r.speaker}, {r.license}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-mute">Aufnahmen: Lingua Libre, Wikimedia Commons.</p>
+        </details>
+      )}
+    </>
   );
 }
 
@@ -110,6 +184,12 @@ export default function SettingsPage() {
         <button className="btn" onClick={() => speak("Hola, ¿qué tal? La mesa es grande.", s.speechRate)}>
           <Icon name="speaker" /> Testen
         </button>
+      </Section>
+
+      <Section title="Echte Stimmen">
+        <Toggle label="Echte Stimmen (Internet)" checked={s.realRecordings} onChange={(v) => save({ realRecordings: v })} />
+        <p className="text-mute">Muttersprachler von Wikimedia. Nur einzelne Wörter. Fehlt eine Aufnahme, spricht die iPhone-Stimme.</p>
+        {s.realRecordings && <RealVoices />}
       </Section>
 
       <Section title="Aussehen">
