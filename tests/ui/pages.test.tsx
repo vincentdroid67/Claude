@@ -441,3 +441,35 @@ describe("voices", () => {
     });
   });
 });
+
+describe("real voices", () => {
+  it("Für alle Wörter laden: finds the recordings, says how many, and who speaks", async () => {
+    await addWord(mesa);
+    await addWord({ ...mesa, spanish: "ventana", german: "Fenster" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (u: string) => {
+        if (!u.includes("commons.wikimedia.org")) return new Response("RIFF", { status: 200 });
+        const titles = new URL(u).searchParams.get("titles")?.split("|") ?? [];
+        const hit = titles.find((t) => t.endsWith("-Eavqwiki-mesa.wav"));
+        const pages = hit ? [{ title: hit, imageinfo: [{ url: "https://upload.wikimedia.org/mesa.wav", extmetadata: { LicenseShortName: { value: "CC BY-SA 4.0" } } }] }] : [];
+        return Response.json({ query: { pages } });
+      }),
+    );
+    renderApp("#/settings");
+    const load = await button("Für alle Wörter laden");
+    await waitFor(() => expect((load as HTMLButtonElement).disabled).toBe(false)); // the word list is loaded
+    fireEvent.click(load);
+    expect(await screen.findByText("Fertig. 1 von 2 Wörtern haben eine echte Stimme.", {}, { timeout: 8000 })).toBeTruthy();
+    expect(screen.getByText("Wer spricht? (1)")).toBeTruthy();
+    expect(screen.getByText(/Eavqwiki, CC BY-SA 4.0/)).toBeTruthy();
+  }, 12000);
+
+  it("switched off: no button, no requests", async () => {
+    await addWord(mesa);
+    renderApp("#/settings");
+    fireEvent.click(await screen.findByRole("switch", { name: "Echte Stimmen (Internet)" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Für alle Wörter laden" })).toBeNull());
+    expect((await getSettings()).realRecordings).toBe(false);
+  });
+});

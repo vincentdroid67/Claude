@@ -15,6 +15,11 @@ beforeEach(() => {
   // The app ignores taps right after its buttons changed (double-tap guard): let time run on.
   let t = 0;
   vi.spyOn(performance, "now").mockImplementation(() => (t += 1000));
+  // No internet in tests: Wikimedia finds no recording, so the device voice speaks (and nothing goes out).
+  localStorage.clear();
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ query: { pages: [] } }), { status: 200 })));
+  HTMLMediaElement.prototype.play = vi.fn(async () => undefined);
+  HTMLMediaElement.prototype.pause = vi.fn();
 });
 
 afterEach(() => {

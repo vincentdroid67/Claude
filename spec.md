@@ -359,6 +359,14 @@ Spanisch braucht vier Extras: Akzente, Artikel, Konjugation und Audio.
 
 - Web Speech API, kostenlos und ohne Server. Die App nimmt die natürlichste spanische Stimme des Geräts (`src/lib/voices.ts`): Spanien zuerst (wie im Buch), dann Premium > verbessert > einfach; Spaß-Stimmen (Eddy, Grandma …) zuletzt. Wunsch des Nutzers (31.12.2026): „Es hört sich halt echt Kacke an.“
 - Einstellungen → Audio: Stimme wählen (gespeichert als `voiceURI`, gilt nur auf diesem Gerät; fehlt sie, nimmt die App wieder die beste). Ist nur eine einfache Stimme da: Anleitung, wie man in iOS eine Premium-Stimme lädt (kostenlos).
+- **Echte Stimmen** (seit 01.01.2027, Wunsch des Nutzers: „für so viele Wörter wie möglich echte Stimmen“): Einzelne Wörter (höchstens zwei, ohne Artikel) spielt die App als Aufnahme von Muttersprachlern ab. Quelle: Lingua Libre auf Wikimedia Commons, Dateien „LL-Q1321 (spa)-Sprecher-wort.wav“, meist CC BY-SA 4.0. Kein Konto, keine Kosten. Regeln: `src/lib/recordings.ts`, Laden und Abspielen: `src/recordings.ts`.
+  - Suche: erst direkt nach dem Wort bei bekannten Sprechern (eine Anfrage, bis 50 Dateinamen, ohne Suchmaschine), sonst die Wikimedia-Suche. Neu gefundene Sprecher merkt sich die App.
+  - Erstes Abspielen: höchstens 1,5 s warten, sonst spricht die iPhone-Stimme; die Aufnahme ist beim nächsten Mal da.
+  - Einstellungen → Echte Stimmen: „Für alle Wörter laden“ (Wörter und Verbformen, eins nach dem anderen mit Pause; überlastet oder nicht erreichbar: 30 s warten, 3 Versuche, dann Hinweis). Ein gestoppter Lauf macht beim nächsten Mal weiter.
+  - Gespeichert: Fundstellen in `localStorage` („keine Aufnahme“ wird nach 30 Tagen neu geprüft), Tondateien im Cache Storage, also danach auch offline. Das sind keine Lerndaten (nicht im Backup, verloren = neu suchen).
+  - An Wikimedia geht nur das spanische Wort. Abschaltbar.
+  - „Wer spricht?“ in den Einstellungen: Wort, Sprecher, Lizenz, Link zur Datei (Pflicht der Lizenz).
+  - Grenzen: keine Sätze; nicht jedes Wort hat eine Aufnahme; das Land des Sprechers kann variieren (Spanien, Lateinamerika); iPhone spielt Ton erst nach dem ersten Tippen (der erste Tipp schaltet ihn frei).
 - Grenze: Die App kann nur Stimmen nutzen, die iOS dem Browser gibt. Siri-Stimmen gibt es dort nicht. Bessere Stimmen aus dem Internet (KI-Stimmen) brauchen Konto oder kosten Geld: erst fragen.
 - Geschwindigkeit einstellbar, Standard 0,85.
 - Lautsprecher-Button beim Wort und beim Beispielsatz.
