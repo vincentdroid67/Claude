@@ -49,6 +49,8 @@ Neue Versionen laden von selbst.
 ## Wo liegen die Daten?
 
 **Nur auf deinem Gerät**, im Browser. Die Apps haben keinen Server.
+Eine Ausnahme: Für echte Stimmen fragt der Vokabeltrainer Wikimedia nach dem spanischen Wort. Das kannst du ausschalten.
+
 Wer die Browser-Daten löscht, löscht auch alles in den Apps. Darum lieber ab und zu sichern:
 
 | App | Sichern |
@@ -110,7 +112,9 @@ Mehr dazu: [Anleitung](puder-und-pickel/README.md) und [Design](puder-und-pickel
 - **Fehler-Liste:** Hier landen Wörter und Verbformen, die du oft falsch hast.
 - **Wörter eingeben:** einzeln oder als Liste (CSV). Aus einem Foto macht ein Chatbot die Liste.
   Die Liste ergänzt auch fehlende Beispielsätze.
-- **Vorlesen:** Die App nimmt die beste spanische Stimme auf deinem Gerät. Du kannst auch selbst eine wählen.
+- **Echte Stimmen:** Bei vielen Wörtern hörst du Muttersprachler. Die Aufnahmen kommen von Wikimedia.
+  Einmal geladen, gehen sie auch ohne Internet.
+- **Vorlesen:** Alles andere spricht die beste spanische Stimme auf deinem Gerät. Du kannst auch selbst eine wählen.
 - **Gut lesbar:** wenig Text, große Schrift und farbige Silben.
 - **Statistik:** Du siehst, wie viel du gerade weißt. Auch bei den Verbformen.
 - **Sicher:** Jede Antwort wird sofort gespeichert.
@@ -134,7 +138,8 @@ Mehr dazu: [Beschreibung](ibv/README.md)
 
 - **Heute:** Übungen mit Gewicht und Wiederholungen. Ein Tipp, und der Satz ist geschafft.
 - **Plan:** Trainingstage und Übungen selbst ändern.
-- **Verlauf:** alle alten Trainings und eine Kurve pro Übung. Sie zeigt, ob du stärker wirst.
+- **Verlauf:** alle alten Trainings und eine Kurve pro Übung. Dazu Statistiken pro Woche und pro Muskel.
+- **Körper:** Protein und Gewicht eintragen. Die App rechnet dein Protein-Ziel für den Tag aus.
 - **Steigern:** Die App rechnet aus, wann mehr Gewicht dran ist. Hängst du fest, macht sie es etwas leichter.
 - **Sichern:** Sind fünf Trainings nicht gesichert, erinnert sie dich nach dem Training daran.
 
@@ -176,8 +181,9 @@ Nach etwa zwei Minuten ist es online. Ist ein Test rot, bleibt die alte Version 
 
 | Ordner | Inhalt |
 |---|---|
-| `src/lib/` | Lernlogik ohne Oberfläche: FSRS-Scheduler, Antwortprüfung, Sitzung, CSV, Statistik, Üben, Konjugation (`conjugator.ts`: Formen automatisch), Lückensätze, Silben, Stimmen (`voices.ts`), Zusammenführen, Chatbot-Anleitung |
+| `src/lib/` | Lernlogik ohne Oberfläche: FSRS-Scheduler, Antwortprüfung, Sitzung, CSV, Statistik, Üben, Konjugation (`conjugator.ts`: Formen automatisch), Lückensätze, Silben, Stimmen (`voices.ts`), echte Aufnahmen (`recordings.ts`), Zusammenführen, Chatbot-Anleitung |
 | `src/db.ts` | Datenbank (Dexie / IndexedDB) mit Versionen und Migrationen, Backup |
+| `src/speech.ts`, `src/recordings.ts` | Vorlesen: Aufnahmen laden und abspielen, sonst die Stimme vom Gerät |
 | `src/pages/` | Bildschirme: Start, Lernen, Üben (Prüfung, Hören, Fehler-Liste, Konjugieren), Wörter, Hinzufügen, Statistik, Einstellungen, Backup |
 | `src/components/ui.tsx` | Bausteine: Symbole, Eingabefeld, Lautsprecher, Unterschied-Anzeige, Leiste unten |
 | `src/components/quiz.tsx` | Bausteine für jede Abfrage: Frage, Vorschau, Lösung, Beispielsatz, Eselsbrücke, Ergebnis |
@@ -187,7 +193,10 @@ Nach etwa zwei Minuten ist es online. Ist ein Test rot, bleibt die alte Version 
 
 </details>
 
-## Schriften
+## Schriften und Aufnahmen
 
 Alle Schriften stehen unter der SIL Open Font License:
 Atkinson Hyperlegible Next, Shantell Sans, Hanken Grotesk und Special Gothic Condensed One.
+
+Die echten Stimmen kommen von Lingua Libre auf Wikimedia Commons.
+Wer spricht und welche Lizenz gilt, steht in der App unter „Wer spricht?“.
