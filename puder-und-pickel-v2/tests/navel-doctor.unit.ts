@@ -13,13 +13,13 @@ const FRAME = 1 / 30;
 const LOOK = { seed: 7, top: '#B3123B', hairColor: '#3A2418', skin: { base: '#E8B08A', shade: '#C98E72', light: '#F6D9C2', lip: '#C67576', blush: '#E68A80' } };
 
 /** One customer with a full belly button, and a finger. */
-async function visit() {
+async function visit(calm = false) {
   const { Navel, NAVEL } = await import('../src/render/navel');
   const { NavelDoctor } = await import('../src/ui/navel-doctor');
   const goo = { spurt: vi.fn(), coverage: () => 0 };
-  const navel: Button = new Navel(LOOK as never, goo as never, false);
+  const navel: Button = new Navel(LOOK as never, goo as never, calm);
   const seen = { hint: null as string | null, said: [] as string[], quiet: false, tables: 0 };
-  const stage = { navel, goo, zoomTo: vi.fn(), zoomHome: vi.fn() };
+  const stage = { navel, goo, calm, zoomTo: vi.fn(), zoomHome: vi.fn() };
   const chair = {
     stage,
     hint: (t: string | null) => (seen.hint = t),
@@ -99,6 +99,14 @@ describe('the belly button station', () => {
     wait(3);
     expect([navel.view, seen.said.at(-1)]).toEqual([0, 'Endlich wieder bauchfrei!']);
     expect(stage.zoomHome).toHaveBeenCalledTimes(1);
+  });
+
+  it('with less motion her belly is there at once, and the camera stays at her face', async () => {
+    const { navel, doctor, stage } = await visit(true);
+    expect([navel.view, stage.zoomTo.mock.calls.length]).toEqual([1, 0]);
+    doctor.end();
+    doctor.tick(FRAME);
+    expect(navel.view).toBe(0);
   });
 
   it('tells you to let go, and she says what was in there', async () => {

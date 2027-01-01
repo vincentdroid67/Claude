@@ -2,7 +2,7 @@
 
 import { drawBigFly } from './fly-art';
 import type { Dirt } from './dirt';
-import type { Pt } from './geom';
+import { clamp, type Pt } from './geom';
 import { GOO_COLORS } from './goo';
 
 export const MAX_FLIES = 5;
@@ -13,8 +13,10 @@ const [FIRST, NEXT] = [6, 4.5];
 const EACH = 0.03;
 /** Pixels per second. */
 const SPEED = 250;
-/** So close a hand may come. So close a finger has to hit. */
-const [SCARED, HIT] = [44, 17];
+/** So close a hand may come. */
+const SCARED = 44;
+/** In units of the drawing: so close a finger has to hit, so long is the trunk, and so big a sip. */
+const [HIT, TRUNK, GULP] = [17, 11, 7];
 /** So often one that sits there takes a sip, and after so many of them it wants another place. */
 const SIP = 0.9;
 const SIPS = 4;
@@ -45,6 +47,8 @@ export interface Fly {
 export class Flies {
   list: Fly[] = [];
   calm = false;
+  /** so many pixels is one unit of the drawing: on a big mirror they are bigger */
+  size = 1;
   /** a new one is here, or one takes off */
   onBuzz?: () => void;
   onSip?: () => void;
@@ -54,7 +58,7 @@ export class Flies {
 
   constructor(
     private dirt: Dirt,
-    private bite: (x: number, y: number) => void,
+    private bite: (x: number, y: number, r: number) => void,
     private rng: () => number = Math.random,
   ) {}
 
@@ -71,6 +75,7 @@ export class Flies {
   /** Returns true when there is something new to see. */
   update(dt: number, w: number, h: number): boolean {
     const before = this.count;
+    this.size = clamp(Math.min(w, h) / 260, 1, 1.9);
     this.smell(dt, w, h);
     for (const f of this.list) this.live(f, dt, w, h);
     this.list = this.list.filter((f) => !(f.leaves && (this.calm ? f.seen <= 0 : f.state === 'air' && near(f, f.goal, 20))));
@@ -128,8 +133,8 @@ export class Flies {
     if (due > f.sips) {
       f.sips = due;
       f.full = Math.min(1, f.full + 0.07);
-      const [mx, my] = mouthOf(f);
-      this.bite(mx, my);
+      const trunk = TRUNK * this.size;
+      this.bite(f.x + Math.sin(f.turn) * trunk, f.y - Math.cos(f.turn) * trunk, GULP * this.size);
       this.onSip?.();
     }
     // this drop is empty, or the next one looks better
@@ -171,19 +176,18 @@ export class Flies {
 
   /** Did the finger hit one? Then that was it. */
   swat(x: number, y: number): Fly | null {
-    const hit = this.list.find((f) => near(f, [x, y], HIT) && (!this.calm || !f.leaves)) ?? null;
+    const hit = this.list.find((f) => near(f, [x, y], HIT * this.size) && (!this.calm || !f.leaves)) ?? null;
     if (hit) this.list = this.list.filter((f) => f !== hit);
     return hit;
   }
 
-  /** scale: so many pixels is one unit of the drawing */
-  draw(ctx: CanvasRenderingContext2D, scale: number): void {
+  draw(ctx: CanvasRenderingContext2D): void {
     for (const f of this.list) {
       ctx.save();
       if (this.calm) ctx.globalAlpha = f.seen;
       ctx.translate(f.x, f.y);
       ctx.rotate(f.turn);
-      ctx.scale(scale, scale);
+      ctx.scale(this.size, this.size);
       drawBigFly(ctx, { flying: f.state === 'air', sips: f.state === 'sits' && f.t > 0.5, full: f.full }, GOO_COLORS.pus, this.calm ? 0 : f.t + f.seed);
       ctx.restore();
     }
@@ -191,6 +195,3 @@ export class Flies {
 }
 
 const near = (f: Fly, [x, y]: Pt, r: number): boolean => Math.hypot(f.x - x, f.y - y) < r;
-
-/** The end of its trunk. */
-const mouthOf = (f: Fly): Pt => [f.x + Math.sin(f.turn) * 11, f.y - Math.cos(f.turn) * 11];

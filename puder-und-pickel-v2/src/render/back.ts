@@ -2,7 +2,7 @@
 
 import { BODY, drawBody } from './back-art';
 import { FurPatch, Pelts } from './back-wax';
-import { aim, between, drawSparks, ease, plate, shining, type Box, type Eye, type Spark } from './closeup';
+import { Beat, aim, between, drawSparks, ease, plate, shining, type Box, type Eye, type Spark } from './closeup';
 import { setPixelScale, type FaceGeo } from './face';
 import { clamp, lerp, type Pt } from './geom';
 import { Core } from './giant';
@@ -91,9 +91,7 @@ export class Back {
   private dry = 0;
   private sparks: Spark[] = [];
   private clock = 0;
-  /** a heartbeat needs fewer pictures than fingers */
-  private beat = 0;
-  private fresh = false;
+  private beat = new Beat();
   /** something looks different now, even when nothing moves */
   private stale = false;
   /** her bare back at every place, painted once */
@@ -270,7 +268,7 @@ export class Back {
   // ------------------------------------------------------------ time
 
   get busy(): boolean {
-    return this.moving || this.fresh || this.stale || this.sim.busy || !!this.pelts || !!this.core || !!this.marks || this.sparks.length > 0 || (!!this.tattoo?.done && this.dry < 1) || this.patches.some((p) => p.busy);
+    return this.moving || this.beat.due || this.stale || this.sim.busy || !!this.pelts || !!this.core || !!this.marks || this.sparks.length > 0 || (!!this.tattoo?.done && this.dry < 1) || this.patches.some((p) => p.busy);
   }
 
   /** slow: how much of the time went by in the mirror, for everything that flies and swells */
@@ -290,9 +288,7 @@ export class Back {
     if (this.tattoo?.done) this.dry = Math.min(1, this.dry + dt / DRIES);
     this.sparks = shining(this.sparks, this.clock);
     // you feel its heart beat
-    this.beat += dt;
-    this.fresh = !this.calm && this.view > 0 && !this.giant.popped && this.beat > 1 / 18;
-    if (this.fresh) this.beat = 0;
+    this.beat.update(dt, !this.calm && this.view > 0 && !this.giant.popped);
     const { active } = this.sim;
     if (active && active !== this.giant) active.progress = Math.min(0.999, active.progress + dt * QUICK);
     return [...this.sim.update(slow), ...this.onGlass(slow)];
@@ -341,7 +337,7 @@ export class Back {
 
   /** The whole picture, in css pixels. `behind` is the salon. */
   draw(ctx: CanvasRenderingContext2D, w: number, h: number, dpr: number, behind: CanvasImageSource): void {
-    this.stale = false;
+    this.stale = this.beat.due = false;
     const cam = this.camera(w, h);
     ctx.save();
     ctx.globalAlpha = this.view;

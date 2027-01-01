@@ -775,3 +775,171 @@ describe('the smell of her feet', () => {
     expect(before).toEqual([]);
   });
 });
+
+describe('a film of dirt', () => {
+  it('fades together with the picture it lies on', async () => {
+    const { Film } = await import('../src/render/teeth');
+    const film = new Film([[0, 0]]);
+    const seen: number[] = [];
+    const ctx = { globalAlpha: 0.5, save: () => undefined, restore: () => undefined, drawImage: () => seen.push(ctx.globalAlpha) };
+    film.draw(ctx as never);
+    // clean: the last bit goes by itself
+    film.rub(0, 0, 10, 1);
+    film.update(0.2);
+    ctx.globalAlpha = 0.5;
+    film.draw(ctx as never);
+    expect(seen).toEqual([0.5, 0.25]);
+  });
+});
+
+/** One of the close-ups, with everything in it still to do. */
+async function closeUp(what: string, calm: boolean) {
+  const { buildFace } = await import('../src/render/face');
+  const { generateCustomer } = await import('../src/game/customer');
+  const { Throat } = await import('../src/render/throat');
+  const { Back } = await import('../src/render/back');
+  const { Navel } = await import('../src/render/navel');
+  const { Feet } = await import('../src/render/foot');
+  const geo = buildFace(generateCustomer(7, 3, []).look);
+  const goo = goop() as never;
+  if (what === 'throat') return new Throat(geo.look, goo, calm);
+  if (what === 'back') return new Back(geo, goo, calm);
+  return what === 'navel' ? new Navel(geo.look, goo, calm) : new Feet(geo, goo, what as FeetKind, calm);
+}
+
+describe('a close-up that fills the mirror', () => {
+  it.each(['throat', 'ear', 'back', 'navel', 'feet'])('hides the salon: behind the %s nobody paints it', async (what) => {
+    const { Stage } = await import('../src/render/stage');
+    const painted = (view: number): string[] => {
+      const seen: string[] = [];
+      const mirror = Object.assign(Object.create(Stage.prototype) as object, { [what]: { view }, drawRoom: () => seen.push('salon'), drawFront: () => seen.push('front'), drawFlies: () => undefined });
+      (mirror as unknown as { draw(): void }).draw();
+      return seen;
+    };
+    expect(painted(0.9)).toEqual(['salon', 'front']);
+    expect(painted(1)).toEqual(['front']);
+  });
+
+  it.each([['back', 'navel'], ['navel', 'feet'], ['throat', 'ear']])('is painted until it stands still, the last step too: %s, then %s', async (first, second) => {
+    const { Stage } = await import('../src/render/stage');
+    const part = () => ({ view: 0, goal: 0, get busy() { return this.view !== this.goal; } });
+    const [a, b] = [part(), part()];
+    let seen: number[][] = [];
+    const still = { camT: 1, slow: new SlowMotion(), goo: { busy: false }, steam: { busy: false }, flies: { update: () => false } };
+    const mirror = Object.assign(Object.create(Stage.prototype) as object, still, { [first]: a, [second]: b, draw: () => seen.push([a.view, b.view]) }) as unknown as { onTick: () => void; tick(dt: number): void };
+    /** what is painted on the way there, in steps this big */
+    const pictures = (one: number, two: number, step: number): number[][] => {
+      seen = [];
+      [a.goal, b.goal] = [one, two];
+      mirror.onTick = () => [a, b].forEach((p) => (p.view += Math.min(step, Math.max(-step, p.goal - p.view))));
+      for (let i = 0; i < 5; i++) mirror.tick(0.016);
+      return seen;
+    };
+    expect(pictures(0, 0, 1)).toEqual([]);
+    expect(pictures(1, 0, 0.5)).toEqual([[0.5, 0], [1, 0]]);
+    // less motion: one is there at once, and the other one is gone at once
+    expect(pictures(0, 1, 1)).toEqual([[0, 1]]);
+    expect(pictures(0, 0, 1)).toEqual([[0, 0]]);
+  });
+
+  it.each([['throat', 'throat'], ['back', 'back'], ['navel', 'navel'], ['corn', 'feet']])('needs only a few pictures as long as nobody touches it, that saves battery: %s', async (what, place) => {
+    const { Stage } = await import('../src/render/stage');
+    const near = await closeUp(what, false);
+    const still = { camT: 1, camTo: { z: 2 }, slow: new SlowMotion(), goo: { busy: false }, steam: { busy: false }, flies: { update: () => false } };
+    let painted = 0;
+    const mirror = Object.assign(Object.create(Stage.prototype) as object, still, {
+      [place]: near,
+      onTick: (dt: number) => near.update(dt),
+      draw: () => {
+        painted++;
+        near.draw(paper() as never, 400, 500, 1, {} as never);
+      },
+    }) as unknown as { tick(dt: number): void };
+    const seconds = (n: number): number => {
+      painted = 0;
+      for (let i = 0; i < n * 60; i++) mirror.tick(1 / 60);
+      return painted / n;
+    };
+    near.openTo(1);
+    seconds(3);
+    expect(near.view).toBe(1);
+    expect(seconds(3)).toBeGreaterThan(10);
+    expect(seconds(3)).toBeLessThan(19);
+  });
+});
+
+/** Every command of one picture. */
+function commands(draw: (ctx: CanvasRenderingContext2D) => void): string[] {
+  const said: string[] = [];
+  const word = (a: unknown): string => (typeof a === 'number' ? a.toFixed(3) : typeof a === 'string' ? a : typeof a);
+  const plain = paper() as Record<string, (...args: unknown[]) => unknown>;
+  const ctx = new Proxy({}, {
+    get: (_, name) => (...args: unknown[]) => (said.push([String(name), ...args.map(word)].join(' ')), plain[name as string](...args)),
+    set: (_, name, value) => said.push(`${String(name)} = ${word(value)}`) > 0,
+  });
+  draw(ctx as CanvasRenderingContext2D);
+  return said;
+}
+
+describe('less motion', () => {
+  it('keeps the animals in the barnacles still, and you still see them', async () => {
+    const { buildFace } = await import('../src/render/face');
+    const { makeCover } = await import('../src/render/covers');
+    const { generateCustomer } = await import('../src/game/customer');
+    const shells = makeCover('seepocken', buildFace(generateCustomer(7, 3, []).look), null, true);
+    const legs = (): number[] => (shells as unknown as { shells: { out: number }[] }).shells.map((s) => s.out);
+    shells.update(1 / 60);
+    const first = legs();
+    expect(Math.min(...first)).toBeGreaterThan(0.4);
+    for (let i = 0; i < 90; i++) shells.update(1 / 60);
+    expect(legs()).toEqual(first);
+  });
+
+  it.each(['throat', 'back', 'navel', 'corn', 'blisters', 'ingrown'])('moves nothing by itself, a second later it all looks the same: %s', async (what) => {
+    const near = await closeUp(what, true);
+    const wait = (): void => {
+      for (let i = 0; i < 40; i++) near.update(1 / 30);
+    };
+    const picture = (): string[] => commands((ctx) => near.draw(ctx, 400, 500, 1, {} as never));
+    near.openTo(1);
+    wait();
+    // the first one also prepares everything that stays
+    picture();
+    const first = picture();
+    expect(first.length).toBeGreaterThan(20);
+    expect(near.busy).toBe(false);
+    wait();
+    expect(picture()).toEqual(first);
+  });
+
+  it.each(['sonnenbrand', 'stacheln', 'seepocken', 'qualle', 'mumie', 'spinnen', 'warzen', 'schleim'] as const)('moves nothing by itself on a journey either: %s', async (id) => {
+    const { buildFace } = await import('../src/render/face');
+    const { makeCover } = await import('../src/render/covers');
+    const { generateCustomer } = await import('../src/game/customer');
+    const cover = makeCover(id, buildFace(generateCustomer(7, 3, []).look), null, true);
+    const wait = (): void => {
+      for (let i = 0; i < 40; i++) cover.update(1 / 30);
+    };
+    const picture = (): string[] => commands((ctx) => (cover.drawSkin(ctx), cover.draw(ctx), cover.drawOver(ctx)));
+    wait();
+    picture();
+    const first = picture();
+    expect(first.length).toBeGreaterThan(20);
+    expect(cover.busy).toBe(false);
+    wait();
+    expect(picture()).toEqual(first);
+  });
+
+  it('shows every change near by, even if nothing moves: the other hand takes a new tool', async () => {
+    const { Game } = await import('../src/ui/game');
+    const stage = { clearFalling: vi.fn(), invalidate: vi.fn() };
+    const calls = { setPhase: vi.fn(), quiet: vi.fn(), gauge: vi.fn(), runAnalysis: vi.fn() };
+    const game = Object.assign(Object.create(Game.prototype) as object, calls, { stage }) as unknown as { startCloseUp(phase: string, table: () => void): Chair };
+    const table = vi.fn();
+    const chair = game.startCloseUp('back', table);
+    expect(stage.invalidate).not.toHaveBeenCalled();
+    chair.changed();
+    expect(table).toHaveBeenCalledOnce();
+    expect(stage.invalidate).toHaveBeenCalledOnce();
+  });
+});

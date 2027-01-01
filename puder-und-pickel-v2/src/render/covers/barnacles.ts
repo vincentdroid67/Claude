@@ -36,6 +36,9 @@ interface Shell {
   out: number;
 }
 
+/** So far the animals look out, 0 .. 1. With less motion they stay like that. */
+const LOOKS_OUT = 0.72;
+
 /** What lives in it: feathery legs that comb the water. */
 function drawLegs(ctx: Ctx, r: number, out: number, t: number): void {
   if (out < 0.05) return;
@@ -267,7 +270,7 @@ export class Barnacles implements Cover {
   update(dt: number): CoverEvent[] {
     const events: CoverEvent[] = [];
     this.clock += dt;
-    for (const s of this.shells) s.out = clamp(s.out + dt * 0.5, 0, 0.72 + 0.28 * Math.sin(this.clock * 1.7 + s.seed));
+    for (const s of this.shells) s.out = this.calm ? LOOKS_OUT : clamp(s.out + dt * 0.5, 0, LOOKS_OUT + 0.28 * Math.sin(this.clock * 1.7 + s.seed));
     this.falling = this.falling.map((f) => ({ ...f, t: f.t + dt / 0.8 })).filter((f) => f.t < 1);
     this.chips = this.chips.map((c) => ({ ...c, x: c.x + c.vx * dt, y: c.y + c.vy * dt, vy: c.vy + 520 * dt, t: c.t + dt / 0.6 })).filter((c) => c.t < 1);
     if (this.shown) {

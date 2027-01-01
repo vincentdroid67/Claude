@@ -51,6 +51,19 @@ export function plate({ x, y, w, h }: Box, q: number): CanvasRenderingContext2D 
   return ctx;
 }
 
+/** What moves by itself all the time, like a smell or a heartbeat, needs fewer pictures than a finger. That saves battery. */
+export class Beat {
+  /** time for a new picture, until it is painted */
+  due = false;
+  private since = 0;
+
+  update(dt: number, moves: boolean): void {
+    this.since += dt;
+    this.due = moves && this.since > 1 / 18;
+    if (this.due) this.since = 0;
+  }
+}
+
 export interface Spark {
   x: number;
   y: number;

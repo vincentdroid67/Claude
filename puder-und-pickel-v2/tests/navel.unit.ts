@@ -244,4 +244,14 @@ describe('a belly button that is full', () => {
     wait(1);
     expect([navel.view, navel.busy]).toEqual([0, false]);
   });
+
+  it('needs fewer pictures while only the smell moves, and all of them for a finger', async () => {
+    const { navel, x, y } = await open();
+    const pictures = () => Array.from({ length: 60 }, () => (navel.update(1 / 60), navel.busy)).filter(Boolean).length;
+    const smell = pictures();
+    expect(smell).toBeGreaterThan(10);
+    expect(smell).toBeLessThan(21);
+    navel.grab(x, y);
+    expect(pictures()).toBe(60);
+  });
 });

@@ -1,6 +1,6 @@
 // A belly button, so close that it fills the whole mirror: fluff, gunk, and a stone right at the bottom.
 
-import { aimAt, drawSparks, ease, plate, shining, type Box, type Eye, type Spark } from './closeup';
+import { Beat, aimAt, drawSparks, ease, plate, shining, type Box, type Eye, type Spark } from './closeup';
 import { clamp, ellipse, lerp, type Pt } from './geom';
 import { setPixelScale, type Look } from './face';
 import { Film } from './teeth';
@@ -72,6 +72,7 @@ export class Navel {
   private sparks: Spark[] = [];
   private news: NavelEvent[] = [];
   private clock = 0;
+  private beat = new Beat();
   /** everything that never changes, painted once */
   private cache: { key: string; belly: HTMLCanvasElement; hood: HTMLCanvasElement } | null = null;
 
@@ -238,8 +239,8 @@ export class Navel {
   }
 
   get busy(): boolean {
-    if (this.turning || this.box || this.falling.length || this.sparks.length || this.fading || this.fluff.busy || this.stone.busy || this.holds) return true;
-    return !this.calm && (this.fuming || this.laugh > 0 || this.wobble > 0);
+    if (this.turning || this.box || this.falling.length || this.sparks.length || this.fading || this.fluff.busy || this.stone.busy || this.holds || this.beat.due) return true;
+    return !this.calm && (this.laugh > 0 || this.wobble > 0);
   }
 
   update(dt: number): NavelEvent[] {
@@ -259,6 +260,7 @@ export class Navel {
     }
     this.falling = this.falling.filter((f) => f.life < FALLS);
     this.sparks = shining(this.sparks, this.clock);
+    this.beat.update(dt, this.fuming && !this.calm);
     this.box?.update(dt);
     if (this.box?.done) {
       this.box = null;
@@ -297,6 +299,7 @@ export class Navel {
 
   /** The whole picture, in css pixels. It comes up from below. */
   draw(ctx: CanvasRenderingContext2D, w: number, h: number, dpr: number): void {
+    this.beat.due = false;
     if (this.cache?.key !== `${w} ${h} ${dpr}`) this.build(w, h, dpr);
     const { belly, hood } = this.cache!;
     const { x, y, s } = this.camera(w, h);

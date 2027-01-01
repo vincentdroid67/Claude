@@ -1,6 +1,6 @@
 // A throat with tonsil stones and a coated tongue: what is in there, what comes out, and when she gags.
 
-import { aimAt, drawSparks, plate, shining, type Box, type Eye, type Spark } from './closeup';
+import { Beat, aimAt, drawSparks, plate, shining, type Box, type Eye, type Spark } from './closeup';
 import { clamp, dist, lerp, type Pt } from './geom';
 import { drawThreads } from './wax';
 import { setPixelScale, type FaceGeo, type Look } from './face';
@@ -103,6 +103,7 @@ export class Throat {
   private falling: Falling[] = [];
   private sparks: Spark[] = [];
   private clock = 0;
+  private beat = new Beat();
   /** everything that never changes, painted once */
   private cache: { key: string; deep: HTMLCanvasElement; sick: HTMLCanvasElement; tongue: HTMLCanvasElement; front: HTMLCanvasElement } | null = null;
   /** how sore it looks: 1 .. 0, goes down with every stone */
@@ -231,7 +232,7 @@ export class Throat {
 
   get busy(): boolean {
     if (this.turning || this.bag || this.falling.length || this.sparks.length || this.gags) return true;
-    return this.view > 0 && (this.hand !== null || this.pressure > 0 || this.sore > this.stonesLeft / STONES || Math.hypot(...this.sway) > 0.1 || this.fading || (this.fuming && !this.calm));
+    return this.view > 0 && (this.hand !== null || this.pressure > 0 || this.sore > this.stonesLeft / STONES || Math.hypot(...this.sway) > 0.1 || this.fading || this.beat.due);
   }
 
   /** The last bit of the coat goes by itself. */
@@ -264,6 +265,7 @@ export class Throat {
     }
     this.falling = this.falling.filter((f) => f.life < FALLS);
     this.sparks = shining(this.sparks, this.clock);
+    this.beat.update(dt, this.fuming && !this.calm);
     this.bag?.update(dt);
     if (this.bag?.done) {
       this.bag = null;
@@ -345,6 +347,7 @@ export class Throat {
 
   /** The whole picture, in css pixels. */
   draw(ctx: CanvasRenderingContext2D, w: number, h: number, dpr: number): void {
+    this.beat.due = false;
     if (this.cache?.key !== `${w} ${h} ${dpr}`) this.build(w, h, dpr);
     const { deep, sick, front } = this.cache!;
     const { x, y, s } = this.camera(w, h);

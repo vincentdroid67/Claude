@@ -208,4 +208,14 @@ describe('a throat that stinks', () => {
     wait(1);
     expect([throat.view, throat.busy]).toEqual([0, false]);
   });
+
+  it('needs fewer pictures while only the smell moves, and all of them for a finger', async () => {
+    const { throat } = await open();
+    const pictures = () => Array.from({ length: 60 }, () => (throat.update(1 / 60), throat.busy)).filter(Boolean).length;
+    const smell = pictures();
+    expect(smell).toBeGreaterThan(10);
+    expect(smell).toBeLessThan(21);
+    throat.press(throat.stones[0].x, throat.stones[0].y);
+    expect(pictures()).toBe(60);
+  });
 });

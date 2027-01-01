@@ -7,7 +7,7 @@ import type { Goo } from './goo';
 import { Ingrown, type NailEvent } from './ingrown';
 import { drawCorkscrew } from './instruments';
 import { circle, clamp, ellipse, lerp, type Pt } from './geom';
-import { aim, between, drawSparks, ease, inside, plate, shining, type Box, type Eye, type Spark } from './closeup';
+import { Beat, aim, between, drawSparks, ease, inside, plate, shining, type Box, type Eye, type Spark } from './closeup';
 import { setPixelScale, type FaceGeo } from './face';
 import type { PimpleEvent } from './pimples';
 import { Shavings } from './shavings';
@@ -51,6 +51,8 @@ const REACH = 26; // how far beside a lump you may touch
 const BRUSH = 7.5;
 const COVERED = 0.86;
 const LUMPS = 5;
+/** At this second of its flight the fly is beside the foot. With less motion it stays there. */
+const FLY_RESTS = 9.5;
 
 const CRACKS: Record<'heel' | 'ball', Pt[][]> = {
   heel: [
@@ -119,9 +121,7 @@ export class Feet {
   private shavings: Shavings;
   private sparks: Spark[] = [];
   private clock = 0;
-  /** smell and flies need fewer pictures than fingers */
-  private beat = 0;
-  private fresh = false;
+  private beat = new Beat();
   /** something looks different now, even when nothing moves */
   private stale = false;
   /** the clean foot at every place, painted once */
@@ -444,7 +444,7 @@ export class Feet {
   }
 
   get busy(): boolean {
-    return !!this.blisters?.busy || !!this.ingrown?.busy || this.moving || this.fresh || this.stale || !!this.board || this.falling.length > 0 || this.sparks.length > 0 || this.shavings.busy || (this.corn.gone && this.corn.heal > 0) || (this.view > 0 && this.lumps.some((l) => l.out !== null && this.clock < l.out + 0.7));
+    return !!this.blisters?.busy || !!this.ingrown?.busy || this.moving || this.beat.due || this.stale || !!this.board || this.falling.length > 0 || this.sparks.length > 0 || this.shavings.busy || (this.corn.gone && this.corn.heal > 0) || (this.view > 0 && this.lumps.some((l) => l.out !== null && this.clock < l.out + 0.7));
   }
 
   /** slow: how much of the time went by in the mirror, for what swells and bursts */
@@ -470,9 +470,7 @@ export class Feet {
     this.falling = this.falling.filter((f) => f.life < 1.1);
     this.sparks = shining(this.sparks, this.clock);
     this.shavings.update(dt);
-    this.beat += dt;
-    this.fresh = this.smells && !this.calm && this.beat > 1 / 18;
-    if (this.fresh) this.beat = 0;
+    this.beat.update(dt, this.smells && !this.calm);
     if (this.board) {
       this.board.update(dt);
       if (!this.board.done) return events;
@@ -523,7 +521,7 @@ export class Feet {
 
   /** The whole picture, in css pixels. `back` is the salon behind the foot. */
   draw(ctx: CanvasRenderingContext2D, w: number, h: number, dpr: number, back: CanvasImageSource): void {
-    this.stale = false;
+    this.stale = this.beat.due = false;
     const cam = this.camera(w, h);
     // while it turns you see one side after the other
     const shown = this.way < 0.5 && this.flips ? this.from : this.place;
@@ -575,7 +573,7 @@ export class Feet {
     // on the glass
     this.shavings.draw(ctx, w, h, dpr, cam);
     if (this.smells && this.view === 1 && !this.board) {
-      const { clock: t } = this;
+      const t = this.calm ? FLY_RESTS : this.clock;
       ctx.save();
       ctx.translate(w * (0.5 + 0.36 * Math.sin(t * 0.83)), h * (0.42 + 0.17 * Math.sin(t * 1.9 + 1) + 0.03 * Math.sin(t * 9)));
       ctx.rotate(Math.sin(t * 2.3) * 0.7);

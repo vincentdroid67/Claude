@@ -82,9 +82,10 @@ export class NavelDoctor {
   }
 
   begin(): void {
+    const { stage } = this.chair;
     this.near = true;
-    // the camera goes down to her belly, and there the picture comes up
-    this.chair.stage.zoomTo(200, 520, 1.6, 0.6);
+    // the camera goes down to her belly, and there the picture comes up. With less motion it is there at once
+    if (!stage.calm) stage.zoomTo(200, 520, 1.6, 0.6);
     this.navel.openTo(1);
     this.tool = this.navel.step ?? 'zange';
     this.chair.hint(this.hintNow);

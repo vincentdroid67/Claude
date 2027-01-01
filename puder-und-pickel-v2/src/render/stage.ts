@@ -102,8 +102,8 @@ export class Stage implements Projector {
   feet: Feet | null = null;
   readonly goo = new Goo();
   /** they come when the glass stays dirty */
-  readonly flies = new Flies(this.goo.dirt, (x, y) => {
-    this.goo.sip(x, y, 7 * this.flyScale);
+  readonly flies = new Flies(this.goo.dirt, (x, y, r) => {
+    this.goo.sip(x, y, r);
     this.dirty = true;
   });
   readonly steam = new Steam();
@@ -512,10 +512,12 @@ export class Stage implements Projector {
         this.dirty = true;
       }
     }
+    const stirs = (): boolean => this.slow.depth > 0 || [this.pimples, this.care, this.botch, this.cover, this.teeth, this.ear, this.throat, this.back, this.navel, this.feet].some((part) => part?.busy);
+    const before = stirs();
     const slow = this.slow.step(dt);
-    if (this.slow.depth) animating = true;
     this.onTick?.(dt, slow);
-    if (this.pimples?.busy || this.care?.busy || this.botch?.busy || this.cover?.busy || this.teeth?.busy || this.ear?.busy || this.throat?.busy || this.back?.busy || this.navel?.busy || this.feet?.busy) animating = true;
+    // the last step is a new picture too, even if nothing moves any more after it
+    if (before || stirs()) animating = true;
     if (this.goo.busy) {
       this.goo.update(slow, this);
       animating = true;
@@ -532,20 +534,19 @@ export class Stage implements Projector {
     } else if (snows || buzzing) this.drawMoving();
   }
 
-  /** So many pixels is one unit of a fly: on a big mirror they are bigger. */
-  get flyScale(): number {
-    return clamp(Math.min(this.w, this.h) / 260, 1, 1.9);
-  }
-
   currentExpression(): Expression {
     const e = { ...(this.held ?? this.expr), shut: this.botch?.shut };
     if (this.blinkLeft > 0 && e.eyes === 'open') return { ...e, eyes: 'closed' };
     return e;
   }
 
+  /** Something very near fills the whole mirror: of the salon you see nothing. */
+  private get filled(): boolean {
+    return [this.inFront, this.throat, this.ear].some((near) => near?.view === 1);
+  }
+
   draw(): void {
-    // a back or a foot in front of everything hides the salon
-    if (this.inFront?.view !== 1) this.drawRoom(this.ctx);
+    if (!this.filled) this.drawRoom(this.ctx);
     this.drawFront(this.ctx);
     this.frontFresh = false;
     this.drawFlies();
@@ -555,7 +556,7 @@ export class Stage implements Projector {
     if (!this.flies.count) return;
     const { ctx, dpr } = this;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.flies.draw(ctx, this.flyScale);
+    this.flies.draw(ctx);
   }
 
   /** Only the weather has moved, or a fly. The customer is not painted again: that takes far longer. */
@@ -569,7 +570,7 @@ export class Stage implements Projector {
       this.drawFront(f);
       this.frontFresh = true;
     }
-    this.drawRoom(ctx);
+    if (!this.filled) this.drawRoom(ctx);
     ctx.drawImage(this.front, 0, 0, w, h);
     this.drawFlies();
   }

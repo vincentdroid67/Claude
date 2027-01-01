@@ -1518,7 +1518,7 @@ export class Game {
 
   private onSwat(fly: Fly): void {
     const { stage } = this;
-    stage.goo.flatten(fly, stage.flyScale);
+    stage.goo.flatten(fly, stage.flies.size);
     stage.invalidate();
     this.stats.fliegen++;
     sfx.sfxSquash();
@@ -1749,6 +1749,8 @@ export class Game {
       changed: () => {
         this.runAnalysis();
         table();
+        // maybe nothing moves any more, and still it looks different
+        this.stage.invalidate();
       },
     };
   }
@@ -2955,8 +2957,8 @@ export class Game {
     else if (c.kind === 'pad') this.pad.draw(ctx, c.x, c.y, c.r);
     else if (c.kind === 'dental') {
       const tool = this.closeUp?.inHand;
-      const clean = this.phase === 'navel' ? this.stage.navel?.gunk : this.stage.ear?.dirt;
-      if (tool && tool !== 'tuch') drawInstrument(ctx, tool, c.x, c.y, c.r, performance.now() / 1000, this.stage.cover?.onTool ?? 1 - (clean ?? 1), POLISH[this.footDoctor?.color ?? 0].hex);
+      const dirt = this.phase === 'navel' ? this.stage.navel?.gunk : this.stage.ear?.dirt;
+      if (tool && tool !== 'tuch') drawInstrument(ctx, tool, c.x, c.y, c.r, performance.now() / 1000, this.stage.cover?.onTool ?? 1 - (dirt ?? 1), POLISH[this.footDoctor?.color ?? 0].hex);
     }
     else if (c.kind === 'soft') {
       ctx.fillStyle = 'rgba(255,255,255,0.28)';

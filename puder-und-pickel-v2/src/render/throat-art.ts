@@ -24,8 +24,8 @@ const arch = lazy(() => smoothClosed(both([[200, 170], [228, 157], [262, 158], [
 const tongue = lazy(() => smoothClosed(both([[200, 300], [236, 300], [267, 312], [286, 338], [280, 372], [254, 402], [226, 417], [200, 420]])));
 
 export const TONGUE_BOX = { x: 104, y: 290, w: 192, h: 136, q: 2.5 } as const satisfies Box & { q: number };
-/** Everything behind the lips, and a bit more: it moves when she gags. */
-export const DEEP_BOX: Box = { x: -10, y: 30, w: 420, h: 440 };
+/** Everything behind the lips, and a bit more: it moves when she gags, and nothing else may shine through. */
+export const DEEP_BOX: Box = { x: -10, y: 30, w: 420, h: 460 };
 /** Here the coat has to go. What is behind the lower teeth nobody can reach. */
 export const COAT: Pt[] = Array.from({ length: 11 * 6 }, (_, i): Pt => [120 + (i % 11) * 16, 309 + Math.floor(i / 11) * 15]).filter(([x, y]) => ((x - CX) / 85) ** 2 + ((y - 356) / 56) ** 2 < 0.88);
 

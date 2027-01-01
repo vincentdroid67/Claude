@@ -138,6 +138,31 @@ describe('flies', () => {
     expect(flies.count).toBe(before - 1);
   });
 
+  it('on a big mirror they are bigger: easier to hit, with a longer trunk and a bigger sip', () => {
+    /** How far from its middle you still hit one, and how far away it sips. */
+    const fly = (w: number, h: number) => {
+      const dirt = new Dirt();
+      dirt.resize(w, h);
+      for (let i = 0; i < 4; i++) dirt.add(w * (0.2 + i * 0.2), h / 2, w / 8);
+      const sips: number[][] = [];
+      const flies = new Flies(dirt, (...sip) => sips.push(sip), makeRng(3));
+      for (let t = 0; t < 60 && !sips.length; t += FRAME) flies.update(FRAME, w, h);
+      const f = flies.list.find((q) => q.sips)!;
+      let far = 0;
+      while (near(flies, f, far + 1)) far++;
+      return { far, trunk: Math.hypot(sips[0][0] - f.x, sips[0][1] - f.y), sip: sips[0][2] };
+    };
+    const near = (flies: Flies, f: { x: number; y: number }, far: number): boolean => {
+      const { list } = flies;
+      const hit = flies.swat(f.x + far, f.y) === f;
+      flies.list = list;
+      return hit;
+    };
+    const [small, big] = [fly(260, 400), fly(520, 780)];
+    expect(small.far).toBe(16);
+    for (const what of ['far', 'trunk', 'sip'] as const) expect(big[what] / small[what]).toBeCloseTo(1.9, 0);
+  });
+
   it('with less motion nothing flies: they sit there, and then they are gone', () => {
     const { dirt, flies, wait } = visit(3, true);
     mess(dirt);
