@@ -17,6 +17,8 @@ const wide = (y: number): number => 27 - ((y + 6) / 48) * 6;
 const HEAP: Pt[] = [[-16, -11], [1, -13], [17, -11], [-7, -21], [9, -20]];
 
 export class PopcornBag extends HeldUp {
+  protected override tall = 86;
+
   constructor(
     /** those she did not swallow */
     readonly stones: readonly { r: number; seed: number }[],
@@ -26,6 +28,7 @@ export class PopcornBag extends HeldUp {
   }
 
   protected paint(ctx: Ctx): void {
+    ctx.translate(0, -5);
     const path = new Path2D();
     path.moveTo(-wide(-6), -6);
     path.lineTo(-wide(42), 42);

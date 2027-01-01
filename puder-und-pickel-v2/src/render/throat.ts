@@ -220,7 +220,7 @@ export class Throat {
     this.pressure = this.red = 0;
     this.active = null;
     this.news.push(why);
-    this.goo?.spurt(UVULA[0], 300, 'spucke', 13, 1.1, 1);
+    this.goo?.spurt(UVULA[0], 300, 'spucke', 9, 1.2, 1, 3);
     if (!this.load) return;
     this.eaten.add(this.load);
     this.load = null;
@@ -294,7 +294,8 @@ export class Throat {
     this.active = null;
     this.pressure = this.red = 0;
     this.news.push('plop');
-    this.goo?.spurt(s.x, s.y, 'pus', 3 + Math.round(s.r / 4), 0.5, 1);
+    // not much: you still have to see the others
+    this.goo?.spurt(s.x, s.y, 'pus', 2, 0.3, 1);
   }
 
   private swing(dt: number): void {
@@ -412,10 +413,13 @@ export class Throat {
     const { hand, load, slime } = this;
     if (!hand) return;
     if (load) {
-      const way = dist(hand, [load.x, load.y]);
-      if (way < 90) drawThreads(ctx, [load.x, load.y], hand, load.r, 0, clamp(way / 90, 0, 1), slimeColor);
+      // at the far end of the cotton, else you would not see it
+      const far = 15 + load.r;
+      const at: Pt = [hand[0] - far * 0.58, hand[1] - far * 0.81];
+      const way = dist(at, [load.x, load.y]);
+      if (way < 90) drawThreads(ctx, [load.x, load.y], at, load.r, 0, clamp(way / 90, 0, 1), slimeColor);
       ctx.save();
-      ctx.translate(...hand);
+      ctx.translate(...at);
       drawStone(ctx, load.r, load.seed);
       ctx.restore();
     }

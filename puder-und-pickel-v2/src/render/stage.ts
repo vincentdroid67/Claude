@@ -28,6 +28,8 @@ import type { Cover } from './covers/cover';
 import { Dental } from './dental';
 import { Ear } from './ear';
 import { Throat } from './throat';
+import { Navel } from './navel';
+import { drawBreath } from './stone-art';
 import { Back } from './back';
 import { Feet, drawFootSmell } from './foot';
 import { drawRunnyNose } from './snot';
@@ -95,7 +97,8 @@ export class Stage implements Projector {
   throat: Throat | null = null;
   /** a bad back, it fills the whole mirror */
   back: Back | null = null;
-  /** forgotten feet, they do that too */
+  /** a belly button nobody has ever cleaned, and forgotten feet: they do that too */
+  navel: Navel | null = null;
   feet: Feet | null = null;
   readonly goo = new Goo();
   /** they come when the glass stays dirty */
@@ -190,11 +193,11 @@ export class Stage implements Projector {
   }
 
   /** What fills the whole mirror now, instead of her face. */
-  private get inFront(): Back | Feet | null {
-    return this.back?.view ? this.back : this.feet?.view ? this.feet : null;
+  private get inFront(): Back | Navel | Feet | null {
+    return this.back?.view ? this.back : this.navel?.view ? this.navel : this.feet?.view ? this.feet : null;
   }
 
-  /** Through which camera you look: at the face, into the throat, at the ear, at her back or at a foot. */
+  /** Through which camera you look: at the face, into the throat, at the ear, at her back, her belly or a foot. */
   private get eye(): { x: number; y: number; s: number } {
     const near = this.inFront ?? (this.throat?.view ? this.throat : null);
     if (near) return near.camera(this.w, this.h);
@@ -215,7 +218,7 @@ export class Stage implements Projector {
     return [(x - e.x) * e.s + this.w / 2, (y - e.y) * e.s + this.h / 2];
   }
 
-  /** From the mirror to the face, or to the throat, the ear, the back or the foot while you see that. */
+  /** From the mirror to the face, or to the throat, the ear, the back, the belly or the foot while you see that. */
   toFace(sx: number, sy: number): [number, number] {
     const e = this.eye;
     return [(sx - this.w / 2) / e.s + e.x, (sy - this.h / 2) / e.s + e.y];
@@ -263,6 +266,7 @@ export class Stage implements Projector {
     this.ear = null;
     this.throat = null;
     this.back = null;
+    this.navel = null;
     this.feet = null;
     this.blurred = null;
     this.expr = { ...NEUTRAL };
@@ -297,6 +301,7 @@ export class Stage implements Projector {
     this.ear = this.customer.ear ? new Ear(this.geo, this.calm) : null;
     this.throat = this.customer.throat ? new Throat(this.geo.look, this.goo, this.calm) : null;
     this.back = this.customer.back ? new Back(this.geo, this.goo, this.calm) : null;
+    this.navel = this.customer.navel ? new Navel(this.geo.look, this.goo, this.calm) : null;
     this.feet = this.customer.feet ? new Feet(this.geo, this.goo, this.customer.feet, this.calm) : null;
   }
 
@@ -491,7 +496,7 @@ export class Stage implements Projector {
       this.shoal?.update(Math.min(0.2, this.weatherDt));
       this.weatherDt = 0;
     }
-    if ((this.paint?.shimmers || this.throat?.smelly) && !this.calm) {
+    if ((this.paint?.shimmers || (this.throat?.smelly && !this.zoomed)) && !this.calm) {
       // 12 pictures a second are enough for a twinkle or a cloud, and save battery
       this.shimmerIn -= dt;
       if (this.shimmerIn <= 0) {
@@ -510,7 +515,7 @@ export class Stage implements Projector {
     const slow = this.slow.step(dt);
     if (this.slow.depth) animating = true;
     this.onTick?.(dt, slow);
-    if (this.pimples?.busy || this.care?.busy || this.botch?.busy || this.cover?.busy || this.teeth?.busy || this.ear?.busy || this.throat?.busy || this.back?.busy || this.feet?.busy) animating = true;
+    if (this.pimples?.busy || this.care?.busy || this.botch?.busy || this.cover?.busy || this.teeth?.busy || this.ear?.busy || this.throat?.busy || this.back?.busy || this.navel?.busy || this.feet?.busy) animating = true;
     if (this.goo.busy) {
       this.goo.update(slow, this);
       animating = true;
@@ -607,7 +612,10 @@ export class Stage implements Projector {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (ear && near?.view !== 1) this.ear!.draw(ctx, w, h, dpr);
     if (throat && near?.view !== 1) this.throat!.draw(ctx, w, h, dpr);
-    near?.draw(ctx, w, h, dpr, (this.blurred ??= this.blur()));
+    // one may still go while the next one comes
+    if (this.back?.view) this.back.draw(ctx, w, h, dpr, (this.blurred ??= this.blur()));
+    if (this.navel?.view) this.navel.draw(ctx, w, h, dpr);
+    if (this.feet?.view) this.feet.draw(ctx, w, h, dpr, (this.blurred ??= this.blur()));
     if (this.glare) ctx.drawImage(this.glare, 0, 0, w, h);
     this.goo.drawGlass(ctx, this);
     if (this.slow.depth) drawRim(ctx, w, h, this.slow.depth);
@@ -619,6 +627,7 @@ export class Stage implements Projector {
     this.throat?.bag?.draw(ctx, w, h);
     this.back?.pelts?.draw(ctx, w, h);
     this.back?.core?.draw(ctx, h);
+    this.navel?.box?.draw(ctx, w, h);
     this.feet?.board?.draw(ctx, w, h);
     this.overlay?.(ctx);
   }
@@ -634,7 +643,6 @@ export class Stage implements Projector {
     ctx.drawImage(this.cacheBack, CACHE_X, CACHE_Y, CACHE_W, CACHE_H);
     this.cover?.drawSkin(ctx);
     this.ear?.drawSmall(ctx, g);
-    this.throat?.drawSmall(ctx, g, this.clock);
     // close to the mouth you do not see them, that saves time
     const eyes = this.cam.y - h / 2 / s < EYES_END;
     if (eyes) {
@@ -658,6 +666,10 @@ export class Stage implements Projector {
     this.cover?.drawOver(ctx);
     ctx.globalAlpha = 1;
     this.teeth?.drawOver(ctx);
+    // not so thick while you look for pimples, and gone when you come close
+    ctx.globalAlpha = clamp(2 - this.cam.z, 0, 1) * (this.markers ? 0.5 : 1);
+    this.throat?.drawSmall(ctx, g, this.clock);
+    ctx.globalAlpha = 1;
   }
 
   /** She leans back and puts her foot up: what is behind it is out of focus. When she turns round, only the salon is behind her. */
@@ -701,7 +713,6 @@ export class Stage implements Projector {
     drawSkin(ctx, g);
     this.cover?.drawSkin(ctx);
     this.ear?.drawSmall(ctx, g);
-    this.throat?.drawSmall(ctx, g);
     const expr = { ...NEUTRAL, shut: this.botch?.shut };
     drawEyes(ctx, g, expr);
     drawBrows(ctx, g, expr);
@@ -715,6 +726,7 @@ export class Stage implements Projector {
     drawAllLashes(ctx, g, expr, this.paint?.mascara ?? [0, 0], this.paint?.mascaraColor ?? '#141012', this.paint?.lashes);
     drawHairFront(ctx, g);
     this.cover?.drawOver(ctx);
+    this.throat?.drawSmall(ctx, g);
     return c;
   }
 }
@@ -754,7 +766,6 @@ export function quickPortrait(c: Pick<Customer, 'look' | 'pimples'> & Partial<Cu
   cover?.drawSkin(ctx);
   if (c.look.smile) new Dental(g, null, true).draw(ctx);
   if (c.ear) new Ear(g, true).drawSmall(ctx, g);
-  if (c.throat) new Throat(c.look, null, true).drawSmall(ctx, g);
   const slime = slimeOf(c);
   if (slime) fillWith(slime);
   // pimples as small red dots so you can see the skin is bad
@@ -783,5 +794,6 @@ export function quickPortrait(c: Pick<Customer, 'look' | 'pimples'> & Partial<Cu
   drawAllLashes(ctx, g, expr, [0, 0], '#141012');
   drawHairFront(ctx, g);
   cover?.drawOver(ctx);
+  if (c.throat) drawBreath(ctx, g.lips.y, 0);
   return out;
 }

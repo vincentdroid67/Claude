@@ -89,17 +89,23 @@ export function drawFumes(ctx: Ctx, t: number, strength: number): void {
   }
 }
 
+/** So many clouds leave her mouth one after the other, and so much of its way each goes in a second. */
+const [CLOUDS, AWAY] = [5, 0.2];
+
 /** On the whole face, out of her closed mouth at y. */
 export function drawBreath(ctx: Ctx, y: number, t: number): void {
-  for (const [x, dy, size, k] of [[250, 3, 9, 0], [264, -6, 13, 1.1], [284, -13, 18, 2.2], [310, -17, 15, 3.1]]) {
-    const at = [x + Math.sin(t * 1.3 + k) * 3, y + dy + Math.cos(t * 1.1 + k) * 2.4] as const;
-    blob(ctx, ...at, size * 1.5, size * 1.2, '#96C43E', 0.62);
+  for (const [turn, tall, dy] of [[1.12, 118, 1], [1.5, 132, 4], [1.86, 104, 7]]) {
+    ctx.save();
+    ctx.translate(226, y + dy);
+    ctx.rotate(turn);
+    drawStink(ctx, 0, 0, tall, t + turn * 3, 0.95);
+    ctx.restore();
   }
-  ctx.save();
-  ctx.translate(246, y + 2);
-  ctx.rotate(1.15);
-  drawStink(ctx, 0, 0, 84, t, 0.8);
-  ctx.restore();
+  for (let i = 0; i < CLOUDS; i++) {
+    const k = (t * AWAY + (i + 0.4) / CLOUDS) % 1;
+    const size = 9 + 30 * k;
+    blob(ctx, 224 + k * 128, y + 4 + Math.sin(k * 6 + i * 2) * 9, size * 1.15, size * 0.85, '#8FC236', 0.78 * Math.sin((0.12 + k * 0.88) * Math.PI));
+  }
 }
 
 /** What hangs on the scraper, around (0, 0). size: 0 .. 1 */

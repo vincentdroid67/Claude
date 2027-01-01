@@ -705,7 +705,19 @@ export function sfxSlurp(): void {
   noiseBurst(c, c.currentTime, { type: 'bandpass', freq: 420 + Math.random() * 500, q: 5, peak: 0.42, attack: 0.02, decay: 0.12, sweepTo: 900 + Math.random() * 900 });
 }
 
-// ------------------------------------------------------------------ in the throat
+// ------------------------------------------------------------------ in the throat and at the belly button
+
+/** She is ticklish. */
+export function sfxGiggle(): void {
+  const c = often('giggle', 900);
+  if (!c) return;
+  for (let i = 0; i < 6; i++) {
+    const t = c.currentTime + i * 0.12;
+    const f = 620 - i * 34 + (i % 2) * 40;
+    tone(c, t, f, { type: 'triangle', peak: 0.12, attack: 0.012, decay: 0.08, to: f * 0.82 });
+    noiseBurst(c, t, { type: 'bandpass', freq: 2100, q: 3, peak: 0.05, attack: 0.008, decay: 0.05 });
+  }
+}
 
 /** She gags three times: a croak from deep down, and something wet. */
 export function sfxGag(): void {
