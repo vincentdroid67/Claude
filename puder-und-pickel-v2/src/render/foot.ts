@@ -1,29 +1,41 @@
 // The foot of a customer who has not looked at it for years: what is on it, and what already came off.
 
-import { BALL, CORN, GAPS, HEEL, TOES, drawGloss, drawOldNail, drawSole, drawTop, drawTowel, nailPath, onNail, toNail } from './foot-art';
-import { CORN_R, CheeseBoard, cheeseThread, drawCheese, drawCorn, drawFlake, drawFly, drawHole, drawPulledCorn, drawStink, paintCallus, paintCrust } from './foot-dirt';
+import { BALL, CORN, GAPS, HEEL, TOES, drawGloss, drawOldNail, drawSole, drawTop, drawTowel, nailPath, onNail, soleColor, toNail } from './foot-art';
+import { Blisters } from './blisters';
+import { CORN_R, CheeseBoard, cheeseThread, drawCheese, drawCorn, drawFly, drawHole, drawPulledCorn, drawStink, paintCallus, paintCrust, paintGrime } from './foot-dirt';
+import type { Goo } from './goo';
+import { Ingrown, type NailEvent } from './ingrown';
 import { drawCorkscrew } from './instruments';
 import { circle, clamp, ellipse, lerp, type Pt } from './geom';
-import { aim, between, drawSparks, ease, inside, plate, shining, type Box, type Eye, type Spark } from './closeup';
+import { Beat, aim, between, drawSparks, ease, inside, plate, shining, type Box, type Eye, type Spark } from './closeup';
 import { setPixelScale, type FaceGeo } from './face';
+import type { PimpleEvent } from './pimples';
+import { Shavings } from './shavings';
 import { Film } from './teeth';
 import { drawThreads } from './wax';
+import type { FeetKind } from '../game/customer';
 import { makeRng, range } from '../game/rng';
 import { rgba } from '../game/color';
 
 /** What there is to do, in this order. */
-export const FEET_STEPS = ['raspel', 'korken', 'spatel', 'lack'] as const;
+export const FEET_STEPS = ['raspel', 'korken', 'naehnadel', 'kneifzange', 'spatel', 'lack'] as const;
 export type FeetStep = (typeof FEET_STEPS)[number];
-export type FeetEvent = 'board-gone';
+export type FeetEvent = { type: 'board-gone' | 'empty' | NailEvent } | PimpleEvent;
+
+/** Every foot has one more thing, and the tool for it. */
+const TOOL_FOR: Record<FeetKind, FeetStep> = { corn: 'korken', blisters: 'naehnadel', ingrown: 'kneifzange' };
 
 /** What the mirror shows: the whole sole, a part of it, then the toes from above, and at last both feet. */
-export type Place = 'whole' | 'heel' | 'ball' | 'corn' | 'toes' | 'both';
+export type Place = 'whole' | 'heel' | 'ball' | 'corn' | 'blister' | 'nail' | 'toes' | 'both';
 
 const FRAMES: Record<Place, Box & { top?: boolean }> = {
   whole: { x: 86, y: 14, w: 232, h: 500 },
   heel: { x: 122, y: 374, w: 164, h: 132 },
   ball: { x: 92, y: 136, w: 222, h: 106 },
   corn: { x: CORN[0] - 58, y: CORN[1] - 54, w: 116, h: 104 },
+  blister: { x: 134, y: 244, w: 142, h: 126 },
+  // below it there is room for the long nail
+  nail: { x: 2, y: 346, w: 146, h: 146, top: true },
   toes: { x: 44, y: 296, w: 342, h: 152, top: true },
   both: { x: -304, y: 120, w: 688, h: 330, top: true },
 };
@@ -32,13 +44,15 @@ const MIRROR = 40;
 
 /** So little left that the rest goes by itself. */
 const ENOUGH = 0.09;
-const WORTH = { callus: 0.3, corn: 0.25, cheese: 0.25, nails: 0.2 };
+const WORTH = { callus: 0.3, extra: 0.25, cheese: 0.25, nails: 0.2 };
 const FILE = 19; // half the width of the rasp
 const TURNS = 3.2; // so often you have to turn the corkscrew
 const REACH = 26; // how far beside a lump you may touch
 const BRUSH = 7.5;
 const COVERED = 0.86;
 const LUMPS = 5;
+/** At this second of its flight the fly is beside the foot. With less motion it stays there. */
+const FLY_RESTS = 9.5;
 
 const CRACKS: Record<'heel' | 'ball', Pt[][]> = {
   heel: [
@@ -93,7 +107,10 @@ export class Feet {
   private way = 1;
   private goal = 0;
   private zones: Zone[];
-  private corn = { turn: 0, out: 0, gone: false, heal: 1 };
+  private corn: { turn: number; out: number; gone: boolean; heal: number };
+  /** only one of the three is there: the corn, these, or the nail */
+  readonly blisters: Blisters | null;
+  readonly ingrown: Ingrown | null;
   private lumps: Lump[];
   private nails: Nail[];
   /** the polish, painted once and kept */
@@ -104,9 +121,7 @@ export class Feet {
   private shavings: Shavings;
   private sparks: Spark[] = [];
   private clock = 0;
-  /** smell and flies need fewer pictures than fingers */
-  private beat = 0;
-  private fresh = false;
+  private beat = new Beat();
   /** something looks different now, even when nothing moves */
   private stale = false;
   /** the clean foot at every place, painted once */
@@ -115,10 +130,15 @@ export class Feet {
 
   constructor(
     private geo: FaceGeo,
+    private goo: Goo,
+    private kind: FeetKind,
     private calm: boolean,
   ) {
     const seed = (geo.look.seed ^ 0xf007) >>> 0;
     const r = makeRng(seed);
+    this.corn = { turn: 0, out: 0, gone: kind !== 'corn', heal: kind === 'corn' ? 1 : 0 };
+    this.blisters = kind === 'blisters' ? new Blisters(seed, goo, calm) : null;
+    this.ingrown = kind === 'ingrown' ? new Ingrown(goo, calm) : null;
     this.shavings = new Shavings(calm);
     this.zones = (['heel', 'ball'] as const).map((place) => {
       const shape = place === 'heel' ? HEEL() : BALL();
@@ -187,11 +207,21 @@ export class Feet {
         return this.zonesLeft > 0;
       case 'korken':
         return this.cornIn;
+      case 'naehnadel':
+        return !!this.blisters?.left;
+      case 'kneifzange':
+        return !!this.ingrown && !this.ingrown.gone;
       case 'spatel':
         return this.lumpsLeft > 0;
       case 'lack':
         return this.nailsLeft > 0;
     }
+  }
+
+  /** All tools for this foot. */
+  get steps(): FeetStep[] {
+    const extras = Object.values(TOOL_FOR);
+    return FEET_STEPS.filter((s) => !extras.includes(s) || s === TOOL_FOR[this.kind]);
   }
 
   /** What to do next, null when both feet are beautiful. */
@@ -202,7 +232,8 @@ export class Feet {
   /** 0 as she came .. 0.8 clean .. 1 with polish */
   get state(): number {
     const callus = this.zones.reduce((s, z) => s + this.left(z), 0) / this.zones.length;
-    return WORTH.callus * (1 - callus) + (this.cornIn ? 0 : WORTH.corn) + WORTH.cheese * (1 - this.lumpsLeft / LUMPS) + WORTH.nails * (1 - this.nailsLeft / this.nails.length);
+    const extra = this.blisters?.state ?? this.ingrown?.state ?? (this.cornIn ? 0 : 1);
+    return WORTH.callus * (1 - callus) + WORTH.extra * extra + WORTH.cheese * (1 - this.lumpsLeft / LUMPS) + WORTH.nails * (1 - this.nailsLeft / this.nails.length);
   }
 
   // ------------------------------------------------------------ where you look
@@ -220,6 +251,8 @@ export class Feet {
   /** Where this tool works. */
   placeFor(tool: FeetStep): Place {
     if (tool === 'korken') return 'corn';
+    if (tool === 'naehnadel') return 'blister';
+    if (tool === 'kneifzange') return 'nail';
     if (tool !== 'raspel') return 'toes';
     return this.zones.find((z) => this.left(z) > 0)?.place ?? 'ball';
   }
@@ -345,7 +378,7 @@ export class Feet {
     this.held = null;
     if (!h || (h.lump && h.lump.out === null)) return;
     this.falling.push({ x: h.at[0], y: h.at[1], vx: (Math.random() - 0.5) * 80, vy: -90, turn: 0, spin: (Math.random() - 0.5) * 7, life: 0, lump: h.lump });
-    if (h.lump && !this.lumpsLeft) this.board = new CheeseBoard(this.lumps, { shavings: !this.zonesLeft, corn: !this.cornIn }, this.calm);
+    if (h.lump && !this.lumpsLeft) this.board = new CheeseBoard(this.lumps, { shavings: !this.zonesLeft, extra: this.needs(TOOL_FOR[this.kind]) ? null : this.kind }, this.calm);
   }
 
   /** Polish on whatever nail is under the brush. Returns 'nail' when one is finished, null beside the nails. */
@@ -411,11 +444,14 @@ export class Feet {
   }
 
   get busy(): boolean {
-    return this.moving || this.fresh || this.stale || !!this.board || this.falling.length > 0 || this.sparks.length > 0 || this.shavings.busy || (this.corn.gone && this.corn.heal > 0) || (this.view > 0 && this.lumps.some((l) => l.out !== null && this.clock < l.out + 0.7));
+    return !!this.blisters?.busy || !!this.ingrown?.busy || this.moving || this.beat.due || this.stale || !!this.board || this.falling.length > 0 || this.sparks.length > 0 || this.shavings.busy || (this.corn.gone && this.corn.heal > 0) || (this.view > 0 && this.lumps.some((l) => l.out !== null && this.clock < l.out + 0.7));
   }
 
-  update(dt: number): FeetEvent | null {
+  /** slow: how much of the time went by in the mirror, for what swells and bursts */
+  update(dt: number, slow = dt): FeetEvent[] {
     this.clock += dt;
+    const nail = this.ingrown?.update(slow);
+    const events: FeetEvent[] = [...(this.ingrown?.sim.update(slow) ?? []), ...(nail ? [{ type: nail }] : []), ...(this.blisters?.update(dt) ? [{ type: 'empty' as const }] : [])];
     if (this.view !== this.goal) this.view = clamp(this.view + Math.sign(this.goal - this.view) * (dt / 0.45), 0, 1);
     if (this.way < 1) {
       this.way = Math.min(1, this.way + dt / (this.flips ? 0.8 : 0.55));
@@ -434,16 +470,14 @@ export class Feet {
     this.falling = this.falling.filter((f) => f.life < 1.1);
     this.sparks = shining(this.sparks, this.clock);
     this.shavings.update(dt);
-    this.beat += dt;
-    this.fresh = this.smells && !this.calm && this.beat > 1 / 18;
-    if (this.fresh) this.beat = 0;
+    this.beat.update(dt, this.smells && !this.calm);
     if (this.board) {
       this.board.update(dt);
-      if (!this.board.done) return null;
+      if (!this.board.done) return events;
       this.board = null;
-      return 'board-gone';
+      events.push({ type: 'board-gone' });
     }
-    return null;
+    return events;
   }
 
   sparkle(): void {
@@ -487,7 +521,7 @@ export class Feet {
 
   /** The whole picture, in css pixels. `back` is the salon behind the foot. */
   draw(ctx: CanvasRenderingContext2D, w: number, h: number, dpr: number, back: CanvasImageSource): void {
-    this.stale = false;
+    this.stale = this.beat.due = false;
     const cam = this.camera(w, h);
     // while it turns you see one side after the other
     const shown = this.way < 0.5 && this.flips ? this.from : this.place;
@@ -522,6 +556,7 @@ export class Feet {
     }
     if (top) this.drawToes(ctx, shown === 'both' || (this.way < 1 && this.from === 'both') || this.place === 'both');
     else this.drawBelow(ctx);
+    this.blisters?.drawOver(ctx);
     this.drawHeld(ctx);
     for (const f of this.falling) {
       ctx.save();
@@ -532,11 +567,13 @@ export class Feet {
       ctx.restore();
     }
     drawSparks(ctx, this.sparks, this.clock);
+    this.goo.drawFace(ctx);
+    if (top) this.ingrown?.drawOver(ctx);
     ctx.restore();
     // on the glass
     this.shavings.draw(ctx, w, h, dpr, cam);
     if (this.smells && this.view === 1 && !this.board) {
-      const { clock: t } = this;
+      const t = this.calm ? FLY_RESTS : this.clock;
       ctx.save();
       ctx.translate(w * (0.5 + 0.36 * Math.sin(t * 0.83)), h * (0.42 + 0.17 * Math.sin(t * 1.9 + 1) + 0.03 * Math.sin(t * 9)));
       ctx.rotate(Math.sin(t * 2.3) * 0.7);
@@ -558,6 +595,7 @@ export class Feet {
       z.callus.draw(ctx);
       z.crust.draw(ctx);
     }
+    this.blisters?.draw(ctx, soleColor(this.geo.look.skin));
     const { turn, out, gone, heal } = this.corn;
     ctx.save();
     ctx.translate(...CORN);
@@ -615,6 +653,7 @@ export class Feet {
         drawCheese(ctx, l.r, l.seed);
         ctx.restore();
       }
+      if (!other) this.ingrown?.draw(ctx, this.geo.look.skin.base);
       if (this.smells) for (const [i, l] of this.lumps.entries()) if (l.out === null && i % 2 === 0) drawStink(ctx, l.x + 4, l.y - 18, 92, this.calm ? i : this.clock + i * 1.7, 0.85);
       ctx.restore();
     }
@@ -667,124 +706,4 @@ const eyeAt = (place: Place, w: number, h: number): Eye => aim(FRAMES[place], w,
 function turned(ctx: CanvasRenderingContext2D): void {
   ctx.translate(2 * MIRROR, 0);
   ctx.scale(-1, 1);
-}
-
-/** Black from walking barefoot. It fades while you rasp. */
-function paintGrime(ctx: CanvasRenderingContext2D, r: () => number): void {
-  const smudge = (x: number, y: number, rx: number, ry: number, a: number) => {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(1, ry / rx);
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
-    g.addColorStop(0, `rgba(52,40,30,${a})`);
-    g.addColorStop(0.6, `rgba(52,40,30,${a * 0.6})`);
-    g.addColorStop(1, 'rgba(52,40,30,0)');
-    ctx.fillStyle = g;
-    ctx.fill(circle(0, 0, rx));
-    ctx.restore();
-  };
-  for (const [x, y, s] of [[146, 74, 27], [198, 60, 15], [234, 67, 14], [267, 83, 13], [297, 108, 12]]) smudge(x, y, s, s * 1.15, 0.6);
-  smudge(204, 182, 92, 56, 0.5);
-  smudge(204, 436, 60, 60, 0.5);
-  smudge(256, 300, 22, 90, 0.42);
-  for (let i = 0; i < 70; i++) {
-    const [x, y] = [range(r, 124, 280), range(r, 130, 480)];
-    ctx.fillStyle = `rgba(40,30,22,${range(r, 0.15, 0.5)})`;
-    ctx.fill(ellipse(x, y, range(r, 0.6, 2.4), range(r, 0.5, 1.3), r() * 3));
-  }
-}
-
-/** Hard skin falls like grated cheese and lies in a heap at the bottom of the mirror. All in css pixels. */
-class Shavings {
-  private flying: { x: number; y: number; vx: number; vy: number; turn: number; spin: number; size: number; seed: number }[] = [];
-  /** came off, but nobody has seen it yet */
-  private waiting: { n: number; x: number; y: number } = { n: 0, x: 0, y: 0 };
-  private heap: { ctx: CanvasRenderingContext2D; key: string } | null = null;
-  private tops: number[] = [];
-  private h = 0;
-  /** the heap is swept off the mirror */
-  private gone = 1;
-
-  constructor(private calm: boolean) {}
-
-  add(n: number, x: number, y: number): void {
-    this.waiting = { n: this.waiting.n + n, x, y };
-  }
-
-  sweep(): void {
-    this.flying = [];
-    if (this.gone === 1) this.gone = 0.999;
-  }
-
-  get busy(): boolean {
-    return this.flying.length > 0 || this.waiting.n >= 1 || (this.gone > 0 && this.gone < 1);
-  }
-
-  update(dt: number): void {
-    if (this.gone < 1 && this.gone > 0) {
-      this.gone = Math.max(0, this.gone - dt / 0.4);
-      if (!this.gone) {
-        this.heap = null;
-        this.tops = [];
-      }
-    }
-    for (const f of this.flying) {
-      f.vy += 1300 * dt;
-      f.x += f.vx * dt;
-      f.y += f.vy * dt;
-      f.turn += f.spin * dt;
-    }
-    if (!this.heap) return;
-    this.flying = this.flying.filter((f) => {
-      const col = Math.floor(f.x / 12);
-      const top = this.tops[col] ?? 0;
-      if (f.y < this.h - top - f.size * 0.4) return true;
-      this.land(f, col);
-      return false;
-    });
-  }
-
-  private land(f: { x: number; size: number; turn: number; seed: number }, col: number): void {
-    const top = this.tops[col] ?? 0;
-    const c = this.heap!.ctx;
-    c.save();
-    c.translate(f.x, this.h - top - f.size * 0.3);
-    c.rotate(f.turn);
-    drawFlake(c, f.size, f.seed);
-    c.restore();
-    // never so high that it hides the foot
-    for (const [i, k] of [[col - 1, 0.12], [col, 0.3], [col + 1, 0.12]]) this.tops[i] = Math.min(30, (this.tops[i] ?? 0) + f.size * k);
-  }
-
-  draw(ctx: CanvasRenderingContext2D, w: number, h: number, dpr: number, cam: Eye): void {
-    this.h = h;
-    const key = `${w} ${h} ${dpr}`;
-    if (this.waiting.n >= 1 && this.heap?.key !== key) {
-      const c = document.createElement('canvas');
-      c.width = Math.round(w * dpr);
-      c.height = Math.round(h * dpr);
-      const heap = c.getContext('2d')!;
-      heap.scale(dpr, dpr);
-      this.heap = { ctx: heap, key };
-      this.tops = [];
-      this.gone = 1;
-    }
-    const { waiting } = this;
-    while (waiting.n >= 1) {
-      waiting.n--;
-      const [x, y] = [(waiting.x - cam.x) * cam.s + w / 2, (waiting.y - cam.y) * cam.s + h / 2];
-      const size = range(Math.random, 5, 9.5);
-      const f = { x: this.calm ? Math.random() * w : x + (Math.random() - 0.5) * 30, y: y + 8, vx: (Math.random() - 0.5) * 150, vy: range(Math.random, -170, 10), turn: Math.random() * 6, spin: (Math.random() - 0.5) * 14, size, seed: Math.floor(Math.random() * 100) };
-      if (this.calm) this.land(f, Math.floor(f.x / 12));
-      else if (this.flying.length < 70) this.flying.push(f);
-    }
-    if (this.heap && this.heap.key === key && this.gone > 0) ctx.drawImage(this.heap.ctx.canvas, 0, this.gone < 1 ? (1 - this.gone) * 60 : 0, w, h);
-    for (const f of this.flying) {
-      ctx.save();
-      ctx.translate(f.x, f.y);
-      ctx.rotate(f.turn);
-      drawFlake(ctx, f.size, f.seed);
-      ctx.restore();
-    }
-  }
 }

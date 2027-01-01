@@ -1,6 +1,6 @@
 // What the foot and the back have in common: they fill the whole mirror, and the camera goes from one place to the next.
 
-import { lerp, type Pt } from './geom';
+import { clamp, lerp, type Pt } from './geom';
 
 export interface Box {
   x: number;
@@ -21,12 +21,21 @@ const [NOTE, HINT] = [80, 46];
 
 export const ease = (t: number): number => t * t * (3 - 2 * t);
 
+/** Above and below, in a mirror this high. In a very low one the picture needs the room more than the notes do. */
+const notes = (h: number): [number, number] => [Math.min(NOTE, h * 0.32), Math.min(HINT, h * 0.18)];
+
 /** The camera for one place: its frame fills the free part of the mirror. `wide`: the notes may cover something. */
 export function aim(f: Box, w: number, h: number, wide = false): Eye {
-  // in a very low mirror the picture needs the room more than the notes do
-  const [note, hint] = wide ? [8, 8] : [Math.min(NOTE, h * 0.32), Math.min(HINT, h * 0.18)];
+  const [note, hint] = wide ? [8, 8] : notes(h);
   const s = Math.min(w / f.w, (h - note - hint) / f.h);
   return { x: f.x + f.w / 2, y: f.y + f.h / 2 - (note - hint) / 2 / s, s };
+}
+
+/** All of `frame` is seen, but only `work` has to be free of notes. */
+export function aimAt(frame: Box, work: Box, w: number, h: number): Eye {
+  const [note, hint] = notes(h);
+  const s = Math.min(w / frame.w, h / frame.h, (h - note - hint) / work.h);
+  return { x: frame.x + frame.w / 2, y: clamp(frame.y + frame.h / 2, work.y + work.h - (h / 2 - hint) / s, work.y + (h / 2 - note) / s), s };
 }
 
 /** On the way from one camera to the other. */
@@ -40,6 +49,19 @@ export function plate({ x, y, w, h }: Box, q: number): CanvasRenderingContext2D 
   const ctx = c.getContext('2d')!;
   ctx.setTransform(q, 0, 0, q, -x * q, -y * q);
   return ctx;
+}
+
+/** What moves by itself all the time, like a smell or a heartbeat, needs fewer pictures than a finger. That saves battery. */
+export class Beat {
+  /** time for a new picture, until it is painted */
+  due = false;
+  private since = 0;
+
+  update(dt: number, moves: boolean): void {
+    this.since += dt;
+    this.due = moves && this.since > 1 / 18;
+    if (this.due) this.since = 0;
+  }
 }
 
 export interface Spark {

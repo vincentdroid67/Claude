@@ -110,7 +110,7 @@ export class Film {
   draw(ctx: CanvasRenderingContext2D, how: GlobalCompositeOperation = 'source-over'): void {
     if (this.fading <= 0) return;
     ctx.save();
-    ctx.globalAlpha = this.fading;
+    ctx.globalAlpha *= this.fading;
     ctx.globalCompositeOperation = how;
     lay(ctx, this.ctx, this.box);
     ctx.restore();

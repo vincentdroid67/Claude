@@ -1,6 +1,6 @@
 // Checks a finished look against the order. Pure functions: easy to test.
 
-import { reqLabel, type Req } from './orders';
+import { BIG_JOBS, reqLabel, type Req } from './orders';
 import { browInfo, type BrowType } from '../data/brows';
 import type { JudgeId } from '../data/contests';
 import { tr, type Text } from '../i18n';
@@ -37,10 +37,14 @@ export interface Analysis {
   care: CareState;
   /** dirty 0 .. 1 clean and white */
   teeth: number;
+  /** stinks 0 .. 0.6 no more stones .. 1 with a clean tongue */
+  throat: number;
   /** blocked 0 .. 1 clean */
   ear: number;
   /** a disaster 0 .. 0.75 clean .. 1 with a tattoo */
   back: number;
+  /** full 0 .. 0.6 only the black stone is left .. 1 empty */
+  navel: number;
   /** disgusting 0 .. 0.8 clean .. 1 with nail polish */
   feet: number;
   /** a botched face: all still there 0 .. 1 wiped off */
@@ -86,8 +90,10 @@ export const EMPTY_ANALYSIS: Analysis = {
   pimplesTotal: 0,
   care: { mask: false, strip: false, strays: 0, straysLeft: 0 },
   teeth: 0,
+  throat: 0,
   ear: 0,
   back: 0,
+  navel: 0,
   feet: 0,
   botch: 0,
   cover: 0,
@@ -179,10 +185,14 @@ export function checkReq(req: Req, a: Analysis): ReqResult {
     }
     case 'teeth':
       return res(a.teeth, a.teeth === 0 ? 'Vergessen' : a.teeth < 0.7 ? 'Noch nicht sauber' : 'Noch zu gelb');
+    case 'throat':
+      return res(a.throat, a.throat === 0 ? 'Vergessen' : a.throat < 0.6 ? 'Da stecken noch Brocken' : 'Zunge abschaben');
     case 'ear':
       return res(a.ear, a.ear === 0 ? 'Vergessen' : 'Noch nicht sauber');
     case 'back':
       return res(a.back, a.back === 0 ? 'Vergessen' : a.back < 0.75 ? 'Noch nicht sauber' : 'Tattoo stechen');
+    case 'navel':
+      return res(a.navel, a.navel === 0 ? 'Vergessen' : a.navel < 0.6 ? 'Noch nicht sauber' : 'Da steckt noch ein Stein');
     case 'feet':
       return res(a.feet, a.feet === 0 ? 'Vergessen' : a.feet < 0.8 ? 'Noch nicht sauber' : 'Nägel lackieren');
     case 'botch':
@@ -253,7 +263,7 @@ const LINES: Record<0 | 1 | 2 | 3, Text[]> = {
 
 export function evaluate(reqs: Req[], a: Analysis, skin: SkinStats, basePay: number, pickLine = 0, strict = false): Verdict {
   const results = reqs.map((r) => checkReq(r, a));
-  const weights = results.map((r) => (['clean', 'teeth', 'ear', 'back', 'feet', 'cover'].includes(r.req.kind) ? 1.5 : 1));
+  const weights = results.map((r) => (r.req.kind === 'clean' || BIG_JOBS.includes(r.req.kind) ? 1.5 : 1));
   const total = weights.reduce((s, w) => s + w, 0) || 1;
   const score = results.reduce((s, r, i) => s + r.score * weights[i], 0) / total;
   const kisses = kissesFor(score, strict);

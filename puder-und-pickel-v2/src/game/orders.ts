@@ -28,8 +28,10 @@ export type Req =
   | { kind: 'strip' }
   | { kind: 'pluck' }
   | { kind: 'teeth' }
+  | { kind: 'throat' }
   | { kind: 'ear' }
   | { kind: 'back' }
+  | { kind: 'navel' }
   | { kind: 'feet' }
   | { kind: 'botch' }
   | { kind: 'cover'; cover: CoverId }
@@ -41,6 +43,9 @@ export type Req =
 export const TREATMENTS = { mask: 'maske', strip: 'streifen', pluck: 'pinzette' } as const satisfies Record<string, ToolId>;
 export type Treatment = keyof typeof TREATMENTS;
 export const isTreatment = (r: Req): r is { kind: Treatment } => r.kind in TREATMENTS;
+
+/** The long jobs before the make-up. They count more than a little colour. */
+export const BIG_JOBS: readonly Req['kind'][] = ['teeth', 'throat', 'ear', 'back', 'navel', 'feet', 'cover'];
 
 const fam = (f: string) => trAny(FAMILY_NAMES[f] ?? f);
 
@@ -86,10 +91,14 @@ export function reqLabel(r: Req): string {
       return tr('Brauen zupfen');
     case 'teeth':
       return tr('Weiße Zähne');
+    case 'throat':
+      return tr('Frischer Atem');
     case 'ear':
       return tr('Sauberes Ohr');
     case 'back':
       return tr('Schöner Rücken');
+    case 'navel':
+      return tr('Sauberer Bauchnabel');
     case 'feet':
       return tr('Schöne Füße');
     case 'botch':
@@ -147,8 +156,10 @@ export function productsFor(r: Req): string[] {
     case 'judge': // everybody else is happy with what every salon has
       return r.judge === 'gitti' ? byKind('glitter') : r.judge === 'gudrun' ? byKind('contour') : [];
     case 'teeth': // everything for it comes with the salon
+    case 'throat':
     case 'ear':
     case 'back':
+    case 'navel':
     case 'feet':
     case 'botch':
     case 'cover':

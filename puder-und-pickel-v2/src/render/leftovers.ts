@@ -129,6 +129,8 @@ const SHOW_SECONDS = 2.8;
 /** Held up to the mirror for a moment, so you can have a good look. */
 export abstract class HeldUp {
   protected t = 0;
+  /** for something that is higher than wide: it has to fit into a low mirror, too */
+  protected tall = 0;
 
   constructor(protected calm: boolean) {}
 
@@ -150,7 +152,8 @@ export abstract class HeldUp {
     const { t, calm } = this;
     const come = clamp(t / 0.35, 0, 1);
     const go = clamp((t - SHOW_SECONDS) / 0.5, 0, 1);
-    const k = (Math.min(w * 0.86, 340) / 78) * (calm ? 1 : 0.3 + 0.7 * (1 - (1 - come) ** 3) + 0.07 * Math.sin(come * Math.PI));
+    const wide = Math.min(w * 0.86, 340) / 78;
+    const k = (this.tall ? Math.min(wide, (h * 0.96) / this.tall) : wide) * (calm ? 1 : 0.3 + 0.7 * (1 - (1 - come) ** 3) + 0.07 * Math.sin(come * Math.PI));
     ctx.save();
     ctx.globalAlpha = (calm ? come : 1) * (1 - go);
     ctx.translate(w / 2, h * 0.52 + go * go * h * 0.5);

@@ -14,12 +14,13 @@ import type { SaveData, Scar } from './save';
 import type { FeastId } from './season';
 import { withBotch } from './petra';
 import { withBack } from './back';
+import { withDeep } from './gross';
 import type { BotchKind } from '../data/petra';
 import type { CoverId } from '../data/covers';
 import type { ContestId } from '../data/contests';
 import type { PlaceId } from '../data/places';
 
-export type PimpleKind = 'pustel' | 'mitesser' | 'beule' | 'riesig' | 'zyste' | 'haar' | 'sieb' | 'made' | 'popel' | 'vulkan';
+export type PimpleKind = 'pustel' | 'mitesser' | 'beule' | 'riesig' | 'zyste' | 'haar' | 'sieb' | 'made' | 'popel' | 'vulkan' | 'schorf';
 
 export interface PimpleSpec {
   kind: PimpleKind;
@@ -76,14 +77,18 @@ export interface Customer {
   strays?: Stray[];
   /** the nose is full of tiny blackheads */
   pores?: boolean;
+  /** tonsil stones in her throat, and a thick coat on the tongue */
+  throat?: boolean;
   /** one ear is blocked */
   ear?: boolean;
   /** something from another place lies on her face */
   cover?: CoverId;
   /** her back is full of pimples and fur */
   back?: boolean;
-  /** her feet are a disaster */
-  feet?: boolean;
+  /** fluff, gunk and a black stone in her belly button */
+  navel?: boolean;
+  /** her feet are a disaster, and this is the worst about them */
+  feet?: FeetKind;
   /** somebody did her make-up, and how! What went wrong, and whether it was Petra */
   botched?: { kinds: BotchKind[]; petra: boolean };
   /** in a hurry: seconds you have */
@@ -338,9 +343,12 @@ export function withEar(day: number, customers: Customer[], seedBase: number): C
 
 /** Money for two beautiful feet. */
 const FEET_PAY = 14;
+/** One of them is on every bad foot: a corn, blisters, or a nail that grew into the toe. Every day another one. */
+export const FEET_KINDS = ['corn', 'blisters', 'ingrown'] as const;
+export type FeetKind = (typeof FEET_KINDS)[number];
 
-export function dirtyFeet(c: Customer): Customer {
-  return { ...c, feet: true, reqs: [...c.reqs, { kind: 'feet' }], pay: c.pay + FEET_PAY };
+export function dirtyFeet(c: Customer, kind: FeetKind = FEET_KINDS[c.look.seed % FEET_KINDS.length]): Customer {
+  return { ...c, feet: kind, reqs: [...c.reqs, { kind: 'feet' }], pay: c.pay + FEET_PAY };
 }
 
 /** From the first star on the salon has a room for feet, and every day somebody needs it. Never in a hurry, and if possible not together with the teeth or an ear. */
@@ -351,7 +359,7 @@ export function withFeet(day: number, customers: Customer[], seedBase: number, s
   // the teeth or an ear take as long as five more wishes
   const busy = (c: Customer) => c.reqs.length + (c.look.smile || c.ear ? 5 : 0);
   able.sort((a, b) => busy(customers[a]) - busy(customers[b]));
-  return customers.map((c, i) => (i === able[0] ? dirtyFeet(c) : c));
+  return customers.map((c, i) => (i === able[0] ? dirtyFeet(c, FEET_KINDS[day % FEET_KINDS.length]) : c));
 }
 
 /** A few more ordinary pimples, as far as there is room. */
@@ -392,7 +400,7 @@ export function withTroubles(day: number, customers: Customer[], owned: readonly
   const bare = back ? withBack(day, customers, seedBase) : customers;
   const dirty = withEar(day, withGross(day, withTeeth(day, bare, seedBase), seedBase), seedBase);
   const all = bare === customers ? withFeet(day, dirty, seedBase, stars) : dirty;
-  return withBotch(day, withStars(stars, all, owned, seedBase * 523 + day * 8011), seedBase, botch);
+  return withBotch(day, withStars(stars, withDeep(day, all, seedBase), owned, seedBase * 523 + day * 8011), seedBase, botch);
 }
 
 /** Boogers are not pimples. */
@@ -422,7 +430,7 @@ export function runnyNose(c: Customer, r: Rng): Customer {
   return { ...c, pimples: [...c.pimples, { kind: 'popel', x: 200 + side * 6.75 * c.look.noseW, y, size: 4, len: range(r, 46, 58), lip }] };
 }
 
-/** From day 2 on it gets really disgusting: a snotty nose every day, often a sieve, from day 3 a maggot. Never for somebody in a hurry. */
+/** From day 2 on it gets really disgusting: a snotty nose every day, often a sieve or a thick scab, from day 3 a maggot. Never for somebody in a hurry. */
 export function withGross(day: number, customers: Customer[], seedBase: number): Customer[] {
   if (day < 2) return customers;
   const r = makeRng((seedBase * 337 + day * 5009) >>> 0);
@@ -435,6 +443,9 @@ export function withGross(day: number, customers: Customer[], seedBase: number):
   const host = [...able].reverse().find((i) => out[i].trait !== 'empfindlich');
   if (maggot && host !== undefined) out[host] = plant(out[host], r, 'made', range(r, 9, 10.5));
   for (const i of shuffle(r, able).slice(0, chance(r, 0.4) ? 2 : 1)) out[i] = runnyNose(out[i], r);
+  // a scab is for somebody who has nothing that bad yet
+  const well = able.find((i) => !out[i].pimples.some((p) => p.kind === 'sieb' || p.kind === 'made'));
+  if (chance(r, 0.7) && well !== undefined) out[well] = plant(out[well], r, 'schorf', range(r, 15, 18.5));
   return out;
 }
 

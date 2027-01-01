@@ -1,16 +1,18 @@
-// What you hold in your hand at the mouth, at the ear, at the back, at the foot and at other places. The tip is where the finger is, the handle points down to the hand.
+// What you hold in your hand at the mouth, in the throat, at the ear, at the back, at the foot and at other places. The tip is where the finger is, the handle points down to the hand.
 
 import { ellipse, type Pt } from './geom';
 import type { Step } from './dental';
 import type { EarStep } from './ear';
+import type { ThroatStep } from './throat';
 import type { FeetStep } from './foot';
 import type { CoverTool } from './covers/cover';
 import { waxColor } from './wax';
 import { CASTLE_TOOLS, drawCastleTool, type CastleTool } from './castle-tools';
+import { drawPliers } from './toe-art';
 import { mix } from '../game/color';
 
 /** at the back only the needle is one of them */
-type Instrument = Step | EarStep | FeetStep | 'nadel' | Exclude<CoverTool, 'finger'>;
+type Instrument = Step | EarStep | ThroatStep | FeetStep | 'nadel' | Exclude<CoverTool, 'finger'>;
 
 const steelOf = (ctx: CanvasRenderingContext2D, w: number) => {
   const g = ctx.createLinearGradient(-w, 0, w, 0);
@@ -106,6 +108,29 @@ function paint(ctx: CanvasRenderingContext2D, tool: Instrument, dirty: number, c
       round(-2.4, 51, 4.8, 6.5, 2.2, '#6C757F');
       ctx.fillStyle = 'rgba(255,255,255,0.7)';
       ctx.fill(ellipse(-2.2, 24, 0.4, 8, 0.03));
+      break;
+    }
+    case 'naehnadel': {
+      // a sewing needle, and the red thread is still in it
+      ctx.strokeStyle = '#B3123B';
+      ctx.lineWidth = 0.9;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 39.5);
+      ctx.bezierCurveTo(9, 36, 11, 47, 5, 50);
+      ctx.bezierCurveTo(-2, 53, 0, 60, 10, 58);
+      ctx.stroke();
+      shape([[-0.1, 0], [0.1, 0], [0.9, 12], [1.1, 36], [1.5, 39], [1.1, 43], [-1.1, 43], [-1.5, 39], [-1.1, 36], [-0.9, 12]], steelOf(ctx, 1.2));
+      ctx.shadowColor = 'transparent';
+      ctx.fillStyle = '#4A2A36';
+      ctx.fill(ellipse(0, 39.4, 0.6, 1.9));
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.fill(ellipse(-0.35, 20, 0.2, 13));
+      break;
+    }
+    case 'kneifzange': {
+      ctx.scale(0.62, 0.62);
+      drawPliers(ctx, [0, 0], [0, 1], 1);
       break;
     }
     case 'spachtel': {
@@ -314,6 +339,31 @@ function paint(ctx: CanvasRenderingContext2D, tool: Instrument, dirty: number, c
         ctx.quadraticCurveTo(0, v - 0.9, 3.4, v + 0.5);
         ctx.stroke();
       }
+      break;
+    }
+    case 'schaber': {
+      // a band of steel, bent like a bridge, on a red handle
+      ctx.lineCap = 'round';
+      for (const [color, w, dy] of [['#6C757F', 2.3, 0.5], ['#EEF1F4', 1.3, 0]] as const) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        ctx.moveTo(-1.2, 15 + dy);
+        ctx.bezierCurveTo(-2, 9 + dy, -7.5, 9 + dy, -7, 2.5 + dy);
+        ctx.quadraticCurveTo(0, -3 + dy, 7, 2.5 + dy);
+        ctx.bezierCurveTo(7.5, 9 + dy, 2, 9 + dy, 1.2, 15 + dy);
+        ctx.stroke();
+        ctx.shadowColor = 'transparent';
+      }
+      ctx.shadowColor = 'rgba(30,10,20,0.4)';
+      const grip = ctx.createLinearGradient(-3, 0, 3, 0);
+      grip.addColorStop(0, '#F0708F');
+      grip.addColorStop(0.5, '#B3123B');
+      grip.addColorStop(1, '#6E0820');
+      round(-2.6, 14, 5.2, 46, 2.6, grip);
+      ctx.shadowColor = 'transparent';
+      ctx.fillStyle = 'rgba(80,4,24,0.5)';
+      for (let v = 30; v < 42; v += 3) ctx.fillRect(-2.2, v, 4.4, 1);
       break;
     }
     case 'raspel': {

@@ -12,8 +12,8 @@ export const BACK_DAY = 5;
 const SHARE = 0.5;
 /** Money for the longest job in the salon. */
 const BACK_PAY = 18;
-/** It is a bare back: only for grown-ups. */
-const ADULT = 18;
+/** Bare skin: only for grown-ups. */
+export const ADULT = 18;
 
 /** Where the fur grows: left, right, and at the small of the back. */
 export const FURS: readonly Pt[] = [[138, 196], [262, 196], [200, 398]];

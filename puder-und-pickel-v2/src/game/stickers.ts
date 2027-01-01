@@ -10,7 +10,9 @@ import type { Text } from '../i18n';
 
 /** the ones for the other places are drawn in away-glyphs.ts */
 export type AwayGlyph = 'postcard' | 'starfish' | 'peel' | 'urchin' | 'barnacle' | 'jellyfish' | 'castle' | 'pumpkin' | 'mummy' | 'spider' | 'wart' | 'ghost' | 'mic' | 'ten' | 'cup';
-export type Glyph = AwayGlyph | 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book' | 'mask' | 'strip' | 'brow' | 'face' | 'rocket' | 'tooth' | 'leaf' | 'sieve' | 'maggot' | 'nose' | 'jar' | 'ear' | 'candle' | 'bug' | 'owl' | 'bat' | 'foot' | 'corn' | 'cheese' | 'plaster' | 'paper' | 'sofa' | 'pad' | 'back' | 'wax' | 'volcano' | 'needle';
+/** the grossest ones are drawn in gross-glyphs.ts */
+export type GrossGlyph = 'burst' | 'fly' | 'scab' | 'blister' | 'toenail' | 'throat' | 'popcorn' | 'sweater' | 'ring';
+export type Glyph = AwayGlyph | GrossGlyph | 'pimple' | 'giant' | 'drop' | 'hair' | 'steam' | 'kiss' | 'star' | 'heart' | 'coin' | 'calendar' | 'sparkle' | 'mirror' | 'crown' | 'clock' | 'house' | 'list' | 'book' | 'mask' | 'strip' | 'brow' | 'face' | 'rocket' | 'tooth' | 'leaf' | 'sieve' | 'maggot' | 'nose' | 'jar' | 'ear' | 'candle' | 'bug' | 'owl' | 'bat' | 'foot' | 'corn' | 'cheese' | 'plaster' | 'paper' | 'sofa' | 'pad' | 'back' | 'wax' | 'volcano' | 'needle';
 
 export interface Sticker {
   id: string;
@@ -58,7 +60,7 @@ export const STICKERS: Sticker[] = [
   { id: 'schmalz', name: 'Kerzen-Fabrik', hint: 'Hol 30 Klumpen Ohrenschmalz raus.', glyph: 'candle', color: '#B9AFC9', has: (s) => s.totals.schmalz >= 30 },
   { id: 'kneifer', name: 'Ohrwurm', hint: 'Finde einen Ohrenkneifer.', glyph: 'bug', color: '#C7E3A5', has: (s) => s.totals.kneifer >= 1 },
   { id: 'fuss', name: 'Barfuß-Fee', hint: 'Mach eklige Füße wieder schön.', glyph: 'foot', color: '#F3B7D3', has: (s) => s.totals.fuesse >= 1 },
-  { id: 'huehnerauge', name: 'Auge raus!', hint: 'Dreh 5 Hühneraugen raus.', glyph: 'corn', color: '#F59E8B', has: (s) => s.totals.huehneraugen >= 5 },
+  { id: 'huehnerauge', name: 'Auge raus!', hint: 'Dreh 3 Hühneraugen raus.', glyph: 'corn', color: '#F59E8B', has: (s) => s.totals.huehneraugen >= 3 },
   { id: 'kaese', name: 'Käseplatte', hint: 'Hol 30 Stück Käse zwischen Zehen raus.', glyph: 'cheese', color: '#A9CBFF', has: (s) => s.totals.kaese >= 30 },
   { id: 'ruecken', name: 'Rückenwind', hint: 'Mach einen ekligen Rücken wieder schön.', glyph: 'back', color: '#A8D5E2', has: (s) => s.totals.ruecken >= 1 },
   { id: 'wachs', name: 'Ratsch!', hint: 'Reiß 10 Wachsstreifen mit einem Ruck ab.', glyph: 'wax', color: '#F4B6C2', has: (s) => s.totals.wachs >= 10 },
@@ -66,6 +68,17 @@ export const STICKERS: Sticker[] = [
   { id: 'tattoos', name: 'Nadel-Künstlerin', hint: 'Stich alle 6 Tattoos.', glyph: 'needle', color: '#C9A2E0', has: (s) => s.tattoos.length >= MOTIFS.length },
   { id: 'pfusch', name: 'Abgeschminkt', hint: 'Wisch einer Kundin den Pfusch ab.', glyph: 'pad', color: '#F7A072', has: (s) => s.totals.pfusch >= 1 },
   { id: 'pfusch-10', name: 'Pfusch-Polizei', hint: 'Rette 10 verpfuschte Gesichter.', glyph: 'pad', color: '#8CB4E8', has: (s) => s.totals.pfusch >= 10 },
+  // the grossest things
+  { id: 'zeitlupe', name: 'In Zeitlupe', hint: 'Drück 5 Pickel ganz im Grünen aus.', glyph: 'burst', color: '#F7A072', has: (s) => s.totals.perfekt >= 5 },
+  { id: 'kunstwerk', name: 'Ein Kunstwerk', hint: 'Drück 50 Pickel ganz im Grünen aus.', glyph: 'burst', color: '#C9A2E0', has: (s) => s.totals.perfekt >= 50 },
+  { id: 'fliegen', name: 'Fliegenklatsche', hint: 'Klatsch 10 Fliegen auf dem Spiegel.', glyph: 'fly', color: '#F6E27F', has: (s) => s.totals.fliegen >= 10 },
+  { id: 'schorf', name: 'Ein dicker Keks', hint: 'Zieh eine Kruste in einem Stück ab.', glyph: 'scab', color: '#F2D27A', has: (s) => s.totals.schorf >= 1 },
+  { id: 'blasen', name: 'Wasserschaden', hint: 'Zieh 9 Blasen am Fuß die Haut ab.', glyph: 'blister', color: '#F3B7D3', has: (s) => s.totals.blasen >= 9 },
+  { id: 'zehennagel', name: 'Nagelprobe', hint: 'Zieh einen eingewachsenen Nagel raus.', glyph: 'toenail', color: '#A6E8C6', has: (s) => s.totals.zehennagel >= 1 },
+  { id: 'hals', name: 'Mach mal Aaah!', hint: 'Putz einen stinkenden Hals ganz sauber.', glyph: 'throat', color: '#C7E3A5', has: (s) => s.totals.hals >= 1 },
+  { id: 'mandeln', name: 'Popcorn-Kino', hint: 'Drück 20 Stinke-Brocken aus Hälsen.', glyph: 'popcorn', color: '#A9CBFF', has: (s) => s.totals.mandeln >= 20 },
+  { id: 'nabel', name: 'Bauchgefühl', hint: 'Hol alles aus einem Bauchnabel raus.', glyph: 'sweater', color: '#F4B6C2', has: (s) => s.totals.nabel >= 1 },
+  { id: 'nabel-5', name: 'Juwelierin', hint: 'Hol 5 schwarze Steine aus Bauchnabeln.', glyph: 'ring', color: '#8CB4E8', has: (s) => s.totals.nabel >= 5 },
   // the make-up
   { id: 'erster-kuss', name: 'Erster Kuss', hint: 'Bekomm deinen ersten Kuss.', glyph: 'kiss', color: '#F7D2D9', has: (s) => s.totals.kisses >= 1 },
   { id: 'kuesse-100', name: '100 Küsse', hint: 'Sammle 100 Küsse.', glyph: 'kiss', color: '#E87A93', has: (s) => s.totals.kisses >= 100 },

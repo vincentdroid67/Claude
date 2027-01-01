@@ -17,8 +17,8 @@ Version 2 baut auf Version 1 auf. **Version 1 bleibt** im Ordner `puder-und-pick
    Bleib im grünen Bereich. Zu fest tut weh und blutet. Mit zwei Fingern kneifen geht auch.
    Hängt ein Popel aus der Nase? Pack ihn am Ende und zieh ganz langsam.
 3. **Sauber machen:** „Abwischen“ putzt nur die Haut. „Spiegel“ putzt nur das Glas.
-4. **Zähne, Ohren, Rücken und Füße:** Manche Kundinnen kommen mit ekligen Zähnen, einem verstopften Ohr,
-   einem Rücken voller Pickel oder Käsefüßen. Dann arbeitest du, bis alles sauber ist.
+4. **Ganz nah ran:** Manche Kundinnen kommen mit ekligen Zähnen, Stinke-Atem, einem verstopften Ohr,
+   einem Rücken voller Pickel, einem vollen Bauchnabel oder Käsefüßen. Dann arbeitest du, bis alles sauber ist.
 5. **Schminken:** Produkt wählen, Farbe wählen, mit dem Finger malen.
    Der Zettel hakt erledigte Wünsche ab.
 6. **Klingel drücken:** Die Kundin gibt dir bis zu drei Küsse. Du bekommst Lohn und Trinkgeld.
@@ -92,7 +92,7 @@ Küsse zählen dort, wo du sie bekommst. Petra, die Feste und der Rücken sind n
 | **Stammkundinnen** | Ab Tag 2. Zehn Frauen zu Hause und sechs auf der Reise, jede mit eigener Geschichte. Sie kommen wieder. Eine davon ist Pfusch-Petra. Drei zu Hause kommen erst, wenn dein Salon genug Sterne hat. |
 | **Herzen und Narben** | Gute Arbeit gibt Herzen. Grob gedrückte Pickel werden zu Narben. Saubere Besuche heilen sie. |
 | **Tagesaufgaben** | Drei pro Tag. Schaffst du alle drei, gibt es ein Geschenk. Neun seltene Produkte bekommst du nur so. |
-| **Album** | 95 Sticker, die Geschichten der Stammkundinnen und deine Fotos. |
+| **Album** | 105 Sticker, die Geschichten der Stammkundinnen und deine Fotos. |
 | **Augenbrauen** | Neun Typen, von dünn bis Monobraue. Mit der Schablone malst du eine neue Form. |
 | **Gesichtsmaske** | Aufstreichen, trocknen lassen, abziehen. Rote Stellen werden blasser. |
 | **Mitesser-Streifen** | Auf die Nase kleben, festreiben, abreißen. |
@@ -104,7 +104,12 @@ Küsse zählen dort, wo du sie bekommst. Petra, die Feste und der Rücken sind n
 | **Eiter-Glas** | Sammelt alles, was du ausdrückst. Ein volles Glas (100 ml) kauft Helga für 12 €. |
 | **Nur ausdrücken** | Auf dem Titel. Ein schlimmes Gesicht nach dem anderen, ohne Auftrag und ohne Geld. Dein Rekord zählt in Millilitern. |
 | **Ohren putzen** | Ab Tag 2, an den meisten Tagen bei einer Kundin. Zieh Klumpen und Pfropfen mit dem Haken raus. Dann reibst du mit dem Wattestäbchen nach. Manchmal wohnt da jemand. |
-| **Füße pflegen** | Ab dem ersten Stern, jeden Tag bei einer Kundin. Hornhaut abraspeln, Hühnerauge rausdrehen, Käse zwischen den Zehen rausholen. Am Ende lackierst du die Nägel. |
+| **Füße pflegen** | Ab dem ersten Stern, jeden Tag bei einer Kundin. Hornhaut abraspeln und Käse zwischen den Zehen rausholen. Dazu kommt jeden Tag etwas anderes: ein Hühnerauge, drei Blasen oder ein eingewachsener Nagel. Am Ende lackierst du die Nägel. |
+| **Zeitlupe** | Bleib beim Drücken ganz im Grünen. Dann platzt der Pickel riesengroß und ganz langsam. Bei kleinen Pickeln klappt das bei jedem dritten in Folge. |
+| **Fliegen** | Sie kommen, wenn der Spiegel dreckig bleibt. Tippe auf sie, oder putz den Spiegel. |
+| **Schorf** | Ab Tag 2, an den meisten Tagen. Eine dicke Kruste im Gesicht. Zieh ganz langsam, dann kommt sie in einem Stück ab. |
+| **Stinkender Hals** | Ab Tag 3, fast an jedem zweiten Tag. Drück fünf Brocken aus den Mandeln. Dann schabst du die Zunge ab. Drückst du zu fest, würgt sie. |
+| **Bauchnabel** | Ab Tag 4, im Wechsel mit dem Hals. Fussel rausziehen, Schmodder rausrubbeln. Ganz unten sitzt ein schwarzer Stein. |
 | **Pfusch-Petra** | Ab Tag 4. Sie hat gegenüber einen Salon und verpfuscht Gesichter. Ihre Kundinnen kommen zu dir: Wisch alles ab und schmink sie richtig. Jeder Kuss kostet Petra einen Punkt. Nach 5 Punkten geht ein Buchstabe an ihrem Schild aus. Ist alles dunkel, kommt sie selbst zu dir. |
 | **Rücken** | Ab Tag 5 bei einer Kundin, später etwa an jedem zweiten Tag. Haare mit Wachs abreißen, 18 Pickel drücken, dann den Riesen in der Mitte. Abwischen und ein Tattoo malen. Es gibt sechs Motive. |
 | **Umbauten** | Fünf große Dinge für viel Geld. Vier davon helfen beim Spielen, der goldene Spiegel macht auch deine Fotos golden. |
@@ -149,7 +154,8 @@ Kein Framework, nur TypeScript, Canvas und SVG.
 **Texte in zwei Sprachen:** Im Code und im Spielstand steht immer der deutsche Text.
 `tr('Noch {n} Pickel.', { n })` zeigt ihn in der gewählten Sprache an.
 Neuer Text? Dann die englische Fassung in `src/data/en.ts` eintragen. Fehlt sie, meldet `npm run build` einen Fehler.
-Die Texte vom Strand und den Wettkämpfen stehen in `en-places.ts`, die vom Spukschloss in `en-castle.ts`.
+Die Texte vom Strand und den Wettkämpfen stehen in `en-places.ts`, die vom Spukschloss in `en-castle.ts`,
+die von Hals, Bauchnabel, Schorf, Blasen und Fliegen in `en-gross.ts`.
 
 **Neuer Ort:** Fang in `src/data/places.ts` an. Dazu kommen der Ekel (`covers.ts`), die Wettkämpfe (`contests.ts`), Anlässe,
 Stammkundinnen und ein Bild in `src/render/scenes.ts`. Fehlt etwas, sagen es `npm run build` oder die Tests.
@@ -159,8 +165,8 @@ Stammkundinnen und ein Bild in `src/render/scenes.ts`. Fehlt etwas, sagen es `np
 | Teil | Inhalt | Größe (gepackt) |
 | --- | --- | --- |
 | Start (`main.ts`) | nur das Titelbild | 10 KB |
-| Spiel (`play.ts`) | alles andere | 281 KB |
-| Englisch (`data/en.ts`) | alle englischen Texte | 43 KB |
+| Spiel (`play.ts`) | alles andere | 326 KB |
+| Englisch (`data/en.ts`) | alle englischen Texte | 46 KB |
 
 Das Titelbild steht sofort da. Wer schon tippt, bevor das Spiel da ist, muss nicht noch mal tippen.
 Damit das so bleibt: `main.ts`, `ui/front.ts`, `ui/frame.ts` und `ui/title.ts` holen nichts Großes. Ein Test passt darauf auf.
@@ -177,8 +183,8 @@ In `icon-maskable-512.png` geht der Hintergrund bis zum Rand. Der Kopf bleibt im
 
 | Ordner | Inhalt |
 | --- | --- |
-| `src/render/` | Gesichter, Haare, Haarreifen, Make-up-Ebenen, Pickel, Made und Rotz, Behandlungen, Mund und Zähne, Ohren, Rücken, Wachs und Tattoos, Füße, Pfusch im Gesicht, Monster, Deko, Umbauten, Fenster und Wetter, Strand, Spukschloss, Wettkampf-Bühne. In `covers/` liegt der Ekel von der Reise |
-| `src/game/` | Kundinnen, Monster, Aufträge, Bewertung, Sterne, Orte, Wettkämpfe, Petras Punkte, Rücken, Stammkundinnen, Aufgaben, Sticker, Feste, eigene Gesichter, Speicherstand |
+| `src/render/` | Gesichter, Haare, Haarreifen, Make-up-Ebenen, Pickel, Made und Rotz, Behandlungen, Schorf, Mund und Zähne, Hals, Ohren, Rücken, Wachs und Tattoos, Bauchnabel, Füße, Fliegen, Zeitlupe, Pfusch im Gesicht, Monster, Deko, Umbauten, Fenster und Wetter, Strand, Spukschloss, Wettkampf-Bühne. In `covers/` liegt der Ekel von der Reise |
+| `src/game/` | Kundinnen, Monster, Aufträge, Bewertung, Sterne, Orte, Wettkämpfe, Petras Punkte, Rücken, Hals und Bauchnabel, perfekter Druck, Stammkundinnen, Aufgaben, Sticker, Feste, eigene Gesichter, Speicherstand |
 | `src/data/` | Produkte, Werkzeug, Deko, Anlässe, Augenbrauen, Stammkundinnen, schwierige Kundinnen, Sterne, Orte, Wettkämpfe, Monster, Petra, Tattoos, Noten (`tunes.ts`), alle Texte auf Englisch (`en*.ts`) |
 | `src/music/` | Instrumente, Komponist und Abspieler |
 | `src/ui/` | Alle Bildschirme und die Zeichnungen der Produkte |

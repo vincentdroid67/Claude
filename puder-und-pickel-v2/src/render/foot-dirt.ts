@@ -4,7 +4,10 @@ import { circle, clamp, ellipse, lerp, smoothClosed, type Pt } from './geom';
 import { ribbon } from './face';
 import { darken, lighten, mix, rgba } from '../game/color';
 import { makeRng, range, type Rng } from '../game/rng';
+import { drawHam } from './blister-art';
 import { HeldUp } from './leftovers';
+import { SPLINTER, drawSplinter } from './toe-art';
+import type { FeetKind } from '../game/customer';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -353,7 +356,7 @@ export class CheeseBoard extends HeldUp {
   /** Only what really came off lies on it. */
   constructor(
     private lumps: readonly { r: number; seed: number }[],
-    private more: { shavings: boolean; corn: boolean },
+    private more: { shavings: boolean; extra: FeetKind | null },
     calm: boolean,
   ) {
     super(calm);
@@ -362,6 +365,36 @@ export class CheeseBoard extends HeldUp {
       // a heap: wide at the bottom
       return { x: -17 + (Math.random() - 0.5) * 34 * (1 - k * 0.85), y: 6 - k * 19 + (Math.random() - 0.5) * 3, size: range(Math.random, 1.9, 3.4), turn: Math.random() * 6.28, seed: Math.floor(Math.random() * 100) };
     });
+  }
+
+  /** The piece of nail is long enough for a lump of cheese. */
+  private paintNail(ctx: Ctx): void {
+    ctx.save();
+    ctx.scale(0.28, 0.28);
+    drawSplinter(ctx, [0, 44], [0, 1], SPLINTER);
+    ctx.restore();
+    ctx.translate(0, -3);
+    drawCheese(ctx, 5.4, 7);
+  }
+
+  /** With a little flag, like at a party. */
+  private paintStick(ctx: Ctx): void {
+    ctx.strokeStyle = '#E8CF9E';
+    ctx.lineWidth = 0.9;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, -17);
+    ctx.lineTo(0, 13);
+    ctx.stroke();
+    ctx.fillStyle = '#B3123B';
+    ctx.beginPath();
+    ctx.moveTo(0, -17);
+    ctx.lineTo(9, -14.6);
+    ctx.lineTo(0, -11.6);
+    ctx.fill();
+    ctx.translate(0, -6);
+    ctx.scale(0.27, 0.27);
+    if (this.more.extra === 'corn') drawPulledCorn(ctx);
   }
 
   protected paint(ctx: Ctx): void {
@@ -404,6 +437,7 @@ export class CheeseBoard extends HeldUp {
         ctx.restore();
       }
     }
+    if (this.more.extra === 'blisters') drawHam(ctx);
     // soft cheese in front
     this.lumps.forEach((l, i) => {
       const [x, y] = ([[5, 9], [16, 12], [27, 10], [11, 2], [22, 3]] as Pt[])[i % 5];
@@ -415,26 +449,12 @@ export class CheeseBoard extends HeldUp {
       drawCheese(ctx, 5, l.seed);
       ctx.restore();
     });
-    // the corn on a stick, like an olive
+    // the corn on a stick, like an olive. The stick may be a piece of nail
     ctx.save();
     ctx.translate(29, -8);
     ctx.rotate(0.14);
-    ctx.strokeStyle = '#E8CF9E';
-    ctx.lineWidth = 0.9;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(0, -17);
-    ctx.lineTo(0, 13);
-    ctx.stroke();
-    ctx.fillStyle = '#B3123B';
-    ctx.beginPath();
-    ctx.moveTo(0, -17);
-    ctx.lineTo(9, -14.6);
-    ctx.lineTo(0, -11.6);
-    ctx.fill();
-    ctx.translate(0, -6);
-    ctx.scale(0.27, 0.27);
-    if (this.more.corn) drawPulledCorn(ctx);
+    if (this.more.extra === 'ingrown') this.paintNail(ctx);
+    else this.paintStick(ctx);
     ctx.restore();
     for (const [x, tall, k] of [[-22, 17, 0], [-6, 21, 1.4], [13, 18, 2.6]]) {
       ctx.save();
@@ -450,3 +470,27 @@ export class CheeseBoard extends HeldUp {
   }
 }
 
+/** Black from walking barefoot. It fades while you rasp. */
+export function paintGrime(ctx: Ctx, r: () => number): void {
+  const smudge = (x: number, y: number, rx: number, ry: number, a: number) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1, ry / rx);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+    g.addColorStop(0, `rgba(52,40,30,${a})`);
+    g.addColorStop(0.6, `rgba(52,40,30,${a * 0.6})`);
+    g.addColorStop(1, 'rgba(52,40,30,0)');
+    ctx.fillStyle = g;
+    ctx.fill(circle(0, 0, rx));
+    ctx.restore();
+  };
+  for (const [x, y, s] of [[146, 74, 27], [198, 60, 15], [234, 67, 14], [267, 83, 13], [297, 108, 12]]) smudge(x, y, s, s * 1.15, 0.6);
+  smudge(204, 182, 92, 56, 0.5);
+  smudge(204, 436, 60, 60, 0.5);
+  smudge(256, 300, 22, 90, 0.42);
+  for (let i = 0; i < 70; i++) {
+    const [x, y] = [range(r, 124, 280), range(r, 130, 480)];
+    ctx.fillStyle = `rgba(40,30,22,${range(r, 0.15, 0.5)})`;
+    ctx.fill(ellipse(x, y, range(r, 0.6, 2.4), range(r, 0.5, 1.3), r() * 3));
+  }
+}

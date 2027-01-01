@@ -6,6 +6,7 @@ import type { GooKind } from '../render/goo';
 import type { Pimple } from '../render/pimples';
 import { clamp, lerp, type Pt } from '../render/geom';
 import type { Chair } from './dentist';
+import { burst, slowDown } from './show';
 import { MOTIF_INFO, type Motif } from '../data/motifs';
 import * as sfx from '../audio';
 import { buzz } from '../haptics';
@@ -20,7 +21,7 @@ export interface BackChair extends Chair {
   /** the pressure meter, null hides it */
   gauge(pressure: number | null): void;
   /** one more is out: for the jar and the tasks */
-  popped(p: Pimple, clean: boolean): void;
+  popped(p: Pimple, clean: boolean, perfect: boolean): void;
   /** this sticks to the tissue now */
   soak(kinds: GooKind[]): void;
 }
@@ -373,13 +374,14 @@ export class BackDoctor {
 
   // ------------------------------------------------------------ time
 
-  tick(dt: number): void {
+  /** slow: the time in the mirror, when the giant bursts in slow motion */
+  tick(dt: number, slow = dt): void {
     const { back } = this;
     const { giant } = back;
     this.takeNext();
     const before = Math.floor(giant.progress * PARTS);
-    for (const ev of back.update(dt)) this.on(ev);
-    if (!giant.popped && Math.floor(giant.progress * PARTS) > before) this.notYet();
+    for (const ev of back.update(dt, slow)) this.on(ev);
+    if (!giant.popped && !giant.swell && Math.floor(giant.progress * PARTS) > before) this.notYet();
     this.feel();
     if (this.lookIn > 0 && !back.moving) {
       this.lookIn -= dt;
@@ -428,11 +430,13 @@ export class BackDoctor {
       sim.holding = true;
       sim.pressure = EASY;
       sim.splash = SPLASH;
+      sim.show = false;
     } else if (back.atGiant && !giant.popped) {
       sim.active = giant;
       sim.holding = false;
       sim.pressure = 0;
       sim.splash = 1;
+      sim.show = true;
       chair.gauge(0);
     }
   }
@@ -448,9 +452,9 @@ export class BackDoctor {
     if (this.tool !== 'druecken') return;
     if (sim.active) sfx.sfxSquish(sim.holding ? sim.pressure : 0);
     if (sim.active !== giant) return;
-    chair.gauge(sim.pressure);
-    back.shake = sim.holding ? clamp((giant.progress - RUMBLES) / (1 - RUMBLES), 0, 1) : 0;
-    if (!sim.holding) return;
+    chair.gauge(giant.swell ? null : sim.pressure);
+    back.shake = giant.swell || sim.holding ? clamp((giant.progress - RUMBLES) / (1 - RUMBLES), 0, 1) : 0;
+    if (!sim.holding || giant.swell) return;
     if (back.shake) sfx.sfxRumble(back.shake);
     buzz(Math.round(6 + sim.pressure * 14 + back.shake * 20), 140 - sim.pressure * 60);
   }
@@ -466,7 +470,12 @@ export class BackDoctor {
     const { chair } = this;
     switch (ev.type) {
       case 'pop':
-        return this.popped(ev.pimple, ev.clean);
+        return this.popped(ev.pimple, ev.clean, !!ev.perfect);
+      case 'swell':
+        chair.quiet();
+        chair.hint(null);
+        slowDown(chair.stage);
+        return;
       case 'spurt':
         sfx.sfxPop(true);
         buzz(45);
@@ -501,16 +510,17 @@ export class BackDoctor {
     this.chair.changed();
   }
 
-  private popped(p: Pimple, clean: boolean): void {
+  private popped(p: Pimple, clean: boolean, perfect: boolean): void {
     const { back, chair } = this;
     const { smallLeft, sim } = back;
-    chair.popped(p, clean);
+    chair.popped(p, clean, perfect);
     if (p === back.giant) {
       const { w, h } = chair.stage;
       this.release();
       sfx.sfxCork();
       sfx.sfxPop(true);
       buzz([60, 40, 160]);
+      burst(chair.stage);
       back.throwCore(w, h);
       chair.quiet();
       chair.hint(null);

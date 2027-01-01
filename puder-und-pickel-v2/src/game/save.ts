@@ -97,6 +97,14 @@ export const COUNTER_KEYS = [
   'haut',
   'contests',
   'tens',
+  'perfekt',
+  'fliegen',
+  'schorf',
+  'blasen',
+  'zehennagel',
+  'hals',
+  'mandeln',
+  'nabel',
 ] as const;
 export type CounterKey = (typeof COUNTER_KEYS)[number];
 export type Counters = Record<CounterKey, number>;

@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { checkReq, evaluate, kissesFor, EMPTY_ANALYSIS, type Analysis } from '../src/game/evaluate';
 import { atMouth, dirtyTeeth, feastCustomer, generateCustomer, generateDay, isSpot, runnyNose, withEar, withGross, withTeeth, withTroubles, type Customer, type PimpleSpec } from '../src/game/customer';
+import { withDeep } from '../src/game/gross';
 import { squeezeFace } from '../src/game/squeeze';
 import { nightShift } from '../src/game/monsters';
 import { MONSTERS, NIGHT } from '../src/data/monsters';
@@ -173,10 +174,10 @@ describe('sieves, maggots and snotty noses', () => {
       if (day === 1) expect(after).toEqual(before);
       else expect([1, 2]).toContain(having(after, 'popel').length);
       if (day < 3) expect(having(after, 'made')).toHaveLength(0);
-      for (const kind of ['sieb', 'made', 'popel'] as const) for (const c of after) expect(c.pimples.filter((p) => p.kind === kind).length).toBeLessThanOrEqual(1);
+      for (const kind of ['sieb', 'made', 'popel', 'schorf'] as const) for (const c of after) expect(c.pimples.filter((p) => p.kind === kind).length).toBeLessThanOrEqual(1);
     }
     const share = (kind: PimpleSpec['kind']) => days.filter((d) => having(d.after, kind).length > 0).length / days.length;
-    for (const kind of ['sieb', 'made'] as const) {
+    for (const kind of ['sieb', 'made', 'schorf'] as const) {
       expect(share(kind)).toBeGreaterThan(0.4);
       expect(share(kind)).toBeLessThan(0.8);
     }
@@ -196,7 +197,7 @@ describe('sieves, maggots and snotty noses', () => {
     for (const c of days.flatMap((d) => d.after)) {
       const spots = c.pimples.filter(isSpot);
       expect(spots.length).toBeGreaterThan(0);
-      for (const p of spots.filter((x) => x.kind === 'sieb' || x.kind === 'made')) {
+      for (const p of spots.filter((x) => ['sieb', 'made', 'schorf'].includes(x.kind))) {
         if (c.look.smile) expect(atMouth(c.look, p)).toBe(false);
         for (const q of spots) if (q !== p) expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(p.size + q.size);
       }
@@ -528,7 +529,7 @@ describe('the stars of the salon', () => {
     for (let base = 1; base < 15; base++)
       for (let day = 1; day < 20; day++) {
         const plain = generateDay(day, ALL, base);
-        expect(withTroubles(day, plain, ALL, base, 0)).toEqual(withEar(day, withGross(day, withTeeth(day, plain, base), base), base));
+        expect(withTroubles(day, plain, ALL, base, 0)).toEqual(withDeep(day, withEar(day, withGross(day, withTeeth(day, plain, base), base), base), base));
         expect(nightShift(day, 'winter', ALL, base, 0)).toEqual(nightShift(day, 'winter', ALL, base));
       }
     expect(everybody(0).some((c) => c.feet || c.trait === 'haertefall')).toBe(false);
@@ -542,6 +543,15 @@ describe('the stars of the salon', () => {
         for (const c of cs) expect(c.reqs.filter((r) => r.kind === 'feet')).toHaveLength(c.feet ? 1 : 0);
         for (const c of feet) expect(c.trait).not.toBe('eilig');
       }
+  });
+
+  it('bring feet that are never the same as the day before: a corn, blisters, or an ingrown nail', () => {
+    for (let day = 1; day < 40; day++) {
+      const kinds = [day, day + 1, day + 2].map((d) => withTroubles(d, generateDay(d, STARTER_PRODUCTS, 7, [], 3), STARTER_PRODUCTS, 7, 3).find((c) => c.feet && !c.trait && !c.regular)?.feet);
+      // some days somebody else has them
+      const known = kinds.filter((k) => k !== undefined);
+      expect(new Set(known).size).toBe(known.length);
+    }
   });
 
   it('bring harder customers who pay more, star after star', () => {
@@ -585,7 +595,7 @@ describe('the stars of the salon', () => {
     expect(worst.length).toBeGreaterThan(50);
     expect(everybody(1).some((c) => c.trait === 'haertefall')).toBe(false);
     for (const c of worst) {
-      expect([c.look.smile, c.ear, c.feet]).toEqual([true, true, true]);
+      expect([c.look.smile, c.ear, !!c.feet]).toEqual([true, true, true]);
       expect(c.look.hair).not.toBe('kopftuch');
       const kinds = c.pimples.map((p) => p.kind);
       expect(kinds).toEqual(expect.arrayContaining(['riesig', 'sieb', 'made', 'popel']));
@@ -658,7 +668,7 @@ describe('regulars', () => {
     const owned = PRODUCTS.map((p) => p.id);
     for (const chapter of [0, 1, 2]) {
       const c = regularCustomer(queen, newRegularState(queen), chapter, 40, owned);
-      expect([c.look.band, c.look.smile, c.feet]).toEqual(['krone', true, true]);
+      expect([c.look.band, c.look.smile, !!c.feet]).toEqual(['krone', true, true]);
       expect(missingFor(c.reqs, owned)).toEqual([]);
       expect(c.pimples.some((p) => atMouth(c.look, p))).toBe(false);
       expect(c.pay).toBeGreaterThan(100);
@@ -949,7 +959,7 @@ describe('terrible feet', () => {
     const s = defaultSave(1);
     const got = (n: Partial<SaveData['totals']>) => newStickers({ ...s, totals: { ...s.totals, ...n } });
     expect(got({ fuesse: 1 })).toEqual(['fuss']);
-    expect([got({ huehneraugen: 4 }), got({ huehneraugen: 5 })]).toEqual([[], ['huehnerauge']]);
+    expect([got({ huehneraugen: 2 }), got({ huehneraugen: 3 })]).toEqual([[], ['huehnerauge']]);
     expect([got({ kaese: 29 }), got({ kaese: 30 })]).toEqual([[], ['kaese']]);
   });
 });
@@ -960,7 +970,7 @@ describe('only squeezing', () => {
   it('every face is a disaster that a finger can handle', () => {
     for (const [round, faces] of rounds.entries())
       for (const c of faces) {
-        const worst = c.pimples.filter((p) => ['riesig', 'sieb', 'made', 'popel'].includes(p.kind));
+        const worst = c.pimples.filter((p) => ['riesig', 'sieb', 'made', 'popel', 'schorf'].includes(p.kind));
         expect(worst.length).toBeGreaterThanOrEqual(Math.min(4, 2 + Math.floor(round / 2)));
         // no tweezers and no steam on this table
         expect(c.pimples.some((p) => p.kind === 'haar' || p.kind === 'zyste')).toBe(false);

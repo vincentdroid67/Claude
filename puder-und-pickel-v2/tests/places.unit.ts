@@ -276,21 +276,26 @@ describe('a day at another place', () => {
     for (let seedBase = 1; seedBase < 40; seedBase++) for (let day = 1; day < 20; day++) for (const c of generateDay(day, ALL, seedBase, [], 5)) expect(OCCASIONS.find((o) => o.id === c.occasion)!.place).toBeUndefined();
   });
 
-  it('has two covered faces, and somebody with teeth, an ear or feet', () => {
-    const stations = { teeth: 0, ear: 0, feet: 0 };
+  it('has two covered faces, and somebody with teeth, an ear, feet, a throat or a belly button', () => {
+    const stations = { teeth: 0, ear: 0, feet: 0, throat: 0, navel: 0 };
     days((customers) => {
       expect(customers).toHaveLength(3);
       expect(customers.filter((c) => c.cover)).toHaveLength(COVERS_A_DAY);
       for (const c of customers.filter((x) => x.cover)) {
-        expect(c.look.smile || c.ear || c.feet || c.back || c.botched).toBeFalsy();
+        expect(c.look.smile || c.ear || c.feet || c.throat || c.navel || c.back || c.botched).toBeFalsy();
         expect(c.trait).not.toBe('eilig');
       }
-      const old = customers.filter((c) => c.look.smile || c.ear || c.feet);
+      const old = customers.filter((c) => c.look.smile || c.ear || c.feet || c.throat || c.navel);
       expect(old.length).toBeLessThanOrEqual(1);
       for (const c of old) {
         if (c.look.smile) stations.teeth++;
         if (c.ear) stations.ear++;
         if (c.feet) stations.feet++;
+        if (c.throat) stations.throat++;
+        if (c.navel) stations.navel++;
+        // one of them is enough
+        expect([c.look.smile, c.ear, c.feet, c.throat, c.navel].filter(Boolean)).toHaveLength(1);
+        if (c.navel) expect(c.age).toBeGreaterThanOrEqual(18);
       }
     });
     for (const n of Object.values(stations)) expect(n).toBeGreaterThan(20);

@@ -3,6 +3,7 @@
 // Keep it short, simple and American: makeup, color, booger.
 
 import { EN_CASTLE } from './en-castle';
+import { EN_GROSS } from './en-gross';
 import { EN_PLACES } from './en-places';
 import { EN_TITLE } from './en-title';
 
@@ -735,7 +736,7 @@ export const EN = {
   'Mach eklige Füße wieder schön.': 'Make gross feet pretty again.',
   'Hol {n} Stück Käse zwischen den Zehen raus.': 'Pull {n} {n|piece|pieces} of cheese out from between the toes.',
   'Auge raus!': 'Pop goes the corn',
-  'Dreh 5 Hühneraugen raus.': 'Twist out 5 corns.',
+  'Dreh 3 Hühneraugen raus.': 'Twist out 3 corns.',
   'Käseplatte': 'Cheese board',
   'Hol 30 Stück Käse zwischen Zehen raus.': 'Get 30 bits of cheese out from between toes.',
   Abgeschminkt: 'Makeup remover',
@@ -1513,8 +1514,9 @@ export const EN = {
   'Ich sehe mich im Spiegel nicht. Sag mir, wie ich aussehe!': 'I can’t see myself in the mirror. Tell me how I look!',
   'Mein Date mag Knoblauch. Hilfe!': 'My date likes garlic. Help!',
 
-  // ================================================================ in files of their own: the title, the other places
+  // ================================================================ in files of their own: the title, the other places, the grossest things
   ...EN_TITLE,
   ...EN_PLACES,
   ...EN_CASTLE,
+  ...EN_GROSS,
 };

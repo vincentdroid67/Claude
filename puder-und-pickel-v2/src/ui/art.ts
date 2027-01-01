@@ -7,6 +7,7 @@ import { darken, lighten, mix, rgba } from '../game/color';
 import { browParts, browShape, type BrowType } from '../data/brows';
 import { LETTERS, PETRA_SIGN, TUBES } from '../data/petra';
 import { AWAY_GLYPHS } from './away-glyphs';
+import { GROSS_GLYPHS } from './gross-glyphs';
 
 const INK = '#2A1A24';
 const BRASS = '#B8862B';
@@ -572,6 +573,7 @@ export function kissSvg(filled: boolean): string {
 
 const GLYPHS: Record<Glyph, string> = {
   ...AWAY_GLYPHS,
+  ...GROSS_GLYPHS,
   pimple: `<ellipse cx="50" cy="60" rx="25" ry="12" fill="#E7A79A"/><circle cx="50" cy="52" r="14" fill="#D9506F"/><circle cx="50" cy="48" r="7" fill="#FFF6D6"/>`,
   giant: `<ellipse cx="50" cy="64" rx="30" ry="12" fill="#E7A79A"/><circle cx="50" cy="50" r="21" fill="#D9506F"/><path d="M33 44c4 2 6 6 5 10M66 42c-4 3-5 7-3 11M44 66c2-3 6-4 10-3" stroke="#9E2A44" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="50" cy="44" r="10" fill="#FFF6D6"/>`,
   drop: `<path d="M50 22c11 17 19 27 19 38a19 19 0 0 1-38 0c0-11 8-21 19-38z" fill="#F3E6A6" stroke="${INK}" stroke-width="3"/><ellipse cx="43" cy="58" rx="4" ry="7" fill="#fff" opacity=".7"/>`,

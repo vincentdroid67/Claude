@@ -11,6 +11,9 @@ import { drawStrand, type Strand } from './pus';
 import { drawMaggot, wriggle } from './maggot';
 import { drawRunnyNose, drawString } from './snot';
 import { drawCrater, drawGiant } from './giant';
+import { drawTight } from './swell';
+import { Scab, TIGHT, type Crust } from './scab';
+import { isPerfect, nextRow, untilShow } from '../game/perfect';
 
 export interface Pimple {
   id: number;
@@ -43,6 +46,12 @@ export interface Pimple {
   grip: Pt | null;
   /** from the nostril to the lip */
   lip: number;
+  /** seconds beside the green, since the finger got there. Null: it was not there yet */
+  off: number | null;
+  /** squeezed perfectly: it swells up before it bursts. 0 as always .. 1 now! */
+  swell: number;
+  /** the crust that has to come off */
+  scab: Scab | null;
 }
 
 /** x and y are measured from the pimple. */
@@ -67,7 +76,7 @@ interface WormColors {
 interface FallingWorm {
   pts: Pt[];
   widths: number[];
-  colors: WormColors | 'hair' | 'made' | 'snot';
+  colors: WormColors | 'hair' | 'made' | 'snot' | Crust;
   vy: number;
   vx: number;
   rot: number;
@@ -78,11 +87,14 @@ interface FallingWorm {
 
 export type PimpleEvent =
   | { type: 'spurt'; pimple: Pimple; big: boolean }
-  | { type: 'pop'; pimple: Pimple; clean: boolean }
+  | { type: 'pop'; pimple: Pimple; clean: boolean; perfect?: boolean }
+  | { type: 'swell'; pimple: Pimple }
   | { type: 'ouch'; pimple: Pimple }
   | { type: 'ooze'; pimple: Pimple }
   | { type: 'back'; pimple: Pimple }
   | { type: 'tickle'; pimple: Pimple }
+  | { type: 'tight'; pimple: Pimple }
+  | { type: 'crack'; pimple: Pimple }
   | { type: 'deep'; pimple: Pimple };
 
 export const ZONE_SOFT = 0.35;
@@ -103,14 +115,14 @@ const STILL_FITS = 17;
 /** a maggot, in pimple sizes */
 const MAGGOT = { len: 3.7, w: 0.86 };
 
-const RATE: Record<PimpleKind, number> = { pustel: 0.6, mitesser: 0.42, beule: 0.3, riesig: 0.19, zyste: 0.27, haar: 0, sieb: 0.2, made: 0.3, popel: 0, vulkan: 0.13 };
-const SPURTS: Record<PimpleKind, number> = { pustel: 1, mitesser: 0, beule: 3, riesig: 5, zyste: 0, haar: 0, sieb: 6, made: 0, popel: 0, vulkan: 9 };
+const RATE: Record<PimpleKind, number> = { pustel: 0.6, mitesser: 0.42, beule: 0.3, riesig: 0.19, zyste: 0.27, haar: 0, sieb: 0.2, made: 0.3, popel: 0, vulkan: 0.13, schorf: 0 };
+const SPURTS: Record<PimpleKind, number> = { pustel: 1, mitesser: 0, beule: 3, riesig: 5, zyste: 0, haar: 0, sieb: 6, made: 0, popel: 0, vulkan: 9, schorf: 0 };
 /** squeezed as hard as you like, these bleed */
 const isBig = (k: PimpleKind) => k === 'beule' || k === 'riesig' || k === 'sieb' || k === 'vulkan';
 /** how many streams of pus run down the face */
-const RUNS: Record<PimpleKind, number> = { pustel: 1, mitesser: 0, beule: 2, riesig: 3, zyste: 1, haar: 0, sieb: 3, made: 1, popel: 1, vulkan: 5 };
+const RUNS: Record<PimpleKind, number> = { pustel: 1, mitesser: 0, beule: 2, riesig: 3, zyste: 1, haar: 0, sieb: 3, made: 1, popel: 1, vulkan: 5, schorf: 1 };
 /** splashes on the skin around it */
-const DOTS: Record<PimpleKind, number> = { pustel: 5, mitesser: 0, beule: 11, riesig: 18, zyste: 6, haar: 0, sieb: 14, made: 7, popel: 6, vulkan: 26 };
+const DOTS: Record<PimpleKind, number> = { pustel: 5, mitesser: 0, beule: 11, riesig: 18, zyste: 6, haar: 0, sieb: 14, made: 7, popel: 6, vulkan: 26, schorf: 4 };
 /** what is squeezed out: thickness (in pimple sizes) and loops. The first one starts at the middle hole. */
 const STRANDS: Partial<Record<PimpleKind, [w: number, turns: number, from: number][]>> = {
   pustel: [[0.5, 4.4, 0.16]],
@@ -119,6 +131,17 @@ const STRANDS: Partial<Record<PimpleKind, [w: number, turns: number, from: numbe
   vulkan: [[0.24, 8, 0.03], [0.17, 7, 0.2], [0.13, 7, 0.42], [0.1, 6, 0.64]],
 };
 const HOLES = 10;
+/** A perfect one swells that long, in seconds of the mirror, and gets that much bigger. The giant on a back is big enough. */
+const SWELL_TIME = 0.26;
+const swollen = (kind: PimpleKind): number => (kind === 'vulkan' ? 0.3 : 1.25);
+/** How hard the fingers hold it then. */
+const FIRM = 0.62;
+/** A crust cracks so many times until it is off. */
+const CRACKS = 18;
+/** So long the fingers still hold a crust that is off, before it falls. */
+const HELD = 0.4;
+/** and so much bigger is the plug of a blackhead */
+const HUGE = 1.9;
 
 function strandsOf(kind: PimpleKind, size: number, r: () => number): Strand[] {
   if (kind === 'sieb')
@@ -151,7 +174,7 @@ function strandsOf(kind: PimpleKind, size: number, r: () => number): Strand[] {
 /** the giant ones are green inside */
 const pusOf = (k: PimpleKind): GooKind => (k === 'riesig' || k === 'vulkan' ? 'gruen' : k === 'popel' ? 'rotz' : 'pus');
 /** These are pulled out, not squeezed. */
-export const isPulled = (k: PimpleKind): boolean => k === 'haar' || k === 'popel';
+export const isPulled = (k: PimpleKind): boolean => k === 'haar' || k === 'popel' || k === 'schorf';
 
 const sebum = (): WormColors => ({ ...GOO_COLORS.sebum, tip: '#3B2A1C' });
 /** What comes out of a cyst: thick, white and cheesy. */
@@ -172,6 +195,10 @@ export class PimpleSim {
   zoneHard = ZONE_HARD;
   /** how much of what squirts reaches the mirror. 1 as always */
   splash = 1;
+  /** perfect ones swell up before they burst */
+  show = true;
+  /** perfect small ones in a row */
+  row = 0;
   private worms: FallingWorm[] = [];
   /** slime between the skin and the tissue */
   private strings: { from: Pt; color: string; life: number }[] = [];
@@ -218,6 +245,9 @@ export class PimpleSim {
       bump: s.bump ?? true,
       grip: null,
       lip: s.lip ?? 0,
+      off: null,
+      swell: 0,
+      scab: s.kind === 'schorf' ? new Scab(s.size, Math.round(s.x * 3 + s.y)) : null,
     }));
   }
 
@@ -281,7 +311,8 @@ export class PimpleSim {
     const events: PimpleEvent[] = [];
     this.steam = Math.max(0, this.steam - dt * 0.012);
     // pressure follows the finger(s)
-    if (this.pinchTarget !== null) this.pressure = lerp(this.pressure, this.pinchTarget, 1 - Math.exp(-dt * 14));
+    if (this.tight) this.pressure = lerp(this.pressure, FIRM, 1 - Math.exp(-dt * 30));
+    else if (this.pinchTarget !== null) this.pressure = lerp(this.pressure, this.pinchTarget, 1 - Math.exp(-dt * 14));
     else if (this.holding) {
       // rises fast to the good zone, slowly through it, then fast again: a calm finger can stay in the green
       const p = this.pressure;
@@ -290,48 +321,8 @@ export class PimpleSim {
 
     const p = this.active;
     if (p?.kind === 'popel' && !p.popped) events.push(...this.tug(p, dt));
-    if (p && !p.popped && !isPulled(p.kind)) {
-      const pr = this.pressure;
-      const tooDeep = p.kind === 'zyste' && this.steam < STEAM_NEEDED;
-      if (pr >= this.zoneSoft) {
-        const hard = pr > this.zoneHard;
-        if (tooDeep) {
-          this.deepWait -= dt;
-          if (this.deepWait <= 0) {
-            this.deepWait = 1.8;
-            events.push({ type: 'deep', pimple: p });
-          }
-        } else p.progress += dt * RATE[p.kind] * (hard ? 1.5 : 1) * (0.6 + pr * 0.6) * (1 + this.steam * 0.6);
-        p.coming = p.kind === 'made';
-        if (hard) {
-          p.damage = Math.min(tooDeep ? 0.95 : 1, p.damage + dt * 0.55);
-          this.hardTime += dt;
-          if (this.hardTime > 0.5) {
-            this.hardTime = 0;
-            this.ouches++;
-            events.push({ type: 'ouch', pimple: p });
-          }
-        }
-        if (p.kind === 'pustel' && p.progress > 0.55 && Math.random() < dt * 3) events.push({ type: 'ooze', pimple: p });
-      }
-      // big ones burst in several squirts
-      const need = SPURTS[p.kind];
-      if (isBig(p.kind)) {
-        const due = Math.floor(p.progress * need + 1e-6);
-        while (p.spurtsDone < Math.min(due, need - 1)) {
-          p.spurtsDone++;
-          // out of a sieve every hole gives a little
-          const [hole, n] = p.kind === 'sieb' ? [p.strands[(p.spurtsDone * 3) % HOLES], 5] : [{ x: 0, y: 0 }, p.kind === 'vulkan' ? 13 : p.kind === 'riesig' ? 11 : 8];
-          this.goo.spurt(p.x + hole.x, p.y + hole.y, pusOf(p.kind), n, p.kind === 'riesig' || p.kind === 'vulkan' ? 1.1 : p.kind === 'sieb' ? 0.6 : 0.9, 0.45 * this.splash);
-          events.push({ type: 'spurt', pimple: p, big: true });
-        }
-      }
-      if (p.damage >= 1 && !p.popped) p.progress = 1;
-      if (p.progress >= 1) {
-        this.pop(p);
-        events.push({ type: 'pop', pimple: p, clean: !p.messy });
-      }
-    }
+    if (this.tight) events.push(...this.swelling(this.tight, dt));
+    else if (p && !p.popped && !isPulled(p.kind)) events.push(...this.squeeze(p, dt));
 
     for (const q of this.pimples) {
       if (q.kind !== 'made' || q.popped || !q.progress || (q === p && this.pressure >= this.zoneSoft)) continue;
@@ -343,6 +334,7 @@ export class PimpleSim {
     // falling sebum worms and hairs
     this.worms = this.worms.filter((w) => {
       w.life += dt;
+      if (w.life < 0) return true;
       w.vy += 500 * dt;
       w.x += w.vx * dt;
       w.y += w.vy * dt;
@@ -358,6 +350,96 @@ export class PimpleSim {
     return events;
   }
 
+  /** The fingers press. Returns what comes out. */
+  private squeeze(p: Pimple, dt: number): PimpleEvent[] {
+    const events: PimpleEvent[] = [];
+    const pr = this.pressure;
+    this.watch(p, pr, dt);
+    const tooDeep = p.kind === 'zyste' && this.steam < STEAM_NEEDED;
+    if (pr >= this.zoneSoft) {
+      const hard = pr > this.zoneHard;
+      if (tooDeep) {
+        this.deepWait -= dt;
+        if (this.deepWait <= 0) {
+          this.deepWait = 1.8;
+          events.push({ type: 'deep', pimple: p });
+        }
+      } else p.progress += dt * RATE[p.kind] * (hard ? 1.5 : 1) * (0.6 + pr * 0.6) * (1 + this.steam * 0.6);
+      p.coming = p.kind === 'made';
+      if (hard) {
+        p.damage = Math.min(tooDeep ? 0.95 : 1, p.damage + dt * 0.55);
+        this.hardTime += dt;
+        if (this.hardTime > 0.5) {
+          this.hardTime = 0;
+          this.ouches++;
+          events.push({ type: 'ouch', pimple: p });
+        }
+      }
+      if (p.kind === 'pustel' && p.progress > 0.55 && Math.random() < dt * 3) events.push({ type: 'ooze', pimple: p });
+    }
+    // big ones burst in several squirts
+    const need = SPURTS[p.kind];
+    if (isBig(p.kind)) {
+      const due = Math.floor(p.progress * need + 1e-6);
+      while (p.spurtsDone < Math.min(due, need - 1)) {
+        p.spurtsDone++;
+        // out of a sieve every hole gives a little
+        const [hole, n] = p.kind === 'sieb' ? [p.strands[(p.spurtsDone * 3) % HOLES], 5] : [{ x: 0, y: 0 }, p.kind === 'vulkan' ? 13 : p.kind === 'riesig' ? 11 : 8];
+        this.goo.spurt(p.x + hole.x, p.y + hole.y, pusOf(p.kind), n, p.kind === 'riesig' || p.kind === 'vulkan' ? 1.1 : p.kind === 'sieb' ? 0.6 : 0.9, 0.45 * this.splash);
+        events.push({ type: 'spurt', pimple: p, big: true });
+      }
+    }
+    if (p.damage >= 1 && !p.popped) p.progress = 1;
+    return p.progress >= 1 ? [...events, ...this.ripe(p)] : events;
+  }
+
+  /** Is the finger still in the green? The giant makes you let go in between: there only the red counts. */
+  private watch(p: Pimple, pressure: number, dt: number): void {
+    const low = pressure < this.zoneSoft && p.kind !== 'vulkan';
+    if (p.off === null) p.off = low ? null : 0;
+    else if (low || pressure > this.zoneHard) p.off += dt;
+  }
+
+  /** All of it is ready to come out. If it was squeezed perfectly it swells up first. */
+  private ripe(p: Pimple): PimpleEvent[] {
+    this.row = nextRow(p.kind, this.row, isPerfect({ off: p.off ?? 0 }));
+    if (this.calm || !this.show || !this.special(p)) return this.burst(p);
+    p.swell = 0.01;
+    return [{ type: 'swell', pimple: p }];
+  }
+
+  /** This one goes off like never before. */
+  private special(p: Pimple): boolean {
+    return isPerfect({ off: p.off ?? 0 }) && untilShow(p.kind, this.row) === 0;
+  }
+
+  /** So many times bigger it is now than it was. */
+  private grown(p: Pimple): number {
+    return 1 + swollen(p.kind) * p.swell ** 1.3;
+  }
+
+  private swelling(p: Pimple, dt: number): PimpleEvent[] {
+    p.swell = Math.min(1, p.swell + dt / SWELL_TIME);
+    return p.swell < 1 ? [] : this.burst(p);
+  }
+
+  private burst(p: Pimple): PimpleEvent[] {
+    const big = this.show && this.special(p);
+    this.pop(p);
+    if (big) this.goo.burst(p.x, p.y, pusOf(p.kind), clamp(0.55 + p.size / 20, 0.8, 1.6));
+    return [{ type: 'pop', pimple: p, clean: !p.messy, perfect: isPerfect({ off: p.off ?? 0 }) }];
+  }
+
+  /** It swells up and is about to burst, whether somebody holds it or not. */
+  get tight(): Pimple | undefined {
+    return this.pimples.find((p) => p.swell && !p.popped);
+  }
+
+  /** Nobody waits any longer: what swells up bursts now. */
+  finish(): PimpleEvent[] {
+    return this.tight ? this.burst(this.tight) : [];
+  }
+
   // ------------------------------------------------------------------ tweezers
 
   /** Where the hair or the snot ends now: at the fingers, or hanging down. */
@@ -370,6 +452,7 @@ export class PimpleSim {
 
   /** How far a touch is from the hair or the snot. */
   private offHair(p: Pimple, x: number, y: number): number {
+    if (p.scab) return Math.max(0, Math.hypot(p.x - x, p.y - y) - p.size);
     const [tx, ty] = this.hairTip(p);
     // snot hangs down to the lip, and you can grab it anywhere
     if (p.kind === 'popel') return Math.hypot(p.x - x, Math.max(0, p.y - y, y - Math.max(ty, p.y + p.lip)));
@@ -380,7 +463,7 @@ export class PimpleSim {
   grab(x: number, y: number, now: number): boolean {
     const p = this.active;
     if (!p || !isPulled(p.kind) || p.popped) return false;
-    if (this.offHair(p, x, y) > 16) return false;
+    if (p.scab ? !p.scab.grab(x - p.x, y - p.y) : this.offHair(p, x, y) > 16) return false;
     p.grip = [x, y];
     this.grabbed = Math.max(1, Math.hypot(x - p.x, y - p.y) - p.len * p.progress);
     this.lastPull = { x, y, t: now };
@@ -397,6 +480,7 @@ export class PimpleSim {
     this.pullSpeed = lerp(this.pullSpeed, speed, 0.35);
     this.lastPull = { x, y, t: now };
     p.grip = [x, y];
+    if (p.scab) return this.peel(p, p.scab, dt);
     // snot comes at its own speed, see tug()
     if (p.kind === 'popel') return [];
     const out = clamp((Math.hypot(x - p.x, y - p.y) - 3) / p.len, 0, 1);
@@ -414,6 +498,34 @@ export class PimpleSim {
       return [{ type: 'pop', pimple: p, clean: true }];
     }
     return [];
+  }
+
+  /** A crust comes off with the finger. Too fast and it tears, then she bleeds and the rest has to come off too. */
+  private peel(p: Pimple, scab: Scab, dt: number): PimpleEvent[] {
+    const [before, was] = [scab.tight, p.progress];
+    const end = scab.pull(p.grip![0] - p.x, p.grip![1] - p.y, dt);
+    p.progress = scab.share;
+    if (end === 'off') {
+      this.pop(p);
+      return [{ type: 'pop', pimple: p, clean: !p.messy }];
+    }
+    if (end === 'tear') {
+      this.drop(p, scab.snap());
+      p.damage = 1;
+      p.grip = null;
+      this.ouches++;
+      this.goo.spurt(p.x, p.y, 'blood', 5, 0.7, 0);
+      for (let i = 0; i < 2; i++) this.run(p, 'blood', 12 + p.size * 1.6, 1.6);
+      return [{ type: 'ouch', pimple: p }];
+    }
+    return [
+      ...(Math.floor(p.progress * CRACKS) > Math.floor(was * CRACKS) ? [{ type: 'crack', pimple: p } as const] : []),
+      ...(before < TIGHT && scab.tight >= TIGHT ? [{ type: 'tight', pimple: p } as const] : []),
+    ];
+  }
+
+  private drop(p: Pimple, crust: Crust): void {
+    this.worms.push({ pts: [], widths: [], colors: crust, vx: (Math.random() - 0.5) * 40, vy: 0, rot: 0, life: -HELD, x: p.x, y: p.y });
   }
 
   /** Snot follows the fingers slowly. Too far ahead and it tickles, then she sneezes. */
@@ -443,6 +555,7 @@ export class PimpleSim {
       const [gx, gy] = p.grip;
       p.wormAngle = Math.atan2(gy - p.y, gx - p.x);
       p.grip = null;
+      p.scab?.release();
     }
     this.lastPull = null;
   }
@@ -457,8 +570,9 @@ export class PimpleSim {
     if (p.kind === 'mitesser' || p.kind === 'zyste') {
       // the plug comes out as a long worm and drops
       const colors = p.kind === 'zyste' ? KERATIN : sebum();
-      const pts = this.wormPoints(p, 1);
-      this.worms.push({ pts, widths: this.wormWidths(p, pts.length), colors, vx: (Math.random() - 0.5) * 40, vy: -60, rot: 0, life: 0, x: 0, y: 0 });
+      const pts = this.wormPoints(p, p.swell ? HUGE : 1);
+      const widths = this.wormWidths(p, pts.length).map((w) => w * (p.swell ? HUGE * 0.8 : 1));
+      this.worms.push({ pts, widths, colors, vx: (Math.random() - 0.5) * 40, vy: -60, rot: 0, life: 0, x: 0, y: 0 });
       if (p.kind === 'zyste') this.goo.spurt(p.x, p.y, 'pus', 6, 0.8, 0.5);
     } else if (p.kind === 'haar') {
       const pts = this.hairPoints(p, p.grip ?? this.hairTip(p));
@@ -473,6 +587,10 @@ export class PimpleSim {
         this.worms.push({ pts: [[p.x, p.y + 2], tip], widths: [], colors: 'snot', vx: (Math.random() - 0.5) * 20, vy: -20, rot: 0, life: 0, x: 0, y: 0 });
         this.goo.spurt(tip[0], tip[1], 'rotz', 6, 0.5, 0.6);
       }
+      p.grip = null;
+    } else if (p.scab) {
+      this.drop(p, p.scab.last);
+      this.goo.spurt(p.x, p.y, 'pus', 5, 0.5, 0.4 * this.splash);
       p.grip = null;
     } else if (p.kind === 'pustel') {
       this.goo.spurt(p.x, p.y, 'pus', 6 + Math.round(p.size), 0.8, 0.5 * this.splash);
@@ -506,18 +624,22 @@ export class PimpleSim {
     this.lastPull = null;
   }
 
+  /** One more stream down the face. */
+  private run(p: Pimple, kind: GooKind, len: number, w: number): void {
+    const r = Math.random;
+    p.runs.push({ kind, x: (r() - 0.5) * p.size * 1.1, y: p.size * 0.3, len: 0, max: len * (0.7 + r() * 0.6), w: w * (0.8 + r() * 0.4), bend: r() * 6, left: 1 });
+  }
+
   /** Pus and blood run down the face and splash around. All of it comes off with the tissue. */
   private spill(p: Pimple): void {
     const r = Math.random;
-    const run = (kind: GooKind, len: number, w: number) =>
-      p.runs.push({ kind, x: (r() - 0.5) * p.size * 1.1, y: p.size * 0.3, len: 0, max: len * (0.7 + r() * 0.6), w: w * (0.8 + r() * 0.4), bend: r() * 6, left: 1 });
     if (p.kind === 'popel' && p.messy) {
       // after a sneeze it hangs out of both nostrils
       p.runs.push({ kind: 'rotz', x: 400 - 2 * p.x, y: 1, len: 0, max: p.lip + 6, w: 2.6, bend: 1, left: 1 });
       for (let i = 0; i < 16; i++) p.dots.push({ x: 200 - p.x + (r() - 0.5) * 90, y: (r() ** 1.5 - 0.12) * 62, r: 0.5 + r() * r() * 2.2, kind: 'rotz' });
     }
-    for (let i = 0; i < RUNS[p.kind]; i++) run(pusOf(p.kind), 8 + p.size * 2.6, 1.6 + p.size * 0.12);
-    if (p.blood) for (let i = 0; i < (p.kind === 'vulkan' ? 3 : p.kind === 'riesig' ? 2 : 1); i++) run('blood', 10 + p.size * 2.4, 1.3 + p.size * 0.07);
+    for (let i = 0; i < RUNS[p.kind]; i++) this.run(p, pusOf(p.kind), 8 + p.size * 2.6, 1.6 + p.size * 0.12);
+    if (p.blood) for (let i = 0; i < (p.kind === 'vulkan' ? 3 : p.kind === 'riesig' ? 2 : 1); i++) this.run(p, 'blood', 10 + p.size * 2.4, 1.3 + p.size * 0.07);
     for (let i = 0; i < DOTS[p.kind]; i++) {
       const a = r() * Math.PI * 2;
       const d = p.size * (1.3 + r() * 1.9);
@@ -603,7 +725,7 @@ export class PimpleSim {
     const got: GooKind[] = [];
     this.tissue = [x, y];
     for (const p of this.pimples) {
-      if (!p.popped) continue;
+      if (!p.popped && !p.runs.length) continue;
       if ((p.residue > 0 || p.blood > 0) && Math.hypot(p.x - x, p.y - y) < r + p.size * 2) {
         if (p.residue > 0) {
           got.push(pusOf(p.kind));
@@ -647,6 +769,7 @@ export class PimpleSim {
       else if (p.kind === 'popel') {
         if (markers) this.drawMarker(ctx, p);
       } else if (p.kind === 'haar') this.drawHair(ctx, p, skinBase, markers);
+      else if (p.scab) this.drawScab(ctx, p, p.scab, skinBase, markers);
       else this.drawRipe(ctx, p, skinBase, p === this.active ? this.pressure : 0, markers, head);
     }
   }
@@ -672,10 +795,22 @@ export class PimpleSim {
         }
       } else if (p.kind === 'popel') {
         if (p.grip) drawPinch(ctx, p.grip);
+      } else if (p.scab) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        p.scab.drawLoose(ctx, GOO_COLORS.pus);
+        ctx.restore();
+        const at = p.scab.fingers;
+        if (p.grip) drawPinch(ctx, at ? [p.x + at[0], p.y + at[1]] : p.grip);
       } else {
+        ctx.save();
+        const k = this.grown(p);
+        ctx.transform(k, 0, 0, k, p.x * (1 - k), p.y * (1 - k));
         this.drawWormOut(ctx, p);
+        ctx.restore();
         this.drawFingers(ctx, p, this.pressure);
       }
+      if (p.swell) return this.drawLoose(ctx);
       // progress ring
       ctx.strokeStyle = 'rgba(255,255,255,0.85)';
       ctx.lineWidth = 1.3;
@@ -684,6 +819,11 @@ export class PimpleSim {
       ctx.arc(p.x, p.y, p.size * (p.kind === 'vulkan' ? 1.55 : 2.2) + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(p.progress, 0, 1));
       ctx.stroke();
     }
+    this.drawLoose(ctx);
+  }
+
+  /** What hangs between the skin and the tissue, and what falls down. */
+  private drawLoose(ctx: CanvasRenderingContext2D): void {
     const [tx, ty] = this.tissue;
     this.strings.forEach(({ from: [x, y], color, life }, i) => {
       const d = Math.hypot(tx - x, ty - y);
@@ -698,7 +838,8 @@ export class PimpleSim {
     for (const w of this.worms) {
       ctx.save();
       ctx.translate(w.x, w.y);
-      if (w.colors === 'hair') this.strokeHair(ctx, w.pts);
+      if (typeof w.colors === 'function') w.colors(ctx, w.rot);
+      else if (w.colors === 'hair') this.strokeHair(ctx, w.pts);
       else if (w.colors === 'made') drawMaggot(ctx, w.pts, w.widths[0], this.t);
       else if (w.colors === 'snot') drawString(ctx, ...w.pts[0], w.pts[1], 70, 0, this.t);
       else this.paintWorm(ctx, w.pts, w.widths, w.colors);
@@ -707,12 +848,14 @@ export class PimpleSim {
   }
 
   private drawRipe(ctx: CanvasRenderingContext2D, p: Pimple, skin: string, pressure: number, markers: boolean, head: Path2D | null): void {
-    const s = p.size;
+    const s = p.size * this.grown(p);
     if (p.kind === 'vulkan') {
       ctx.save();
       if (head) ctx.clip(head);
-      drawGiant(ctx, { x: p.x, y: p.y, size: s, progress: p.progress, pressure }, skin, this.calm ? 0 : this.t);
+      // all of it is out, but when it swells up it gets as big as it was
+      drawGiant(ctx, { x: p.x, y: p.y, size: s, progress: p.progress * (1 - p.swell), pressure }, skin, this.calm ? 0 : this.t);
       ctx.restore();
+      if (p.swell) drawTight(ctx, p.x, p.y, s, p.swell * 0.7, GOO_COLORS.gruen, this.t);
       return;
     }
     const swell = 1 + pressure * 0.5 + (pressure > 0 ? Math.sin(this.t * 40) * 0.03 * pressure : 0);
@@ -783,6 +926,7 @@ export class PimpleSim {
       ctx.fill();
       // the yellow-white head grows while squeezing (a cyst shows one only after steaming)
       const soft = p.kind !== 'zyste' || this.steam >= STEAM_NEEDED;
+      if (p.swell) drawTight(ctx, p.x, p.y, r, p.swell, this.colors(p), this.t);
       if (p.kind === 'sieb') this.drawHeads(ctx, p, pressure);
       else if (p.kind === 'made') this.drawLair(ctx, p, r);
       else if (soft) {
@@ -815,9 +959,10 @@ export class PimpleSim {
   /** A sieve: many small heads, all of them full. */
   private drawHeads(ctx: CanvasRenderingContext2D, p: Pimple, pressure: number): void {
     const c = GOO_COLORS.pus;
+    const k = this.grown(p);
     for (const s of p.strands) {
-      const r = s.w * (0.62 + pressure * 0.35);
-      const [x, y] = [p.x + s.x, p.y + s.y];
+      const r = s.w * (0.62 + pressure * 0.35) * k;
+      const [x, y] = [p.x + s.x * k, p.y + s.y * k];
       ctx.fillStyle = rgba('#7A1A28', 0.75);
       ctx.fill(circle(x + r * 0.1, y + r * 0.15, r * 1.45));
       ctx.fillStyle = mix(c.base, '#FFFFFF', 0.2 + pressure * 0.2);
@@ -869,6 +1014,22 @@ export class PimpleSim {
     ctx.arc(p.x, p.y, p.size * 2.4 + 5, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
+  }
+
+  /** Red and sore all around. What is loose is drawn above everything while a finger is there. */
+  private drawScab(ctx: CanvasRenderingContext2D, p: Pimple, scab: Scab, skin: string, markers: boolean): void {
+    const halo = ctx.createRadialGradient(p.x, p.y, p.size * 0.7, p.x, p.y, p.size * 2.1);
+    halo.addColorStop(0, rgba('#C23535', 0.75));
+    halo.addColorStop(1, rgba('#C23535', 0));
+    ctx.fillStyle = halo;
+    ctx.fill(circle(p.x, p.y, p.size * 2.1));
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    scab.drawOn(ctx, skin);
+    if (p !== this.active) scab.drawLoose(ctx, GOO_COLORS.pus);
+    ctx.restore();
+    for (const run of p.runs) this.drawRun(ctx, p, run);
+    if (markers) this.drawMarker(ctx, p);
   }
 
   /** An ingrown hair curls under a small bump; a chin hair just sticks out. */
@@ -949,6 +1110,12 @@ export class PimpleSim {
     const wet = clamp(Math.max(p.residue, p.blood), 0, 1);
     ctx.fillStyle = mix(skin, '#7a1f22', 0.3 + 0.25 * wet);
     if (p.kind === 'vulkan') drawCrater(ctx, p.x, p.y, s, skin, wet);
+    else if (p.scab) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      p.scab.drawRaw(ctx, skin, wet);
+      ctx.restore();
+    }
     else if (p.kind === 'sieb') {
       // now you see all the holes
       for (const q of p.strands) {
@@ -988,7 +1155,7 @@ export class PimpleSim {
       this.drawStrands(ctx, p, clamp(p.residue, 0, 1), Math.max(p.blood, 0.2));
     } else if (p.residue > 0.02) {
       ctx.globalAlpha = clamp(p.residue, 0, 1);
-      this.puddle(ctx, p.x + s * 0.25, p.y - s * 0.05, s * 0.95, this.colors(p), p.id);
+      this.puddle(ctx, p.x + s * 0.25, p.y - s * 0.05, s * (p.scab ? 0.6 : 0.95), this.colors(p), p.id);
       // pus and blood mix
       if (p.blood > 0.02) {
         ctx.strokeStyle = rgba(GOO_COLORS.blood.light, 0.7);
@@ -1130,7 +1297,8 @@ export class PimpleSim {
     if (pressure < 0.02 && !this.holding) return;
     // the giant is wider than all of them together
     const giant = p.kind === 'vulkan';
-    const gap = giant ? p.size * 1.42 + 8 - pressure * p.size * 0.42 : p.size * 2.6 + 9 - pressure * (p.size * 1.3 + 3);
+    // what swells up pushes them apart
+    const gap = (giant ? p.size * 1.42 + 8 - pressure * p.size * 0.42 : p.size * 2.6 + 9 - pressure * (p.size * 1.3 + 3)) + p.size * (this.grown(p) - 1);
     const thick = giant ? 1.45 : 1;
     for (const side of [-1, 1]) {
       ctx.save();

@@ -27,6 +27,9 @@ export interface QuestContext {
 
 const countKind = (ctx: QuestContext, kinds: string[]) => ctx.customers.reduce((n, c) => n + c.pimples.filter((p) => kinds.includes(p.kind)).length, 0);
 const covered = (cover: CoverId, n = 1): Pick<QuestDef, 'cover' | 'target'> => ({ cover, target: (c) => (c.customers.some((x) => x.cover === cover) ? n : null) });
+const anyOf = (ctx: QuestContext, has: (c: Customer) => unknown, n = 1): number | null => (ctx.customers.some(has) ? n : null);
+/** Those you squeeze until they burst. Everything else you pull. */
+const SQUEEZED = ['pustel', 'mitesser', 'beule', 'riesig', 'zyste', 'sieb', 'made'];
 const ownsAny = (ctx: QuestContext, ids: string[]) => ids.some((id) => ctx.owned.includes(id));
 
 export const QUESTS: QuestDef[] = [
@@ -59,6 +62,14 @@ export const QUESTS: QuestDef[] = [
   { id: 'vulkan', key: 'vulkan', reward: 15, text: () => tr('Drück den Riesen auf dem Rücken aus.'), target: (c) => (c.customers.some((x) => x.back) ? 1 : null) },
   { id: 'fuss', key: 'fuesse', reward: 15, text: () => tr('Mach eklige Füße wieder schön.'), target: (c) => (c.customers.some((x) => x.feet) ? 1 : null) },
   { id: 'kaese', key: 'kaese', reward: 10, text: (n) => tr('Hol {n} Stück Käse zwischen den Zehen raus.', { n }), target: (c) => (c.customers.some((x) => x.feet) ? 4 : null) },
+  { id: 'zeitlupe', key: 'perfekt', reward: 15, text: (n) => tr('Drück {n} Pickel ganz im Grünen aus.', { n }), target: (c) => Math.min(5, Math.floor(countKind(c, SQUEEZED) * 0.4)) || null },
+  { id: 'fliegen', key: 'fliegen', reward: 10, text: (n) => tr('Klatsch {n} Fliegen auf dem Spiegel.', { n }), target: (c) => (c.day >= 2 ? 2 : null) },
+  { id: 'schorf', key: 'schorf', reward: 15, text: () => tr('Zieh eine Kruste in einem Stück ab.'), target: (c) => (countKind(c, ['schorf']) > 0 ? 1 : null) },
+  { id: 'blasen', key: 'blasen', reward: 15, text: (n) => tr('Zieh {n} Blasen am Fuß die Haut ab.', { n }), target: (c) => anyOf(c, (x) => x.feet === 'blisters', 3) },
+  { id: 'zehennagel', key: 'zehennagel', reward: 15, text: () => tr('Zieh einen eingewachsenen Nagel raus.'), target: (c) => anyOf(c, (x) => x.feet === 'ingrown') },
+  { id: 'hals', key: 'hals', reward: 15, text: () => tr('Putz einen stinkenden Hals ganz sauber.'), target: (c) => anyOf(c, (x) => x.throat) },
+  { id: 'mandeln', key: 'mandeln', reward: 10, text: (n) => tr('Drück {n} Stinke-Brocken aus dem Hals.', { n }), target: (c) => anyOf(c, (x) => x.throat, 4) },
+  { id: 'nabel', key: 'nabel', reward: 15, text: () => tr('Hol alles aus einem Bauchnabel raus.'), target: (c) => anyOf(c, (x) => x.navel) },
   // a face that is half hidden by a fringe still has 27 cm
   { id: 'haut', key: 'haut', reward: 15, text: (n) => tr('Zieh {n} cm verbrannte Haut ab.', { n }), ...covered('sonnenbrand', 25) },
   { id: 'stacheln', key: 'stacheln', reward: 15, text: () => tr('Zieh einer Kundin alle Stacheln raus.'), ...covered('stacheln') },

@@ -287,6 +287,30 @@ Der Start:
 | Wer zu früh tippt, liest „Einen Moment …“. Danach geht es von selbst weiter | Kein Tippen geht verloren |
 | Ohne Internet kommt eine klare Meldung mit „Nochmal versuchen“ | Man weiß, was zu tun ist |
 
+## Das Igitt-Update
+
+Noch ekliger als vorher. Alles hier kennt man von sich selbst, nur übertrieben.
+
+| Neu | Wie es aussieht | Warum so |
+|---|---|---|
+| Zeitlupe | Der Pickel schwillt an wie ein Ballon. Der Rand vom Spiegel wird dunkel, dann platzt alles ganz langsam. „Perfekt!“ steht groß auf dem Glas | Wer genau drückt, bekommt die Show. Bei kleinen Pickeln nur jedes dritte Mal, sonst wird sie langweilig |
+| Fliegen | Dick, grün und glänzend. Sie landen im Eiter und trinken, bis der Bauch rund ist. Ein Tippen, und sie sind Matsch | Ein dreckiger Spiegel hat jetzt Folgen, aber lustige |
+| Schorf | Eine dicke braune Kruste. Sie löst sich vom Rand her, darunter ist es nass und rosa. Zu schnell, und sie reißt | Jeder kennt das Gefühl, jeder will dran ziehen |
+| Blasen | Drei pralle Blasen auf der Sohle, eine voll Blut. Das Wasser läuft raus, dann geht die Haut ab wie nasses Papier | Erst stechen, dann abziehen: zwei schöne Momente |
+| Eingewachsener Nagel | Ein dicker roter Zeh. Erst kommt Eiter, dann ein Nagel, der nicht aufhört | Man will wissen, wie lang er ist |
+| Hals | Ein weit offener Mund füllt den Spiegel. Fünf gelbe Brocken stecken in den Mandeln, das Zäpfchen wackelt | Ganz nah ist es am ekligsten |
+| Würgen | Der ganze Hals zieht sich zusammen, und Spucke fliegt an den Spiegel. Manchmal schluckt sie den Brocken runter | Fehler sollen lustig sein, nie eine Sackgasse |
+| Popcorn-Tüte | Am Ende liegen alle Brocken in einer Kino-Tüte. Der Belag von der Zunge ist die Käsesoße | Man will sehen, was rauskam |
+| Bauchnabel | Ein Bauch füllt den Spiegel, oben das hochgeklemmte Oberteil, unten die Hose. Nur bei Erwachsenen | Da schaut sonst nie jemand rein |
+| Fussel | In jedem steckt etwas: Knopf, Keks, Kaugummi, Konfetti, tote Fliege. Am letzten Faden hängt ein ganzer Pullover | Jedes Mal eine Überraschung |
+| Schwarzer Stein | Größer als das Loch. Am Ende liegt er in einer roten Ring-Schachtel, wie ein Diamant | Das Ekligste bekommt den edelsten Auftritt |
+
+Hals und Bauchnabel kommen im Wechsel, nie am selben Tag. So bleibt ein Tag kurz genug.
+Den Fuß gibt es jetzt in drei Sorten. Jeden Tag ist eine andere dran.
+
+Solange niemand tippt, malt das Spiel im Hals und am Bauch nur etwa 15 Bilder pro Sekunde. Das spart Akku.
+Wer am Handy „weniger Bewegung“ einstellt: Bei ihm gibt es keine Zeitlupe, und die Fliegen sitzen still.
+
 ## Zwei Sprachen
 
 | Entscheidung | Warum so |
@@ -328,5 +352,12 @@ So heißen die Dinge auf Englisch. Bitte immer dasselbe Wort nehmen:
 | Netz, Spinnen-Ei | web, spider egg | Stab | stick |
 | Hexen-Warzen | witch warts | Eis-Spray, Hammer | ice spray, hammer |
 | Geister-Schleim | ghost slime | Sauger | pump |
+| ganz im Grünen, perfekt | fully in the green, perfect | Zeitlupe | slow motion |
+| Fliege klatschen | swat a fly | Schorf, Kruste | scab |
+| Blase | blister | Nadel | needle |
+| eingewachsener Nagel | ingrown nail | Zange | pliers |
+| Stinke-Brocken | stinky chunk | Zäpfchen | dangly thing |
+| Schaber, Belag | scraper, slime | würgen | gag |
+| Bauchnabel, Fussel | belly button, fluff | Schmodder | gunk |
 
 Auch auf Englisch gilt: kurze Sätze, einfache Wörter. Geschrieben wird amerikanisch (color, makeup).
