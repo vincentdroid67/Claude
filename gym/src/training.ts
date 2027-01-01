@@ -242,6 +242,12 @@ export const BACKUP_AFTER = 5;
 /** Workouts carry the time of their first set. One that is still running is not complete in the file, so it does not count yet. */
 export const backupTime = ({ active }: State, now = Date.now()) => (active && doneCount(active) ? Math.min(active.date - 1, now) : now);
 export const notBackedUp = (state: State) => state.sessions.filter((s) => s.date > (state.backup ?? 0)).length;
+/** What the backup file does not have yet, in words. */
+export function missingInBackup(state: State): string {
+  const open = notBackedUp(state), weights = (state.weights ?? []).filter((w) => w.date > (state.backup ?? 0)).length;
+  if (open) return notBackedUpText(open);
+  return weights === 0 ? "Alles ist gesichert." : weights === 1 ? "1 Gewicht ist noch nicht gesichert." : `${weights} Gewichte sind noch nicht gesichert.`;
+}
 export const notBackedUpText = (n: number) => (n === 1 ? "1 Training ist noch nicht gesichert." : `${n} Trainings sind noch nicht gesichert.`);
 
 /** The weight someone could probably lift once (Epley: weight × (1 + repetitions / 30)). So more repetitions count as progress too. */

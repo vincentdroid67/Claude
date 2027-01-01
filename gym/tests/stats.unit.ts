@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addWeight, moved, muscleOf, muscles, protein, removeWeight, total, weeks } from "../src/stats";
-import { emptyState, startPlan, type Entry, type State } from "../src/training";
+import { emptyState, missingInBackup, startPlan, type Entry, type State } from "../src/training";
 import { parseState } from "../src/store";
 
 process.env.TZ = "Europe/Berlin";
@@ -68,6 +68,13 @@ describe("body weight", () => {
   });
   it("refuses a file with nonsense in it", () => {
     for (const weights of [[{ date: 1 }], [{ date: 1, kg: "viel" }], {}]) expect(() => parseState(JSON.stringify({ ...emptyState(), weights }))).toThrow();
+  });
+  it("has to be backed up too", () => {
+    const s = addWeight(addWeight(emptyState(), 72, at(3, 12)), 73, at(5, 12));
+    expect(missingInBackup(s)).toBe("2 Gewichte sind noch nicht gesichert.");
+    expect(missingInBackup({ ...s, backup: at(4, 12) })).toBe("1 Gewicht ist noch nicht gesichert.");
+    expect(missingInBackup({ ...s, backup: at(6, 12) })).toBe("Alles ist gesichert.");
+    expect(missingInBackup({ ...state([at(5, 12), entry("dips", 0, [6])]), weights: s.weights })).toBe("1 Training ist noch nicht gesichert.");
   });
   it("gives a rough amount of protein", () => {
     expect(protein(70)).toEqual({ from: 110, to: 140, meals: 4, mealFrom: 30, mealTo: 35 });

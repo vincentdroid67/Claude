@@ -17,7 +17,8 @@ async function walk(browser, tag, device) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  page.on("dialog", (d) => d.accept());
+  const asked = [];
+  page.on("dialog", (d) => { asked.push(d.message()); return d.accept(); });
   const tap = (name, exact = true) => page.getByRole("button", { name, exact }).first().click();
   const shot = async (name) => {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
@@ -278,7 +279,7 @@ async function walk(browser, tag, device) {
   await page.locator("h1:focus").waitFor();
   assert.equal(await page.getByText("noch nicht gesichert").count(), 0);
   await tap("Verlauf");
-  await page.getByText("Alle Trainings sind gesichert.").waitFor();
+  await page.getByText("Alles ist gesichert.").waitFor();
   // Stuck at the same weight: today a little less, and the app says why.
   await page.evaluate(() => {
     const s = JSON.parse(localStorage["gym-log"]);
@@ -362,6 +363,20 @@ async function walk(browser, tag, device) {
   await page.getByRole("button", { name: /löschen$/ }).first().click();
   await page.locator("summary:focus", { hasText: "Alle Einträge" }).waitFor(); // stays in the list
   await page.getByText(/: 1,5 kg mehr$/).waitFor();
+  // Only weights, no plan and no workout: restoring an older file asks first and can be undone.
+  await page.evaluate(() => { const s = JSON.parse(localStorage["gym-log"]); localStorage["gym-log"] = JSON.stringify({ ...s, days: [], sessions: [], backup: undefined }); localStorage.removeItem("gym-log:vorher"); });
+  await page.reload();
+  await tap("Verlauf");
+  await page.getByText("5 Gewichte sind noch nicht gesichert.").waitFor();
+  const weights = () => page.evaluate(() => JSON.parse(localStorage["gym-log"]).weights?.length ?? 0);
+  asked.length = 0;
+  await page.locator("input[type=file]").setInputFiles(backup);
+  await page.getByText("Sicherung eingespielt.").waitFor();
+  assert(asked.length === 1 && asked[0].includes("Jetzt: kein Training, 5 Gewichte"), asked.join());
+  assert.equal(await weights(), 0);
+  await tap("Einspielen rückgängig machen");
+  await page.getByText("Rückgängig gemacht.").waitFor();
+  assert.equal(await weights(), 5);
   assert.deepEqual(errors, []);
   await context.close();
   console.log(tag, "ok");

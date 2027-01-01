@@ -8,7 +8,6 @@ import { fmt, parseNumber, type State, type Weighing } from "./training";
 
 /** Rounded, for a feeling how much it is. Sources: README. */
 const FOOD = [["250 g Magerquark", 30], ["150 g Hähnchenbrust", 35], ["100 g Thunfisch", 25], ["100 g Haferflocken", 13], ["2 Eier", 14], ["1 Glas Milch", 8]] as const;
-const SHOWN = 30;
 
 export function Body({ state, saved, update }: { state: State; saved: boolean; update: Update }) {
   const [heard, setHeard] = useState("");
@@ -57,7 +56,8 @@ function WeightCurve({ list }: { list: Weighing[] }) {
   return (
     <>
       <p className="quiet">Seit {dayMonth(first.date)}: {text}</p>
-      <LineChart points={list.map((w) => ({ date: w.date, value: w.kg }))} unit="kg" minSpan={4} note={(i) => fullDate(list[i].date)}
+      {/* a new or deleted weight: back to the newest point */}
+      <LineChart key={`${list.length} ${last.date}`} points={list.map((w) => ({ date: w.date, value: w.kg }))} unit="kg" minSpan={4} note={(i) => fullDate(list[i].date)}
         label={`Gewicht: ${fmt(first.kg)} kg am ${fullDate(first.date)}, ${fmt(last.kg)} kg am ${fullDate(last.date)}`} />
     </>
   );
@@ -66,17 +66,17 @@ function WeightCurve({ list }: { list: Weighing[] }) {
 function WeightForm({ last, saved, update }: { last?: Weighing; saved: boolean; update: Update }) {
   const [draft, setDraft] = useState("");
   const [wrong, setWrong] = useState(false);
-  const [message, setMessage] = useState("");
+  const [savedAt, setSavedAt] = useState(0); // the weight the message is about: gone when it is deleted
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const kg = parseNumber(draft), now = Date.now();
     const bad = kg === null || kg < WEIGHT_MIN || kg > WEIGHT_MAX;
     setWrong(bad);
-    setMessage("");
+    setSavedAt(0);
     if (bad) return;
     update((s) => addWeight(s, kg, now));
     setDraft("");
-    setMessage(`Gespeichert: ${fmt(kg)} kg.`);
+    setSavedAt(now);
   };
   return (
     // data-busy: an update must not reload the page now (src/main.tsx)
@@ -84,11 +84,11 @@ function WeightForm({ last, saved, update }: { last?: Weighing; saved: boolean; 
       <label className="field">Gewicht heute in kg
         <input inputMode="decimal" autoComplete="off" value={draft} placeholder={last ? `Zuletzt ${fmt(last.kg)}` : "z. B. 72,5"}
           aria-invalid={wrong} aria-describedby={wrong ? "weight-wrong" : undefined}
-          onChange={(e) => { setDraft(e.target.value); setWrong(false); setMessage(""); }} />
+          onChange={(e) => { setDraft(e.target.value); setWrong(false); setSavedAt(0); }} />
       </label>
       {wrong && <p className="wrong" role="alert" id="weight-wrong">Bitte eine Zahl von {WEIGHT_MIN} bis {WEIGHT_MAX}.</p>}
       <button className="primary glass">Gewicht speichern</button>
-      <p role="status">{saved && message}</p>
+      <p role="status">{saved && last?.date === savedAt && `Gespeichert: ${fmt(last.kg)} kg.`}</p>
     </form>
   );
 }
@@ -104,9 +104,9 @@ function AllWeights({ list, update, done }: { list: Weighing[]; update: Update; 
   };
   return (
     <details>
-      <summary ref={top}><strong>Alle Einträge</strong> <span>{list.length > SHOWN ? `Die neuesten ${SHOWN}` : "Ansehen und löschen"}</span></summary>
+      <summary ref={top}><strong>Alle Einträge</strong> <span>Ansehen und löschen</span></summary>
       <ul className="pairs">
-        {list.slice(-SHOWN).reverse().map((w) => (
+        {[...list].reverse().map((w) => (
           <li key={w.date}>
             <span><strong>{fmt(w.kg)} kg</strong><br />{fullDate(w.date)}</span>
             <button className="text danger" aria-label={`${fmt(w.kg)} kg vom ${fullDate(w.date)} löschen`} onClick={() => remove(w)}>Löschen</button>
