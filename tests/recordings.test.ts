@@ -267,3 +267,39 @@ describe("recordings: loading by itself in the background", () => {
     expect(s.progress?.stop).toBe("cancelled");
   });
 });
+
+describe("recordings: fast and robust with many words", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.unstubAllGlobals();
+  });
+
+  it("one broken audio file (403) is skipped; the next words still load", async () => {
+    const wm = wikimedia({ byTitle: { silla: ["Eavqwiki"], gato: ["Rdrg109"] } });
+    const get = vi.fn(async (u: string) => (!u.startsWith(API) && u.includes("Eavqwiki-silla") ? new Response("", { status: 403 }) : wm(u)));
+    const result = await loadRecordings(["silla", "gato"], () => {}, { get, pause: 0, busyWait: 0 });
+    expect(result).toMatchObject({ done: 2, found: 1 });
+    expect(result.stop).toBeUndefined();
+  });
+
+  it("recordings already on the device: a second run makes no request at all", async () => {
+    fakeCaches();
+    const get = wikimedia({ byTitle: { mesa: ["Eavqwiki"] } });
+    await loadRecordings(["mesa", "ventana"], () => {}, { get, pause: 0, busyWait: 0 });
+    const before = get.mock.calls.length;
+    expect(await loadRecordings(["mesa", "ventana"], () => {}, { get, pause: 0, busyWait: 0 })).toMatchObject({ found: 1, unsaved: 0 });
+    expect(get.mock.calls.length).toBe(before);
+  });
+
+  it("many words: the store is read once, not once per word", () => {
+    const store: Record<string, unknown> = {};
+    for (let i = 0; i < 1500; i++) store[`palabra${i}`] = { r: { file: `File:LL-Q1321 (spa)-X-palabra${i}.wav`, url: `u${i}`, speaker: "X", license: "CC BY-SA 4.0" }, at: 1 };
+    localStorage.setItem("recordings-v1", JSON.stringify(store));
+    const parse = vi.spyOn(JSON, "parse");
+    const t = performance.now();
+    for (let i = 0; i < 1500; i++) storedRecording(`palabra${i}`);
+    expect(parse.mock.calls.length).toBeLessThanOrEqual(1);
+    expect(performance.now() - t).toBeLessThan(500);
+    parse.mockRestore();
+  });
+});

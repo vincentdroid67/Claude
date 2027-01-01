@@ -57,9 +57,16 @@ export default function App() {
   }, []);
   useEffect(() => {
     if (!loaded || !settings.realRecordings || !recordingTexts) return;
-    const t = setTimeout(() => startAutoLoad(recordingTexts.split("\n")), AUTO_LOAD_DELAY_MS); // after the start
+    const start = () => startAutoLoad(recordingTexts.split("\n")); // one run at a time; checked words are skipped
+    const t = setTimeout(start, AUTO_LOAD_DELAY_MS); // after the start
+    // iPhone/iPad keep the app open for days: go on when it comes back or the internet is back.
+    const onVisible = () => document.visibilityState === "visible" && start();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", start);
     return () => {
       clearTimeout(t);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", start);
       stopAutoLoad();
     };
   }, [loaded, settings.realRecordings, recordingTexts]);

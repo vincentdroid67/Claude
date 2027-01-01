@@ -43,7 +43,7 @@ function RealVoices() {
   const note = state.running
     ? `Lädt im Hintergrund: ${p?.done ?? 0} von ${p?.total ?? keys.length}.`
     : stopped
-      ? "Wikimedia antwortet gerade nicht. Die App versucht es beim nächsten Öffnen wieder."
+      ? "Wikimedia antwortet gerade nicht. Die App versucht es später von selbst wieder."
       : "";
   const unsaved = !state.running && p && p.unsaved > 0 ? "Speicher voll: nicht alle gehen ohne Internet." : "";
   // VoiceOver: only the start and the end, not every counted word.

@@ -5,6 +5,7 @@
 import { AudioGone, KNOWN_SPEAKERS, MAX_TITLES, TooBusy, recordingKey, recordingsIn, searchUrl, titleFor, titlesUrl, type Recording } from "./lib/recordings";
 
 const STORE = "recordings-v1"; // word → { r: recording or null, at: time of the lookup }
+const VERSION = "recordings-v1-version"; // changes with every write: the parsed store is reused until then
 const SPEAKERS = "recording-speakers-v1"; // speakers found so far (asked for directly next time)
 const AUDIO_CACHE = "recordings-audio-v1";
 const RECHECK_MS = 30 * 86400000; // "no recording" is checked again after 30 days: new ones appear
@@ -26,6 +27,13 @@ function fetchWithin(url: string, signal?: AbortSignal): Promise<Response> {
 }
 const net: Fetch = (url) => fetchWithin(url);
 
+/** This audio file does not load right now (other error than busy or gone): skipped, tried again later. */
+class AudioUnavailable extends Error {
+  constructor(status: number) {
+    super(`Aufnahme nicht geladen (${status})`);
+  }
+}
+
 /** Audio files kept in the Cache Storage, known without waiting (speak() must decide at once). */
 const kept = new Set<string>();
 
@@ -38,35 +46,44 @@ export async function loadKeptList(): Promise<void> {
   for (const req of (await cache?.keys()) ?? []) kept.add(req.url);
 }
 
+/** The parsed store, kept in memory: reading it for every word must not parse the whole list again. */
+let memo: { version: string | null; store: Record<string, Entry> } | null = null;
+
 function readStore(): Record<string, Entry> {
+  const version = localStorage.getItem(VERSION);
+  if (memo && memo.version === version) return memo.store;
+  let store: Record<string, Entry> = {};
   try {
-    return JSON.parse(localStorage.getItem(STORE) ?? "{}") as Record<string, Entry>;
+    store = JSON.parse(localStorage.getItem(STORE) ?? "{}") as Record<string, Entry>;
   } catch {
-    return {};
+    // broken entry: everything is looked up again
+  }
+  memo = { version, store };
+  return store;
+}
+
+function writeStore(store: Record<string, Entry>) {
+  try {
+    localStorage.setItem(STORE, JSON.stringify(store));
+    const version = `${Date.now()}-${Math.random()}`;
+    localStorage.setItem(VERSION, version);
+    memo = { version, store };
+  } catch {
+    // storage full: it is looked up again next time
   }
 }
 
 function remember(word: string, entry: Entry) {
-  const store = readStore();
-  store[word] = entry;
-  try {
-    localStorage.setItem(STORE, JSON.stringify(store));
-  } catch {
-    // storage full: it is looked up again next time
-  }
+  writeStore({ ...readStore(), [word]: entry });
 }
 
 /** Forget a stored lookup (its audio file is gone): the word is looked up again next time. */
 export function forgetRecording(text: string) {
   const word = recordingKey(text);
   if (!word) return;
-  const store = readStore();
+  const store = { ...readStore() };
   delete store[word];
-  try {
-    localStorage.setItem(STORE, JSON.stringify(store));
-  } catch {
-    // storage full
-  }
+  writeStore(store);
 }
 
 /** The known speakers first (in their order), then the ones found later. */
@@ -158,7 +175,8 @@ async function audioBlob(r: Recording, get: Fetch): Promise<{ blob: Blob; saved:
   }
   const res = await get(r.url);
   if (res.status === 404 || res.status === 410) throw new AudioGone();
-  if (!res.ok) throw new Error(`Aufnahme nicht geladen (${res.status})`);
+  if (res.status === 429 || res.status === 503) throw new TooBusy();
+  if (!res.ok) throw new AudioUnavailable(res.status);
   let saved = false;
   if (cache) {
     try {
@@ -294,12 +312,13 @@ export async function loadRecordings(
       try {
         const r = await findRecording(word, load);
         if (r) {
-          const { saved } = await audioBlob(r, load);
+          const saved = isKept(r) || (await audioBlob(r, load)).saved; // already on the device: nothing to do
           p.found++;
           if (!saved) p.unsaved++;
         }
         break;
       } catch (e) {
+        if (e instanceof AudioUnavailable) break; // this file only: the next words still load
         if (e instanceof AudioGone) {
           forgetRecording(word); // looked up again next time; go on with the next word
           break;
