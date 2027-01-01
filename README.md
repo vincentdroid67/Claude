@@ -63,14 +63,36 @@ Wer die Browser-Daten löscht, löscht auch alles in den Apps. Darum lieber ab u
 
 ### Puder & Pickel 2
 
-- **Kundinnen:** Jede hat einen Auftrag. Du bekommst Küsse und Geld.
-- **Ekel:** Pickel, dicke Krusten und Maden. Dazu Zähne, Hals, Ohren, Rücken, Bauchnabel und Füße.
+- **Kundinnen:** Jede hat einen Auftrag. Du bekommst Küsse und Geld. Manche kommen wieder und erzählen dir mehr.
+- **Schminken:** Du malst mit dem Finger: Haut, Wangen, Augen, Augenbrauen und Lippen.
+- **Laden:** Make-up, Werkzeug, Deko und Umbauten für deinen Salon.
 - **Sterne:** Mit jedem Stern kommt etwas Neues in deinen Salon. Es gibt fünf.
 - **Reisen:** Dein Salon fährt an den Strand und ins Spukschloss. Dort gibt es Schmink-Wettkämpfe.
-- **Dazu:** Nachtschicht mit Monstern, Pfusch-Petra und 105 Sticker.
+- **Dazu:** Nachtschicht mit Monstern, Pfusch-Petra, Tagesaufgaben, Feste und 105 Sticker.
+- **Ohne Auftrag:** „Nur ausdrücken“ oder „Frei schminken“, auch mit eigenen Gesichtern.
+- **Fotos:** Vorher und nachher auf einem Bild, zum Teilen.
 - **Musik:** Jeder Ort hat ein eigenes Stück. Du kannst sie ausschalten.
 - **Sprachen:** Deutsch und Englisch.
 - Beim ersten Start übernimmt sie deinen Spielstand aus der ersten Version.
+
+**Der ganze Ekel auf einen Blick:**
+
+| Ekel | Das erwartet dich |
+|---|---|
+| **Pickel** | Drücken, bis sie platzen. Auch Zysten, Riesen-Pickel und das Eiter-Sieb mit vielen Löchern |
+| **Zeitlupe** | Drück perfekt. Dann platzt ein großer Pickel riesig und ganz langsam |
+| **Maden** | Sie wohnen im Pickel. Lässt du los, kriechen sie zurück |
+| **Schorf** | Eine dicke Kruste. Zieh sie ganz langsam ab |
+| **Rotznase** | Zieh den Popel raus. Bist du zu schnell, niest sie |
+| **Zähne** | Essensreste rausziehen, Zahnstein abkratzen, putzen |
+| **Hals** | Stinke-Brocken aus den Mandeln drücken, Zunge abschaben |
+| **Ohren** | Klumpen und Pfropfen rausziehen. Manchmal wohnt da jemand |
+| **Rücken** | Haare mit Wachs abreißen. Dann viele Pickel drücken und einen Riesen |
+| **Bauchnabel** | Fussel und Schmodder. Ganz unten sitzt ein schwarzer Stein |
+| **Füße** | Hornhaut und Käse. Dazu Hühnerauge, Blasen oder ein eingewachsener Nagel |
+| **Fliegen** | Sie kommen, wenn der Spiegel dreckig bleibt. Klatsch sie weg |
+| **Am Strand** | Sonnenbrand, Seeigel-Stacheln, Seepocken und Quallen |
+| **Im Spukschloss** | Mumien, Spinnen, Hexen-Warzen und Geister-Schleim |
 
 Mehr dazu: [Anleitung](puder-und-pickel-v2/README.md) und [Design](puder-und-pickel-v2/DESIGN.md)
 
@@ -84,9 +106,13 @@ Mehr dazu: [Anleitung](puder-und-pickel/README.md) und [Design](puder-und-pickel
 ### Vokabeltrainer
 
 - **Lernplan:** Die App rechnet aus, wann du ein Wort wieder übst. Sie bereitet auch auf Prüfungstermine vor.
-- **Üben:** Prüfung, Lückensätze, Hören, Konjugieren, freies Üben und eine Fehler-Liste.
+- **Üben:** Prüfung, Lückensätze, Hören, Konjugieren und freies Üben.
+- **Fehler-Liste:** Hier landen Wörter und Verbformen, die du oft falsch hast.
 - **Wörter eingeben:** einzeln oder als Liste (CSV). Aus einem Foto macht ein Chatbot die Liste.
-- **Gut lesbar:** wenig Text, große Schrift, Vorlesen und farbige Silben.
+  Die Liste ergänzt auch fehlende Beispielsätze.
+- **Vorlesen:** Die App nimmt die beste spanische Stimme auf deinem Gerät. Du kannst auch selbst eine wählen.
+- **Gut lesbar:** wenig Text, große Schrift und farbige Silben.
+- **Statistik:** Du siehst, wie viel du gerade weißt. Auch bei den Verbformen.
 - **Sicher:** Jede Antwort wird sofort gespeichert.
 - **Zwei Geräte:** Backup speichern → AirDrop → Backup einspielen → „Zusammenführen“.
 
@@ -97,9 +123,9 @@ Mehr dazu: [Beschreibung](spec.md) und [15 Studien zum Vokabellernen](research.m
 - **Themen:** Vorräte, Fremdwährung, Kapitalerhöhung und Ergebnisverwendung.
 - **Heute:** ein Plan mit 11 Einheiten. Den Tag der Schulaufgabe stellst du selbst ein.
 - **Üben:** Jede Aufgabe hat neue Zahlen. Die App zeigt dir den Rechenweg.
-- **Proben:** zwei ganze Schulaufgaben mit je 65 Minuten.
+- **Proben:** drei ganze Schulaufgaben mit je 65 Minuten. Die dritte hat jedes Mal neue Zahlen.
 - **Nachschlagen:** ein Zettel pro Thema und Sätze für die Begründung.
-- **Zwei Geräte:** „Code kopieren“ → auf dem anderen Gerät einfügen → „Übernehmen“.
+- **Zwei Geräte:** „Code kopieren“ oder „Code teilen“ → auf dem anderen Gerät einfügen → „Übernehmen“.
 - Öffnet sich beim ersten Mal der Vokabeltrainer? Dann lade die Seite einmal neu.
 
 Mehr dazu: [Beschreibung](ibv/README.md)
@@ -108,8 +134,9 @@ Mehr dazu: [Beschreibung](ibv/README.md)
 
 - **Heute:** Übungen mit Gewicht und Wiederholungen. Ein Tipp, und der Satz ist geschafft.
 - **Plan:** Trainingstage und Übungen selbst ändern.
-- **Verlauf:** eine Kurve pro Übung und alle alten Trainings.
-- **Steigern:** Die App rechnet aus, wann mehr Gewicht dran ist.
+- **Verlauf:** alle alten Trainings und eine Kurve pro Übung. Sie zeigt, ob du stärker wirst.
+- **Steigern:** Die App rechnet aus, wann mehr Gewicht dran ist. Hängst du fest, macht sie es etwas leichter.
+- **Sichern:** Sind fünf Trainings nicht gesichert, erinnert sie dich nach dem Training daran.
 
 Mehr dazu: [Beschreibung](gym/README.md)
 
@@ -149,7 +176,7 @@ Nach etwa zwei Minuten ist es online. Ist ein Test rot, bleibt die alte Version 
 
 | Ordner | Inhalt |
 |---|---|
-| `src/lib/` | Lernlogik ohne Oberfläche: FSRS-Scheduler, Antwortprüfung, Sitzung, CSV, Statistik, Üben, Konjugation (`conjugator.ts`: Formen automatisch), Lückensätze, Silben, Zusammenführen, Chatbot-Anleitung |
+| `src/lib/` | Lernlogik ohne Oberfläche: FSRS-Scheduler, Antwortprüfung, Sitzung, CSV, Statistik, Üben, Konjugation (`conjugator.ts`: Formen automatisch), Lückensätze, Silben, Stimmen (`voices.ts`), Zusammenführen, Chatbot-Anleitung |
 | `src/db.ts` | Datenbank (Dexie / IndexedDB) mit Versionen und Migrationen, Backup |
 | `src/pages/` | Bildschirme: Start, Lernen, Üben (Prüfung, Hören, Fehler-Liste, Konjugieren), Wörter, Hinzufügen, Statistik, Einstellungen, Backup |
 | `src/components/ui.tsx` | Bausteine: Symbole, Eingabefeld, Lautsprecher, Unterschied-Anzeige, Leiste unten |

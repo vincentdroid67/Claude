@@ -21,6 +21,7 @@
 - Bildschirm-Tests: `tests/ui/*.test.tsx` (jsdom + Testing Library, Kopfzeile `// @vitest-environment jsdom`, Hilfen in `tests/ui/helpers.tsx`).
 - App mit Playwright auf iPhone- und iPad-Größe prüfen: `npm run e2e` (baut, startet `vite preview`, rot bei jedem Problem). Live-Seite: `APP_URL=<url> node e2e/walkthrough.cjs`. Chromium; WebKit ist nicht installiert, nicht installieren.
 - `spec.md` aktualisieren, wenn sich Entscheidungen ändern.
+- **READMEs immer aktuell halten**, bei allen fünf Apps: Was neu dazukommt, steht im selben Schritt auch in der `README.md` im Hauptordner (kurz) und in der README der App (genau).
 
 ## ECC (Plugin `ecc@ecc`, eingetragen in `.claude/settings.json`)
 
