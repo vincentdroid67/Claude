@@ -64,10 +64,10 @@ Wer die Browser-Daten löscht, löscht auch alles in den Apps. Darum lieber ab u
 ### Puder & Pickel 2
 
 - **Kundinnen:** Jede hat einen Auftrag. Du bekommst Küsse und Geld.
-- **Ekel:** Pickel, dreckige Zähne, Ohren, Füße und Rücken.
+- **Ekel:** Pickel, dicke Krusten und Maden. Dazu Zähne, Hals, Ohren, Rücken, Bauchnabel und Füße.
 - **Sterne:** Mit jedem Stern kommt etwas Neues in deinen Salon. Es gibt fünf.
 - **Reisen:** Dein Salon fährt an den Strand und ins Spukschloss. Dort gibt es Schmink-Wettkämpfe.
-- **Dazu:** Nachtschicht mit Monstern, Pfusch-Petra und 95 Sticker.
+- **Dazu:** Nachtschicht mit Monstern, Pfusch-Petra und 105 Sticker.
 - **Musik:** Jeder Ort hat ein eigenes Stück. Du kannst sie ausschalten.
 - **Sprachen:** Deutsch und Englisch.
 - Beim ersten Start übernimmt sie deinen Spielstand aus der ersten Version.
